@@ -58,7 +58,7 @@ msgraph-cli auth token-source refresh                                           
 
 ## Agent docs
 
-This package ships its agent docs (dbx-claude refs) in `refs/`: `refs/msgraph-cli/REF.md` documents the `msgraph-cli` command. `npx msgraph-cli docs` prints them, and dbx-claude discovers them from your installed `@dereekb/microsoft`, so the doc matches the version you have. They are declared in this package's `package.json` under `dbxClaude.refs`.
+This package ships its agent docs (dbx-claude refs) in `refs/`: `refs/msgraph-cli/REF.md` documents the `msgraph-cli` command, with its mail, calendar, files and Teams commands in sub-docs under `refs/msgraph-cli/references/`. `npx msgraph-cli docs` lists them (`npx msgraph-cli docs msgraph-cli/mail` prints one), and dbx-claude discovers them from your installed `@dereekb/microsoft`, so the doc matches the version you have. They are declared in this package's `package.json` under `dbxClaude.refs`.
 
 The sources for this package are in the main [@dereekb/dbx-components](https://github.com/dereekb/dbx-components) repo. Please file issues and pull requests against that repo.
 
