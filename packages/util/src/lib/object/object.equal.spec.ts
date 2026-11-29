@@ -205,6 +205,26 @@ describe('areEqualPOJOValuesUsingPojoFilter()', () => {
     });
   });
 
+  describe('primitive values with a copying filter', () => {
+    const pojoFilter = filterNullAndUndefinedValues;
+
+    it('should return false for different nested booleans', () => {
+      expect(areEqualPOJOValuesUsingPojoFilter({ a: { se: true, st: false } }, { a: { se: false, st: false } }, pojoFilter)).toBe(false);
+    });
+
+    it('should return false for different nested numbers', () => {
+      expect(areEqualPOJOValuesUsingPojoFilter({ a: 1 }, { a: 2 }, pojoFilter)).toBe(false);
+    });
+
+    it('should return false for different top-level booleans', () => {
+      expect(areEqualPOJOValuesUsingPojoFilter<unknown>(true, false, pojoFilter)).toBe(false);
+    });
+
+    it('should return true for equal nested booleans', () => {
+      expect(areEqualPOJOValuesUsingPojoFilter({ a: { se: true, x: null } }, { a: { se: true } }, pojoFilter)).toBe(true);
+    });
+  });
+
   describe('date comparison', () => {
     const pojoFilter = filterNullAndUndefinedValues;
 

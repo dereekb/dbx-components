@@ -6,6 +6,7 @@ import { DbxActionButtonDirective, DbxActionDirective, DbxActionDisabledDirectiv
 import { type DbxActionConfirmConfig, DbxActionConfirmDirective, DbxActionErrorDirective, DbxButtonComponent, DbxChipDirective, DbxColorDirective, DbxErrorComponent, DbxIconTileComponent } from '@dereekb/dbx-web';
 import { type NotificationDeliveryHealthCheckResult, type NotificationDeliveryMethodMap, type NotificationHealthCheckIssueCode } from '@dereekb/firebase';
 import { DbxFirebaseNotificationHealthCheckPresentationService } from '../service/healthcheck.presentation.service';
+import { notificationDeliveryHealthCheckTemplateTypeCountLabel } from '../service/healthcheck.presentation';
 import { type DbxFirebaseNotificationHealthCheckIssueAutofixActionConfig, DbxFirebaseNotificationHealthCheckIssueComponent } from './healthcheck.issue.component';
 
 /**
@@ -72,6 +73,9 @@ export interface DbxFirebaseNotificationHealthCheckMethodProbeActionConfig {
             <div class="dbx-text-body-small dbx-hint">{{ target }}</div>
           } @else {
             <div class="dbx-text-body-small dbx-hint">No destination</div>
+          }
+          @if (templateTypeCountLabelSignal(); as countLabel) {
+            <div class="dbx-text-body-small dbx-hint">{{ countLabel }}</div>
           }
         </div>
         <dbx-chip [small]="true" [color]="statusColorSignal()">{{ statusLabelSignal() }}</dbx-chip>
@@ -175,6 +179,16 @@ export class DbxFirebaseNotificationHealthCheckMethodComponent {
   /**
    * Whether this method delivers somewhere other than where the check delivered to.
    */
+  /**
+   * How many of the user's notifications this method is turned on for, e.g. `Turned on for 3 of 11 notifications`.
+   *
+   * Shown on every row rather than only when the count is zero, so "the method is on but nothing uses it" is obvious at a glance.
+   */
+  readonly templateTypeCountLabelSignal = computed(() => {
+    const result = this.result();
+    return result ? notificationDeliveryHealthCheckTemplateTypeCountLabel(result) : undefined;
+  });
+
   readonly targetChangedSignal = computed(() => {
     const result = this.result();
     const currentTargets = this.currentTargets();

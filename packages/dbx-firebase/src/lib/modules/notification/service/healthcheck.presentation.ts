@@ -15,8 +15,10 @@
 import { type ArrayOrValue, type Maybe, type Minutes, type Seconds } from '@dereekb/util';
 import { type DbxThemeColor } from '@dereekb/dbx-web';
 import {
+  type NotificationDeliveryHealthCheckResult,
   type NotificationHealthCheckIssue,
   type NotificationHealthCheckIssueCode,
+  NotificationHealthCheckOutOfDateReason,
   type NotificationHealthCheckIssueData,
   KnownNotificationHealthCheckIssueCode,
   MailgunNotificationHealthCheckIssueCode,
@@ -195,6 +197,51 @@ function mailgunUnsubscribeScope(tags: unknown): string {
 function triggeringEmailSubject(subject: unknown): Maybe<string> {
   return typeof subject === 'string' && subject ? `"${subject}"` : undefined;
 }
+
+/**
+ * Returns the line telling the user how many of their notifications a delivery method is turned on for, e.g.
+ * `Turned on for 3 of 11 notifications`.
+ *
+ * @param result - The method's result, with its template type counts.
+ * @returns The line, or undefined when the check reported no counts or no notification can be sent by the method.
+ */
+export function notificationDeliveryHealthCheckTemplateTypeCountLabel(result: Pick<NotificationDeliveryHealthCheckResult, 'ec' | 'tc'>): Maybe<string> {
+  const { ec, tc } = result;
+  let label: Maybe<string>;
+
+  if (ec != null && tc) {
+    const noun = tc === 1 ? 'notification' : 'notifications';
+    label = `Turned on for ${ec} of ${tc} ${noun}`;
+  }
+
+  return label;
+}
+
+/**
+ * The notice shown under "Last checked" for each reason a stored check is out of date.
+ *
+ * The VERSION message stays generic, since it also covers a check that was never run in full.
+ */
+export const DEFAULT_NOTIFICATION_HEALTH_CHECK_OUT_OF_DATE_MESSAGES: Readonly<Record<NotificationHealthCheckOutOfDateReason, string>> = {
+  [NotificationHealthCheckOutOfDateReason.SETTINGS]: 'Your notification settings changed after this check last ran. Run it again to see the current results.',
+  [NotificationHealthCheckOutOfDateReason.VERSION]: 'This check is out of date. Run it again to see the current results.'
+};
+
+/**
+ * Where the delivery check view places its "Run Check" button.
+ *
+ * - `header`: at the right end of the report's header, next to the status and "Last checked".
+ * - `footer`: below the report.
+ * - `both`: in both places.
+ *
+ * Before any check has run there is no header, so the button always renders below the "not checked yet" notice.
+ */
+export type DbxFirebaseNotificationHealthCheckRunCheckPlacement = 'header' | 'footer' | 'both';
+
+/**
+ * The default {@link DbxFirebaseNotificationHealthCheckRunCheckPlacement}.
+ */
+export const DEFAULT_NOTIFICATION_HEALTH_CHECK_RUN_CHECK_PLACEMENT: DbxFirebaseNotificationHealthCheckRunCheckPlacement = 'header';
 
 /**
  * App-level tuning for the notification delivery health check UI.
@@ -401,7 +448,12 @@ export const DEFAULT_NOTIFICATION_HEALTH_CHECK_PRESENTATION_ENTRIES: DbxFirebase
   { code: KnownNotificationHealthCheckIssueCode.TEXT_PHONE_NUMBER_STOPPED, label: 'Replied STOP', icon: 'unsubscribe' },
   { code: KnownNotificationHealthCheckIssueCode.METHOD_DISABLED_GLOBALLY, label: 'Off Everywhere', icon: 'notifications_off' },
   { code: KnownNotificationHealthCheckIssueCode.METHOD_DISABLED_FOR_TEMPLATE, label: 'Off For This Type', icon: 'notifications_paused' },
-  { code: KnownNotificationHealthCheckIssueCode.METHOD_NOT_ENABLED_FOR_ANY_TEMPLATE, label: 'Off For Every Type', icon: 'notifications_paused' },
+  {
+    code: KnownNotificationHealthCheckIssueCode.METHOD_NOT_ENABLED_FOR_ANY_TEMPLATE,
+    label: 'Off For Every Type',
+    icon: 'notifications_paused',
+    details: (d) => (d['templateTypeCount'] == null ? [] : [{ label: 'Turned on for', value: `${d['enabledTemplateTypeCount'] ?? 0} of ${d['templateTypeCount']} notifications` }])
+  },
   { code: KnownNotificationHealthCheckIssueCode.METHOD_DISABLED_FOR_BOX, label: 'Off For A Subscription', icon: 'notifications_paused' },
   // subscriptions
   { code: KnownNotificationHealthCheckIssueCode.NO_NOTIFICATION_BOXES, label: 'No Subscriptions', icon: 'inbox' },

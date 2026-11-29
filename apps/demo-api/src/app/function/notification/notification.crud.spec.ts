@@ -252,6 +252,42 @@ demoApiFunctionContextFactory((f) => {
                   });
                 });
 
+                describe('settings change time', () => {
+                  function updateNotificationUser(params: Omit<UpdateNotificationUserParams, 'key'>) {
+                    return u.callWrappedFunction(demoCallModelWrappedFn, onCallUpdateModelParams(notificationUserIdentity, { key: nu.documentKey, ...params } as UpdateNotificationUserParams));
+                  }
+
+                  const textOn = { configs: [{ type: GUESTBOOK_ENTRY_CREATED_NOTIFICATION_TEMPLATE_TYPE, st: true }] };
+
+                  it('should set cuat when the global config changes', async () => {
+                    expect((await assertSnapshotData(nu.document)).cuat).toBeFalsy();
+
+                    await updateNotificationUser({ gc: textOn });
+
+                    expect((await assertSnapshotData(nu.document)).cuat).toBeInstanceOf(Date);
+                  });
+
+                  it('should set cuat when the default config changes', async () => {
+                    await updateNotificationUser({ dc: textOn });
+                    expect((await assertSnapshotData(nu.document)).cuat).toBeInstanceOf(Date);
+                  });
+
+                  it('should not change cuat when the same values are sent again', async () => {
+                    await updateNotificationUser({ gc: textOn, dc: textOn });
+                    const { cuat } = await assertSnapshotData(nu.document);
+                    expect(cuat).toBeInstanceOf(Date);
+
+                    await updateNotificationUser({ gc: textOn, dc: textOn });
+
+                    expect((await assertSnapshotData(nu.document)).cuat?.getTime()).toBe(cuat?.getTime());
+                  });
+
+                  it('should not set cuat when nothing changes', async () => {
+                    await updateNotificationUser({});
+                    expect((await assertSnapshotData(nu.document)).cuat).toBeFalsy();
+                  });
+                });
+
                 describe('default config', () => {
                   it('should update the default config', async () => {
                     const params: UpdateNotificationUserParams = {
@@ -647,6 +683,16 @@ demoApiFunctionContextFactory((f) => {
                             });
 
                             describe('notification box config', () => {
+                              it('should set cuat when a box config changes', async () => {
+                                const { cuat: previousCuat } = await assertSnapshotData(nu.document);
+
+                                await u.callWrappedFunction(demoCallModelWrappedFn, onCallUpdateModelParams(notificationUserIdentity, { key: nu.documentKey, bc: [{ nb: nb_p.documentId, configs: [{ type: EXAMPLE_NOTIFICATION_TEMPLATE_TYPE, se: false }] }] } as UpdateNotificationUserParams));
+
+                                const { cuat } = await assertSnapshotData(nu.document);
+                                expect(cuat).toBeInstanceOf(Date);
+                                expect(cuat?.getTime()).not.toBe(previousCuat?.getTime());
+                              });
+
                               it('should update the config on the NotificationUser and flag for sync if the config values change', async () => {
                                 let notificationUser = await assertSnapshotData(nu.document);
                                 expect(notificationUser.ns).toBeFalsy();

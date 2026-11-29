@@ -374,6 +374,18 @@ export class DbxFirebaseNotificationUserSettingsStore extends ComponentStore<Dbx
   });
 
   /**
+   * The template types the delivery check counts each delivery method over: the account-level rows this settings view shows.
+   *
+   * Always built from every known template type, ignoring a targeted box, because the check is account-wide. Honours the
+   * config's `groups`, `templateTypes` and `hiddenTemplateTypes` the same way {@link items$} does.
+   */
+  readonly deliveryCheckTemplateTypes$: Observable<NotificationTemplateType[]> = this.select(this.config$, (config) => {
+    const { groups, templateTypes, hiddenTemplateTypes, fallbackGroupBy, defaultGroup } = config;
+    const typeInfos = this.notificationTemplateService.appNotificationTemplateTypeInfoRecordService.getAllKnownTemplateTypeInfo();
+    return dbxFirebaseNotificationSettingsListItemValues({ typeInfos, deliveryMethods: dbxFirebaseNotificationSettingsDeliveryMethods(config), groups, templateTypes, hiddenTemplateTypes, fallbackGroupBy, defaultGroup }).map((x) => x.type);
+  });
+
+  /**
    * List state for `dbx-firebase-notification-settings-list`.
    */
   readonly listState$: Observable<ListLoadingState<DbxFirebaseNotificationSettingsListItemValue>> = this.select(this.items$, (items) => successResult(items));

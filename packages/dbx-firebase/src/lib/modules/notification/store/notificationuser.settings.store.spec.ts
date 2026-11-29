@@ -223,6 +223,28 @@ describe('DbxFirebaseNotificationUserSettingsStore', () => {
     expect(await firstValueFrom(store.textConsentAt$)).toBeUndefined();
   });
 
+  describe('deliveryCheckTemplateTypes$', () => {
+    it('should be every visible account-level row', async () => {
+      expect([...(await firstValueFrom(store.deliveryCheckTemplateTypes$))].sort()).toEqual(['E', 'GBE_C']);
+    });
+
+    it('should honour the groups the view is scoped to', async () => {
+      store.setConfig({ groups: ['guestbook'] });
+      expect(await firstValueFrom(store.deliveryCheckTemplateTypes$)).toEqual(['GBE_C']);
+    });
+
+    it('should drop the template types hidden from the user settings', async () => {
+      TestBed.resetTestingModule();
+      store = configureStore([], { ...TYPE_INFO_RECORD, H: { type: 'H', name: 'Hidden', description: 'Hidden notification.', notificationModelIdentity: profileIdentity, hideFromUserSettings: true } });
+      expect([...(await firstValueFrom(store.deliveryCheckTemplateTypes$))].sort()).toEqual(['E', 'GBE_C']);
+    });
+
+    it('should ignore a targeted notification box, since the check is account-wide', async () => {
+      store.setConfig({ notificationBox: { modelKey: GUESTBOOK_KEY, modelName: 'guestbook' }, notificationBoxSettingsMode: 'perBox' });
+      expect([...(await firstValueFrom(store.deliveryCheckTemplateTypes$))].sort()).toEqual(['E', 'GBE_C']);
+    });
+  });
+
   describe('with texts hidden', () => {
     beforeEach(() => {
       store.setConfig({ hiddenDeliveryMethods: [TEXT] });

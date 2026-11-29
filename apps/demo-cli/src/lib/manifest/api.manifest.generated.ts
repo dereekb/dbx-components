@@ -73,7 +73,7 @@ import {
 } from 'demo-firebase';
 import { type CliApiManifest, type CliGeneratedManifestStamp, type CliModelManifest, type CliEnumManifest } from '@dereekb/dbx-cli';
 
-export const DEMO_CLI_API_MANIFEST_STAMP: CliGeneratedManifestStamp = { generatorVersion: '14.30.0' };
+export const DEMO_CLI_API_MANIFEST_STAMP: CliGeneratedManifestStamp = { generatorVersion: '14.31.0' };
 
 export const DEMO_CLI_API_MANIFEST: CliApiManifest = [
   {
@@ -573,7 +573,13 @@ export const DEMO_CLI_API_MANIFEST: CliApiManifest = [
         name: 'notificationTemplateType',
         typeText: 'Maybe<NotificationTemplateType>',
         description:
-          "The notification template type to evaluate per-template configuration against.\n\nDefaults to the app's default template type. The default template type cannot be configured in the notification settings, so\nchecking it evaluates every known template type instead, and a method's per-type configuration is only reported when no\nnotification type would send it."
+          "The notification template type to evaluate per-template configuration against.\n\nDefaults to the app's default template type. The default template type cannot be configured in the notification settings, so\nchecking it evaluates every known template type instead: each delivery method reports how many of the counted template\ntypes send it (see {@link templateTypes}), and a method's per-type configuration is only reported when none of them would."
+      },
+      {
+        name: 'templateTypes',
+        typeText: 'Maybe<NotificationTemplateType[]>',
+        description:
+          "The template types a check of the default template type counts each delivery method over — normally the types the\nuser's notification settings show (for example a settings view scoped to a set of groups).\n\nUnknown types are ignored, and an empty list counts as not given. Defaults to the scope stored on the previous check\n(`hc.tt`), then to every known template type not marked `hideFromUserSettings`.\n\nIgnored when {@link notificationTemplateType} is set."
       },
       {
         name: 'skipSubscriptionChecks',
@@ -1873,6 +1879,7 @@ export const DEMO_CLI_MODEL_MANIFEST: CliModelManifest = [
       },
       { name: 'ns', longName: 'needsConfigSync', tsType: 'Maybe<NeedsSyncBoolean>', optional: true, description: 'Whether one or more configs need to be synced to their corresponding NotificationBox recipients.' },
       { name: 'hc', longName: 'healthCheck', tsType: 'Maybe<NotificationHealthCheck>', optional: true, description: 'The result of the most recent notification delivery health check run for this user.' },
+      { name: 'cuat', longName: 'configUpdatedAt', tsType: 'Maybe<Date>', optional: true, description: "When the user's notification settings (`gc`, `dc`, or a `bc` entry) last changed through `updateNotificationUser`." },
       { name: 'tso', longName: 'textStoppedPhoneNumbers', tsType: 'Maybe<E164PhoneNumber[]>', optional: true, description: 'Phone numbers that replied STOP to a text. Texts to a number in this list resolve to off, at send time and in the health check.' }
     ],
     read: 'system',

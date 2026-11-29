@@ -234,6 +234,16 @@ export interface NotificationUser extends UserRelated, UserRelatedById {
    */
   hc?: Maybe<NotificationHealthCheck>;
   /**
+   * When the user's notification settings (`gc`, `dc`, or a `bc` entry) last changed through `updateNotificationUser`.
+   *
+   * A stored {@link hc} whose last full run (`hc.fat`) is older is out of date — see `notificationHealthCheckOutOfDateReason()`.
+   *
+   * Managed by the server. Absent until the settings first change after this field was introduced.
+   *
+   * @dbxModelVariable configUpdatedAt
+   */
+  cuat?: Maybe<Date>;
+  /**
    * Phone numbers that replied STOP to a text. Texts to a number in this list resolve to off, at send time and in the health check.
    *
    * Managed by the server — set only by the text opt-out sync (`applyNotificationUserTextOptOut`), which adds the number when it replies
@@ -269,6 +279,7 @@ export const notificationUserConverter = snapshotConverterFunctions<Notification
     }),
     ns: optionalFirestoreBoolean(),
     hc: optionalFirestoreNotificationHealthCheck,
+    cuat: optionalFirestoreDate(),
     tso: optionalFirestoreArray<E164PhoneNumber>({ filterUnique: true, dontStoreIfEmpty: true })
   }
 });

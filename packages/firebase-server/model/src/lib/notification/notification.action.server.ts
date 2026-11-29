@@ -138,6 +138,8 @@ import {
   removeValuesAtIndexesFromArrayCopy,
   takeFront,
   areEqualPOJOValues,
+  areEqualPOJOValuesUsingPojoFilter,
+  filterNullAndUndefinedValues,
   type EmailAddress,
   type E164PhoneNumber,
   asArray,
@@ -403,6 +405,20 @@ export function createNotificationUserFactory(context: NotificationServerActions
 }
 
 /**
+ * Whether two NotificationUser settings values (`gc`, `dc` or `bc`) hold the same settings.
+ *
+ * A null or undefined key reads the same as a missing one: a value read back from Firestore omits the keys a freshly built config carries as
+ * undefined, so a plain {@link areEqualPOJOValues} check would report every resave as a change.
+ *
+ * @param a - The stored value.
+ * @param b - The next value.
+ * @returns True when both hold the same settings.
+ */
+function notificationUserSettingsAreEqual<T extends object>(a: T, b: T): boolean {
+  return areEqualPOJOValuesUsingPojoFilter(a, b, filterNullAndUndefinedValues);
+}
+
+/**
  * Factory for the `updateNotificationUser` action.
  *
  * Updates a {@link NotificationUser}'s default config (`dc`), global config (`gc`), and/or
@@ -410,6 +426,9 @@ export function createNotificationUserFactory(context: NotificationServerActions
  * flag (`lk`) marks the box configs for sync.
  *
  * Records SMS consent (`gc.tcat`) when the global config first opts in to text messages. See {@link hasNotificationDeliveryMethodOptIn}.
+ *
+ * Stamps `cuat` when the update actually changes a value of `gc`, `dc` or a `bc` entry, so a stored health check (`hc`) whose last full
+ * run is older reads as out of date. See `notificationHealthCheckOutOfDateReason()`.
  *
  * The stopped numbers (`tso`) are server-managed and never read from the params. An opt-out belongs to the number, so when the texting
  * number (`gc.t`) changes to a number another NotificationUser already stopped, it is added to this user's `tso` too.
@@ -451,8 +470,13 @@ export function updateNotificationUserFactory(context: NotificationServerActions
 
         const allKnownNotificationTypes = appNotificationTemplateTypeInfoRecordService.getAllKnownTemplateTypes();
 
+        // whether the user's notification settings actually changed, which marks a stored health check out of date
+        let configChanged = false;
+
         if (inputDc != null) {
-          updateTemplate.dc = updateNotificationUserDefaultNotificationBoxRecipientConfig(notificationUser.dc, inputDc, allKnownNotificationTypes);
+          const nextDc = updateNotificationUserDefaultNotificationBoxRecipientConfig(notificationUser.dc, inputDc, allKnownNotificationTypes);
+          updateTemplate.dc = nextDc;
+          configChanged = !notificationUserSettingsAreEqual(notificationUser.dc, nextDc);
         }
 
         if (inputGc != null) {
@@ -463,8 +487,9 @@ export function updateNotificationUserFactory(context: NotificationServerActions
             nextGc = { ...nextGc, tcat: new Date() };
           }
 
-          if (!areEqualPOJOValues(notificationUser.gc, nextGc)) {
+          if (!notificationUserSettingsAreEqual(notificationUser.gc, nextGc)) {
             updateTemplate.gc = nextGc;
+            configChanged = true;
 
             // inherit the stop when the texting number changes to a number another user stopped
             if (inputTextPhoneNumberIsStopped && nextGc.t === inputTextPhoneNumber && notificationUser.gc.t !== inputTextPhoneNumber && !isNotificationUserTextPhoneNumberStopped(notificationUser, inputTextPhoneNumber)) {
@@ -498,6 +523,7 @@ export function updateNotificationUserFactory(context: NotificationServerActions
               recalculateNs: false
             });
 
+            configChanged = configChanged || !notificationUserSettingsAreEqual(notificationUser.bc, withExclusions.bc);
             updateTemplate.bc = withExclusions.bc;
             updateTemplate.b = updateTemplateBc.map((x) => x.nb);
           }
@@ -506,6 +532,11 @@ export function updateNotificationUserFactory(context: NotificationServerActions
         // if bc is being updated, then also update ns
         if (updateTemplate.bc != null) {
           updateTemplate.ns = calculateNsForNotificationUserNotificationBoxRecipientConfigs(updateTemplate.bc);
+        }
+
+        // assigned on every attempt, like the other values, since the transaction may retry
+        if (configChanged) {
+          updateTemplate.cuat = new Date();
         }
 
         // assigned on every attempt, since the transaction may retry

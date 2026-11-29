@@ -9,12 +9,15 @@ import {
   NotificationHealthCheckIssueAutofixType,
   NotificationHealthCheckStatus,
   KnownNotificationHealthCheckIssueCode,
+  NOTIFICATION_HEALTH_CHECK_VERSION,
+  NotificationHealthCheckOutOfDateReason,
   allNotificationHealthCheckIssues,
   firestoreNotificationHealthCheck,
   isPendingNotificationHealthCheckProbe,
   isProblemNotificationHealthCheckStatus,
   notificationDeliveryHealthCheckResultForMethod,
   notificationHealthCheckIssue,
+  notificationHealthCheckOutOfDateReason,
   notificationHealthCheckPendingProbeMethods,
   notificationUserHealthCheckNextProbeAt,
   notificationUserHealthCheckNextProbeAtByMethod,
@@ -241,6 +244,62 @@ describe('firestoreNotificationHealthCheck', () => {
 
     expect(unfixable.af).toBeUndefined();
     expect(fixable.af).toBe(NotificationHealthCheckIssueAutofixType.STANDARD);
+  });
+
+  it('should round-trip the per-method template type counts and the check version, full run time and scope', () => {
+    const healthCheck = makeTestHealthCheck();
+    const fullRunAt = new Date('2026-01-01T00:00:00.000Z');
+    const countedHealthCheck: NotificationHealthCheck = { ...healthCheck, v: NOTIFICATION_HEALTH_CHECK_VERSION, fat: fullRunAt, tt: ['a', 'b'], m: [{ ...healthCheck.m[0], ec: 3, tc: 11 }, healthCheck.m[1]] };
+
+    const restored = firestoreNotificationHealthCheck.mapFunctions.from(firestoreNotificationHealthCheck.mapFunctions.to(countedHealthCheck));
+
+    expect(restored.m[0].ec).toBe(3);
+    expect(restored.m[0].tc).toBe(11);
+    expect(restored.v).toBe(NOTIFICATION_HEALTH_CHECK_VERSION);
+    expect(restored.fat).toBeSameSecondAs(fullRunAt);
+    expect(restored.tt).toEqual(['a', 'b']);
+  });
+
+  it('should read a stored check without the counts, version, full run time or scope back with them unset', () => {
+    const restored = firestoreNotificationHealthCheck.mapFunctions.from(firestoreNotificationHealthCheck.mapFunctions.to(makeTestHealthCheck()));
+
+    expect(restored.m[0].ec).toBeUndefined();
+    expect(restored.m[0].tc).toBeUndefined();
+    expect(restored.v).toBeUndefined();
+    expect(restored.fat).toBeUndefined();
+    expect(restored.tt).toBeUndefined();
+  });
+});
+
+describe('notificationHealthCheckOutOfDateReason()', () => {
+  const fullRunAt = new Date('2026-01-01T00:00:00.000Z');
+
+  it('should return undefined when there is no stored check', () => {
+    expect(notificationHealthCheckOutOfDateReason({ healthCheck: undefined, settingsUpdatedAt: new Date() })).toBeUndefined();
+  });
+
+  it('should return VERSION for a check without a version', () => {
+    expect(notificationHealthCheckOutOfDateReason({ healthCheck: { fat: fullRunAt } })).toBe(NotificationHealthCheckOutOfDateReason.VERSION);
+  });
+
+  it('should return VERSION for a check below the current version', () => {
+    expect(notificationHealthCheckOutOfDateReason({ healthCheck: { v: 1, fat: fullRunAt }, currentVersion: 2 })).toBe(NotificationHealthCheckOutOfDateReason.VERSION);
+  });
+
+  it('should not be out of date for a check above the current version', () => {
+    expect(notificationHealthCheckOutOfDateReason({ healthCheck: { v: NOTIFICATION_HEALTH_CHECK_VERSION + 1, fat: fullRunAt } })).toBeUndefined();
+  });
+
+  it('should not be out of date for a current check without a settings change', () => {
+    expect(notificationHealthCheckOutOfDateReason({ healthCheck: { v: NOTIFICATION_HEALTH_CHECK_VERSION, fat: fullRunAt } })).toBeUndefined();
+  });
+
+  it('should not be out of date when the settings changed before the last full run', () => {
+    expect(notificationHealthCheckOutOfDateReason({ healthCheck: { v: NOTIFICATION_HEALTH_CHECK_VERSION, fat: fullRunAt }, settingsUpdatedAt: addMinutes(fullRunAt, -1) })).toBeUndefined();
+  });
+
+  it('should return SETTINGS when the settings changed after the last full run', () => {
+    expect(notificationHealthCheckOutOfDateReason({ healthCheck: { v: NOTIFICATION_HEALTH_CHECK_VERSION, fat: fullRunAt }, settingsUpdatedAt: addMinutes(fullRunAt, 1) })).toBe(NotificationHealthCheckOutOfDateReason.SETTINGS);
   });
 });
 

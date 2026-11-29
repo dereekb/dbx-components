@@ -229,10 +229,20 @@ export interface NotificationUserHealthCheckParams extends TargetModelParams {
    * The notification template type to evaluate per-template configuration against.
    *
    * Defaults to the app's default template type. The default template type cannot be configured in the notification settings, so
-   * checking it evaluates every known template type instead, and a method's per-type configuration is only reported when no
-   * notification type would send it.
+   * checking it evaluates every known template type instead: each delivery method reports how many of the counted template
+   * types send it (see {@link templateTypes}), and a method's per-type configuration is only reported when none of them would.
    */
   readonly notificationTemplateType?: Maybe<NotificationTemplateType>;
+  /**
+   * The template types a check of the default template type counts each delivery method over — normally the types the
+   * user's notification settings show (for example a settings view scoped to a set of groups).
+   *
+   * Unknown types are ignored, and an empty list counts as not given. Defaults to the scope stored on the previous check
+   * (`hc.tt`), then to every known template type not marked `hideFromUserSettings`.
+   *
+   * Ignored when {@link notificationTemplateType} is set.
+   */
+  readonly templateTypes?: Maybe<NotificationTemplateType[]>;
   /**
    * Skip inspecting the user's notification box subscriptions.
    *
@@ -273,6 +283,7 @@ export const notificationUserHealthCheckParamsType = targetModelParamsType.merge
   'sendProbe?': clearable('boolean'),
   'verifyPendingProbesOnly?': clearable('boolean'),
   'notificationTemplateType?': clearable('string > 0'),
+  'templateTypes?': clearable('string[]'),
   'skipSubscriptionChecks?': clearable('boolean'),
   'force?': clearable('boolean'),
   'returnFullHealthCheck?': clearable('boolean')

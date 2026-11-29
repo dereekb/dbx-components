@@ -1,7 +1,17 @@
-import { KnownNotificationHealthCheckIssueCode, NotificationDeliveryMethod, NotificationHealthCheckStatus, type NotificationUser, type NotificationUserNotificationBoxRecipientConfig } from '@dereekb/firebase';
+import {
+  appNotificationTemplateTypeInfoRecordService,
+  firestoreModelIdentity,
+  KnownNotificationHealthCheckIssueCode,
+  NotificationDeliveryMethod,
+  NotificationHealthCheckStatus,
+  type NotificationTemplateTypeInfo,
+  notificationTemplateTypeInfoRecord,
+  type NotificationUser,
+  type NotificationUserNotificationBoxRecipientConfig
+} from '@dereekb/firebase';
 import { NOTIFICATION_HEALTH_CHECK_INTERNAL } from './notification.healthcheck';
 
-const { buildNotificationDeliveryMethodContexts, notificationDeliveryMethodConfigIssues, collectDisabledMethodsForBoxRecipient } = NOTIFICATION_HEALTH_CHECK_INTERNAL;
+const { buildNotificationDeliveryMethodContexts, notificationDeliveryMethodConfigIssues, countNotificationDeliveryMethodTemplateTypes, notificationHealthCheckTemplateTypeScope, collectDisabledMethodsForBoxRecipient } = NOTIFICATION_HEALTH_CHECK_INTERNAL;
 
 const TEMPLATE_TYPE = 'test';
 
@@ -163,6 +173,29 @@ describe('notificationDeliveryMethodConfigIssues()', () => {
       expect(issues).toHaveLength(1);
       expect(issues[0].c).toBe(KnownNotificationHealthCheckIssueCode.METHOD_NOT_ENABLED_FOR_ANY_TEMPLATE);
       expect(issues[0].s).toBe(NotificationHealthCheckStatus.WARNING);
+      expect(issues[0].m).toContain('0 of your 2 notifications');
+      expect(issues[0].d).toEqual({ method: NotificationDeliveryMethod.TEXT, enabledTemplateTypeCount: 0, templateTypeCount: 2 });
+    });
+
+    it('should neither count nor be suppressed by a type that cannot be texted', () => {
+      const scopedTemplateTypes = [
+        { notificationTemplateType: TEMPLATE_TYPE, explicitOptIn: undefined, deliveryMethods: [NotificationDeliveryMethod.EMAIL] },
+        { notificationTemplateType: OTHER_TEMPLATE_TYPE, explicitOptIn: undefined, deliveryMethods: [NotificationDeliveryMethod.EMAIL, NotificationDeliveryMethod.TEXT] }
+      ];
+
+      const issues = notificationDeliveryMethodConfigIssues({ methodContext: methodContext(NotificationDeliveryMethod.TEXT), notificationUser: notificationUser({ gc: { c: { [TEMPLATE_TYPE]: { st: true } } } }), notificationTemplateType: 'D', explicitOptIn: undefined, anyTemplateTypes: scopedTemplateTypes });
+
+      expect(issues).toHaveLength(1);
+      expect(issues[0].c).toBe(KnownNotificationHealthCheckIssueCode.METHOD_NOT_ENABLED_FOR_ANY_TEMPLATE);
+      expect(issues[0].m).toContain('0 of your 1 notification is');
+      expect(issues[0].d).toEqual({ method: NotificationDeliveryMethod.TEXT, enabledTemplateTypeCount: 0, templateTypeCount: 1 });
+    });
+
+    it('should not report a warning when no counted type can be sent by the method', () => {
+      const emailOnlyTemplateTypes = [{ notificationTemplateType: TEMPLATE_TYPE, explicitOptIn: undefined, deliveryMethods: [NotificationDeliveryMethod.EMAIL] }];
+      const issues = notificationDeliveryMethodConfigIssues({ methodContext: methodContext(NotificationDeliveryMethod.TEXT), notificationUser: notificationUser(), notificationTemplateType: 'D', explicitOptIn: undefined, anyTemplateTypes: emailOnlyTemplateTypes });
+
+      expect(issues).toEqual([]);
     });
 
     it('should report nothing for email, which is on by default', () => {
@@ -267,6 +300,114 @@ describe('notificationDeliveryMethodConfigIssues()', () => {
     expect(issues).toHaveLength(1);
     expect(issues[0].c).toBe(KnownNotificationHealthCheckIssueCode.SEND_SERVICE_NOT_CONFIGURED);
     expect(issues[0].s).toBe(NotificationHealthCheckStatus.SKIPPED);
+  });
+});
+
+describe('countNotificationDeliveryMethodTemplateTypes()', () => {
+  const OTHER_TEMPLATE_TYPE = 'other';
+  const templateTypes = [
+    { notificationTemplateType: TEMPLATE_TYPE, explicitOptIn: undefined },
+    { notificationTemplateType: OTHER_TEMPLATE_TYPE, explicitOptIn: undefined }
+  ];
+
+  it('should count the types texts are turned on for in the global config', () => {
+    const user = notificationUser({ gc: { c: { [TEMPLATE_TYPE]: { st: true } } } });
+    expect(countNotificationDeliveryMethodTemplateTypes({ method: NotificationDeliveryMethod.TEXT, notificationUser: user, templateTypes })).toEqual({ enabledTemplateTypeCount: 1, templateTypeCount: 2 });
+  });
+
+  it('should count a type turned on only through an active subscription', () => {
+    const user = notificationUser({ bc: [{ nb: 'box', i: 0, c: { [OTHER_TEMPLATE_TYPE]: { st: true } } }] });
+    expect(countNotificationDeliveryMethodTemplateTypes({ method: NotificationDeliveryMethod.TEXT, notificationUser: user, templateTypes })).toEqual({ enabledTemplateTypeCount: 1, templateTypeCount: 2 });
+  });
+
+  it('should not count a type turned on only through a removed subscription', () => {
+    const user = notificationUser({ bc: [{ nb: 'box', i: 0, rm: true, c: { [OTHER_TEMPLATE_TYPE]: { st: true } } }] });
+    expect(countNotificationDeliveryMethodTemplateTypes({ method: NotificationDeliveryMethod.TEXT, notificationUser: user, templateTypes })).toEqual({ enabledTemplateTypeCount: 0, templateTypeCount: 2 });
+  });
+
+  it('should not count a type turned on only through an inactive subscription', () => {
+    const user = notificationUser({ bc: [{ nb: 'box', i: 0, x: true, c: { [OTHER_TEMPLATE_TYPE]: { st: true } } }] });
+    expect(countNotificationDeliveryMethodTemplateTypes({ method: NotificationDeliveryMethod.TEXT, notificationUser: user, templateTypes })).toEqual({ enabledTemplateTypeCount: 0, templateTypeCount: 2 });
+  });
+
+  it('should count a forced method as on even when the global config turns it off', () => {
+    const user = notificationUser({ gc: { c: { [TEMPLATE_TYPE]: { se: false, sd: false } } } });
+    const forcedTemplateTypes = [{ notificationTemplateType: TEMPLATE_TYPE, explicitOptIn: { forcedDeliveryMethods: [NotificationDeliveryMethod.EMAIL] } }];
+    expect(countNotificationDeliveryMethodTemplateTypes({ method: NotificationDeliveryMethod.EMAIL, notificationUser: user, templateTypes: forcedTemplateTypes })).toEqual({ enabledTemplateTypeCount: 1, templateTypeCount: 1 });
+  });
+
+  it('should count every type for email, which is on by default', () => {
+    expect(countNotificationDeliveryMethodTemplateTypes({ method: NotificationDeliveryMethod.EMAIL, notificationUser: notificationUser(), templateTypes })).toEqual({ enabledTemplateTypeCount: 2, templateTypeCount: 2 });
+  });
+
+  it('should not apply the method being switched off account-wide', () => {
+    const user = notificationUser({ gc: { c: { [TEMPLATE_TYPE]: { st: true } }, dm: [NotificationDeliveryMethod.TEXT] } });
+    expect(countNotificationDeliveryMethodTemplateTypes({ method: NotificationDeliveryMethod.TEXT, notificationUser: user, templateTypes })).toEqual({ enabledTemplateTypeCount: 1, templateTypeCount: 2 });
+  });
+
+  it('should only count the types that can be sent by the method', () => {
+    const user = notificationUser({ gc: { c: { [TEMPLATE_TYPE]: { st: true }, [OTHER_TEMPLATE_TYPE]: { st: true } } } });
+    const scopedTemplateTypes = [
+      { notificationTemplateType: TEMPLATE_TYPE, explicitOptIn: undefined, deliveryMethods: [NotificationDeliveryMethod.EMAIL] },
+      { notificationTemplateType: OTHER_TEMPLATE_TYPE, explicitOptIn: undefined, deliveryMethods: [NotificationDeliveryMethod.TEXT] }
+    ];
+
+    expect(countNotificationDeliveryMethodTemplateTypes({ method: NotificationDeliveryMethod.TEXT, notificationUser: user, templateTypes: scopedTemplateTypes })).toEqual({ enabledTemplateTypeCount: 1, templateTypeCount: 1 });
+  });
+});
+
+describe('notificationHealthCheckTemplateTypeScope()', () => {
+  const testIdentity = firestoreModelIdentity('healthCheckScopeTest', 'hcst');
+
+  function templateTypeInfo(type: string, overrides: Partial<NotificationTemplateTypeInfo> = {}): NotificationTemplateTypeInfo {
+    return { type, name: type, description: type, notificationModelIdentity: testIdentity, ...overrides };
+  }
+
+  const service = appNotificationTemplateTypeInfoRecordService(
+    notificationTemplateTypeInfoRecord([
+      //
+      templateTypeInfo('a'),
+      templateTypeInfo('b', { userConfigurableDeliveryMethods: [NotificationDeliveryMethod.EMAIL] }),
+      templateTypeInfo('hidden', { hideFromUserSettings: true })
+    ])
+  );
+
+  it('should drop unknown types from a requested scope', () => {
+    const scope = notificationHealthCheckTemplateTypeScope({ appNotificationTemplateTypeInfoRecordService: service, templateTypes: ['unknown', 'b'] });
+
+    expect(scope.templateTypes.map((x) => x.notificationTemplateType)).toEqual(['b']);
+    expect(scope.countedTemplateTypes).toEqual(['b']);
+  });
+
+  it('should use every known type not hidden from the user settings when no scope is given', () => {
+    const scope = notificationHealthCheckTemplateTypeScope({ appNotificationTemplateTypeInfoRecordService: service, templateTypes: undefined });
+
+    expect(scope.templateTypes.map((x) => x.notificationTemplateType).sort()).toEqual(['a', 'b']);
+    expect(scope.countedTemplateTypes).toBeUndefined();
+  });
+
+  it('should treat an empty or entirely unknown scope as not given', () => {
+    expect(notificationHealthCheckTemplateTypeScope({ appNotificationTemplateTypeInfoRecordService: service, templateTypes: [] }).countedTemplateTypes).toBeUndefined();
+    expect(notificationHealthCheckTemplateTypeScope({ appNotificationTemplateTypeInfoRecordService: service, templateTypes: ['unknown'] }).countedTemplateTypes).toBeUndefined();
+  });
+
+  it('should use the fallback scope only when no scope is requested', () => {
+    expect(notificationHealthCheckTemplateTypeScope({ appNotificationTemplateTypeInfoRecordService: service, templateTypes: undefined, fallbackTemplateTypes: ['a'] }).countedTemplateTypes).toEqual(['a']);
+    expect(notificationHealthCheckTemplateTypeScope({ appNotificationTemplateTypeInfoRecordService: service, templateTypes: [], fallbackTemplateTypes: ['a'] }).countedTemplateTypes).toEqual(['a']);
+    expect(notificationHealthCheckTemplateTypeScope({ appNotificationTemplateTypeInfoRecordService: service, templateTypes: ['b'], fallbackTemplateTypes: ['a'] }).countedTemplateTypes).toEqual(['b']);
+  });
+
+  it('should keep a hidden type that is requested explicitly', () => {
+    const scope = notificationHealthCheckTemplateTypeScope({ appNotificationTemplateTypeInfoRecordService: service, templateTypes: ['hidden'] });
+    expect(scope.countedTemplateTypes).toEqual(['hidden']);
+  });
+
+  it('should take each type delivery methods from its info', () => {
+    const scope = notificationHealthCheckTemplateTypeScope({ appNotificationTemplateTypeInfoRecordService: service, templateTypes: ['a', 'b'] });
+    const [a, b] = scope.templateTypes;
+
+    expect(a.deliveryMethods).toContain(NotificationDeliveryMethod.TEXT);
+    expect(b.deliveryMethods).toEqual([NotificationDeliveryMethod.EMAIL]);
   });
 });
 

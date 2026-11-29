@@ -1,5 +1,12 @@
 // MARK: Mixin
 @mixin core() {
+  // The delivery check's "Run Check" slot in the report header: right-aligned, with its notices wrapping under the button.
+  .dbx-firebase-notification-healthcheck-header-action {
+    flex: 0 1 auto;
+    max-width: 50%;
+    text-align: right;
+  }
+
   // Notification settings list rows and group headers share one layout so the column headers line up with the cells.
   .dbx-firebase-notification-settings-row {
     display: flex;

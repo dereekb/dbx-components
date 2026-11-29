@@ -271,6 +271,26 @@ describe('updateNotificationUserNotificationBoxRecipientConfigIfChanged()', () =
     });
   });
 
+  it('should detect a single template config value that flips', () => {
+    const result = updateNotificationUserNotificationBoxRecipientConfigIfChanged(
+      {
+        nb: 'a',
+        i: 0,
+        c: {
+          a: { se: true, st: false }
+        }
+      },
+      {
+        nb: 'a',
+        configs: [{ type: 'a', se: false }]
+      }
+    );
+
+    expect(result).toBeDefined();
+    expect(result?.c['a']).toEqual({ se: false, st: false });
+    expect(result?.ns).toBe(true);
+  });
+
   describe('f', () => {
     function updateFlag(currentFlag: Maybe<NotificationBoxRecipientFlag>, inputFlag: Maybe<NotificationBoxRecipientFlag>) {
       return updateNotificationUserNotificationBoxRecipientConfigIfChanged({ nb: 'a', i: 0, f: currentFlag, c: {} }, { nb: 'a', f: inputFlag });

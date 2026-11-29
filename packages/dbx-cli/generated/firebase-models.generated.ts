@@ -766,6 +766,14 @@ export const FIREBASE_MODELS: readonly FirebaseModel[] = [
         description: 'The result of the most recent notification delivery health check run for this user.'
       },
       {
+        name: 'cuat',
+        longName: 'configUpdatedAt',
+        converter: 'optionalFirestoreDate()',
+        tsType: 'Maybe<Date>',
+        optional: true,
+        description: "When the user's notification settings (`gc`, `dc`, or a `bc` entry) last changed through `updateNotificationUser`."
+      },
+      {
         name: 'tso',
         longName: 'textStoppedPhoneNumbers',
         converter: 'optionalFirestoreArray<E164PhoneNumber>({ filterUnique: true, dontStoreIfEmpty: true })',
@@ -775,7 +783,7 @@ export const FIREBASE_MODELS: readonly FirebaseModel[] = [
       }
     ],
     enums: [],
-    detectionHints: ['b', 'x', 'dc', 'gc', 'bc', 'ns', 'hc', 'tso'],
+    detectionHints: ['b', 'x', 'dc', 'gc', 'bc', 'ns', 'hc', 'cuat', 'tso'],
     description: 'A global notification user profile that tracks notification preferences and box subscriptions.',
     modelGroup: 'Notification',
     collectionKind: 'root',

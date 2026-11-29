@@ -21,8 +21,11 @@ import {
   NotificationHealthCheckIssueAutofixType,
   NotificationHealthCheckStatus,
   KnownNotificationHealthCheckIssueCode,
+  NOTIFICATION_HEALTH_CHECK_VERSION,
+  NotificationHealthCheckOutOfDateReason,
   notificationDeliveryHealthCheckResultForMethod,
   notificationHealthCheckIssue,
+  notificationHealthCheckOutOfDateReason,
   notificationUserIdentity,
   onCallInvokeModelParams,
   onCallUpdateModelParams
@@ -30,7 +33,7 @@ import {
 import { type NotificationSendServiceHealthCheckAutofixRequest, type NotificationSendServiceHealthCheckService, type NotificationSummarySendServiceHealthCheckService, type NotificationTextSendServiceHealthCheckService } from '@dereekb/firebase-server/model';
 import { expectFail, itShouldFail } from '@dereekb/util/test';
 import { addMinutes, addSeconds } from 'date-fns';
-import { DEMO_NOTIFICATION_HEALTH_CHECK_PROBE_THROTTLE_MINUTES, DEMO_NOTIFICATION_HEALTH_CHECK_RUN_THROTTLE_MINUTES, DEMO_NOTIFICATION_HEALTH_CHECK_VERIFY_THROTTLE_SECONDS, GUESTBOOK_ENTRY_CREATED_NOTIFICATION_TEMPLATE_TYPE } from 'demo-firebase';
+import { DEMO_NOTIFICATION_HEALTH_CHECK_PROBE_THROTTLE_MINUTES, DEMO_NOTIFICATION_HEALTH_CHECK_RUN_THROTTLE_MINUTES, DEMO_NOTIFICATION_HEALTH_CHECK_VERIFY_THROTTLE_SECONDS, GUESTBOOK_ENTRY_CREATED_NOTIFICATION_TEMPLATE_TYPE, GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE } from 'demo-firebase';
 
 /**
  * Reads the codes out of a set of issues, for order-independent assertions.
@@ -333,6 +336,134 @@ demoApiFunctionContextFactory((f) => {
                 const textResult = notificationDeliveryHealthCheckResultForMethod(healthCheck, NotificationDeliveryMethod.TEXT);
 
                 expect(issueCodes(textResult?.is ?? [])).not.toContain(KnownNotificationHealthCheckIssueCode.METHOD_NOT_ENABLED_FOR_ANY_TEMPLATE);
+                expect(textResult?.ec).toBe(1);
+                expect(textResult?.tc).toBe(4);
+              });
+
+              describe('template type counts', () => {
+                /**
+                 * Runs a check of every delivery method at once, with a provider health check on email and the in-app summary so the run
+                 * stays off the network.
+                 */
+                async function runFullHealthCheck(params?: Partial<NotificationUserHealthCheckParams>): Promise<NotificationUserHealthCheckResult> {
+                  const quietHealthCheckService = {
+                    async runHealthCheck() {
+                      return { issues: [] };
+                    }
+                  };
+                  setSendServiceHealthCheckService(f.notificationSendService.emailSendService, quietHealthCheckService);
+                  setSendServiceHealthCheckService(f.notificationSendService.notificationSummarySendService, quietHealthCheckService);
+                  return runHealthCheck({ notificationTemplateType: undefined, methods: undefined, ...params });
+                }
+
+                it('should count the notifications each method is turned on for', async () => {
+                  const { healthCheck } = await runFullHealthCheck();
+
+                  // texts can be sent for Example, both guestbook types and the OpenRouter template texts; the hidden test type is not counted
+                  const textResult = notificationDeliveryHealthCheckResultForMethod(healthCheck, NotificationDeliveryMethod.TEXT);
+                  expect(textResult?.ec).toBe(0);
+                  expect(textResult?.tc).toBe(4);
+
+                  const warning = issueForCode(textResult?.is ?? [], KnownNotificationHealthCheckIssueCode.METHOD_NOT_ENABLED_FOR_ANY_TEMPLATE);
+                  expect(warning?.d?.['templateTypeCount']).toBe(4);
+                  expect(warning?.d?.['enabledTemplateTypeCount']).toBe(0);
+                  expect(warning?.m).toContain('0 of your 4');
+
+                  // email is on by default, and the calendar invite always emails; the OpenRouter template texts cannot be emailed
+                  const emailResult = notificationDeliveryHealthCheckResultForMethod(healthCheck, NotificationDeliveryMethod.EMAIL);
+                  expect(emailResult?.ec).toBe(4);
+                  expect(emailResult?.tc).toBe(4);
+                });
+
+                it('should only count the template types in the requested scope, and store the scope', async () => {
+                  const { healthCheck } = await runHealthCheck({ notificationTemplateType: undefined, templateTypes: [GUESTBOOK_ENTRY_CREATED_NOTIFICATION_TEMPLATE_TYPE, GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE] });
+
+                  expect(notificationDeliveryHealthCheckResultForMethod(healthCheck, NotificationDeliveryMethod.TEXT)?.tc).toBe(2);
+                  expect(healthCheck.tt).toEqual([GUESTBOOK_ENTRY_CREATED_NOTIFICATION_TEMPLATE_TYPE, GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE]);
+                });
+
+                it('should inherit the stored scope on a later run without one', async () => {
+                  await runHealthCheck({ notificationTemplateType: undefined, templateTypes: [GUESTBOOK_ENTRY_CREATED_NOTIFICATION_TEMPLATE_TYPE, GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE] });
+
+                  // admin context, so force is honoured
+                  const { healthCheck } = await runHealthCheck({ notificationTemplateType: undefined, force: true });
+
+                  expect(notificationDeliveryHealthCheckResultForMethod(healthCheck, NotificationDeliveryMethod.TEXT)?.tc).toBe(2);
+                  expect(healthCheck.tt).toEqual([GUESTBOOK_ENTRY_CREATED_NOTIFICATION_TEMPLATE_TYPE, GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE]);
+                });
+
+                it('should ignore unknown template types in the requested scope', async () => {
+                  const { healthCheck } = await runHealthCheck({ notificationTemplateType: undefined, templateTypes: ['unknown', GUESTBOOK_ENTRY_CREATED_NOTIFICATION_TEMPLATE_TYPE] });
+
+                  expect(notificationDeliveryHealthCheckResultForMethod(healthCheck, NotificationDeliveryMethod.TEXT)?.tc).toBe(1);
+                  expect(healthCheck.tt).toEqual([GUESTBOOK_ENTRY_CREATED_NOTIFICATION_TEMPLATE_TYPE]);
+                });
+
+                it('should stamp the version and full run time on a full run only', async () => {
+                  const first = await runFullHealthCheck();
+
+                  expect(first.healthCheck.v).toBe(NOTIFICATION_HEALTH_CHECK_VERSION);
+                  expect(first.healthCheck.fat).toBeSameSecondAs(first.healthCheck.at);
+
+                  await backdateHealthCheck(DEMO_NOTIFICATION_HEALTH_CHECK_RUN_THROTTLE_MINUTES + 1);
+                  const { hc: backdated } = await assertSnapshotData(nu.document);
+                  const second = await runHealthCheck({ notificationTemplateType: undefined, methods: [NotificationDeliveryMethod.TEXT] });
+
+                  // a run scoped to one method moves at, but leaves the full run stamps and the other methods' counts alone
+                  expect(second.healthCheck.at.getTime()).toBeGreaterThan(backdated?.at.getTime() as number);
+                  expect(second.healthCheck.fat).toBeSameSecondAs(first.healthCheck.fat as Date);
+                  expect(second.healthCheck.v).toBe(NOTIFICATION_HEALTH_CHECK_VERSION);
+
+                  const emailResult = notificationDeliveryHealthCheckResultForMethod(second.healthCheck, NotificationDeliveryMethod.EMAIL);
+                  expect(emailResult?.ec).toBe(4);
+                  expect(emailResult?.tc).toBe(4);
+                });
+
+                it('should carry the counts forward on a verify-only run', async () => {
+                  await runHealthCheck({ notificationTemplateType: undefined });
+                  await passHealthCheckVerifyThrottleWindow();
+                  const { healthCheck } = await runHealthCheck({ notificationTemplateType: undefined, verifyPendingProbesOnly: true });
+
+                  const textResult = notificationDeliveryHealthCheckResultForMethod(healthCheck, NotificationDeliveryMethod.TEXT);
+                  expect(textResult?.ec).toBe(0);
+                  expect(textResult?.tc).toBe(4);
+                });
+
+                describe('out of date', () => {
+                  async function outOfDateReason() {
+                    const { hc, cuat } = await assertSnapshotData(nu.document);
+                    return notificationHealthCheckOutOfDateReason({ healthCheck: hc, settingsUpdatedAt: cuat });
+                  }
+
+                  it('should not be out of date right after a full run', async () => {
+                    await runFullHealthCheck();
+                    expect(await outOfDateReason()).toBeUndefined();
+                  });
+
+                  it('should be out of date once the settings change, until the check is run again', async () => {
+                    await runFullHealthCheck();
+                    await updateNotificationUser({ gc: { configs: [{ type: GUESTBOOK_ENTRY_CREATED_NOTIFICATION_TEMPLATE_TYPE, st: true }] } });
+
+                    expect(await outOfDateReason()).toBe(NotificationHealthCheckOutOfDateReason.SETTINGS);
+
+                    await passHealthCheckThrottleWindow();
+                    await runFullHealthCheck();
+
+                    expect(await outOfDateReason()).toBeUndefined();
+                  });
+
+                  it('should be out of date for a check stored without a version', async () => {
+                    await runFullHealthCheck();
+
+                    const { hc } = await assertSnapshotData(nu.document);
+
+                    if (hc != null) {
+                      await nu.document.update({ hc: { ...hc, v: undefined } });
+                    }
+
+                    expect(await outOfDateReason()).toBe(NotificationHealthCheckOutOfDateReason.VERSION);
+                  });
+                });
               });
             });
 

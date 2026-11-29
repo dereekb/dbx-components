@@ -4,6 +4,9 @@ import {
   DEFAULT_NOTIFICATION_USER_HEALTH_CHECK_VERIFY_THROTTLE_SECONDS,
   NotificationDeliveryMethod,
   type NotificationDeliveryMethodMap,
+  type NotificationHealthCheckOutOfDateReason,
+  type NotificationTemplateType,
+  notificationHealthCheckOutOfDateReason,
   notificationHealthCheckPendingProbeMethods,
   notificationUserHealthCheckNextProbeAtByMethod,
   notificationUserHealthCheckNextRunAt,
@@ -123,6 +126,12 @@ export interface DbxFirebaseNotificationUserHealthCheckStoreState {
    * the provider's reasons.
    */
   readonly healthCheckAutofixResultState?: Maybe<LoadingState<NotificationUserHealthCheckAutofixResult>>;
+  /**
+   * The template types each run counts every delivery method over, such as the types a scoped settings view shows.
+   *
+   * See `NotificationUserHealthCheckParams.templateTypes`. Unset runs inherit the scope stored on the previous check.
+   */
+  readonly templateTypes?: Maybe<NotificationTemplateType[]>;
 }
 
 /**
@@ -166,6 +175,16 @@ export class DbxFirebaseNotificationUserHealthCheckStore extends ComponentStore<
    */
   readonly healthCheck$ = this.notificationUserDocumentStore.data$.pipe(
     map((x) => x.hc),
+    distinctUntilChanged(),
+    shareReplay(1)
+  );
+
+  /**
+   * Why the stored check no longer reflects the user's current state, if it does not: it was last fully run by an older
+   * version of the check, or the user's notification settings changed after it ran. See {@link notificationHealthCheckOutOfDateReason}.
+   */
+  readonly outOfDateReason$: Observable<Maybe<NotificationHealthCheckOutOfDateReason>> = this.notificationUserDocumentStore.data$.pipe(
+    map((x) => notificationHealthCheckOutOfDateReason({ healthCheck: x.hc, settingsUpdatedAt: x.cuat })),
     distinctUntilChanged(),
     shareReplay(1)
   );
@@ -331,6 +350,11 @@ export class DbxFirebaseNotificationUserHealthCheckStore extends ComponentStore<
   private readonly _setHealthCheckResultState = this.updater((state, healthCheckResultState: Maybe<LoadingState<NotificationUserHealthCheckResult>>) => ({ ...state, healthCheckResultState }));
   private readonly _setHealthCheckAutofixResultState = this.updater((state, healthCheckAutofixResultState: Maybe<LoadingState<NotificationUserHealthCheckAutofixResult>>) => ({ ...state, healthCheckAutofixResultState }));
 
+  /**
+   * Sets the template types each run counts every delivery method over. See {@link DbxFirebaseNotificationUserHealthCheckStoreState.templateTypes}.
+   */
+  readonly setTemplateTypes = this.updater((state, templateTypes: Maybe<NotificationTemplateType[]>) => ({ ...state, templateTypes }));
+
   // MARK: Effects
   /**
    * Runs the document store's health check for its NotificationUser and puts the outcome on
@@ -344,13 +368,15 @@ export class DbxFirebaseNotificationUserHealthCheckStore extends ComponentStore<
    */
   readonly runHealthCheck = this.effect((input: Observable<Maybe<DbxFirebaseNotificationUserHealthCheckRunParams>>) =>
     input.pipe(
-      exhaustMap((params) =>
-        this.notificationUserDocumentStore.healthCheck(params ?? {}).pipe(
+      exhaustMap((params) => {
+        // the scope is sent with every run and test message, so the counts match the settings the user is looking at
+        const { templateTypes } = this.get();
+        return this.notificationUserDocumentStore.healthCheck({ ...(templateTypes?.length ? { templateTypes } : {}), ...params }).pipe(
           startWithBeginLoading(), // emit loading synchronously so a dispatcher can pick this run up off the state
           catchError((error) => of(errorResult<NotificationUserHealthCheckResult>(error))), // an error here would otherwise kill this effect's subscription
           tap((healthCheckResultState) => this._setHealthCheckResultState(healthCheckResultState))
-        )
-      )
+        );
+      })
     )
   );
 
