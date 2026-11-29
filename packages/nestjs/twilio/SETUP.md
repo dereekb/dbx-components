@@ -239,6 +239,7 @@ The body must name your brand and the message frequency, say "Msg & data rates m
 The `updateNotificationUser` action sends it, best-effort, after the update commits:
 
 - **Sent** when the update opts the user in to texts (the change that records `gc.tcat`), or changes the texting number (`gc.t`) of a user who is opted in. It is sent whoever saved the change.
+  The notification settings page's phone number save is such an update when none of its notification types sends texts yet: it turns texts on for them, so the confirmation goes out when the number is saved.
 - **Skipped** for a number that replied STOP (`tso`, including a stop inherited from another user with the number), which Twilio would refuse with 21610 anyway.
 - **Skipped** when the user re-opts in by texting START. Twilio's Advanced Opt-Out already replies to START, so the user would get two texts.
 - **Reported ignored** under `TWILIO_SANDBOX=true`, like every other text. `ignoreSendNotificationTextSendService()`, used when Twilio is not configured and in tests, sends no confirmation.

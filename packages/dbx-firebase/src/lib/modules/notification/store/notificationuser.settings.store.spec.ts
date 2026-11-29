@@ -245,6 +245,58 @@ describe('DbxFirebaseNotificationUserSettingsStore', () => {
     });
   });
 
+  describe('textOptInTemplateTypes$', () => {
+    it('should be every account-level row that can be texted', async () => {
+      TestBed.resetTestingModule();
+      store = configureStore([], { ...TYPE_INFO_RECORD, EM: { type: 'EM', name: 'Email Only', description: 'Email only.', notificationModelIdentity: profileIdentity, group: EXAMPLE_TYPE_INFO.group, userConfigurableDeliveryMethods: [EMAIL] } });
+
+      expect([...(await firstValueFrom(store.deliveryCheckTemplateTypes$))].sort()).toEqual(['E', 'EM', 'GBE_C']);
+      expect([...(await firstValueFrom(store.textOptInTemplateTypes$))].sort()).toEqual(['E', 'GBE_C']);
+    });
+
+    it('should honour the groups the view is scoped to', async () => {
+      store.setConfig({ groups: ['guestbook'] });
+      expect(await firstValueFrom(store.textOptInTemplateTypes$)).toEqual(['GBE_C']);
+    });
+
+    it('should be empty while texts are hidden', async () => {
+      store.setConfig({ hiddenDeliveryMethods: [TEXT] });
+      expect(await firstValueFrom(store.textOptInTemplateTypes$)).toEqual([]);
+    });
+
+    it('should ignore a targeted notification box, since texts are opted in to account-wide', async () => {
+      store.setConfig({ notificationBox: { modelKey: GUESTBOOK_KEY, modelName: 'guestbook' }, notificationBoxSettingsMode: 'perBox' });
+      expect([...(await firstValueFrom(store.textOptInTemplateTypes$))].sort()).toEqual(['E', 'GBE_C']);
+    });
+  });
+
+  describe('textPhoneNumberUpdateParams()', () => {
+    const phoneNumber = '+15555550101';
+
+    it('should turn texts on for each template type that can be texted on the first save', async () => {
+      setNotificationUser({ dm: [TEXT] });
+
+      const result = await firstValueFrom(store.textPhoneNumberUpdateParams(phoneNumber));
+      expect(result.t).toBe(phoneNumber);
+      expect(result.dm).toBeNull();
+      expect(result.configs).toHaveLength(2);
+      expect(result.configs).toContainEqual({ type: 'E', st: true });
+      expect(result.configs).toContainEqual({ type: 'GBE_C', st: true });
+    });
+
+    it('should only turn texts on for the template types the view is scoped to', async () => {
+      store.setConfig({ groups: ['guestbook'] });
+      setNotificationUser({});
+
+      expect(await firstValueFrom(store.textPhoneNumberUpdateParams(phoneNumber))).toEqual({ t: phoneNumber, configs: [{ type: 'GBE_C', st: true }] });
+    });
+
+    it('should only save the phone number for a user who already gets texts for a template type', async () => {
+      setNotificationUser({ t: '+15555550100', c: { GBE_C: { st: true } } });
+      expect(await firstValueFrom(store.textPhoneNumberUpdateParams(phoneNumber))).toEqual({ t: phoneNumber });
+    });
+  });
+
   describe('with texts hidden', () => {
     beforeEach(() => {
       store.setConfig({ hiddenDeliveryMethods: [TEXT] });

@@ -14,11 +14,12 @@ import {
   type NotificationUserDefaultNotificationBoxRecipientConfig,
   type NotificationUserNotificationBoxRecipientConfig,
   readNotificationDeliveryMethodFlag,
-  toCanonicalNotificationDeliveryMethods
+  toCanonicalNotificationDeliveryMethods,
+  type UpdateNotificationUserDefaultNotificationBoxRecipientConfigParams
 } from '@dereekb/firebase';
 import { isLoadingStateLoading, type ListLoadingState, successResult } from '@dereekb/rxjs';
 import { type E164PhoneNumber, type Maybe, mergeObjects } from '@dereekb/util';
-import { combineLatest, distinctUntilChanged, finalize, map, type Observable, of, shareReplay, skip, tap } from 'rxjs';
+import { combineLatest, distinctUntilChanged, finalize, first, map, type Observable, of, shareReplay, skip, tap } from 'rxjs';
 import { DbxFirebaseAuthService } from '../../../auth/service/firebase.auth.service';
 import { DbxFirebaseNotificationSettingsListDelegate, type DbxFirebaseNotificationSettingsListItemValue } from '../component/notification.settings.list';
 import {
@@ -38,7 +39,8 @@ import {
   dbxFirebaseNotificationUserSettingsNotificationBoxTarget,
   type DbxFirebaseNotificationUserSettingsNotificationBoxTarget,
   dbxFirebaseNotificationUserSettingsTexts,
-  dbxFirebaseNotificationUserSettingsUpdateParams
+  dbxFirebaseNotificationUserSettingsUpdateParams,
+  dbxFirebaseNotificationUserTextPhoneNumberUpdateParams
 } from '../service/notification.settings';
 import { DbxFirebaseNotificationTemplateService } from '../service/notification.template.service';
 import { DbxFirebaseNotificationBoxContext } from './notification.box.context';
@@ -191,6 +193,9 @@ const INITIAL_STATE: DbxFirebaseNotificationUserSettingsStoreState = {
  * `updateNotificationUser()`. The store never saves. Once a snapshot with the saved changes arrives, the edits it has are dropped, so a save
  * needs no cleanup. Provide a {@link DbxFirebaseNotificationUserSettingsStoreListDelegate} alongside it to drive
  * `dbx-firebase-notification-settings-list`.
+ *
+ * Saving the phone number for texts goes through {@link textPhoneNumberUpdateParams}, which opts the user in to texts for
+ * {@link textOptInTemplateTypes$}.
  */
 @Injectable()
 export class DbxFirebaseNotificationUserSettingsStore extends ComponentStore<DbxFirebaseNotificationUserSettingsStoreState> {
@@ -374,16 +379,22 @@ export class DbxFirebaseNotificationUserSettingsStore extends ComponentStore<Dbx
   });
 
   /**
+   * The account-level rows: every known template type the config shows, ignoring a targeted box. Honours the config's `groups`,
+   * `templateTypes` and `hiddenTemplateTypes` the same way {@link items$} does.
+   */
+  private readonly _accountItems$: Observable<DbxFirebaseNotificationSettingsListItemValue[]> = this.select(this.config$, (config) => {
+    const { groups, templateTypes, hiddenTemplateTypes, fallbackGroupBy, defaultGroup } = config;
+    const typeInfos = this.notificationTemplateService.appNotificationTemplateTypeInfoRecordService.getAllKnownTemplateTypeInfo();
+    return dbxFirebaseNotificationSettingsListItemValues({ typeInfos, deliveryMethods: dbxFirebaseNotificationSettingsDeliveryMethods(config), groups, templateTypes, hiddenTemplateTypes, fallbackGroupBy, defaultGroup });
+  });
+
+  /**
    * The template types the delivery check counts each delivery method over: the account-level rows this settings view shows.
    *
    * Always built from every known template type, ignoring a targeted box, because the check is account-wide. Honours the
    * config's `groups`, `templateTypes` and `hiddenTemplateTypes` the same way {@link items$} does.
    */
-  readonly deliveryCheckTemplateTypes$: Observable<NotificationTemplateType[]> = this.select(this.config$, (config) => {
-    const { groups, templateTypes, hiddenTemplateTypes, fallbackGroupBy, defaultGroup } = config;
-    const typeInfos = this.notificationTemplateService.appNotificationTemplateTypeInfoRecordService.getAllKnownTemplateTypeInfo();
-    return dbxFirebaseNotificationSettingsListItemValues({ typeInfos, deliveryMethods: dbxFirebaseNotificationSettingsDeliveryMethods(config), groups, templateTypes, hiddenTemplateTypes, fallbackGroupBy, defaultGroup }).map((x) => x.type);
-  });
+  readonly deliveryCheckTemplateTypes$: Observable<NotificationTemplateType[]> = this.select(this._accountItems$, (items) => items.map((x) => x.type));
 
   /**
    * List state for `dbx-firebase-notification-settings-list`.
@@ -439,6 +450,16 @@ export class DbxFirebaseNotificationUserSettingsStore extends ComponentStore<Dbx
    * different number, turns them back on.
    */
   readonly textPhoneNumberStopped$ = this.select(this.notificationUser$, (notificationUser) => isNotificationUserTextPhoneNumberStopped(notificationUser, notificationUser?.gc.t));
+
+  /**
+   * The template types saving a phone number for texts turns texts on for: the account-level rows that can be texted. These are the template
+   * types the delivery check counts texts over (see {@link deliveryCheckTemplateTypes$}), so once they are on, the check reads "N of N".
+   *
+   * Built from the account-level rows, ignoring a targeted box, because texts are opted in to account-wide, and saved to `gc`. In `perBox`
+   * mode, keep per-box template types out of the account-level rows with `groups`, `templateTypes` or `hiddenTemplateTypes`. Empty while texts
+   * are hidden. See `dbxFirebaseNotificationUserTextPhoneNumberUpdateParams()` for when a save turns them on.
+   */
+  readonly textOptInTemplateTypes$: Observable<NotificationTemplateType[]> = this.select(this._accountItems$, (items) => items.filter((x) => x.deliveryMethods.includes(NotificationDeliveryMethod.TEXT)).map((x) => x.type));
 
   /**
    * Whether the text switch was turned on without a saved phone number for texts, and waits for one to be saved.
@@ -589,6 +610,20 @@ export class DbxFirebaseNotificationUserSettingsStore extends ComponentStore<Dbx
    */
   readonly enablesText$ = this.select(this.savedDisabledDeliveryMethods$, this.disabledDeliveryMethods$, (savedDisabled, disabled) => savedDisabled.includes(NotificationDeliveryMethod.TEXT) && !disabled.includes(NotificationDeliveryMethod.TEXT));
 
+  /**
+   * Returns the `gc` update params that save the phone number for texts. They turn texts on account-wide, and turn texts on for
+   * {@link textOptInTemplateTypes$} while none of them sends texts yet. See `dbxFirebaseNotificationUserTextPhoneNumberUpdateParams()`.
+   *
+   * @param phoneNumber - The phone number texts are sent to.
+   * @returns The update params built from the saved config. Emits once, then completes.
+   */
+  textPhoneNumberUpdateParams(phoneNumber: E164PhoneNumber): Observable<UpdateNotificationUserDefaultNotificationBoxRecipientConfigParams> {
+    return combineLatest([this.savedGc$, this.textOptInTemplateTypes$]).pipe(
+      first(),
+      map(([gc, textOptInTemplateTypes]) => dbxFirebaseNotificationUserTextPhoneNumberUpdateParams({ gc, phoneNumber, textOptInTemplateTypes }))
+    );
+  }
+
   // MARK: State Changes
   /**
    * Sets the config merged over the app config. Pass an observable, such as a component input, to follow its changes.
@@ -607,7 +642,7 @@ export class DbxFirebaseNotificationUserSettingsStore extends ComponentStore<Dbx
    * Turns a delivery method on or off account-wide. Setting it back to its saved state is not a change.
    *
    * Without a saved phone number for texts, turning texts on only opens the phone number form. Texts turn on once a phone
-   * number for texts is saved, such as with `dbxFirebaseNotificationUserTextPhoneNumberUpdateParams()`.
+   * number for texts is saved with the params from {@link textPhoneNumberUpdateParams}.
    */
   readonly setMethodEnabled = this.updater((state, change: DbxFirebaseNotificationUserSettingsMethodEnabled) => ({ ...state, methodEdits: { ...state.methodEdits, [change.method]: change.enabled } }));
 

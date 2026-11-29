@@ -219,6 +219,48 @@ describe('dbxFirebaseNotificationUserTextPhoneNumberUpdateParams()', () => {
   it('should leave the other disabled methods alone', () => {
     expect(dbxFirebaseNotificationUserTextPhoneNumberUpdateParams({ gc: { dm: [EMAIL] }, phoneNumber })).toEqual({ t: phoneNumber });
   });
+
+  describe('with textOptInTemplateTypes', () => {
+    const textOptInTemplateTypes = ['E', 'GBE_C'];
+    const allConfigs = [
+      { type: 'E', st: true },
+      { type: 'GBE_C', st: true }
+    ];
+
+    it('should turn texts on for each template type', () => {
+      expect(dbxFirebaseNotificationUserTextPhoneNumberUpdateParams({ gc: {}, phoneNumber, textOptInTemplateTypes })).toEqual({ t: phoneNumber, configs: allConfigs });
+    });
+
+    it('should turn texts on account-wide and for each template type', () => {
+      expect(dbxFirebaseNotificationUserTextPhoneNumberUpdateParams({ gc: { dm: [TEXT] }, phoneNumber, textOptInTemplateTypes })).toEqual({ t: phoneNumber, dm: null, configs: allConfigs });
+    });
+
+    it('should leave a template type set to off as it is', () => {
+      expect(dbxFirebaseNotificationUserTextPhoneNumberUpdateParams({ gc: { c: { E: { st: false } } }, phoneNumber, textOptInTemplateTypes })).toEqual({ t: phoneNumber, configs: [{ type: 'GBE_C', st: true }] });
+    });
+
+    it('should only send the text setting', () => {
+      const result = dbxFirebaseNotificationUserTextPhoneNumberUpdateParams({ gc: { c: { E: { se: false } } }, phoneNumber, textOptInTemplateTypes });
+      expect(result.configs?.find((x) => x.type === 'E')).toEqual({ type: 'E', st: true });
+    });
+
+    it('should turn texts on for a template type that only sets the default off', () => {
+      expect(dbxFirebaseNotificationUserTextPhoneNumberUpdateParams({ gc: { c: { E: { sd: false } } }, phoneNumber, textOptInTemplateTypes })).toEqual({ t: phoneNumber, configs: allConfigs });
+    });
+
+    it("should keep the user's choices once a template type sends texts", () => {
+      expect(dbxFirebaseNotificationUserTextPhoneNumberUpdateParams({ gc: { c: { E: { st: true } } }, phoneNumber, textOptInTemplateTypes })).toEqual({ t: phoneNumber });
+      expect(dbxFirebaseNotificationUserTextPhoneNumberUpdateParams({ gc: { c: { E: { sd: true } } }, phoneNumber, textOptInTemplateTypes })).toEqual({ t: phoneNumber });
+    });
+
+    it('should ignore template types outside the list', () => {
+      expect(dbxFirebaseNotificationUserTextPhoneNumberUpdateParams({ gc: { c: { X: { st: true } } }, phoneNumber, textOptInTemplateTypes })).toEqual({ t: phoneNumber, configs: allConfigs });
+    });
+
+    it('should send only the phone number when every template type is set to off', () => {
+      expect(dbxFirebaseNotificationUserTextPhoneNumberUpdateParams({ gc: { c: { E: { st: false }, GBE_C: { st: false } } }, phoneNumber, textOptInTemplateTypes })).toEqual({ t: phoneNumber });
+    });
+  });
 });
 
 describe('dbxFirebaseNotificationUserSettingsNotificationBoxTarget()', () => {

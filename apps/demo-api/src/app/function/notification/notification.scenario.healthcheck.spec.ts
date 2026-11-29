@@ -33,7 +33,15 @@ import {
 import { type NotificationSendServiceHealthCheckAutofixRequest, type NotificationSendServiceHealthCheckService, type NotificationSummarySendServiceHealthCheckService, type NotificationTextSendServiceHealthCheckService } from '@dereekb/firebase-server/model';
 import { expectFail, itShouldFail } from '@dereekb/util/test';
 import { addMinutes, addSeconds } from 'date-fns';
-import { DEMO_NOTIFICATION_HEALTH_CHECK_PROBE_THROTTLE_MINUTES, DEMO_NOTIFICATION_HEALTH_CHECK_RUN_THROTTLE_MINUTES, DEMO_NOTIFICATION_HEALTH_CHECK_VERIFY_THROTTLE_SECONDS, GUESTBOOK_ENTRY_CREATED_NOTIFICATION_TEMPLATE_TYPE, GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE } from 'demo-firebase';
+import { OPENROUTER_TEMPLATE_TEXT_NOTIFICATION_TEMPLATE_TYPE } from '@dereekb/openrouter/firebase';
+import {
+  DEMO_NOTIFICATION_HEALTH_CHECK_PROBE_THROTTLE_MINUTES,
+  DEMO_NOTIFICATION_HEALTH_CHECK_RUN_THROTTLE_MINUTES,
+  DEMO_NOTIFICATION_HEALTH_CHECK_VERIFY_THROTTLE_SECONDS,
+  EXAMPLE_NOTIFICATION_TEMPLATE_TYPE,
+  GUESTBOOK_ENTRY_CREATED_NOTIFICATION_TEMPLATE_TYPE,
+  GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE
+} from 'demo-firebase';
 
 /**
  * Reads the codes out of a set of issues, for order-independent assertions.
@@ -427,6 +435,27 @@ demoApiFunctionContextFactory((f) => {
                   const textResult = notificationDeliveryHealthCheckResultForMethod(healthCheck, NotificationDeliveryMethod.TEXT);
                   expect(textResult?.ec).toBe(0);
                   expect(textResult?.tc).toBe(4);
+                });
+
+                it("should read N of N once the settings page's number save turns texts on for its notification types", async () => {
+                  await runFullHealthCheck();
+                  expect((await assertSnapshotData(nu.document)).gc.tcat).toBeFalsy(); // the number alone recorded no consent
+
+                  // what dbxFirebaseNotificationUserTextPhoneNumberUpdateParams() sends from the demo settings page: the number, with texts on for each row that can be texted
+                  const textOptInTemplateTypes = [EXAMPLE_NOTIFICATION_TEMPLATE_TYPE, GUESTBOOK_ENTRY_CREATED_NOTIFICATION_TEMPLATE_TYPE, GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE, OPENROUTER_TEMPLATE_TEXT_NOTIFICATION_TEMPLATE_TYPE];
+                  await updateNotificationUser({ gc: { t, configs: textOptInTemplateTypes.map((type) => ({ type, st: true })) } });
+
+                  const notificationUser = await assertSnapshotData(nu.document);
+                  expect(notificationUser.gc.tcat).toBeInstanceOf(Date);
+                  expect(notificationHealthCheckOutOfDateReason({ healthCheck: notificationUser.hc, settingsUpdatedAt: notificationUser.cuat })).toBe(NotificationHealthCheckOutOfDateReason.SETTINGS);
+
+                  await passHealthCheckThrottleWindow();
+                  const { healthCheck } = await runFullHealthCheck();
+
+                  const textResult = notificationDeliveryHealthCheckResultForMethod(healthCheck, NotificationDeliveryMethod.TEXT);
+                  expect(textResult?.ec).toBe(4);
+                  expect(textResult?.tc).toBe(4);
+                  expect(issueCodes(textResult?.is ?? [])).not.toContain(KnownNotificationHealthCheckIssueCode.METHOD_NOT_ENABLED_FOR_ANY_TEMPLATE);
                 });
 
                 describe('out of date', () => {

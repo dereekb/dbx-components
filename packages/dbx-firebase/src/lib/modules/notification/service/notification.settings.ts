@@ -24,6 +24,7 @@ import {
   type NotificationTemplateTypeInfoGroupKey,
   type NotificationUserDefaultNotificationBoxRecipientConfig,
   type NotificationUserNotificationBoxRecipientConfig,
+  effectiveNotificationBoxRecipientTemplateConfig,
   readNotificationDeliveryMethodFlag,
   toCanonicalNotificationDeliveryMethods,
   type UpdateNotificationUserDefaultNotificationBoxRecipientConfigParams,
@@ -680,25 +681,45 @@ export interface DbxFirebaseNotificationUserTextPhoneNumberUpdateParamsInput {
   /**
    * The saved global config (`gc`).
    */
-  readonly gc?: Maybe<Partial<Pick<NotificationUserDefaultNotificationBoxRecipientConfig, 'dm'>>>;
+  readonly gc?: Maybe<Partial<Pick<NotificationUserDefaultNotificationBoxRecipientConfig, 'c' | 'dm'>>>;
   /**
    * The phone number texts are sent to.
    */
   readonly phoneNumber: E164PhoneNumber;
+  /**
+   * The template types the save turns texts on for when it opts the user in to texts, such as the settings store's `textOptInTemplateTypes$`.
+   *
+   * The save opts the user in while none of these types has texts on in the saved `gc.c` (the effective `st`, so an `sd: true` counts). It then
+   * turns texts on (`st: true`) for each of them whose text setting is unset, and leaves a type set to off as it is. Once any of them has texts
+   * on, the user's per-type choices are kept and only the phone number is saved.
+   */
+  readonly textOptInTemplateTypes?: Maybe<NotificationTemplateType[]>;
 }
 
 /**
- * Returns the `gc` update params that save the phone number for texts and turn texts on. Saving the phone number is how the
- * user opts into texts, so texts are removed from the disabled methods.
+ * Returns the `gc` update params that save the phone number for texts and turn texts on. Saving the phone number is how the user opts into texts:
+ * 1. texts are removed from the disabled methods
+ * 2. while none of the `textOptInTemplateTypes` sends texts yet, texts are turned on for each of them left at their default, so the user starts
+ *    with texts on for every notification and can switch them off one by one
+ * 3. the server records the user's text consent (`gc.tcat`) for that update, stamps `cuat`, and texts the opt-in confirmation when the app
+ *    configures one.
  *
- * @param input - The saved config and the phone number.
+ * Without `textOptInTemplateTypes`, only the phone number and the disabled methods are sent.
+ *
+ * @param input - The saved config, the phone number and the template types to opt in to texts for.
  * @returns The update params.
  */
 export function dbxFirebaseNotificationUserTextPhoneNumberUpdateParams(input: DbxFirebaseNotificationUserTextPhoneNumberUpdateParamsInput): UpdateNotificationUserDefaultNotificationBoxRecipientConfigParams {
-  const { gc, phoneNumber } = input;
+  const { gc, phoneNumber, textOptInTemplateTypes } = input;
   const savedDm = toCanonicalNotificationDeliveryMethods(gc?.dm);
   const dm = savedDm.filter((x) => x !== NotificationDeliveryMethod.TEXT);
-  return { t: phoneNumber, ...(dm.length === savedDm.length ? {} : { dm: dm.length ? dm : null }) };
+  const optInTemplateTypes = textOptInTemplateTypes ?? [];
+
+  // once any of the types sends texts, the user already picked which notifications to get texts for
+  const hasTextOptIn = optInTemplateTypes.some((type) => readNotificationDeliveryMethodFlag(effectiveNotificationBoxRecipientTemplateConfig(gc?.c?.[type] ?? {}), NotificationDeliveryMethod.TEXT) === true);
+  const configs: NotificationBoxRecipientTemplateConfigArrayEntryParam[] = hasTextOptIn ? [] : optInTemplateTypes.filter((type) => readNotificationDeliveryMethodFlag(gc?.c?.[type], NotificationDeliveryMethod.TEXT) == null).map((type) => ({ type, st: true }));
+
+  return { t: phoneNumber, ...(dm.length === savedDm.length ? {} : { dm: dm.length ? dm : null }), ...(configs.length ? { configs } : {}) };
 }
 
 /**
