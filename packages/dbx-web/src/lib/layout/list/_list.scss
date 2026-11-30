@@ -730,6 +730,96 @@ $list-item-padded-min-height: 42px;
     }
   }
 
+  // Section list (`dbx-list-section-view`). Each section is a header row that toggles its content below it.
+  // No mat-accordion: the content is always created and only hidden while collapsed, so inner lists keep
+  // their state. Inner lists size to their rows and never scroll on their own — only the outer list scrolls.
+  .dbx-list-section-view {
+    display: block;
+  }
+
+  .dbx-list-section {
+    display: block;
+    border-bottom: 1px solid var(--dbx-list-section-divider-color, var(--dbx-divider-color, var(--mat-sys-outline-variant)));
+  }
+
+  .dbx-list-section-header {
+    display: flex;
+    align-items: center;
+    gap: var(--dbx-list-section-header-gap, var(--dbx-padding-3, 12px));
+    width: 100%;
+    min-height: var(--dbx-list-section-header-min-height, 56px);
+    padding: var(--dbx-list-section-header-padding, var(--dbx-padding-2, 8px) var(--dbx-padding-3, 16px));
+    box-sizing: border-box;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: var(--dbx-list-section-header-hover-background, color-mix(in srgb, var(--mat-sys-on-surface) 4%, transparent));
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--mat-sys-primary);
+      outline-offset: -2px;
+    }
+
+    &:disabled {
+      cursor: default;
+      opacity: 0.6;
+    }
+  }
+
+  .dbx-list-section-header-content {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .dbx-list-section-title {
+    font: var(--mat-sys-title-small);
+  }
+
+  .dbx-list-section-hint {
+    font: var(--mat-sys-body-small);
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .dbx-list-section-detail {
+    flex: 0 0 auto;
+    font: var(--mat-sys-body-small);
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .dbx-list-section-chevron {
+    flex: 0 0 auto;
+    transition: transform 150ms ease;
+  }
+
+  .dbx-list-section-expanded > .dbx-list-section-header .dbx-list-section-chevron {
+    transform: rotate(180deg);
+  }
+
+  .dbx-list-section-content {
+    display: block;
+
+    &.dbx-list-section-content-hidden {
+      display: none;
+    }
+
+    .dbx-list {
+      height: auto;
+    }
+
+    .dbx-list-content {
+      max-height: none;
+      overflow: visible;
+    }
+  }
+
   .dbx-list-view-group-header {
     background: var(--dbx-list-view-group-header-background, var(--mat-sidenav-content-background-color));
 
