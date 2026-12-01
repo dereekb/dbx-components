@@ -95,6 +95,17 @@ import {
   effectiveNotificationBoxRecipientConfig,
   type NotificationSendEmailMessagesResult,
   type NotificationSendNotificationSummaryMessagesResult,
+  type NotificationSendPushMessagesResult,
+  type NotificationPushDeviceId,
+  notificationTemplateTypeInfoDeliveryMethods,
+  notificationTemplateTypeInfoSendsPush,
+  mergeNotificationSendPushMessagesResult,
+  type RegisterNotificationUserPushDeviceParams,
+  type RegisterNotificationUserPushDeviceResult,
+  type UpdateNotificationUserPushDeviceParams,
+  type UpdateNotificationUserPushDeviceResult,
+  type RemoveNotificationUserPushDeviceParams,
+  type RemoveNotificationUserPushDeviceResult,
   type NotificationSendTextMessagesResult,
   mergeNotificationSendMessagesResult,
   type AsyncNotificationSummaryUpdateAction,
@@ -157,6 +168,14 @@ import { addHours, addMinutes, addSeconds, hoursToMilliseconds, isFuture } from 
 import { type NotificationTemplateServiceInstance, type NotificationTemplateServiceRef } from './notification.config.service';
 import { deleteExpiredNotificationRedirectEntries } from './notification.redirect';
 import { notificationBoxDoesNotExist, notificationBoxExclusionTargetInvalidError, notificationBoxRecipientDoesNotExistsError, notificationUserInvalidUidForCreateError } from './notification.error';
+import {
+  type CleanupStaleNotificationPushDevicesParams,
+  type CleanupStaleNotificationPushDevicesResult,
+  cleanupStaleNotificationPushDevicesFactory,
+  registerNotificationUserPushDeviceFactory,
+  removeNotificationUserPushDeviceFactory,
+  updateNotificationUserPushDeviceFactory
+} from './push/notification.push.device.action';
 import { type NotificationSendMessagesInstance } from './notification.send';
 import { type NotificationSendServiceRef } from './notification.send.service';
 import { notificationUserHealthCheckAutofixFactory, notificationUserHealthCheckFactory } from './notification.healthcheck';
@@ -289,6 +308,24 @@ export abstract class NotificationServerActions {
   abstract resyncNotificationUser(params: ResyncNotificationUserParams): Promise<TransformAndValidateFunctionResult<ResyncNotificationUserParams, (notificationUserDocument: NotificationUserDocument) => Promise<ResyncNotificationUserResult>>>;
   abstract resyncAllNotificationUsers(params?: ResyncAllNotificationUserParams): Promise<ResyncAllNotificationUsersResult>;
   abstract applyNotificationUserTextOptOut(params: ApplyNotificationUserTextOptOutParams): Promise<ApplyNotificationUserTextOptOutResult>;
+  /**
+   * Registers the caller's browser as a push device. The returned function takes the acting uid and throws unless it is the NotificationUser's own.
+   */
+  abstract registerNotificationUserPushDevice(
+    params: RegisterNotificationUserPushDeviceParams
+  ): Promise<TransformAndValidateFunctionResult<RegisterNotificationUserPushDeviceParams, (notificationUserDocument: NotificationUserDocument, actingUid: Maybe<FirebaseAuthUserId>) => Promise<RegisterNotificationUserPushDeviceResult>>>;
+  /**
+   * Refreshes one of the caller's push devices. The returned function takes the acting uid and throws unless it is the NotificationUser's own.
+   */
+  abstract updateNotificationUserPushDevice(params: UpdateNotificationUserPushDeviceParams): Promise<TransformAndValidateFunctionResult<UpdateNotificationUserPushDeviceParams, (notificationUserDocument: NotificationUserDocument, actingUid: Maybe<FirebaseAuthUserId>) => Promise<UpdateNotificationUserPushDeviceResult>>>;
+  /**
+   * Removes one of the user's push devices. Idempotent. The API layer decides who may call it (owner or admin).
+   */
+  abstract removeNotificationUserPushDevice(params: RemoveNotificationUserPushDeviceParams): Promise<TransformAndValidateFunctionResult<RemoveNotificationUserPushDeviceParams, (notificationUserDocument: NotificationUserDocument) => Promise<RemoveNotificationUserPushDeviceResult>>>;
+  /**
+   * Removes push devices not refreshed for a long time. Schedule it with the app's notification maintenance tasks.
+   */
+  abstract cleanupStaleNotificationPushDevices(params?: Maybe<CleanupStaleNotificationPushDevicesParams>): () => Promise<CleanupStaleNotificationPushDevicesResult>;
   abstract notificationUserHealthCheck(params: NotificationUserHealthCheckParams): Promise<TransformAndValidateFunctionResult<NotificationUserHealthCheckParams, (notificationUserDocument: NotificationUserDocument) => Promise<NotificationUserHealthCheckResult>>>;
   abstract notificationUserHealthCheckAutofix(params: NotificationUserHealthCheckAutofixParams): Promise<TransformAndValidateFunctionResult<NotificationUserHealthCheckAutofixParams, (notificationUserDocument: NotificationUserDocument) => Promise<NotificationUserHealthCheckAutofixResult>>>;
   abstract createNotificationSummary(params: CreateNotificationSummaryParams): AsyncNotificationSummaryCreateAction<CreateNotificationSummaryParams>;
@@ -332,6 +369,10 @@ export function notificationServerActions(context: NotificationServerActionsCont
     resyncNotificationUser: resyncNotificationUserFactory(context),
     resyncAllNotificationUsers: resyncAllNotificationUsersFactory(context),
     applyNotificationUserTextOptOut: applyNotificationUserTextOptOutFactory(context),
+    registerNotificationUserPushDevice: registerNotificationUserPushDeviceFactory(context),
+    updateNotificationUserPushDevice: updateNotificationUserPushDeviceFactory(context),
+    removeNotificationUserPushDevice: removeNotificationUserPushDeviceFactory(context),
+    cleanupStaleNotificationPushDevices: cleanupStaleNotificationPushDevicesFactory(context),
     notificationUserHealthCheck: notificationUserHealthCheckFactory(context),
     notificationUserHealthCheckAutofix: notificationUserHealthCheckAutofixFactory(context),
     createNotificationSummary: createNotificationSummaryFactory(context),
@@ -1629,6 +1670,7 @@ export function sendNotificationFactory(context: NotificationServerActionsContex
       let sendEmailsResult: Maybe<NotificationSendEmailMessagesResult>;
       let sendTextsResult: Maybe<NotificationSendTextMessagesResult>;
       let sendNotificationSummaryResult: Maybe<NotificationSendNotificationSummaryMessagesResult>;
+      let sendPushNotificationsResult: Maybe<NotificationSendPushMessagesResult>;
 
       let loadMessageFunctionFailure: boolean = false;
       let buildMessageFailure: boolean = false;
@@ -1909,6 +1951,7 @@ export function sendNotificationFactory(context: NotificationServerActionsContex
               const {
                 emails: emailRecipients,
                 texts: textRecipients,
+                pushes: pushRecipients,
                 notificationSummaries: notificationSummaryRecipients
               } = await expandNotificationRecipients({
                 notification,
@@ -1919,26 +1962,27 @@ export function sendNotificationFactory(context: NotificationServerActionsContex
                 onlySendToExplicitlyEnabledRecipients,
                 onlyTextExplicitlyEnabledRecipients,
                 forcedDeliveryMethods: templateTypeInfo?.forcedDeliveryMethods,
+                templateTypeDeliveryMethods: templateTypeInfo ? notificationTemplateTypeInfoDeliveryMethods(templateTypeInfo) : undefined,
                 notificationSummaryIdForUid: notificationSendService.notificationSummaryIdForUidFunction
               });
 
-              let { es, ts, ns } = notification;
-              let ps: typeof notification.ps | undefined = undefined; // next ps value. If undefined, remains the same.
+              let { es, ts, ps, ns } = notification;
 
               // enforce the recipient limit before any channel builds or sends. NO_TRY is terminal, so the notification is never retried.
               const { maxRecipients } = messageFunction;
 
               if (maxRecipients != null) {
-                const recipientCount = countExpandedNotificationRecipientPeople({ emails: emailRecipients, texts: textRecipients, notificationSummaries: notificationSummaryRecipients });
+                const recipientCount = countExpandedNotificationRecipientPeople({ emails: emailRecipients, texts: textRecipients, pushes: pushRecipients, notificationSummaries: notificationSummaryRecipients });
 
                 if (recipientCount > maxRecipients) {
                   console.error(`Notification "${notification.id}" with type "${notificationTemplateType}" expanded to ${recipientCount} recipients, which exceeds its maxRecipients of ${maxRecipients}. Nothing was sent.`);
                   es = NotificationSendState.NO_TRY;
                   ts = NotificationSendState.NO_TRY;
+                  ps = NotificationSendState.NO_TRY;
                   ns = NotificationSendState.NO_TRY;
                 }
               }
-              const { esr: currentEsr, tsr: currentTsr } = notification;
+              const { esr: currentEsr, tsr: currentTsr, psr: currentPsr = [] } = notification;
 
               // do emails
               let esr: EmailAddress[] | undefined;
@@ -2072,8 +2116,71 @@ export function sendNotificationFactory(context: NotificationServerActionsContex
                 }
               }
 
-              ps = NotificationSendState.NO_TRY;
-              // NOTE: FCM token management will probably done with a separate system within Notification that stores FCMs for specific users in the app. May also use UIDs to determine who got the push notificdation or not...
+              // do push notifications
+              let psr: NotificationPushDeviceId[] | undefined;
+
+              if (ps === NotificationSendState.QUEUED || ps === NotificationSendState.SENT_PARTIAL) {
+                // read at call time, since the push send service may be swapped at runtime
+                const pushSendService = notificationSendService.pushSendService;
+
+                if (pushSendService == null || !notificationTemplateTypeInfoSendsPush(templateTypeInfo)) {
+                  // push is not configured, or this template type is not sent by push
+                  ps = NotificationSendState.NO_TRY;
+                } else {
+                  const devicesAlreadyPushedTo = new Set<NotificationPushDeviceId>(currentPsr);
+                  const pushInputs = pushRecipients.map((x) => ({ recipient: x, deviceIds: x.deviceIds.filter((deviceId) => !devicesAlreadyPushedTo.has(deviceId)) })).filter((x) => x.deviceIds.length > 0);
+
+                  const pushRequests = await Promise.all(
+                    pushInputs.map(async ({ recipient, deviceIds }) => {
+                      const message = await buildMessage({ recipient: { uid: recipient.uid, n: recipient.name } });
+                      return { message, deviceIds };
+                    })
+                  )
+                    .then((requests) => requests.filter((x) => !x.message.flag))
+                    .catch((e) => {
+                      console.error(`Failed building message function for type ${notificationTemplateType}: `, e);
+                      buildMessageFailure = true;
+                      return undefined;
+                    });
+
+                  if (pushRequests?.length) {
+                    let sendInstance: Maybe<NotificationSendMessagesInstance<NotificationSendPushMessagesResult>>;
+
+                    try {
+                      sendInstance = await pushSendService.buildSendInstanceForPushNotificationMessages(pushRequests);
+                    } catch (e) {
+                      console.error(`Failed building push send instance for notification "${notification.id}" with type "${notificationTemplateType}": `, e);
+                      ps = NotificationSendState.CONFIG_ERROR;
+                    }
+
+                    if (sendInstance) {
+                      try {
+                        sendPushNotificationsResult = await sendInstance();
+                      } catch (e) {
+                        console.error(`Failed sending push notification "${notification.id}" with type "${notificationTemplateType}": `, e);
+                        ps = NotificationSendState.SEND_ERROR;
+                      }
+                    }
+
+                    if (sendPushNotificationsResult != null) {
+                      const { success, failed, configErrorCode, payloadErrorCode } = sendPushNotificationsResult;
+                      psr = success.length ? [...currentPsr, ...success] : undefined;
+
+                      if (configErrorCode) {
+                        ps = NotificationSendState.CONFIG_ERROR;
+                      } else if (payloadErrorCode) {
+                        ps = NotificationSendState.BUILD_ERROR;
+                      } else if (failed.length > 0) {
+                        ps = NotificationSendState.SENT_PARTIAL;
+                      } else {
+                        ps = NotificationSendState.SENT;
+                      }
+                    }
+                  } else {
+                    ps = NotificationSendState.SENT;
+                  }
+                }
+              }
 
               // do notification summaries
               if (ns === NotificationSendState.QUEUED || ns === NotificationSendState.SENT_PARTIAL) {
@@ -2126,7 +2233,7 @@ export function sendNotificationFactory(context: NotificationServerActionsContex
               }
 
               // calculate results
-              const notificationTemplate: NotificationSendFlags & Partial<Notification> = { es, ts, ps, ns, ...(esr == null ? {} : { esr }), ...(tsr == null ? {} : { tsr }) };
+              const notificationTemplate: NotificationSendFlags & Partial<Notification> = { es, ts, ps, ns, ...(esr == null ? {} : { esr }), ...(tsr == null ? {} : { tsr }), ...(psr == null ? {} : { psr }) };
               success = notificationSendFlagsImplyIsComplete(notificationTemplate);
 
               if (success) {
@@ -2147,7 +2254,8 @@ export function sendNotificationFactory(context: NotificationServerActionsContex
                 updatedSendFlags: notificationTemplate,
                 sendEmailsResult,
                 sendTextsResult,
-                sendNotificationSummaryResult
+                sendNotificationSummaryResult,
+                sendPushNotificationsResult
               };
 
               const { onSendAttempted, onSendSuccess } = messageFunction;
@@ -2216,6 +2324,7 @@ export function sendNotificationFactory(context: NotificationServerActionsContex
         sendEmailsResult,
         sendTextsResult,
         sendNotificationSummaryResult,
+        sendPushNotificationsResult,
         loadMessageFunctionFailure,
         buildMessageFailure,
         onSendAttemptedResult,
@@ -2279,6 +2388,7 @@ export function sendQueuedNotificationsFactory(context: NotificationServerAction
       let sendEmailsResult: Maybe<NotificationSendEmailMessagesResult>;
       let sendTextsResult: Maybe<NotificationSendTextMessagesResult>;
       let sendNotificationSummaryResult: Maybe<NotificationSendNotificationSummaryMessagesResult>;
+      let sendPushNotificationsResult: Maybe<NotificationSendPushMessagesResult>;
 
       const sendNotificationParams: SendNotificationParams = { key: firestoreDummyKey(), throwErrorIfSent: false };
       const sendNotificationInstance = await sendNotification(sendNotificationParams);
@@ -2333,6 +2443,7 @@ export function sendQueuedNotificationsFactory(context: NotificationServerAction
           sendEmailsResult = mergeNotificationSendMessagesResult(sendEmailsResult, result.sendEmailsResult);
           sendTextsResult = mergeNotificationSendMessagesResult(sendTextsResult, result.sendTextsResult);
           sendNotificationSummaryResult = mergeNotificationSendMessagesResult(sendNotificationSummaryResult, result.sendNotificationSummaryResult);
+          sendPushNotificationsResult = result.sendPushNotificationsResult ? mergeNotificationSendPushMessagesResult(sendPushNotificationsResult, result.sendPushNotificationsResult) : sendPushNotificationsResult;
         });
 
         const found = sendQueuedNotificationsResults.results.length;
@@ -2360,7 +2471,8 @@ export function sendQueuedNotificationsFactory(context: NotificationServerAction
         notificationsFailed,
         sendEmailsResult,
         sendTextsResult,
-        sendNotificationSummaryResult
+        sendNotificationSummaryResult,
+        sendPushNotificationsResult
       };
 
       return result;

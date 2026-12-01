@@ -212,6 +212,13 @@ export interface ResolveNotificationUidRecipientDeliveryInput {
    */
   readonly forcedDeliveryMethods?: Maybe<NotificationDeliveryMethod[]>;
   /**
+   * Every delivery method the template type lists (`notificationTemplateTypeInfoDeliveryMethods(info)`: its user-configurable plus forced methods).
+   *
+   * Push is sent only for a template type that lists PUSH: when this does not include PUSH, or is unset, PUSH is off with
+   * {@link NotificationDeliveryMethodDecisionSource.NOT_SENT_BY_TEMPLATE_TYPE} (unless the recipient is suppressed). Other methods are unaffected.
+   */
+  readonly templateTypeDeliveryMethods?: Maybe<NotificationDeliveryMethod[]>;
+  /**
    * The recipient's NotificationUser, if one exists.
    */
   readonly notificationUser?: Maybe<Pick<NotificationUser, 'gc' | 'dc' | 'x' | 'tso'>>;
@@ -267,6 +274,8 @@ export interface NotificationUidRecipientDelivery {
  * 4. Defaults — see {@link isNotificationDeliveryMethodEnabledByDefault}.
  * 5. Stopped number — a text that would be sent is off ({@link NotificationDeliveryMethodDecisionSource.STOPPED_PHONE_NUMBER}) when the
  *    resolved phone number replied STOP. See {@link isNotificationUserTextPhoneNumberStopped}.
+ * 6. Template type — PUSH is off ({@link NotificationDeliveryMethodDecisionSource.NOT_SENT_BY_TEMPLATE_TYPE}) unless `templateTypeDeliveryMethods`
+ *    lists it. A suppressed recipient keeps its SUPPRESSED decision.
  *
  * Contact details resolve as `gc.e ?? (entry.e | dc.e) ?? listed.e ?? auth email`. The phone number resolves as `gc.t ?? (entry.t | dc.t) ?? listed.t`,
  * and never falls back to the auth phone number.
@@ -306,7 +315,13 @@ export function resolveNotificationUidRecipientDelivery(input: ResolveNotificati
 
   const phoneNumber = gc?.t ?? scopeConfig?.t ?? listedRecipient?.t;
   const isTextStopped = resolvedDecisions[NotificationDeliveryMethod.TEXT].send && isNotificationUserTextPhoneNumberStopped(notificationUser, phoneNumber);
-  const decisions = isTextStopped ? { ...resolvedDecisions, [NotificationDeliveryMethod.TEXT]: { send: false, source: NotificationDeliveryMethodDecisionSource.STOPPED_PHONE_NUMBER } } : resolvedDecisions;
+  let decisions = isTextStopped ? { ...resolvedDecisions, [NotificationDeliveryMethod.TEXT]: { send: false, source: NotificationDeliveryMethodDecisionSource.STOPPED_PHONE_NUMBER } } : resolvedDecisions;
+
+  const isPushNotSentByTemplateType = decisions[NotificationDeliveryMethod.PUSH].source !== NotificationDeliveryMethodDecisionSource.SUPPRESSED && !input.templateTypeDeliveryMethods?.includes(NotificationDeliveryMethod.PUSH);
+
+  if (isPushNotSentByTemplateType) {
+    decisions = { ...decisions, [NotificationDeliveryMethod.PUSH]: { send: false, source: NotificationDeliveryMethodDecisionSource.NOT_SENT_BY_TEMPLATE_TYPE } };
+  }
 
   return {
     scope,

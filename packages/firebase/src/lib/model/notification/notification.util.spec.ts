@@ -581,3 +581,52 @@ describe('notificationUserTextOptInConfirmationPhoneNumber()', () => {
     });
   });
 });
+
+describe('resolveNotificationUidRecipientDelivery() push', () => {
+  const notificationTemplateType = 'T';
+  const { EMAIL, TEXT, PUSH, NOTIFICATION_SUMMARY } = NotificationDeliveryMethod;
+  const listedTypes = [EMAIL, TEXT, NOTIFICATION_SUMMARY, PUSH];
+  const listedRecipient = { uid: 'u' };
+
+  it('should turn PUSH off when the template type does not list it', () => {
+    const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, listedRecipient, templateTypeDeliveryMethods: [EMAIL] });
+    expect(result.decisions[PUSH]).toEqual({ send: false, source: NotificationDeliveryMethodDecisionSource.NOT_SENT_BY_TEMPLATE_TYPE });
+  });
+
+  it('should turn PUSH off when templateTypeDeliveryMethods is unset', () => {
+    const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, listedRecipient });
+    expect(result.decisions[PUSH].source).toBe(NotificationDeliveryMethodDecisionSource.NOT_SENT_BY_TEMPLATE_TYPE);
+  });
+
+  it('should send PUSH by default when the template type lists it', () => {
+    const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, listedRecipient, templateTypeDeliveryMethods: listedTypes });
+    expect(result.decisions[PUSH].send).toBe(true);
+    expect(result.decisions[PUSH].source).toBe(NotificationDeliveryMethodDecisionSource.DEFAULT);
+  });
+
+  it('should let gc sp:false turn PUSH off', () => {
+    const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, listedRecipient, templateTypeDeliveryMethods: listedTypes, notificationUser: { gc: { c: { [notificationTemplateType]: { sp: false } } }, dc: { c: {} }, x: [] } });
+    expect(result.decisions[PUSH].send).toBe(false);
+    expect(result.decisions[PUSH].source).toBe(NotificationDeliveryMethodDecisionSource.CONFIG);
+  });
+
+  it('should send a forced PUSH', () => {
+    const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, listedRecipient, forcedDeliveryMethods: [PUSH], templateTypeDeliveryMethods: [EMAIL, PUSH], notificationUser: { gc: { c: { [notificationTemplateType]: { sp: false } } }, dc: { c: {} }, x: [] } });
+    expect(result.decisions[PUSH].send).toBe(true);
+  });
+
+  it('should keep SUPPRESSED for a suppressed recipient', () => {
+    const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, listedRecipient, templateTypeDeliveryMethods: [EMAIL], notificationUser: { gc: { c: {}, f: NotificationBoxRecipientFlag.OPT_OUT }, dc: { c: {} }, x: [] } });
+    expect(result.decisions[PUSH].source).toBe(NotificationDeliveryMethodDecisionSource.SUPPRESSED);
+  });
+
+  it('should not change the email, text and summary decisions', () => {
+    const notificationUser = { gc: { c: { [notificationTemplateType]: { se: false } }, t: '+12345678901' as const }, dc: { c: {} }, x: [] };
+    const withoutInput = resolveNotificationUidRecipientDelivery({ notificationTemplateType, listedRecipient, notificationUser });
+    const withInput = resolveNotificationUidRecipientDelivery({ notificationTemplateType, listedRecipient, notificationUser, templateTypeDeliveryMethods: listedTypes });
+
+    for (const method of [EMAIL, TEXT, NOTIFICATION_SUMMARY]) {
+      expect(withInput.decisions[method]).toEqual(withoutInput.decisions[method]);
+    }
+  });
+});

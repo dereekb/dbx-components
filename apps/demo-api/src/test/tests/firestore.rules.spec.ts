@@ -110,6 +110,37 @@ describe('firestore.rules', () => {
       });
     });
 
+    describe('npd (NotificationPushDevice)', () => {
+      const DEVICE_ID = 'a'.repeat(64);
+
+      beforeEach(async () => {
+        await f.withSecurityRulesDisabled(async (firestore) => {
+          await setDoc(doc(firestore, 'npd', DEVICE_ID), { uid: OWNER_UID, k: 'f', tg: 'fid-secret', p: 'w', cat: new Date(), rat: new Date(), sc: 0, fc: 0 });
+        });
+      });
+
+      // There is deliberately NO match block for /npd: the push target never reaches a client.
+      it('should deny the owner reading their own push device', async () => {
+        await assertFails(getDoc(doc(f.firestoreForUser(OWNER_UID), 'npd', DEVICE_ID)));
+      });
+
+      it('should deny an unauthenticated read of a push device', async () => {
+        await assertFails(getDoc(doc(f.unauthenticatedFirestore(), 'npd', DEVICE_ID)));
+      });
+
+      it('should deny listing/querying the push device collection', async () => {
+        await assertFails(getDocs(collection(f.firestoreForUser(OWNER_UID), 'npd')));
+      });
+
+      it('should deny the owner writing their own push device', async () => {
+        await assertFails(setDoc(doc(f.firestoreForUser(OWNER_UID), 'npd', DEVICE_ID), { tg: 'tampered' }));
+      });
+
+      it('should deny an unauthenticated write of a push device', async () => {
+        await assertFails(setDoc(doc(f.unauthenticatedFirestore(), 'npd', DEVICE_ID), { tg: 'tampered' }));
+      });
+    });
+
     describe('uecd (UserExternalConnectionData)', () => {
       beforeEach(async () => {
         await f.withSecurityRulesDisabled(async (firestore) => {

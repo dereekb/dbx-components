@@ -7,7 +7,8 @@ import {
   notificationTemplateTypeInfoUserConfigurableDeliveryMethods,
   notificationTemplateTypeInfoForcedDeliveryMethods,
   notificationTemplateTypeInfoDeliveryMethods,
-  DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS
+  DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS,
+  notificationTemplateTypeInfoSendsPush
 } from './notification.details';
 import { NotificationDeliveryMethod } from './notification.config';
 import { firestoreModelIdentity, firestoreModelKey } from '../../common';
@@ -232,5 +233,18 @@ describe('appNotificationTemplateTypeInfoRecordService() groups', () => {
 
   it('should throw if two groups that share a key have different definitions', () => {
     expect(() => appNotificationTemplateTypeInfoRecordService(notificationTemplateTypeInfoRecord([makeInfo('x', { group: groupA }), makeInfo('y', { group: { ...groupA, name: 'Other' } })]))).toThrow();
+  });
+});
+
+describe('notificationTemplateTypeInfoSendsPush()', () => {
+  it('should be true when the user-configurable or forced methods list PUSH', () => {
+    expect(notificationTemplateTypeInfoSendsPush({ userConfigurableDeliveryMethods: [NotificationDeliveryMethod.EMAIL, NotificationDeliveryMethod.PUSH] })).toBe(true);
+    expect(notificationTemplateTypeInfoSendsPush({ userConfigurableDeliveryMethods: [NotificationDeliveryMethod.EMAIL], forcedDeliveryMethods: [NotificationDeliveryMethod.PUSH] })).toBe(true);
+  });
+
+  it('should be false when PUSH is not listed, or by default', () => {
+    expect(notificationTemplateTypeInfoSendsPush({ userConfigurableDeliveryMethods: [NotificationDeliveryMethod.EMAIL] })).toBe(false);
+    expect(notificationTemplateTypeInfoSendsPush({})).toBe(false);
+    expect(notificationTemplateTypeInfoSendsPush(undefined)).toBe(false);
   });
 });

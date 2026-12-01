@@ -415,6 +415,32 @@
       "notes": "Arbitrary template name/key that is used to configure which template to use by the sending service."
     },
     {
+      "name": "NotificationPushDeviceId",
+      "package": "@dereekb/firebase",
+      "module": "src/lib/model/notification/notification.push",
+      "kind": "semantic-type",
+      "definition": "string",
+      "baseType": "string",
+      "topics": [
+        "string",
+        "dereekb-firebase:notification"
+      ],
+      "notes": "Identifier of a push device: the lowercase SHA-256 hex digest (64 characters) of its {@link NotificationPushDeviceTarget}.\n\nDeterministic, so one browser install always maps to the same id, and the browser can derive its own id from its target\nwithout storing anything. Used as the `npd` document id and as the `pd[].i` value on the NotificationUser."
+    },
+    {
+      "name": "NotificationPushDeviceTarget",
+      "package": "@dereekb/firebase",
+      "module": "src/lib/model/notification/notification.push",
+      "kind": "semantic-type",
+      "definition": "string",
+      "baseType": "string",
+      "topics": [
+        "string",
+        "dereekb-firebase:notification"
+      ],
+      "notes": "The address a push is sent to: an FCM Installation ID (FID) or a legacy FCM registration token.\n\nServer-only. It is stored only on the server-only `npd` collection and never appears on the NotificationUser, the\nNotification, health check results or logs."
+    },
+    {
       "name": "NotificationRedirectEntryPrefix",
       "package": "@dereekb/firebase",
       "module": "src/lib/model/notification/notification.redirect",

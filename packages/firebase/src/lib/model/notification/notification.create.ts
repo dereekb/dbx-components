@@ -485,6 +485,7 @@ export function createNotificationDocumentPair(input: CreateNotificationDocument
     d: false,
     tsr: [],
     esr: [],
+    psr: [],
     tpr: [],
     ois,
     ots,

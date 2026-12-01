@@ -11,6 +11,7 @@ import {
   type FirebaseAuthDetails,
   type FirebaseAuthUserId,
   type NotificationSummaryId,
+  type NotificationPushDeviceId,
   type NotificationBoxId,
   type NotificationUser,
   type NotificationUserNotificationBoxRecipientConfig,
@@ -117,6 +118,10 @@ export interface ExpandNotificationRecipientsInput {
    * settings are skipped for these methods. See {@link resolveNotificationUidRecipientDelivery}.
    */
   readonly forcedDeliveryMethods?: Maybe<NotificationDeliveryMethod[]>;
+  /**
+   * Every delivery method the template type lists. PUSH is only sent when it includes PUSH. See {@link resolveNotificationUidRecipientDelivery}.
+   */
+  readonly templateTypeDeliveryMethods?: Maybe<NotificationDeliveryMethod[]>;
 }
 
 /**
@@ -208,8 +213,19 @@ export interface ExpandNotificationRecipientsResult {
   readonly _internal: ExpandNotificationRecipientsInternal;
   readonly emails: ExpandedNotificationRecipientEmail[];
   readonly texts: ExpandedNotificationRecipientText[];
-  // readonly pushNotifications: ExpandedNotificationRecipient[];
+  /**
+   * Uid recipients to push to, with their registered devices. Non-uid recipients never push.
+   */
+  readonly pushes: ExpandedNotificationPushRecipient[];
   readonly notificationSummaries: ExpandedNotificationNotificationSummaryRecipient[];
+}
+
+/**
+ * A uid recipient to push to, with the devices registered on their NotificationUser (`pd`).
+ */
+export interface ExpandedNotificationPushRecipient extends Pick<ExpandedNotificationRecipientBase, 'name' | 'boxRecipient'> {
+  readonly uid: FirebaseAuthUserId;
+  readonly deviceIds: NotificationPushDeviceId[];
 }
 
 /**
@@ -223,7 +239,7 @@ export interface ExpandNotificationRecipientsResult {
  * @param result - The expanded recipients to count.
  * @returns The number of distinct people the notification would reach.
  */
-export function countExpandedNotificationRecipientPeople(result: Pick<ExpandNotificationRecipientsResult, 'emails' | 'texts' | 'notificationSummaries'>): number {
+export function countExpandedNotificationRecipientPeople(result: Pick<ExpandNotificationRecipientsResult, 'emails' | 'texts' | 'notificationSummaries'> & Partial<Pick<ExpandNotificationRecipientsResult, 'pushes'>>): number {
   const people = new Set<string>();
 
   function addPerson(entry: Pick<ExpandedNotificationRecipientBase, 'boxRecipient' | 'otherUserRecipient' | 'otherRecipient'>, channelAddressKey: string) {
@@ -244,6 +260,7 @@ export function countExpandedNotificationRecipientPeople(result: Pick<ExpandNoti
   result.emails.forEach((x) => addPerson(x, `email:${x.emailAddress}`));
   result.texts.forEach((x) => addPerson(x, `text:${x.phoneNumber}`));
   result.notificationSummaries.forEach((x) => addPerson(x, `summary:${x.notificationSummaryId}`));
+  result.pushes?.forEach((x) => people.add(`uid:${x.uid}`));
 
   return people.size;
 }
@@ -266,7 +283,19 @@ export function countExpandedNotificationRecipientPeople(result: Pick<ExpandNoti
  * @returns Channel-specific recipient lists (email, text, notification summary) ready for delivery.
  */
 export async function expandNotificationRecipients(input: ExpandNotificationRecipientsInput): Promise<ExpandNotificationRecipientsResult> {
-  const { notificationUserAccessor, authService, notification, notificationBox, globalRecipients: inputGlobalRecipients, recipientFlagOverride, notificationSummaryIdForUid: inputNotificationSummaryIdForUid, onlySendToExplicitlyEnabledRecipients, onlyTextExplicitlyEnabledRecipients, forcedDeliveryMethods } = input;
+  const {
+    notificationUserAccessor,
+    authService,
+    notification,
+    notificationBox,
+    globalRecipients: inputGlobalRecipients,
+    recipientFlagOverride,
+    notificationSummaryIdForUid: inputNotificationSummaryIdForUid,
+    onlySendToExplicitlyEnabledRecipients,
+    onlyTextExplicitlyEnabledRecipients,
+    forcedDeliveryMethods,
+    templateTypeDeliveryMethods
+  } = input;
 
   const notificationBoxId = notificationBox?.id;
   const notificationSummaryIdForUid = inputNotificationSummaryIdForUid ?? (() => undefined);
@@ -353,6 +382,7 @@ export async function expandNotificationRecipients(input: ExpandNotificationReci
       notificationTemplateType,
       explicitOptIn,
       forcedDeliveryMethods,
+      templateTypeDeliveryMethods,
       notificationUser,
       notificationBoxId,
       boxRecipient: activeBoxRecipientsByUid.get(uid),
@@ -553,7 +583,16 @@ export async function expandNotificationRecipients(input: ExpandNotificationReci
     }
   });
 
-  // TODO: Add push notification details...
+  // pushes: uid recipients only, to the devices registered on their NotificationUser
+  const pushes: ExpandedNotificationPushRecipient[] = [];
+
+  resolvedUidRecipients.forEach((x) => {
+    const deviceIds = notificationUsers.get(x.uid)?.pd?.map((device) => device.i) ?? [];
+
+    if (deviceIds.length > 0 && x.delivery.decisions[NotificationDeliveryMethod.PUSH].send) {
+      pushes.push({ uid: x.uid, name: x.name, boxRecipient: x.boxRecipient, deviceIds });
+    }
+  });
 
   // notification summaries
   const notificationSummaries: ExpandedNotificationNotificationSummaryRecipient[] = [];
@@ -590,6 +629,7 @@ export async function expandNotificationRecipients(input: ExpandNotificationReci
     _internal,
     emails,
     texts,
+    pushes,
     notificationSummaries
   };
 

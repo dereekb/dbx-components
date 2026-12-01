@@ -11,7 +11,17 @@
  * {@link NotificationSendServiceHealthCheckService}.
  */
 import { type EmailAddress, type E164PhoneNumber, type Maybe } from '@dereekb/util';
-import { type FirebaseAuthUserId, type NotificationDeliveryMethod, type NotificationHealthCheckIssue, type NotificationHealthCheckIssueAutofixResult, type NotificationHealthCheckIssueCode, type NotificationHealthCheckProbe, type NotificationSummaryId, type NotificationTemplateType } from '@dereekb/firebase';
+import {
+  type FirebaseAuthUserId,
+  type NotificationDeliveryMethod,
+  type NotificationHealthCheckIssue,
+  type NotificationHealthCheckIssueAutofixResult,
+  type NotificationHealthCheckIssueCode,
+  type NotificationHealthCheckProbe,
+  type NotificationPushDeviceId,
+  type NotificationSummaryId,
+  type NotificationTemplateType
+} from '@dereekb/firebase';
 
 /**
  * Input to a {@link NotificationSendServiceHealthCheckService}.
@@ -53,6 +63,14 @@ export interface NotificationSendServiceHealthCheckRequest<T = unknown> {
    * single check shares one reference time.
    */
   readonly now: Date;
+  /**
+   * PUSH only; other services ignore it. The devices a `sendProbe` run sends its test push to. Defaults to every device in `target`.
+   */
+  readonly probeTargets?: Maybe<NotificationPushDeviceId[]>;
+  /**
+   * PUSH only; other services ignore it. Probe ids the browser acknowledged seeing.
+   */
+  readonly acknowledgedProbeIds?: Maybe<string[]>;
 }
 
 /**
@@ -177,3 +195,8 @@ export type NotificationTextSendServiceHealthCheckService = NotificationSendServ
  * A {@link NotificationSendServiceHealthCheckService} for the in-app notification summary delivery method.
  */
 export type NotificationSummarySendServiceHealthCheckService = NotificationSendServiceHealthCheckService<NotificationSummaryId>;
+
+/**
+ * A {@link NotificationSendServiceHealthCheckService} for the push delivery method. Its target is the user's device ids.
+ */
+export type NotificationPushSendServiceHealthCheckService = NotificationSendServiceHealthCheckService<NotificationPushDeviceId[]>;

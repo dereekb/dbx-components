@@ -8,14 +8,15 @@
  * The server's notification send pipeline calls these factories to expand each notification into concrete messages
  * before dispatching them through the configured delivery channels.
  */
-import { type PromiseOrValue, type Building, type Maybe, type WebsiteUrl, type NameEmailPair, type ArrayOrValue } from '@dereekb/util';
+import { type PromiseOrValue, type Building, type Maybe, type WebsiteUrl, type NameEmailPair, type ArrayOrValue, type Seconds } from '@dereekb/util';
 import { type ICalendarIcsString, type ICalendarMethod } from '@dereekb/date';
 import { NotificationDeliveryMethod, type NotificationRecipient, type NotificationRecipientWithConfig } from './notification.config';
 import { type NotificationTemplateTypeInfo, notificationTemplateTypeInfoDeliveryMethods } from './notification.details';
 import { type NotificationSendFlags, type Notification, type NotificationBox } from './notification';
 import { type NotificationItem, type NotificationItemMetadata } from './notification.item';
 import { type DocumentDataWithIdAndKey } from '../../common';
-import { type NotificationSendEmailMessagesResult, type NotificationSendTextMessagesResult, type NotificationSendNotificationSummaryMessagesResult } from './notification.send';
+import { type NotificationSendEmailMessagesResult, type NotificationSendTextMessagesResult, type NotificationSendNotificationSummaryMessagesResult, type NotificationSendPushMessagesResult } from './notification.send';
+import { NOTIFICATION_PUSH_DATA_NOTIFICATION_ID_KEY, NOTIFICATION_PUSH_DATA_TEMPLATE_TYPE_KEY } from './notification.push';
 
 /**
  * Per-recipient context passed to a {@link NotificationMessageFunction} when generating message content.
@@ -234,6 +235,56 @@ export interface NotificationMessageEmailContent extends NotificationMessageCont
 export interface NotificationMessageNotificationSummaryContent {}
 
 /**
+ * Urgency of a web push, passed to the push service as the `Urgency` header.
+ */
+export type NotificationMessagePushUrgency = 'very-low' | 'low' | 'normal' | 'high';
+
+/**
+ * Content specific for a push notification. Every field is optional; see {@link resolveNotificationMessagePushContent} for the fallbacks.
+ */
+export interface NotificationMessagePushContent {
+  /**
+   * Notification title. Falls back to `(textContent ?? content).title`.
+   */
+  readonly title?: Maybe<string>;
+  /**
+   * Notification body. Falls back to `(textContent ?? content).openingMessage`.
+   */
+  readonly body?: Maybe<string>;
+  /**
+   * Link opened when the notification is clicked. Falls back to `(textContent ?? content).actionUrl`, then `content.actionUrl`.
+   *
+   * A relative link is resolved against the push service's base url. A link on another origin falls back to the base url,
+   * because the browser's messaging service worker only opens same-origin links.
+   */
+  readonly link?: Maybe<WebsiteUrl>;
+  /**
+   * Icon url. Falls back to the push service's default icon.
+   */
+  readonly icon?: Maybe<WebsiteUrl>;
+  /**
+   * Large image url.
+   */
+  readonly image?: Maybe<WebsiteUrl>;
+  /**
+   * Tag that replaces an earlier notification with the same tag instead of stacking.
+   */
+  readonly tag?: Maybe<string>;
+  /**
+   * Extra string data delivered with the push. The library's own keys (`dbxNid`, `dbxType`) win over keys with the same name.
+   */
+  readonly data?: Maybe<Record<string, string>>;
+  /**
+   * How long the push service keeps an undelivered push, in seconds. Falls back to the push service's default.
+   */
+  readonly ttl?: Maybe<Seconds>;
+  /**
+   * Push urgency. Falls back to the push service's default.
+   */
+  readonly urgency?: Maybe<NotificationMessagePushUrgency>;
+}
+
+/**
  * Flags controlling whether a generated {@link NotificationMessage} should be delivered.
  */
 export enum NotificationMessageFlag {
@@ -288,6 +339,10 @@ export interface NotificationMessage<D extends NotificationItemMetadata = {}> {
    * Content specific for notification summaries.
    */
   readonly notificationSummaryContent?: NotificationMessageNotificationSummaryContent | undefined;
+  /**
+   * Content specific for a push notification.
+   */
+  readonly pushContent?: NotificationMessagePushContent | undefined;
 }
 
 /**
@@ -326,6 +381,7 @@ export interface NotificationMessageFunctionExtrasCallbackDetails {
   readonly sendEmailsResult?: Maybe<NotificationSendEmailMessagesResult>;
   readonly sendTextsResult?: Maybe<NotificationSendTextMessagesResult>;
   readonly sendNotificationSummaryResult?: Maybe<NotificationSendNotificationSummaryMessagesResult>;
+  readonly sendPushNotificationsResult?: Maybe<NotificationSendPushMessagesResult>;
 }
 
 /**
@@ -450,19 +506,137 @@ export function noContentNotificationMessageFunctionFactory<D extends Notificati
  * Returns the delivery methods that a message has channel-specific content for, but that its template type does not list in
  * `userConfigurableDeliveryMethods` or `forcedDeliveryMethods`. For example, `textContent` returned for a template type that is only sent by email.
  *
- * The shared `content` is used by every delivery method, so only `emailContent`, `textContent` and `notificationSummaryContent` are checked.
+ * The shared `content` is used by every delivery method, so only `emailContent`, `textContent`, `notificationSummaryContent` and `pushContent` are checked.
  *
  * @param message - The message returned by a {@link NotificationMessageFunction}.
  * @param templateTypeInfo - The info of the message's template type.
  * @returns The delivery methods the message has content for that the template type does not list, in canonical order.
  */
-export function notificationMessageUnlistedDeliveryMethods(message: Pick<NotificationMessage, 'emailContent' | 'textContent' | 'notificationSummaryContent'>, templateTypeInfo: Pick<NotificationTemplateTypeInfo, 'userConfigurableDeliveryMethods' | 'forcedDeliveryMethods'>): NotificationDeliveryMethod[] {
+export function notificationMessageUnlistedDeliveryMethods(message: Pick<NotificationMessage, 'emailContent' | 'textContent' | 'notificationSummaryContent' | 'pushContent'>, templateTypeInfo: Pick<NotificationTemplateTypeInfo, 'userConfigurableDeliveryMethods' | 'forcedDeliveryMethods'>): NotificationDeliveryMethod[] {
   const listed = new Set(notificationTemplateTypeInfoDeliveryMethods(templateTypeInfo));
   const contentDeliveryMethods: [unknown, NotificationDeliveryMethod][] = [
     [message.emailContent, NotificationDeliveryMethod.EMAIL],
     [message.textContent, NotificationDeliveryMethod.TEXT],
-    [message.notificationSummaryContent, NotificationDeliveryMethod.NOTIFICATION_SUMMARY]
+    [message.notificationSummaryContent, NotificationDeliveryMethod.NOTIFICATION_SUMMARY],
+    [message.pushContent, NotificationDeliveryMethod.PUSH]
   ];
 
   return contentDeliveryMethods.filter(([content, method]) => content != null && !listed.has(method)).map(([, method]) => method);
+}
+
+// MARK: Push
+/**
+ * Default time to live for a push, in seconds (1 day). Notifications are time-sensitive, so an undelivered push expires.
+ */
+export const DEFAULT_NOTIFICATION_PUSH_TTL_SECONDS: Seconds = 86400;
+
+/**
+ * Default urgency for a push.
+ */
+export const DEFAULT_NOTIFICATION_PUSH_URGENCY: NotificationMessagePushUrgency = 'normal';
+
+/**
+ * Configuration for {@link resolveNotificationMessagePushContent}.
+ */
+export interface ResolveNotificationMessagePushContentConfig {
+  /**
+   * The app's base url. Relative links resolve against it, and links on another origin fall back to it.
+   */
+  readonly baseUrl: WebsiteUrl;
+  /**
+   * Icon used when the message has none.
+   */
+  readonly defaultIcon?: Maybe<WebsiteUrl>;
+  /**
+   * Time to live used when the message has none. Defaults to {@link DEFAULT_NOTIFICATION_PUSH_TTL_SECONDS}.
+   */
+  readonly defaultTtl?: Maybe<Seconds>;
+  /**
+   * Urgency used when the message has none. Defaults to {@link DEFAULT_NOTIFICATION_PUSH_URGENCY}.
+   */
+  readonly defaultUrgency?: Maybe<NotificationMessagePushUrgency>;
+}
+
+/**
+ * Push content with every fallback applied, ready to be turned into a push service message.
+ */
+export interface ResolvedNotificationMessagePushContent {
+  readonly title: string;
+  readonly body?: Maybe<string>;
+  /**
+   * Absolute link on the base url's origin.
+   */
+  readonly link: WebsiteUrl;
+  readonly icon?: Maybe<WebsiteUrl>;
+  readonly image?: Maybe<WebsiteUrl>;
+  readonly tag?: Maybe<string>;
+  /**
+   * The message's `pushContent.data` plus the notification id (`dbxNid`) and template type (`dbxType`) when the message has an item.
+   */
+  readonly data: Record<string, string>;
+  readonly ttl: Seconds;
+  readonly urgency: NotificationMessagePushUrgency;
+}
+
+/**
+ * Resolves a link for a push: relative links resolve against the base url, and links on another origin (or invalid links) fall back to the base url.
+ *
+ * @param link - The link to resolve.
+ * @param baseUrl - The app's base url.
+ * @returns An absolute link on the base url's origin.
+ */
+export function resolveNotificationPushLink(link: Maybe<string>, baseUrl: WebsiteUrl): WebsiteUrl {
+  let result: WebsiteUrl = baseUrl;
+
+  if (link) {
+    try {
+      const base = new URL(baseUrl);
+      const resolved = new URL(link, base);
+
+      if (resolved.origin === base.origin) {
+        result = resolved.toString();
+      }
+    } catch {
+      // invalid link: use the base url
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Resolves the content of a push for a message.
+ *
+ * Mirrors how texts read `textContent ?? content`:
+ * - `title`: `pushContent.title`, else `(textContent ?? content).title`
+ * - `body`: `pushContent.body`, else `(textContent ?? content).openingMessage`
+ * - `link`: `pushContent.link`, else `(textContent ?? content).actionUrl`, else `content.actionUrl`; resolved with {@link resolveNotificationPushLink}
+ *
+ * @param message - The message to push.
+ * @param config - The base url and defaults.
+ * @returns The resolved push content.
+ */
+export function resolveNotificationMessagePushContent(message: Pick<NotificationMessage, 'content' | 'textContent' | 'pushContent' | 'item'>, config: ResolveNotificationMessagePushContentConfig): ResolvedNotificationMessagePushContent {
+  const { baseUrl, defaultIcon, defaultTtl, defaultUrgency } = config;
+  const { content, textContent, pushContent, item } = message;
+  const fallbackContent = textContent ?? content;
+
+  const data: Record<string, string> = { ...pushContent?.data };
+
+  if (item) {
+    data[NOTIFICATION_PUSH_DATA_NOTIFICATION_ID_KEY] = item.id;
+    data[NOTIFICATION_PUSH_DATA_TEMPLATE_TYPE_KEY] = item.t;
+  }
+
+  return {
+    title: pushContent?.title || fallbackContent.title,
+    body: pushContent?.body ?? fallbackContent.openingMessage,
+    link: resolveNotificationPushLink(pushContent?.link ?? fallbackContent.actionUrl ?? content.actionUrl, baseUrl),
+    icon: pushContent?.icon ?? defaultIcon,
+    image: pushContent?.image,
+    tag: pushContent?.tag,
+    data,
+    ttl: pushContent?.ttl ?? defaultTtl ?? DEFAULT_NOTIFICATION_PUSH_TTL_SECONDS,
+    urgency: pushContent?.urgency ?? defaultUrgency ?? DEFAULT_NOTIFICATION_PUSH_URGENCY
+  };
 }

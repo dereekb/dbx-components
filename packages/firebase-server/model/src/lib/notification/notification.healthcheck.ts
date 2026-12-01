@@ -75,7 +75,9 @@ import {
   notificationUserHealthCheckNextVerifyAt,
   notificationUserHealthCheckParamsType,
   rollupNotificationDeliveryHealthCheckResultStatus,
-  rollupNotificationHealthCheckResultStatus
+  rollupNotificationHealthCheckResultStatus,
+  FcmNotificationHealthCheckIssueCode,
+  type NotificationPushDeviceId
 } from '@dereekb/firebase';
 import { assertSnapshotData } from '@dereekb/firebase-server';
 import { type EmailAddress, type E164PhoneNumber, type Maybe, filterMaybeArrayValues, takeFront, unique, toMaybeString } from '@dereekb/util';
@@ -97,7 +99,14 @@ export const DEFAULT_MAX_NOTIFICATION_BOXES_TO_INSPECT_PER_HEALTH_CHECK = 10;
  *
  * A verify-only run refreshes these and carries every other finding forward unchanged.
  */
-const PROBE_NOTIFICATION_HEALTH_CHECK_ISSUE_CODES: ReadonlySet<string> = new Set<string>([KnownNotificationHealthCheckIssueCode.PROBE_PENDING, KnownNotificationHealthCheckIssueCode.PROBE_DELIVERED, KnownNotificationHealthCheckIssueCode.PROBE_FAILED, KnownNotificationHealthCheckIssueCode.PROBE_DISPATCH_FAILED]);
+const PROBE_NOTIFICATION_HEALTH_CHECK_ISSUE_CODES: ReadonlySet<string> = new Set<string>([
+  KnownNotificationHealthCheckIssueCode.PROBE_PENDING,
+  KnownNotificationHealthCheckIssueCode.PROBE_DELIVERED,
+  KnownNotificationHealthCheckIssueCode.PROBE_FAILED,
+  KnownNotificationHealthCheckIssueCode.PROBE_DISPATCH_FAILED,
+  FcmNotificationHealthCheckIssueCode.PROBE_NOT_ACKNOWLEDGED,
+  FcmNotificationHealthCheckIssueCode.PROBE_TARGET_NOT_FOUND
+]);
 
 /**
  * Per-delivery-method view of what the server has configured, used to decide what can be checked.
@@ -147,7 +156,9 @@ export function notificationUserHealthCheckFactory(context: NotificationServerAc
       templateTypes: inputTemplateTypes,
       skipSubscriptionChecks: inputSkipSubscriptionChecks,
       force: inputForce,
-      returnFullHealthCheck: inputReturnFullHealthCheck
+      returnFullHealthCheck: inputReturnFullHealthCheck,
+      probeTargets,
+      acknowledgedProbeIds
     } = params;
 
     const sendProbe = inputSendProbe === true;
@@ -183,7 +194,10 @@ export function notificationUserHealthCheckFactory(context: NotificationServerAc
         } else if (verifyPendingProbesOnly) {
           const nextVerifyAt = notificationUserHealthCheckNextVerifyAt({ healthCheck: previousHealthCheck, throttleSeconds: verifyThrottleSeconds });
 
-          if (nextVerifyAt != null && isAfter(nextVerifyAt, now)) {
+          // a browser acknowledging a test push it just showed is not throttled: the run that dispatched the probe just set `vat`
+          const acknowledgesPendingProbe = notificationHealthCheckAcknowledgesPendingProbe({ healthCheck: previousHealthCheck, methods: inputMethods, acknowledgedProbeIds });
+
+          if (!acknowledgesPendingProbe && nextVerifyAt != null && isAfter(nextVerifyAt, now)) {
             throw notificationUserHealthCheckVerifyThrottledError(nextVerifyAt);
           }
         } else {
@@ -278,7 +292,9 @@ export function notificationUserHealthCheckFactory(context: NotificationServerAc
                 sendProbe,
                 pendingProbe,
                 notificationTemplateType,
-                now
+                now,
+                probeTargets,
+                acknowledgedProbeIds
               });
 
               // on a verify-only run only the probe findings are refreshed
@@ -451,8 +467,7 @@ function notificationSendServiceHealthCheckServiceForMethod(notificationSendServ
     [NotificationDeliveryMethod.EMAIL]: notificationSendService.emailSendService?.healthCheckService,
     [NotificationDeliveryMethod.TEXT]: notificationSendService.textSendService?.healthCheckService,
     [NotificationDeliveryMethod.NOTIFICATION_SUMMARY]: notificationSendService.notificationSummarySendService?.healthCheckService,
-    // push delivery is not part of the send service yet
-    [NotificationDeliveryMethod.PUSH]: undefined
+    [NotificationDeliveryMethod.PUSH]: notificationSendService.pushSendService?.healthCheckService as Maybe<NotificationSendServiceHealthCheckService>
   };
 
   return healthCheckServices[method];
@@ -497,7 +512,7 @@ interface BuildNotificationDeliveryMethodContextsInput {
 function buildNotificationDeliveryMethodContexts(input: BuildNotificationDeliveryMethodContextsInput): NotificationDeliveryMethodContext[] {
   const { notificationUser, notificationSendService, authEmail, uid } = input;
   const { gc } = notificationUser;
-  const { emailSendService, textSendService, notificationSummarySendService, notificationSummaryIdForUidFunction } = notificationSendService;
+  const { emailSendService, textSendService, notificationSummarySendService, pushSendService, notificationSummaryIdForUidFunction } = notificationSendService;
 
   const emailContext: NotificationDeliveryMethodContext<EmailAddress> = {
     method: NotificationDeliveryMethod.EMAIL,
@@ -524,11 +539,15 @@ function buildNotificationDeliveryMethodContexts(input: BuildNotificationDeliver
     target: notificationSummaryIdForUidFunction?.(uid)
   };
 
-  const pushContext: NotificationDeliveryMethodContext<string> = {
+  const pushDeviceIds = notificationUser.pd?.map((x) => x.i) ?? [];
+
+  const pushContext: NotificationDeliveryMethodContext<NotificationPushDeviceId[]> = {
     method: NotificationDeliveryMethod.PUSH,
     label: 'Push notification',
-    // push delivery is not part of the send service yet
-    sendServiceConfigured: false
+    sendServiceConfigured: pushSendService != null,
+    healthCheckService: pushSendService?.healthCheckService,
+    // the user's registered devices; none means push has nowhere to go
+    target: pushDeviceIds.length > 0 ? pushDeviceIds : undefined
   };
 
   return [emailContext, textContext, summaryContext, pushContext] as NotificationDeliveryMethodContext[];
@@ -612,7 +631,7 @@ function notificationUserAccountIssues(input: NotificationUserAccountIssuesInput
 /**
  * A template type's opt-in rules and forced delivery methods.
  */
-type NotificationHealthCheckExplicitOptIn = Pick<NotificationTemplateTypeInfo, 'onlySendToExplicitlyEnabledRecipients' | 'onlyTextExplicitlyEnabledRecipients' | 'forcedDeliveryMethods'>;
+type NotificationHealthCheckExplicitOptIn = Pick<NotificationTemplateTypeInfo, 'onlySendToExplicitlyEnabledRecipients' | 'onlyTextExplicitlyEnabledRecipients' | 'forcedDeliveryMethods'> & Partial<Pick<NotificationTemplateTypeInfo, 'userConfigurableDeliveryMethods'>>;
 
 /**
  * A template type and its opt-in rules.
@@ -759,8 +778,7 @@ function notificationDeliveryMethodConfigIssues(input: NotificationDeliveryMetho
   if (target == null) {
     issues.push(
       notificationHealthCheckIssue(KnownNotificationHealthCheckIssueCode.NO_DELIVERY_TARGET, NotificationHealthCheckStatus.ERROR, {
-        message: `There is no ${label.toLowerCase()} destination on your account, so nothing can be delivered.`,
-        fix: method === NotificationDeliveryMethod.EMAIL ? 'Add an email address to your account.' : 'Add a phone number to your notification settings.',
+        ...noDeliveryTargetIssueContent(method, label),
         data: { method }
       })
     );
@@ -798,11 +816,24 @@ function notificationDeliveryMethodConfigIssues(input: NotificationDeliveryMetho
   }
 
   // the opt-out flags are reported with the account findings, so only the method's own decision is evaluated here
-  const { decisions } = resolveNotificationUidRecipientDelivery({ notificationTemplateType, explicitOptIn, forcedDeliveryMethods: explicitOptIn?.forcedDeliveryMethods, notificationUser: { gc, dc, x: [], tso } });
+  const { decisions } = resolveNotificationUidRecipientDelivery({
+    notificationTemplateType,
+    explicitOptIn,
+    forcedDeliveryMethods: explicitOptIn?.forcedDeliveryMethods,
+    templateTypeDeliveryMethods: explicitOptIn ? notificationTemplateTypeInfoDeliveryMethods(explicitOptIn) : undefined,
+    notificationUser: { gc, dc, x: [], tso }
+  });
   const decision = decisions[method];
 
   if (!decision.send) {
-    if (decision.source === NotificationDeliveryMethodDecisionSource.CONFIG && decision.configIndex === 0) {
+    if (decision.source === NotificationDeliveryMethodDecisionSource.NOT_SENT_BY_TEMPLATE_TYPE) {
+      issues.push(
+        notificationHealthCheckIssue(KnownNotificationHealthCheckIssueCode.METHOD_DISABLED_FOR_TEMPLATE, NotificationHealthCheckStatus.SKIPPED, {
+          message: `This kind of notification is not sent by ${label.toLowerCase()}.`,
+          data: { method, notificationTemplateType, notSentByTemplateType: true }
+        })
+      );
+    } else if (decision.source === NotificationDeliveryMethodDecisionSource.CONFIG && decision.configIndex === 0) {
       issues.push(
         notificationHealthCheckIssue(KnownNotificationHealthCheckIssueCode.METHOD_DISABLED_GLOBALLY, NotificationHealthCheckStatus.ERROR, {
           message: `${label} is switched off for you across every notification, which overrides all other settings.`,
@@ -1053,6 +1084,59 @@ function collectDisabledMethodsForBoxRecipient(input: CollectDisabledMethodsForB
  * @param code - The issue code to test.
  * @returns True if the code is one of the probe lifecycle codes.
  */
+/**
+ * The message and fix for a delivery method with no destination.
+ *
+ * @param method - The delivery method.
+ * @param label - The method's label.
+ * @returns The issue content.
+ */
+function noDeliveryTargetIssueContent(method: NotificationDeliveryMethod, label: string): { readonly message: string; readonly fix: string } {
+  let result: { readonly message: string; readonly fix: string };
+
+  switch (method) {
+    case NotificationDeliveryMethod.EMAIL:
+      result = { message: `There is no ${label.toLowerCase()} destination on your account, so nothing can be delivered.`, fix: 'Add an email address to your account.' };
+      break;
+    case NotificationDeliveryMethod.PUSH:
+      result = { message: "Push notifications aren't turned on for any of your devices.", fix: 'Turn them on from the device you want them on.' };
+      break;
+    default:
+      result = { message: `There is no ${label.toLowerCase()} destination on your account, so nothing can be delivered.`, fix: 'Add a phone number to your notification settings.' };
+      break;
+  }
+
+  return result;
+}
+
+/**
+ * Input for {@link notificationHealthCheckAcknowledgesPendingProbe}.
+ */
+interface NotificationHealthCheckAcknowledgesPendingProbeInput {
+  readonly healthCheck: Maybe<NotificationHealthCheck>;
+  readonly methods: Maybe<NotificationDeliveryMethod[]>;
+  readonly acknowledgedProbeIds: Maybe<string[]>;
+}
+
+/**
+ * Whether the acknowledged probe ids name the pending probe of one of the requested methods (every method when none are requested).
+ *
+ * @param input - The stored check, the requested methods and the acknowledged ids.
+ * @returns True when a pending probe is acknowledged.
+ */
+function notificationHealthCheckAcknowledgesPendingProbe(input: NotificationHealthCheckAcknowledgesPendingProbeInput): boolean {
+  const { healthCheck, methods, acknowledgedProbeIds } = input;
+  let result = false;
+
+  if (healthCheck && acknowledgedProbeIds?.length) {
+    const acknowledged = new Set(acknowledgedProbeIds);
+    const requested = methods?.length ? new Set(methods) : undefined;
+    result = healthCheck.m.some((x) => (requested == null || requested.has(x.me)) && isPendingNotificationHealthCheckProbe(x.pr) && x.pr?.id != null && x.pr.id !== '' && acknowledged.has(x.pr.id));
+  }
+
+  return result;
+}
+
 function isProbeIssueCode(code: string): boolean {
   return PROBE_NOTIFICATION_HEALTH_CHECK_ISSUE_CODES.has(code);
 }

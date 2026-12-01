@@ -1,6 +1,15 @@
-import { type FirebaseAuthUserId, type NotificationSummaryIdForUidFunction, type NotificationMessage, type NotificationSendEmailMessagesResult, type NotificationSendNotificationSummaryMessagesResult, type NotificationSendTextMessagesResult } from '@dereekb/firebase';
+import {
+  type FirebaseAuthUserId,
+  type NotificationSummaryIdForUidFunction,
+  type NotificationMessage,
+  type NotificationPushDeviceId,
+  type NotificationSendEmailMessagesResult,
+  type NotificationSendNotificationSummaryMessagesResult,
+  type NotificationSendPushMessagesResult,
+  type NotificationSendTextMessagesResult
+} from '@dereekb/firebase';
 import { type NotificationSendMessagesInstance } from './notification.send';
-import { type NotificationEmailSendServiceHealthCheckService, type NotificationSummarySendServiceHealthCheckService, type NotificationTextSendServiceHealthCheckService } from './notification.healthcheck.service';
+import { type NotificationEmailSendServiceHealthCheckService, type NotificationPushSendServiceHealthCheckService, type NotificationSummarySendServiceHealthCheckService, type NotificationTextSendServiceHealthCheckService } from './notification.healthcheck.service';
 import { type E164PhoneNumber, type Maybe } from '@dereekb/util';
 
 /**
@@ -11,7 +20,7 @@ export interface NotificationSendServiceRef {
 }
 
 /**
- * Abstract service that orchestrates notification delivery across multiple channels (email, SMS, notification summaries).
+ * Abstract service that orchestrates notification delivery across multiple channels (email, SMS, notification summaries, push).
  *
  * Implementations provide the channel-specific send services and optionally a function to derive
  * {@link NotificationSummaryId} values from UIDs for in-app notification storage.
@@ -23,7 +32,8 @@ export abstract class NotificationSendService {
   /**
    * NotificationSummaryIdForUidFunction if this app should/will create NotificationSummary values for each user.
    *
-   * If not defined, then sent notifications to recipients with UIDs will
+   * If not defined, then notifications sent to recipients with UIDs are not stored as NotificationSummary values, and the in-app
+   * notification summary channel is not sent.
    */
   abstract readonly notificationSummaryIdForUidFunction?: Maybe<NotificationSummaryIdForUidFunction>;
   /**
@@ -35,9 +45,16 @@ export abstract class NotificationSendService {
    */
   abstract readonly textSendService?: Maybe<NotificationTextSendService>;
   /**
-   * NotificationTextSendService instance, if texts are configured for this server.
+   * NotificationSummarySendService instance, if in-app notification summaries are configured for this server.
    */
   abstract readonly notificationSummarySendService?: Maybe<NotificationSummarySendService>;
+  /**
+   * NotificationPushSendService instance, if push notifications are configured for this server.
+   *
+   * Absent means push is not sent: a notification's push state (`ps`) stays `NO_TRY`, devices can't be registered, and the delivery check
+   * reports push as not configured.
+   */
+  abstract readonly pushSendService?: Maybe<NotificationPushSendService>;
 }
 
 /**
@@ -120,4 +137,30 @@ export interface NotificationSummarySendService {
    * When absent, a health check reports only what it can determine from configuration and send history.
    */
   readonly healthCheckService?: Maybe<NotificationSummarySendServiceHealthCheckService>;
+}
+
+/**
+ * A push request: one message for one recipient, sent to each of the recipient's devices.
+ *
+ * A uid recipient has several devices, so push takes the device ids with each message rather than one address per message.
+ */
+export interface NotificationPushSendRequest {
+  readonly message: NotificationMessage;
+  readonly deviceIds: NotificationPushDeviceId[];
+}
+
+/**
+ * Service dedicated to sending push notifications.
+ */
+export interface NotificationPushSendService {
+  /**
+   * Creates a NotificationSendInstance from the input requests.
+   *
+   * Can throw an error if the requests cannot be sent or generated properly due to a configuration error.
+   */
+  buildSendInstanceForPushNotificationMessages(requests: NotificationPushSendRequest[]): Promise<NotificationSendMessagesInstance<NotificationSendPushMessagesResult>>;
+  /**
+   * Optional. Contributes provider-specific diagnostics for the push channel to a notification delivery health check.
+   */
+  readonly healthCheckService?: Maybe<NotificationPushSendServiceHealthCheckService>;
 }

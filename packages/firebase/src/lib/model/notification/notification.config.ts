@@ -322,7 +322,12 @@ export enum NotificationDeliveryMethodDecisionSource {
    * The text would be sent, but the resolved phone number replied STOP (see `NotificationUser.tso`), so texts are off. Only applies to
    * {@link NotificationDeliveryMethod.TEXT}.
    */
-  STOPPED_PHONE_NUMBER = 'stopped_phone_number'
+  STOPPED_PHONE_NUMBER = 'stopped_phone_number',
+  /**
+   * The notification's template type does not list the method in its `userConfigurableDeliveryMethods` or `forcedDeliveryMethods`, so it is
+   * off whatever the recipient's settings. Only applies to {@link NotificationDeliveryMethod.PUSH}: push is sent only for template types that list it.
+   */
+  NOT_SENT_BY_TEMPLATE_TYPE = 'not_sent_by_template_type'
 }
 
 /**

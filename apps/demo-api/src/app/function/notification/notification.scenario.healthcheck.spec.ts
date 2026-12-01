@@ -187,9 +187,9 @@ demoApiFunctionContextFactory((f) => {
             expect(notificationDeliveryHealthCheckResultForMethod(result.healthCheck, NotificationDeliveryMethod.TEXT)?.pr).toBeUndefined();
           });
 
-          // PUSH's sendServiceConfigured is hard-coded false (notification.healthcheck.ts:291-298), so
-          // SEND_SERVICE_NOT_CONFIGURED is the only branch it can ever reach — every other per-method
-          // check returns early on it.
+          // The test environment configures no push send service (demoNotificationPushSendService), so PUSH's
+          // sendServiceConfigured is false and SEND_SERVICE_NOT_CONFIGURED is the only branch it reaches here —
+          // every other per-method check returns early on it. notification.scenario.push.spec.ts installs one.
           it('should report that a delivery method with no send service configured is not enabled', async () => {
             const { healthCheck } = await runHealthCheck({ methods: [NotificationDeliveryMethod.PUSH] });
 

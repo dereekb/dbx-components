@@ -40,6 +40,12 @@ export const notificationHourlyUpdateSchedule: DemoScheduleFunction = async (req
       const cleanupSentNotifications = await request.nest.notificationActions.cleanupSentNotifications({});
       const cleanupSentNotificationsResult = await cleanupSentNotifications();
       return { cleanupSentNotificationsResult };
+    },
+    // remove push devices not refreshed for 270 days, keeping each user's device list in step
+    cleanupStaleNotificationPushDevices: async () => {
+      const cleanupStaleNotificationPushDevices = request.nest.notificationActions.cleanupStaleNotificationPushDevices();
+      const cleanupStaleNotificationPushDevicesResult = await cleanupStaleNotificationPushDevices();
+      return { cleanupStaleNotificationPushDevicesResult };
     }
   });
 

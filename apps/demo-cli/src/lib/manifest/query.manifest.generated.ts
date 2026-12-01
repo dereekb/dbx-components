@@ -21,6 +21,7 @@ import {
   notificationTaskBotsStalledQuery,
   notificationUserHasExclusionQuery,
   notificationUsersFlaggedForNeedsSyncQuery,
+  notificationUsersWithPushDevicesQuery,
   notificationUsersWithStoppedTextPhoneNumberQuery,
   notificationUsersWithTextPhoneNumberQuery,
   oidcClientEntriesByOwnerQuery,
@@ -330,6 +331,24 @@ export const DEMO_CLI_FIRESTORE_QUERY_MANIFEST: CliFirestoreQueryManifest = [
     queryMode: 'model',
     rules: { list: 'allowed', collectionGroup: false },
     factory: notificationUsersFlaggedForNeedsSyncQuery
+  },
+  {
+    slug: 'notification-users-with-push-devices-query',
+    name: 'notificationUsersWithPushDevicesQuery',
+    module: '@dereekb/firebase',
+    subpath: 'model/notification/notification.query',
+    model: 'NotificationUser',
+    collection: 'nu',
+    isNested: false,
+    scope: 'COLLECTION',
+    signature: 'notificationUsersWithPushDevicesQuery(): FirestoreQueryConstraint[]',
+    params: [],
+    description: 'Query constraints for finding {@link NotificationUser} documents with at least one registered push device (`pdc > 0`).\n\nPair with a Firestore `count()` to count the users who turned push on.',
+    category: 'lookup',
+    tags: ['lookup', 'notificationuser', 'notification', 'users', 'with', 'push', 'devices', 'query', 'notificationuserswithpushdevicesquery', 'user', 'constraints', 'finding', 'link', 'documents', 'least', 'one', 'registered', 'device'],
+    queryMode: 'model',
+    rules: { list: 'allowed', collectionGroup: false },
+    factory: notificationUsersWithPushDevicesQuery
   },
   {
     slug: 'notification-users-with-stopped-text-phone-number-query',

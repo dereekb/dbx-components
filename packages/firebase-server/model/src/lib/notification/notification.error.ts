@@ -1,5 +1,8 @@
 import {
   CREATE_NOTIFICATION_ID_REQUIRED_ERROR_CODE,
+  NOTIFICATION_USER_PUSH_DEVICE_NOT_SELF_ERROR_CODE,
+  NOTIFICATION_USER_PUSH_DEVICE_NOT_FOUND_ERROR_CODE,
+  NOTIFICATION_PUSH_NOT_CONFIGURED_ERROR_CODE,
   type FirestoreModelKey,
   NOTIFICATION_MODEL_ALREADY_INITIALIZED_ERROR_CODE,
   NOTIFICATION_BOX_EXISTS_FOR_MODEL_ERROR_CODE,
@@ -444,5 +447,43 @@ export function notificationTaskBotEntryDataPatchInvalidError(input: Notificatio
     message: `The data patch for NotificationTaskBot "${key}" entry "${entryId}" (script "${scriptType}") is invalid: ${problems}`,
     code: NOTIFICATION_TASK_BOT_ENTRY_DATA_PATCH_INVALID_ERROR_CODE,
     data: { key, entryId, scriptType, problems }
+  });
+}
+
+/**
+ * Creates an error indicating that a push device can only be registered or refreshed by the user it belongs to.
+ *
+ * Push devices are self-only, admins included, so a browser can't be bound to another user.
+ *
+ * @returns A forbidden error with the not-self error code.
+ */
+export function notificationUserPushDeviceNotSelfError() {
+  return forbiddenError({
+    message: 'Push devices can only be registered or refreshed by the user they belong to.',
+    code: NOTIFICATION_USER_PUSH_DEVICE_NOT_SELF_ERROR_CODE
+  });
+}
+
+/**
+ * Creates an error indicating that the push device to refresh does not exist, or belongs to another user. The browser registers again.
+ *
+ * @returns A not-found error with the push device not-found error code.
+ */
+export function notificationUserPushDeviceNotFoundError() {
+  return notFoundError({
+    message: 'The push device was not found.',
+    code: NOTIFICATION_USER_PUSH_DEVICE_NOT_FOUND_ERROR_CODE
+  });
+}
+
+/**
+ * Creates an error indicating that push devices can't be registered because the server has no push send service.
+ *
+ * @returns A precondition conflict error with the push not-configured error code.
+ */
+export function notificationPushNotConfiguredError() {
+  return preconditionConflictError({
+    message: 'Push notifications are not configured on this server.',
+    code: NOTIFICATION_PUSH_NOT_CONFIGURED_ERROR_CODE
   });
 }

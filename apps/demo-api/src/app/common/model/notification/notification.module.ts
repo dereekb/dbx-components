@@ -22,6 +22,7 @@ import { OPENROUTER_RUN_TASK_SERVICE_TOKEN, OPENROUTER_TEMPLATE_SERVICE_TOKEN } 
 import { DemoApiOpenRouterDependencyModule } from '../../../api/openrouter';
 import { DemoApiTwilioModule } from '../../../api/twilio/twilio.module';
 import { TwilioService } from '@dereekb/nestjs/twilio';
+import { FIREBASE_APP_TOKEN, FirebaseServerEnvService } from '@dereekb/firebase-server';
 
 /**
  * The demo's delivery health check windows.
@@ -58,7 +59,7 @@ export const demoFirebaseServerActionsContextWithNotificationServicesFactory = (
     {
       provide: NotificationSendService,
       useFactory: demoNotificationSendServiceFactory,
-      inject: [DemoFirebaseServerActionsContext, TwilioService]
+      inject: [DemoFirebaseServerActionsContext, TwilioService, FIREBASE_APP_TOKEN, FirebaseServerEnvService]
     },
     {
       provide: NotificationTaskService,

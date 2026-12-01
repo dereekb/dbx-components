@@ -534,8 +534,9 @@ export interface NotificationHealthCheck {
  * older server read as out of date (see {@link notificationHealthCheckOutOfDateReason}).
  *
  * - 1: per-method template type counts ({@link NotificationDeliveryHealthCheckResult.ec} / {@link NotificationDeliveryHealthCheckResult.tc}).
+ * - 2: PUSH delivery findings (devices, FCM issue codes, probe acknowledgement).
  */
-export const NOTIFICATION_HEALTH_CHECK_VERSION = 1;
+export const NOTIFICATION_HEALTH_CHECK_VERSION = 2;
 
 /**
  * Why a stored {@link NotificationHealthCheck} no longer reflects the user's current state.

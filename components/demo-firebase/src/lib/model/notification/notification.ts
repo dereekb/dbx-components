@@ -16,7 +16,8 @@ import {
   calendarIdentity,
   type NotificationTemplateTypeInfoGroup,
   type NotificationRedirectEntryPrefix,
-  NotificationDeliveryMethod
+  NotificationDeliveryMethod,
+  DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS
 } from '@dereekb/firebase';
 import { openRouterTemplateTextNotificationTemplateTypeInfo } from '@dereekb/openrouter/firebase';
 import { type ProfileDocument, profileIdentity } from '../profile';
@@ -167,7 +168,9 @@ export const GUESTBOOK_ENTRY_CREATED_NOTIFICATION_TEMPLATE_TYPE_INFO: Notificati
   name: 'Guestbook Entry Created',
   description: 'A new guestbook entry has been created.',
   notificationModelIdentity: guestbookIdentity,
-  group: DEMO_NOTIFICATION_GUESTBOOK_SETTINGS_GROUP
+  group: DEMO_NOTIFICATION_GUESTBOOK_SETTINGS_GROUP,
+  // also sent by push
+  userConfigurableDeliveryMethods: [...DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS, NotificationDeliveryMethod.PUSH]
 };
 
 export interface GuestbookEntryCreatedNotificationData {}
@@ -206,7 +209,9 @@ export const GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE_INFO: Notification
   description: 'A guestbook entry has been liked.',
   notificationModelIdentity: guestbookIdentity, // occurs in guestbooks
   targetModelIdentity: guestbookEntryIdentity, // targets guestbook entries
-  group: DEMO_NOTIFICATION_GUESTBOOK_SETTINGS_GROUP
+  group: DEMO_NOTIFICATION_GUESTBOOK_SETTINGS_GROUP,
+  // also sent by push
+  userConfigurableDeliveryMethods: [...DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS, NotificationDeliveryMethod.PUSH]
 };
 
 export interface GuestbookEntryLikedNotificationData {}

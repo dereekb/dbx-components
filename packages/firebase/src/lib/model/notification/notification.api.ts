@@ -28,11 +28,12 @@ import {
 } from './notification.id';
 import { ARKTYPE_DATE_DTO_TYPE, clearable, e164PhoneNumberType } from '@dereekb/model';
 import { type NotificationHealthCheck, type NotificationHealthCheckIssueAutofixResult, type NotificationHealthCheckIssueCode } from './notification.healthcheck';
-import { type NotificationSendEmailMessagesResult, type NotificationSendTextMessagesResult, type NotificationSendNotificationSummaryMessagesResult } from './notification.send';
+import { type NotificationSendEmailMessagesResult, type NotificationSendTextMessagesResult, type NotificationSendNotificationSummaryMessagesResult, type NotificationSendPushMessagesResult } from './notification.send';
 import { type NotificationTaskServiceTaskHandlerCompletionType } from './notification.task';
 import { type NotificationTaskBotEntryData, NotificationTaskBotEntryState, type NotificationTaskBotEntryStatus, NotificationTaskBotRunTrigger } from './notification.taskbot';
 import { type NotificationTaskBotEntryDataUpdate } from './notification.taskbot.util';
 import { type NotificationTaskBotOwnerOptOutGroup } from './notification.taskbot.optout';
+import { type NotificationPushDeviceId, type NotificationPushDeviceTarget, NotificationPushDevicePlatform, NotificationPushDeviceTargetKind } from './notification.push';
 
 export const NOTIFICATION_RECIPIENT_NAME_MIN_LENGTH = 0;
 export const NOTIFICATION_RECIPIENT_NAME_MAX_LENGTH = 42;
@@ -276,6 +277,19 @@ export interface NotificationUserHealthCheckParams extends TargetModelParams {
    * what is persisted: the stored check is always the complete picture.
    */
   readonly returnFullHealthCheck?: Maybe<boolean>;
+  /**
+   * PUSH only. The devices a `sendProbe` run sends its test push to.
+   *
+   * Ids that are not one of the user's devices are ignored; when none remain, no test push is sent. Defaults to every device.
+   */
+  readonly probeTargets?: Maybe<NotificationPushDeviceId[]>;
+  /**
+   * PUSH only. Ids of test pushes this browser saw arrive (the push's `dbxProbe` data).
+   *
+   * A `verifyPendingProbesOnly` run naming the id of a pending probe settles it as delivered, and skips the verify window,
+   * since the run that dispatched the probe just used it.
+   */
+  readonly acknowledgedProbeIds?: Maybe<string[]>;
 }
 
 export const notificationUserHealthCheckParamsType = targetModelParamsType.merge({
@@ -286,8 +300,151 @@ export const notificationUserHealthCheckParamsType = targetModelParamsType.merge
   'templateTypes?': clearable('string[]'),
   'skipSubscriptionChecks?': clearable('boolean'),
   'force?': clearable('boolean'),
-  'returnFullHealthCheck?': clearable('boolean')
+  'returnFullHealthCheck?': clearable('boolean'),
+  'probeTargets?': clearable('string[]'),
+  'acknowledgedProbeIds?': clearable('string[]')
 }) as Type<NotificationUserHealthCheckParams>;
+
+// MARK: Push Devices
+/**
+ * Maximum length of a push target.
+ */
+export const NOTIFICATION_PUSH_DEVICE_TARGET_MAX_LENGTH = 4096;
+
+/**
+ * Maximum length of a push device label.
+ */
+export const NOTIFICATION_PUSH_DEVICE_LABEL_MAX_LENGTH = 100;
+
+/**
+ * Maximum length of a push device origin.
+ */
+export const NOTIFICATION_PUSH_DEVICE_ORIGIN_MAX_LENGTH = 200;
+
+/**
+ * Used for registering the calling browser as one of the user's push devices.
+ *
+ * Self-only: the server refuses to register a device for any user but the caller, admins included, so a browser can't be bound to another user.
+ *
+ * A successful register also turns push back on: PUSH is removed from `gc.dm`, and `sp` is set for each of {@link optInTemplateTypes} that sends PUSH.
+ *
+ * @dbxModelApiParams
+ */
+export interface RegisterNotificationUserPushDeviceParams extends TargetModelParams {
+  /**
+   * The push target: the browser's Firebase Installation ID (FID) or registration token. Stored server-side only.
+   */
+  readonly target: NotificationPushDeviceTarget;
+  /**
+   * What kind of target it is. Defaults to {@link NotificationPushDeviceTargetKind.FID}.
+   */
+  readonly kind?: Maybe<NotificationPushDeviceTargetKind>;
+  /**
+   * The device platform. Defaults to {@link NotificationPushDevicePlatform.WEB}.
+   */
+  readonly platform?: Maybe<NotificationPushDevicePlatform>;
+  /**
+   * Label shown to the user, e.g. "Chrome on macOS".
+   */
+  readonly label?: Maybe<string>;
+  /**
+   * The web origin the device registers from.
+   */
+  readonly origin?: Maybe<string>;
+  /**
+   * The device id this browser registered before (its FID changed). The old device is removed when it belongs to the caller.
+   */
+  readonly previousDeviceId?: Maybe<NotificationPushDeviceId>;
+  /**
+   * Template types to turn push on for (`sp: true`). Types the app doesn't know, or that don't send PUSH, are ignored.
+   */
+  readonly optInTemplateTypes?: Maybe<NotificationTemplateType[]>;
+}
+
+export const registerNotificationUserPushDeviceParamsType = targetModelParamsType.merge({
+  target: type('string > 0').and(type(`string <= ${NOTIFICATION_PUSH_DEVICE_TARGET_MAX_LENGTH}`)),
+  'kind?': clearable(type.enumerated(NotificationPushDeviceTargetKind.FID, NotificationPushDeviceTargetKind.TOKEN)),
+  'platform?': clearable(type.enumerated(NotificationPushDevicePlatform.WEB)),
+  'label?': clearable(type(`string <= ${NOTIFICATION_PUSH_DEVICE_LABEL_MAX_LENGTH}`)),
+  'origin?': clearable(type(`string <= ${NOTIFICATION_PUSH_DEVICE_ORIGIN_MAX_LENGTH}`)),
+  'previousDeviceId?': clearable('string > 0'),
+  'optInTemplateTypes?': clearable('string[]')
+}) as Type<RegisterNotificationUserPushDeviceParams>;
+
+/**
+ * Result of registering a push device.
+ */
+export interface RegisterNotificationUserPushDeviceResult {
+  /**
+   * The registered device's id.
+   */
+  readonly deviceId: NotificationPushDeviceId;
+  /**
+   * True when the device was registered to another user before and moved to the caller.
+   */
+  readonly transferred: boolean;
+  /**
+   * Devices removed to stay within the per-user cap.
+   */
+  readonly evictedDeviceIds: NotificationPushDeviceId[];
+}
+
+/**
+ * Used for refreshing one of the calling user's push devices (on app open). Never creates a device.
+ *
+ * Self-only, like {@link RegisterNotificationUserPushDeviceParams}. Throws a not-found error when the device is missing or belongs to another
+ * user; the browser then registers again.
+ *
+ * @dbxModelApiParams
+ */
+export interface UpdateNotificationUserPushDeviceParams extends TargetModelParams {
+  /**
+   * The device to refresh.
+   */
+  readonly deviceId: NotificationPushDeviceId;
+  /**
+   * New label, if it changed.
+   */
+  readonly label?: Maybe<string>;
+}
+
+export const updateNotificationUserPushDeviceParamsType = targetModelParamsType.merge({
+  deviceId: 'string > 0',
+  'label?': clearable(type(`string <= ${NOTIFICATION_PUSH_DEVICE_LABEL_MAX_LENGTH}`))
+}) as Type<UpdateNotificationUserPushDeviceParams>;
+
+/**
+ * Result of refreshing a push device.
+ */
+export interface UpdateNotificationUserPushDeviceResult {
+  readonly deviceId: NotificationPushDeviceId;
+}
+
+/**
+ * Used for removing one of a user's push devices. The owner or an admin may remove it. Idempotent.
+ *
+ * @dbxModelApiParams
+ */
+export interface RemoveNotificationUserPushDeviceParams extends TargetModelParams {
+  /**
+   * The device to remove.
+   */
+  readonly deviceId: NotificationPushDeviceId;
+}
+
+export const removeNotificationUserPushDeviceParamsType = targetModelParamsType.merge({
+  deviceId: 'string > 0'
+}) as Type<RemoveNotificationUserPushDeviceParams>;
+
+/**
+ * Result of removing a push device.
+ */
+export interface RemoveNotificationUserPushDeviceResult {
+  /**
+   * False when the device was already gone.
+   */
+  readonly removed: boolean;
+}
 
 /**
  * The result of a `healthCheck` invocation.
@@ -571,6 +728,7 @@ export interface SendNotificationResult {
   readonly sendEmailsResult: Maybe<NotificationSendEmailMessagesResult>;
   readonly sendTextsResult: Maybe<NotificationSendTextMessagesResult>;
   readonly sendNotificationSummaryResult: Maybe<NotificationSendNotificationSummaryMessagesResult>;
+  readonly sendPushNotificationsResult: Maybe<NotificationSendPushMessagesResult>;
   readonly loadMessageFunctionFailure: boolean;
   readonly buildMessageFailure: boolean;
   readonly onSendAttemptedResult?: Maybe<SendNotificationResultOnSendCompleteResult>;
@@ -966,6 +1124,18 @@ export type NotificationBoxModelCrudFunctionsConfig = {
        * references are cleaned up. Returns how many NotificationBoxes were updated.
        */
       resync: [ResyncNotificationUserParams, ResyncNotificationUserResult];
+      /**
+       * Registers the calling browser as one of the user's push devices. Self-only.
+       */
+      registerPushDevice: [RegisterNotificationUserPushDeviceParams, RegisterNotificationUserPushDeviceResult];
+      /**
+       * Refreshes one of the calling user's push devices. Self-only; never creates a device.
+       */
+      updatePushDevice: [UpdateNotificationUserPushDeviceParams, UpdateNotificationUserPushDeviceResult];
+      /**
+       * Removes one of the user's push devices. Owner or admin; idempotent.
+       */
+      removePushDevice: [RemoveNotificationUserPushDeviceParams, RemoveNotificationUserPushDeviceResult];
     };
     invoke: {
       healthCheck: [NotificationUserHealthCheckParams, NotificationUserHealthCheckResult];
@@ -1023,7 +1193,7 @@ export type NotificationBoxModelCrudFunctionsConfig = {
 };
 
 export const NOTIFICATION_BOX_MODEL_CRUD_FUNCTIONS_CONFIG: ModelFirebaseCrudFunctionConfigMap<NotificationBoxModelCrudFunctionsConfig, NotificationTypes> = {
-  notificationUser: ['create', 'update:_,resync', 'invoke:healthCheck,healthCheckAutofix'],
+  notificationUser: ['create', 'update:_,resync,registerPushDevice,updatePushDevice,removePushDevice', 'invoke:healthCheck,healthCheckAutofix'],
   notificationSummary: ['update:_'],
   notificationBox: ['update:_,recipient'],
   notification: ['update:send'],
@@ -1042,6 +1212,9 @@ export abstract class NotificationFunctions implements ModelFirebaseFunctionMap<
     updateNotificationUser: {
       update: ModelFirebaseCrudFunction<UpdateNotificationUserParams>;
       resync: ModelFirebaseCrudFunction<ResyncNotificationUserParams, ResyncNotificationUserResult>;
+      registerPushDevice: ModelFirebaseCrudFunction<RegisterNotificationUserPushDeviceParams, RegisterNotificationUserPushDeviceResult>;
+      updatePushDevice: ModelFirebaseCrudFunction<UpdateNotificationUserPushDeviceParams, UpdateNotificationUserPushDeviceResult>;
+      removePushDevice: ModelFirebaseCrudFunction<RemoveNotificationUserPushDeviceParams, RemoveNotificationUserPushDeviceResult>;
     };
     invokeNotificationUser: {
       healthCheck: ModelFirebaseCrudFunction<NotificationUserHealthCheckParams, NotificationUserHealthCheckResult>;

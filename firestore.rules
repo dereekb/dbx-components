@@ -116,6 +116,10 @@ service cloud.firestore {
     // The same holds for /uecd (UserExternalConnectionData): the user's encrypted connection data (e.g.
     // mail signatures), read and written only through the userExternalConnection read:data / update:data
     // callables and the token mint's ?include=data. Asserted by firestore.rules.spec.ts.
+    //
+    // The same holds for /npd (NotificationPushDevice): each holds a push target (FCM installation id or token), written
+    // only by the notificationUser registerPushDevice / updatePushDevice / removePushDevice callables and the push send
+    // service. Clients see the target-free NotificationUser.pd summary instead. Asserted by firestore.rules.spec.ts.
 
     // NOTE: for the same reason there is deliberately NO match block for /sys (SystemState) or
     // /sysp (SystemStatePrivate). SystemState is read/written server-side through the callable model

@@ -99,7 +99,7 @@ export interface NotificationTemplateTypeInfoGroup {
 /**
  * The delivery methods a user can configure per template type by default.
  *
- * Push is left out because push notifications are not delivered yet.
+ * Push is left out so each app opts its template types in to push explicitly (see {@link notificationTemplateTypeInfoSendsPush}).
  */
 export const DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS: NotificationDeliveryMethod[] = [NotificationDeliveryMethod.EMAIL, NotificationDeliveryMethod.TEXT, NotificationDeliveryMethod.NOTIFICATION_SUMMARY];
 
@@ -211,6 +211,18 @@ export function notificationTemplateTypeInfoForcedDeliveryMethods(info: Pick<Not
  */
 export function notificationTemplateTypeInfoDeliveryMethods(info: Pick<NotificationTemplateTypeInfo, 'userConfigurableDeliveryMethods' | 'forcedDeliveryMethods'>): NotificationDeliveryMethod[] {
   return toCanonicalNotificationDeliveryMethods([...notificationTemplateTypeInfoUserConfigurableDeliveryMethods(info), ...notificationTemplateTypeInfoForcedDeliveryMethods(info)]);
+}
+
+/**
+ * Whether the template type is sent by push: its user-configurable or forced delivery methods list PUSH.
+ *
+ * Push is sent only for template types that list it. An unknown template type (no info) never pushes.
+ *
+ * @param info - The template type info, if known.
+ * @returns True when the template type lists PUSH.
+ */
+export function notificationTemplateTypeInfoSendsPush(info: Maybe<Pick<NotificationTemplateTypeInfo, 'userConfigurableDeliveryMethods' | 'forcedDeliveryMethods'>>): boolean {
+  return info != null && notificationTemplateTypeInfoDeliveryMethods(info).includes(NotificationDeliveryMethod.PUSH);
 }
 
 /**
