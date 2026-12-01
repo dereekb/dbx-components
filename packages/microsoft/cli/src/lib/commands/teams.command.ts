@@ -441,7 +441,7 @@ export const TEAMS_CHAT_SEARCH_COMMAND: CommandModule = {
       .option('case-sensitive', { type: 'boolean', describe: '--dir: match case' })
       .option('deleted', { type: 'boolean', describe: '--dir: also search messages deleted after they were archived (default; --no-deleted skips them)' })
       .example([
-        ['$0 teams chat search "budget from:ada sent>=2026-11-01"', 'Graph search; needs a connection a tenant admin consented with ChannelMessage.Read.All'],
+        ['$0 teams chat search "budget from:ada sent>=2026-11-01"', 'Graph search; needs ChannelMessage.Read.All (organization admin consent)'],
         ['$0 teams chat search "quarterly budget" --dir ./teams --with Ada --since 2026-01-01', 'Search an archive made by teams chat dump; no Graph call'],
         [String.raw`$0 teams chat search "invoice #\d+" --regex --dir ./teams --top 200`, 'A regular expression over the whole archive']
       ]),

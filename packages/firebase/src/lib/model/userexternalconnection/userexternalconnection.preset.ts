@@ -14,8 +14,8 @@ export type UserExternalConnectionScopePresetKey = string;
  *
  * A provider with presets is connected with exactly one of them: the chosen preset decides which
  * scopes the authorize request asks for, and the connection then records what the provider actually
- * granted. A grant WIDER than the preset is refused unless the provider policy's `onOverGrant` is `allow`.
- * Switching presets is a reconnect.
+ * granted. A grant WIDER than the preset is refused unless the provider policy's `onOverGrant` is `allow`, or
+ * every extra scope is one the policy tolerates (`allowedExtraScopes`). Switching presets is a reconnect.
  */
 export interface UserExternalConnectionScopePreset {
   /**
@@ -100,8 +100,10 @@ export const MICROSOFT_GRAPH_READ_SCOPES: readonly UserExternalConnectionCapabil
  * Every scope here is one a user may consent to without an administrator (per the Graph permissions
  * reference — https://learn.microsoft.com/en-us/graph/permissions-reference), so connecting never
  * needs admin, and so never tenant-wide, consent. That is why `ChannelMessage.Read.All` and
- * `ChannelMessage.ReadWrite` (admin consent required) are left out — reading channel messages and
- * deleting/editing them belongs to a separate admin-only preset. A tenant's own consent policy can
+ * `ChannelMessage.ReadWrite` (admin consent required) are left out. An organization that wants channel
+ * reads grants `ChannelMessage.Read.All` tenant-wide, and the app tolerates it with the provider policy's
+ * `allowedExtraScopes` (see `@dereekb/microsoft` SETUP.md). Editing or deleting channel messages
+ * (`ChannelMessage.ReadWrite`) needs a custom preset that requests it. A tenant's own consent policy can
  * still demand approval.
  */
 export const MICROSOFT_GRAPH_READ_WRITE_SCOPES: readonly UserExternalConnectionCapability[] = [

@@ -134,6 +134,9 @@ export function microsoftGraphScopesFromScopeString(scope: Maybe<string>): Micro
  *
  * Not exhaustive: the scopes msgraph-cli's commands or Graph's 403 messages name.
  *
+ * A read-only one an organization grants tenant-wide reaches every connection; an app tolerates it with the provider
+ * policy's `allowedExtraScopes` (see SETUP.md).
+ *
  * @see https://learn.microsoft.com/en-us/graph/permissions-reference
  */
 export const MICROSOFT_GRAPH_ADMIN_CONSENT_SCOPES: readonly MicrosoftGraphScope[] = ['ChannelMessage.Read.All', 'ChannelMessage.ReadWrite', 'OnlineMeetingTranscript.Read.All', 'OnlineMeetingRecording.Read.All', 'Group.Read.All', 'Group.ReadWrite.All', 'Directory.Read.All', 'Directory.ReadWrite.All'];
@@ -148,6 +151,30 @@ const MICROSOFT_GRAPH_ADMIN_CONSENT_SCOPE_SET = new Set(MICROSOFT_GRAPH_ADMIN_CO
  */
 export function isMicrosoftGraphAdminConsentScope(scope: MicrosoftGraphScope): boolean {
   return MICROSOFT_GRAPH_ADMIN_CONSENT_SCOPE_SET.has(normalizeMicrosoftGraphScope(scope).toLowerCase());
+}
+
+// MARK: Read-only
+/**
+ * Matches a Graph permission operation (the second dot-segment) that only reads: `Read`, or a `Read…` variant other
+ * than `ReadWrite…` (`ReadBasic`, `ReadForUser`).
+ */
+export const MICROSOFT_GRAPH_READ_ONLY_OPERATION_REGEX = /^read(?!write)/i;
+
+/**
+ * Returns whether a Graph scope only READS. Graph names a delegated permission `Resource.Operation[.Constraint]`, and the
+ * scope is read-only when its operation is `Read` or a `Read…` variant other than `ReadWrite…` (`ReadBasic`,
+ * `ReadForUser`). The OIDC scopes count as read-only: they read the identity, and a stored grant never carries them.
+ *
+ * An allow-list by operation, so every other operation — `ReadWrite`, `Send`, `Create`, `Manage`, `FullControl`,
+ * `AccessAsUser`, `Selected` — is not read-only, and neither is a scope for another resource or `.default`.
+ *
+ * @param scope - The scope, in any casing, with or without the Graph resource prefix.
+ * @returns True when the scope can only read.
+ */
+export function isMicrosoftGraphReadOnlyScope(scope: MicrosoftGraphScope): boolean {
+  const normalized = normalizeMicrosoftGraphScope(scope);
+  const operation = normalized.split('.')[1];
+  return isMicrosoftOidcScope(normalized) || (operation != null && MICROSOFT_GRAPH_READ_ONLY_OPERATION_REGEX.test(operation));
 }
 
 /**

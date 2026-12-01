@@ -1,5 +1,5 @@
 import { type CliTokenSource, CliError } from '@dereekb/dbx-cli';
-import { type MicrosoftGraphScope, MICROSOFT_GRAPH_CHANNEL_MESSAGE_READ_SCOPE, MICROSOFT_GRAPH_CHANNEL_MESSAGE_WRITE_SCOPE, MICROSOFT_GRAPH_CHAT_MESSAGE_SEARCH_ADMIN_SCOPE, MicrosoftGraphError, isMicrosoftGraphScopeGranted } from '@dereekb/microsoft';
+import { type MicrosoftGraphScope, MICROSOFT_GRAPH_CHANNEL_MESSAGE_READ_SCOPE, MICROSOFT_GRAPH_CHANNEL_MESSAGE_WRITE_SCOPE, MICROSOFT_GRAPH_CHAT_MESSAGE_SEARCH_ADMIN_SCOPE, MicrosoftGraphError, isMicrosoftGraphReadOnlyScope, isMicrosoftGraphScopeGranted } from '@dereekb/microsoft';
 import { type Maybe } from '@dereekb/util';
 import { MSGRAPH_CLI_NAME } from '../config/cli.config';
 
@@ -10,7 +10,8 @@ export const MSGRAPH_CLI_ADMIN_CONSENT_REQUIRED_CODE = 'ADMIN_CONSENT_REQUIRED';
 
 /**
  * A command that needs a scope only a tenant admin can consent to, for the whole organization. Neither standard preset
- * (Read, Read + Write) carries one, so these commands run only on a connection an admin consented.
+ * (Read, Read + Write) carries one. A read-only one runs once a tenant admin grants it organization-wide and the app
+ * tolerates it (`allowedExtraScopes`). A write one needs a connection made with a preset that requests it.
  */
 export interface MsGraphCliAdminConsentCommand {
   /**
@@ -53,7 +54,19 @@ export function msGraphCliAdminConsentTag(requirement: Pick<MsGraphCliAdminConse
 }
 
 function adminConsentExplanation(requirement: MsGraphCliAdminConsentCommand): string {
-  return `${requirement.scope} needs a tenant admin's consent for the whole organization, and neither standard preset (Read, Read + Write) carries it, so ${requirement.command} only runs through a token source whose connection an admin consented with ${requirement.scope}.`;
+  const explanation = `${requirement.scope} needs a tenant admin's consent for the whole organization, and neither standard preset (Read, Read + Write) carries it, so ${requirement.command} only runs through a token source whose connection an admin consented with ${requirement.scope}.`;
+  return isMicrosoftGraphReadOnlyScope(requirement.scope) ? `${explanation} ${msGraphCliOrganizationWideGrantSentence(requirement.scope)}` : explanation;
+}
+
+/**
+ * The sentence naming the organization-wide route for a read-only admin-consent scope: a tenant admin grants it to
+ * every user, and the app tolerates it with its Microsoft provider policy's `allowedExtraScopes`.
+ *
+ * @param scope - The read-only admin-consent scope.
+ * @returns The sentence.
+ */
+export function msGraphCliOrganizationWideGrantSentence(scope: MicrosoftGraphScope): string {
+  return `A tenant admin can grant ${scope} to the whole organization once the app lists it in its Microsoft provider policy's allowedExtraScopes (see @dereekb/microsoft SETUP.md).`;
 }
 
 function adminConsentSuggestion(requirement: MsGraphCliAdminConsentCommand): string {

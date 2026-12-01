@@ -7,7 +7,7 @@ import { type UserExternalConnectionLinkLoginParams, type UserExternalConnection
 import { generatePkceCodeChallenge, generatePkceCodeVerifier } from '@dereekb/util';
 import { type UserExternalConnectionProviderPolicyRegistry, userExternalConnectionProviderPolicyRegistry } from '../userexternalconnection.policy';
 import { type ResolveUserExternalConnectionSignInInput, type UserExternalConnectionSignInResult, type UserExternalConnectionSignInService } from '../userexternalconnection.signin';
-import { userExternalConnectionStateCoder, type UserExternalConnectionStateCoder } from './userexternalconnection.oauth.state';
+import { type UserExternalConnectionConnectStateActor, userExternalConnectionStateCoder, type UserExternalConnectionStateCoder } from './userexternalconnection.oauth.state';
 import { type UserExternalConnectionOAuthServiceConfig } from './userexternalconnection.oauth.config';
 import {
   USER_EXTERNAL_CONNECTION_OVER_GRANTED_ERROR_CODE,
@@ -21,6 +21,7 @@ import {
 } from '../userexternalconnection.error';
 import {
   AbstractUserExternalConnectionOAuthService,
+  assertUserExternalConnectionAllowedExtraScopesReadOnly,
   normalizeUserExternalConnectionProviderScopes,
   USER_EXTERNAL_CONNECTION_CONNECT_ERROR_PARAM,
   USER_EXTERNAL_CONNECTION_CONNECT_ERROR_PROVIDER_PARAM,
@@ -847,6 +848,117 @@ describe('AbstractUserExternalConnectionOAuthService over-grant', () => {
     expect(result.success).toBe(false);
     expect(result.redirectUrl).toBe(TEST_FAILURE_URL);
     expect(captured.errors).toHaveLength(1);
+  });
+
+  describe('allowedExtraScopes', () => {
+    class NormalizingService extends TestUserExternalConnectionOAuthService {
+      override normalizeScopes(scopes: readonly UserExternalConnectionCapability[]): UserExternalConnectionCapability[] {
+        return scopes.map((x) => x.toLowerCase());
+      }
+    }
+
+    class ExposingService extends TestUserExternalConnectionOAuthService {
+      assertGrant(scopePreset: string, exchanged: UserExternalConnectionCredentials): void {
+        const actor: UserExternalConnectionConnectStateActor = { mode: 'connect', uid: TEST_UID, scopePreset };
+        this.assertConnectGrantWithinRequest(actor, exchanged);
+      }
+    }
+
+    function tolerating(allowedExtraScopes: UserExternalConnectionCapability[]): UserExternalConnectionProviderPolicyRegistry {
+      return userExternalConnectionProviderPolicyRegistry([{ providerType: TEST_PROVIDER_TYPE, allowedExtraScopes }]);
+    }
+
+    it('should connect a grant whose only extra scope is tolerated, storing it', async () => {
+      const captured = capturingServerActions();
+      const service = makeOverGrantService(captured, { policyRegistry: tolerating(['extra']) });
+      service.exchangeResult = grant(['read', 'extra']);
+
+      const result = await service.handleCallback({ code: 'code', state: connectState('read') });
+
+      expect(result.success).toBe(true);
+      expect(captured.connects[0].credentials.scopes).toContain('extra');
+    });
+
+    it('should still refuse a grant carrying an untolerated extra scope, naming only it', async () => {
+      const captured = capturingServerActions();
+      const service = makeOverGrantService(captured, { policyRegistry: tolerating(['extra']) });
+      service.exchangeResult = grant(['read', 'extra', 'write']);
+
+      const result = await service.handleCallback({ code: 'code', state: connectState('read') });
+      const url = new URL(result.redirectUrl);
+
+      expect(result.success).toBe(false);
+      expect(url.searchParams.get(USER_EXTERNAL_CONNECTION_CONNECT_ERROR_PARAM)).toBe(USER_EXTERNAL_CONNECTION_OVER_GRANTED_ERROR_CODE);
+      expect(captured.connects).toHaveLength(0);
+      expect(captured.errors).toHaveLength(0);
+
+      const exposing = new ExposingService(TEST_PRESET_CONFIG, stateCoder, captured.actions, captured.accessor, undefined, tolerating(['extra']));
+      let caught: { details?: { data?: { extraScopes?: string[] } } } | undefined;
+
+      try {
+        exposing.assertGrant('read', grant(['read', 'extra', 'write']));
+      } catch (e) {
+        caught = e as typeof caught;
+      }
+
+      expect(caught?.details?.data?.extraScopes).toEqual(['write']);
+    });
+
+    it('should keep refusing any extra scope when the list is empty', async () => {
+      const captured = capturingServerActions();
+      const service = makeOverGrantService(captured, { policyRegistry: tolerating([]) });
+      service.exchangeResult = grant(['read', 'write']);
+
+      const result = await service.handleCallback({ code: 'code', state: connectState('read') });
+
+      expect(result.success).toBe(false);
+      expect(captured.connects).toHaveLength(0);
+    });
+
+    it("should normalize the tolerated scopes through the provider's normalizeScopes", async () => {
+      const captured = capturingServerActions();
+      const service = new NormalizingService(TEST_PRESET_CONFIG, stateCoder, captured.actions, captured.accessor, undefined, tolerating(['EXTRA']));
+      service.exchangeResult = grant(['read', 'extra']);
+
+      const result = await service.handleCallback({ code: 'code', state: connectState('read') });
+
+      expect(result.success).toBe(true);
+    });
+  });
+
+  describe('assertUserExternalConnectionAllowedExtraScopesReadOnly()', () => {
+    class ClassifyingService extends TestUserExternalConnectionOAuthService {
+      override isReadOnlyScope(scope: UserExternalConnectionCapability): boolean {
+        return scope !== 'write';
+      }
+    }
+
+    class NormalizingClassifyingService extends ClassifyingService {
+      override normalizeScopes(scopes: readonly UserExternalConnectionCapability[]): UserExternalConnectionCapability[] {
+        return scopes.map((x) => x.toLowerCase());
+      }
+    }
+
+    function makeService(type: typeof TestUserExternalConnectionOAuthService, allowedExtraScopes: UserExternalConnectionCapability[]): TestUserExternalConnectionOAuthService {
+      const captured = capturingServerActions();
+      return new type(TEST_PRESET_CONFIG, stateCoder, captured.actions, captured.accessor, undefined, userExternalConnectionProviderPolicyRegistry([{ providerType: TEST_PROVIDER_TYPE, allowedExtraScopes }]));
+    }
+
+    it('should throw for a tolerated scope the provider classifies as not read-only, naming it', () => {
+      expect(() => assertUserExternalConnectionAllowedExtraScopesReadOnly(makeService(ClassifyingService, ['write']))).toThrow(/write/);
+    });
+
+    it('should pass a list of read-only scopes', () => {
+      expect(() => assertUserExternalConnectionAllowedExtraScopesReadOnly(makeService(ClassifyingService, ['extra']))).not.toThrow();
+    });
+
+    it('should trust the list of a provider that cannot classify scopes', () => {
+      expect(() => assertUserExternalConnectionAllowedExtraScopesReadOnly(makeService(TestUserExternalConnectionOAuthService, ['write']))).not.toThrow();
+    });
+
+    it('should normalize the entries before classifying them', () => {
+      expect(() => assertUserExternalConnectionAllowedExtraScopesReadOnly(makeService(NormalizingClassifyingService, ['WRITE']))).toThrow(/write/);
+    });
   });
 
   describe('userExternalConnectionConnectFailureRedirectUrl()', () => {

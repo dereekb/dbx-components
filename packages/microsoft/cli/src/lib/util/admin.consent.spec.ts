@@ -4,6 +4,7 @@ import { MicrosoftGraphError } from '@dereekb/microsoft';
 import { type FetchResponseError } from '@dereekb/util/fetch';
 import {
   MSGRAPH_CLI_ADMIN_CONSENT_REQUIRED_CODE,
+  MSGRAPH_CLI_TEAMS_CHANNEL_DELETE_ADMIN_CONSENT,
   MSGRAPH_CLI_TEAMS_CHANNEL_MESSAGES_ADMIN_CONSENT,
   MSGRAPH_CLI_TEAMS_CHAT_SEARCH_ADMIN_CONSENT,
   assertMsGraphCliAdminConsentScope,
@@ -73,5 +74,26 @@ describe('admin consent', () => {
       { command: 'teams channel delete', scope: 'ChannelMessage.ReadWrite', available: false },
       { command: 'teams channel edit', scope: 'ChannelMessage.ReadWrite', available: false }
     ]);
+  });
+
+  describe('the organization-wide route for read-only scopes', () => {
+    async function suggestionFor(requirement: typeof MSGRAPH_CLI_TEAMS_CHANNEL_MESSAGES_ADMIN_CONSENT): Promise<string> {
+      const error = await assertMsGraphCliAdminConsentScope({ tokenSource: tokenSource(READ_WRITE_SCOPES), requirement }).catch((e: unknown) => e);
+      return (error as CliError).suggestion ?? '';
+    }
+
+    it('names allowedExtraScopes for the read-only channel messages and chat search scopes', async () => {
+      for (const requirement of [MSGRAPH_CLI_TEAMS_CHANNEL_MESSAGES_ADMIN_CONSENT, MSGRAPH_CLI_TEAMS_CHAT_SEARCH_ADMIN_CONSENT]) {
+        const suggestion = await suggestionFor(requirement);
+        expect(suggestion).toContain('neither standard preset');
+        expect(suggestion).toContain('allowedExtraScopes');
+      }
+    });
+
+    it('does not name allowedExtraScopes for the write-capable channel delete scope', async () => {
+      const suggestion = await suggestionFor(MSGRAPH_CLI_TEAMS_CHANNEL_DELETE_ADMIN_CONSENT);
+      expect(suggestion).toContain('neither standard preset');
+      expect(suggestion).not.toContain('allowedExtraScopes');
+    });
   });
 });

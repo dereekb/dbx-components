@@ -62,7 +62,7 @@ export const USER_EXTERNAL_CONNECTION_TOKEN_EXPORT_NOT_ALLOWED_ERROR_CODE = 'USE
 
 /**
  * Error code (403) thrown when the caller's scope ceiling does not allow minting the connection's token. This happens when:
- * - the connection's grant reaches past the ceiling (data `{ providerType, excessScopes }`);
+ * - the connection's grant reaches past the ceiling (data `{ providerType, excessScopes }`, never naming a scope the provider policy tolerates);
  * - the grant is unknown (data `{ providerType }`);
  * - the caller holds none of the OIDC scopes the provider's ceiling config maps (data `{ providerType }`).
  */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MICROSOFT_GRAPH_READ_WRITE_SCOPES, MICROSOFT_USER_EXTERNAL_CONNECTION_SCOPE_PRESETS, type UserExternalConnectionScopePreset, userExternalConnectionScopePresetForCapabilities } from './userexternalconnection.preset';
+import { MICROSOFT_GRAPH_READ_SCOPES, MICROSOFT_GRAPH_READ_WRITE_SCOPES, MICROSOFT_USER_EXTERNAL_CONNECTION_SCOPE_PRESETS, type UserExternalConnectionScopePreset, userExternalConnectionScopePresetForCapabilities } from './userexternalconnection.preset';
 
 const READ_PRESET: UserExternalConnectionScopePreset = { key: 'read', label: 'Read', scopes: ['Mail.Read', 'Calendars.Read'] };
 const READ_WRITE_PRESET: UserExternalConnectionScopePreset = { key: 'readwrite', label: 'Read + Write', scopes: ['Mail.Read', 'Calendars.Read', 'Mail.ReadWrite'] };
@@ -21,6 +21,12 @@ describe('userExternalConnectionScopePresetForCapabilities()', () => {
   it('returns undefined with no presets or capabilities', () => {
     expect(userExternalConnectionScopePresetForCapabilities({ presets: undefined, capabilities: ['Mail.Read'] })).toBeUndefined();
     expect(userExternalConnectionScopePresetForCapabilities({ presets: PRESETS, capabilities: undefined })).toBeUndefined();
+  });
+
+  it('never changes the label for a tolerated organization-wide extra scope', () => {
+    const [readPreset, readWritePreset] = MICROSOFT_USER_EXTERNAL_CONNECTION_SCOPE_PRESETS;
+    expect(userExternalConnectionScopePresetForCapabilities({ presets: MICROSOFT_USER_EXTERNAL_CONNECTION_SCOPE_PRESETS, capabilities: [...MICROSOFT_GRAPH_READ_SCOPES, 'ChannelMessage.Read.All'] })).toBe(readPreset);
+    expect(userExternalConnectionScopePresetForCapabilities({ presets: MICROSOFT_USER_EXTERNAL_CONNECTION_SCOPE_PRESETS, capabilities: [...MICROSOFT_GRAPH_READ_WRITE_SCOPES, 'ChannelMessage.Read.All'] })).toBe(readWritePreset);
   });
 });
 

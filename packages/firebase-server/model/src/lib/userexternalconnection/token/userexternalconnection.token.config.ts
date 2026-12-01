@@ -56,7 +56,7 @@ export const USER_EXTERNAL_CONNECTION_TOKEN_PREDICATE = 'USER_EXTERNAL_CONNECTIO
  * its whole grant fits inside the caller's ceiling. A CLI grant holding `token.external.ms_graph_read` can
  * mint from a connection made with the Read preset, but is refused one made with Read + Write. A grant
  * holding `token.external.ms_graph_admin` can mint from either. No provider narrows a token below its
- * connection's grant.
+ * connection's grant. A scope the provider policy tolerates (`allowedExtraScopes`) counts as inside every ceiling.
  */
 export interface UserExternalConnectionTokenProviderScopeConfig {
   /**
@@ -116,7 +116,8 @@ export abstract class UserExternalConnectionTokenApiModuleConfig {
    * through the provider's `normalizeScopes`) fits inside the caller's ceiling. An unknown grant never
    * fits, and an OIDC caller holding none of the mapped scopes is refused. A provider absent from the
    * list has no ceiling. A non-OIDC caller (see {@link allowNonOidcCallers}) carries no scopes and so gets
-   * no ceiling either, matching how the scope requirement skips it.
+   * no ceiling either, matching how the scope requirement skips it. A scope the provider policy tolerates
+   * (`allowedExtraScopes`) counts as inside every ceiling.
    */
   readonly providerScopes?: Maybe<readonly UserExternalConnectionTokenProviderScopeConfig[]>;
 }

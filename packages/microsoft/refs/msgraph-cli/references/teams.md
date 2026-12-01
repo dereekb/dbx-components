@@ -24,7 +24,7 @@ msgraph-cli teams chat send <chat> --text "…" | --html "…" | --file msg.html
 msgraph-cli teams chat edit <chat> <message> --text "…" | --html "…" | --file msg.html --yes   # your own message; Chat.ReadWrite (Read + Write)
 msgraph-cli teams chat delete <chat> <message> [--undo] --yes
 msgraph-cli teams channel send <team> <channel> --text "…"      # also: reply <team> <channel> <message>
-msgraph-cli teams channel messages <team> <channel> [--replies]  # org admin consent (ChannelMessage.Read.All); no standard preset
+msgraph-cli teams channel messages <team> <channel> [--replies]  # org admin consent (ChannelMessage.Read.All); works once granted organization-wide + allowedExtraScopes
 msgraph-cli teams channel edit <team> <channel> <message> [--reply-to <parent>] --text "…" --yes   # org admin consent (ChannelMessage.ReadWrite)
 msgraph-cli teams channel delete <team> <channel> <message> --yes  # org admin consent (ChannelMessage.ReadWrite); no standard preset
 ```
@@ -57,8 +57,9 @@ handles changes with its lookback.
   - **Needs organization admin consent.** Graph refuses a Teams message search unless the token holds
     `ChannelMessage.Read.All` as well as `Chat.Read`, even when it would only return chat messages. Live (2026-11-14), a
     Read + Write token was refused with 403: "requires the following permissions: Chat.Read or Chat.ReadWrite,
-    ChannelMessage.Read.All". Only a tenant admin can consent to `ChannelMessage.Read.All`, so this mode runs only on a
-    connection an admin consented. A token without it is refused before any Graph call with `ADMIN_CONSENT_REQUIRED`
+    ChannelMessage.Read.All". Only a tenant admin can consent to `ChannelMessage.Read.All`, so this mode runs only once
+    a tenant admin grants it organization-wide and the app tolerates it (`allowedExtraScopes`; `@dereekb/microsoft`
+    SETUP.md), which puts it in every connection's token. A token without it is refused before any Graph call with `ADMIN_CONSENT_REQUIRED`
     (see "Commands that need organization (admin) consent" under `## Scopes` in the hub: `dbx-claude-ref { ref: 'msgraph-cli', section: 'scopes' }`).
   - **KQL.** Teams messages take `from:`, `to:` (1:1 only partly), `hasAttachment:`, `IsRead:`, `IsMentioned:`,
     `mentions:<user id without hyphens>` and `sent` (`sent>=2026-11-01`), e.g. `"budget from:ada sent>=2026-11-01"`.

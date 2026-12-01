@@ -42,4 +42,18 @@ describe('userExternalConnectionOAuthProviderRegistry()', () => {
   it('is empty when no services are registered', () => {
     expect(userExternalConnectionOAuthProviderRegistry([]).providerTypes.size).toBe(0);
   });
+
+  describe('allowedExtraScopes', () => {
+    function makeClassifyingService(allowedExtraScopes: string[]): AbstractUserExternalConnectionOAuthService {
+      return { providerType: 'microsoft', isReadOnlyScope: (scope: string) => scope !== 'write', policy: { allowedExtraScopes } } as unknown as AbstractUserExternalConnectionOAuthService;
+    }
+
+    it('throws when a policy tolerates a scope its service classifies as not read-only', () => {
+      expect(() => userExternalConnectionOAuthProviderRegistry([makeClassifyingService(['write'])])).toThrow(/write/);
+    });
+
+    it('accepts a policy that tolerates only read-only scopes', () => {
+      expect(() => userExternalConnectionOAuthProviderRegistry([makeClassifyingService(['extra'])])).not.toThrow();
+    });
+  });
 });

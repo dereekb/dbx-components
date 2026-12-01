@@ -1,5 +1,6 @@
 import { type InjectionToken, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { MICROSOFT_GRAPH_CHANNEL_MESSAGE_READ_SCOPE } from '@dereekb/microsoft';
 import {
   DEMO_DISCORD_EXTERNAL_CONNECTION_PROVIDER_TYPE,
   DEMO_MICROSOFT_EXTERNAL_CONNECTION_PROVIDER_TYPE,
@@ -134,7 +135,11 @@ export const DEMO_USER_EXTERNAL_CONNECTION_SIGN_IN_DELEGATE: InjectionToken = 'D
         unique: true,
         // stated rather than defaulted: Entra issues every consented Graph scope, so a connect that comes back
         // wider than its preset (an org-wide or never-revoked consent) is refused rather than stored
-        onOverGrant: 'block'
+        onOverGrant: 'block',
+        // a tenant admin may grant ChannelMessage.Read.All organization-wide, so msgraph-cli can read Teams channel
+        // messages. Entra then puts it in every token, so the over-grant check and every mint ceiling tolerate it.
+        // Read-only: the Microsoft adapter refuses a write scope here at startup
+        allowedExtraScopes: [MICROSOFT_GRAPH_CHANNEL_MESSAGE_READ_SCOPE]
       }
     ],
     signIn: {

@@ -139,6 +139,9 @@ function tokenScopeForbiddenError(message: string, data?: Maybe<object>) {
  * - Under a ceiling the token goes out only when the connection's whole grant fits inside it, after both
  *   pass through the provider's `normalizeScopes` (403 `..._SCOPE_FORBIDDEN_ERROR` otherwise). An unknown
  *   grant cannot be shown to fit, so it is refused too.
+ * - A scope the provider policy tolerates (`allowedExtraScopes`) counts as inside every ceiling, so an
+ *   organization's tenant-wide read-only grant (e.g. `ChannelMessage.Read.All`) rides along in every token
+ *   without refusing the mint.
  * - No provider mints a token narrower than its grant (Microsoft Entra issues every consented scope,
  *   whatever a refresh asks for). A caller that needs a smaller token needs a connection made with a smaller
  *   scope preset.
@@ -219,7 +222,7 @@ export class UserExternalConnectionTokenApiService {
 
     // 3. under a ceiling, the stored token goes out only when the connection's whole grant fits inside it
     if (ceiling != null) {
-      this._assertGrantWithinCeiling({ providerType, oauthService, credentials, ceiling });
+      this._assertGrantWithinCeiling({ providerType, oauthService, credentials, ceiling, allowedExtraScopes: policy.allowedExtraScopes });
     }
 
     // 4. connection data, only now that every gate has passed; a data problem never blocks the mint
@@ -266,16 +269,24 @@ export class UserExternalConnectionTokenApiService {
    * @param input.oauthService - The provider's mounted OAuth service, if any; its `normalizeScopes` is applied to the grant.
    * @param input.credentials - The usable stored credentials.
    * @param input.ceiling - The caller's normalized ceiling.
+   * @param input.allowedExtraScopes - The provider policy's tolerated scopes; they count as inside the ceiling.
    * @throws {HttpsError} A 403 (`..._SCOPE_FORBIDDEN_ERROR`) when the grant is unknown, or reaches past the ceiling (naming the excess scopes).
    */
-  private _assertGrantWithinCeiling(input: { readonly providerType: UserExternalConnectionProviderType; readonly oauthService: Maybe<AbstractUserExternalConnectionOAuthService>; readonly credentials: UserExternalConnectionCredentials; readonly ceiling: readonly UserExternalConnectionCapability[] }): void {
-    const { providerType, oauthService, credentials, ceiling } = input;
+  private _assertGrantWithinCeiling(input: {
+    readonly providerType: UserExternalConnectionProviderType;
+    readonly oauthService: Maybe<AbstractUserExternalConnectionOAuthService>;
+    readonly credentials: UserExternalConnectionCredentials;
+    readonly ceiling: readonly UserExternalConnectionCapability[];
+    readonly allowedExtraScopes: readonly UserExternalConnectionCapability[];
+  }): void {
+    const { providerType, oauthService, credentials, ceiling, allowedExtraScopes } = input;
 
     if (credentials.scopes == null) {
       throw tokenScopeForbiddenError(`The "${providerType}" connection's granted scopes are unknown, so they cannot be checked against what this client may mint.`, { providerType });
     }
 
-    const ceilingSet = new Set(ceiling);
+    // a scope the provider policy tolerates counts as inside every ceiling
+    const ceilingSet = new Set([...ceiling, ...normalizeUserExternalConnectionProviderScopes(oauthService, allowedExtraScopes)]);
     const excessScopes = normalizeUserExternalConnectionProviderScopes(oauthService, credentials.scopes).filter((scope) => !ceilingSet.has(scope));
 
     if (excessScopes.length > 0) {

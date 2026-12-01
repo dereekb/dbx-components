@@ -168,12 +168,20 @@ Every scope in them is user-consentable, so connecting never needs an administra
 | `teams chat dump` | Read + Write (`Chat.Read`). `--attachments` also uses `Files.Read.All`, which both presets carry |
 | `teams chat search` (Graph) | `Chat.Read` **and** `ChannelMessage.Read.All` (admin consent) |
 | `teams chat search --dir` | Nothing: it reads a dump on disk |
-| `teams channel messages/edit/delete` | `ChannelMessage.Read.All` / `ChannelMessage.ReadWrite` (admin consent). Neither Read nor Read + Write grants them, so these run only on a connection a tenant admin consented with them for the organization |
+| `teams channel messages/edit/delete` | `ChannelMessage.Read.All` / `ChannelMessage.ReadWrite` (admin consent). Neither Read nor Read + Write grants them. Reads (`ChannelMessage.Read.All`) run on any connection once a tenant admin grants that scope organization-wide and the app tolerates it (`allowedExtraScopes`); edits and deletes need a preset that requests `ChannelMessage.ReadWrite` |
 
 ### Commands that need organization (admin) consent
 
 Some Graph scopes can only be consented to by a tenant admin, for the whole organization. Neither standard preset
-carries one, so the commands that need them run only through a token source whose connection an admin consented:
+carries one, so the commands that need them run only through a token source whose connection carries the scope:
+
+- **Read commands** (`teams channel messages`, Graph `teams chat search`) work on **any** connection, Read included,
+  once a tenant admin grants `ChannelMessage.Read.All` organization-wide and the app lists it in its Microsoft provider
+  policy's `allowedExtraScopes` (`@dereekb/microsoft` SETUP.md, "Optional: grant one read-only scope to the whole
+  organization"). Entra then puts the scope in every token. `auth show` reports `available: true` once a freshly
+  minted token carries it; a cached token keeps its old scopes until it is minted again.
+- **Write commands** (`teams channel edit` / `delete`, which need `ChannelMessage.ReadWrite`) still need a connection
+  made with a preset that requests the scope. An app cannot tolerate a write scope organization-wide.
 
 | Command | Admin-consent scope | Without it |
 | --- | --- | --- |
@@ -211,7 +219,7 @@ The list is `MSGRAPH_CLI_ADMIN_CONSENT_COMMANDS` in `@dereekb/microsoft/cli`; th
 | `NOT_CONFIGURED` | No token source is configured (exit 4) | `msgraph-cli auth token-source set "<app>-cli external-token <providerType> --env <preset>"` |
 | `TOKEN_REJECTED` | Graph returned 401; the cached token was already cleared | Re-run; if it repeats, `msgraph-cli auth show` |
 | `SCOPE_DENIED` | Graph returned 403: the grant lacks the scope (or, with `--mailbox`, the Exchange permission) | Reconnect with Read + Write. Channel reads/deletes and Graph chat search need an admin-consented grant that no standard preset gives |
-| `ADMIN_CONSENT_REQUIRED` | An admin-consent command (`teams chat search` without `--dir`, `teams channel messages/edit/delete`) was refused before any Graph call: the token's scopes lack the scope it needs | Use a token source whose connection a tenant admin consented with that scope; for chat search, `teams chat search --dir <dump>` instead. `auth show` lists what the token can run |
+| `ADMIN_CONSENT_REQUIRED` | An admin-consent command (`teams chat search` without `--dir`, `teams channel messages/edit/delete`) was refused before any Graph call: the token's scopes lack the scope it needs | Use a token source whose connection a tenant admin consented with that scope; for chat search, `teams chat search --dir <dump>` instead. For a read scope (`ChannelMessage.Read.All`), a tenant admin can grant it organization-wide once the app tolerates it (`allowedExtraScopes`); then mint a fresh token. `auth show` lists what the token can run |
 | `CONFIRMATION_REQUIRED` | A send / delete / settings change ran without `--yes` | Re-run with `--yes`, or `--dry-run` to preview |
 | `RATE_LIMITED` | Graph returned 429. It is retried automatically up to 3 times, honoring `Retry-After`; this code shows only when it persists | Wait and retry |
 | `NOT_FOUND` | No item, mail folder, mailbox, library, saved auto-reply backup, or undo journal (left to undo) | Check the id / path / `--mailbox`; mutable mail ids change when a message moves. `mail undo --list` shows the journals |
@@ -240,7 +248,7 @@ token command fails, msgraph-cli shows the **app CLI's** code and suggestion (ex
 | Code | Cause | What to do |
 | --- | --- | --- |
 | `AUTH_FORBIDDEN` (server `SCOPE_FORBIDDEN`) | The app login holds no Microsoft ceiling scope | `auth login` the app CLI with an env preset carrying the ceiling scope |
-| `AUTH_FORBIDDEN` (server `SCOPE_FORBIDDEN`, with excess scopes) | The connection grants scopes this login may not mint, and its tokens cannot be narrowed | Reconnect Microsoft in the app with a narrower access level, or log the app CLI in with a preset carrying the wider ceiling scope |
+| `AUTH_FORBIDDEN` (server `SCOPE_FORBIDDEN`, with excess scopes) | The connection grants scopes this login may not mint, and its tokens cannot be narrowed | Reconnect Microsoft in the app with a narrower access level, or log the app CLI in with a preset carrying the wider ceiling scope. When `excessScopes` names only an admin-consent read scope (e.g. `ChannelMessage.Read.All`), the organization granted it but the app has not tolerated it yet (`allowedExtraScopes`): reconnecting will not help, the app must list it |
 | `AUTH_HANDOFF_EXPIRED` | The app CLI's handed-off bearer credential lapsed (one hour by default; the stderr warning above announces it 10 minutes ahead) | Re-mint it (ref `cli-handoff`), then `msgraph-cli auth token-source refresh`; msgraph-cli needs no other change |
 | Not connected / expired (409) | The user has no Microsoft connection, or it expired | Connect (or reconnect) Microsoft in the app |
 | `CREDENTIAL_PROCESS_FAILED` / `_TIMEOUT` / `_INVALID_OUTPUT` / `_ERROR` | The token command could not run, hung (60 s), printed no JSON, or failed without a code | Run the token command by hand with `DBX_CLI_CREDENTIAL_PROCESS=1` to see its output |
@@ -250,8 +258,8 @@ token command fails, msgraph-cli shows the **app CLI's** code and suggestion (ex
 - **`auth token-source show` vs `auth show`.** `token-source show` never runs the command; `auth show` mints when nothing is cached.
 - **A handed-off app CLI login cannot be refreshed.** It lapses at its cap (one hour unless the app raised it), so a long session has to renew it once an hour. msgraph-cli warns 10 minutes ahead on stderr; renew between steps. Until the cached Graph token is re-minted after a renewal (`auth token-source refresh`), the warning keeps the old expiry.
 - **Graph cannot list the shared mailboxes a user may open.** Save them with `config set mailboxes …`, then `mail mailboxes check`.
-- **Channel reads, edits and deletes need admin consent** (`ChannelMessage.Read.All` / `.ReadWrite`), even for the user's own posts. Chat messages do not: `teams chat edit` / `delete` run on Read + Write.
-- **Graph's Teams message search needs admin consent too** (`ChannelMessage.Read.All`), even when it would only return 1:1 and group chat messages. Without it, search a `teams chat dump` archive with `teams chat search --dir`.
+- **Channel reads, edits and deletes need admin consent** (`ChannelMessage.Read.All` / `.ReadWrite`), even for the user's own posts. Reads become available on every connection once a tenant admin grants `ChannelMessage.Read.All` organization-wide and the app tolerates it (`allowedExtraScopes`). Chat messages do not need it: `teams chat edit` / `delete` run on Read + Write.
+- **Graph's Teams message search needs admin consent too** (`ChannelMessage.Read.All`), even when it would only return 1:1 and group chat messages. The same organization-wide grant enables it. Without it, search a `teams chat dump` archive with `teams chat search --dir`.
 - **Graph's `lastModifiedDateTime` filter on chat messages acts on creation time for older messages.** It returns the messages created after the instant, and edits, deletes and reactions to older ones only sometimes, so `teams chat messages --since` is not a change feed and `teams chat dump` re-reads a lookback window instead.
 - **`teams chat dump` does not see hard deletes.** A message a retention policy purged simply stops coming back; there is no delegated delta or tombstone for chats, so its archived files stay.
 - **`teams chat dump` keeps no edit history.** Graph keeps only the current version of a message, and the dump rewrites a changed message in place.

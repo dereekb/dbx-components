@@ -213,6 +213,14 @@ describe('msgraph-cli', () => {
       expect(suggestion).toContain('ChannelMessage.Send');
       expect(suggestion).toContain('Read + Write');
       expect(suggestion).not.toContain('admin consent');
+      expect(suggestion).not.toContain('allowedExtraScopes');
+    });
+
+    it('should name the organization-wide route when a required admin-consent scope is read-only', () => {
+      const suggestion = msGraphCliScopeDeniedSuggestion("Missing scope permissions on the request. API requires one of 'ChannelMessage.Read.All, Group.Read.All'.");
+      expect(suggestion).toContain('admin consent');
+      expect(suggestion).toContain('allowedExtraScopes');
+      expect(suggestion).toContain('ChannelMessage.Read.All');
     });
 
     it('should map itemNotFound and ErrorItemNotFound to NOT_FOUND', async () => {

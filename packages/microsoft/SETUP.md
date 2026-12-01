@@ -23,6 +23,8 @@ Entra then issues **every scope ever consented for Graph** in every token, whate
 - an administrator pressing **"Grant admin consent for &lt;tenant&gt;"** on the app registration's _API permissions_ page — this creates the same tenant-wide grant as the checkbox, so **do not press it**;
 - the user's own earlier Read + Write consent. Disconnecting does **not** revoke Microsoft's consent: Entra has no per-grant revoke.
 
+The one deliberate exception is a single **read-only** scope the presets leave out, granted to the whole organization on purpose and tolerated by the app. See [Optional: grant one read-only scope to the whole organization](#optional-grant-one-read-only-scope-to-the-whole-organization-eg-teams-channel-reads).
+
 By default the server **refuses** a connect whose grant is wider than the preset that was requested, stores nothing, and leaves any existing connection exactly as it was. The browser returns to the failure page carrying `connectError=USER_EXTERNAL_CONNECTION_OVER_GRANTED`.
 
 ## Step 3: The "Consent on behalf of your organization" checkbox
@@ -33,7 +35,7 @@ By default the server **refuses** a connect whose grant is wider than the preset
 
 If it was ticked anyway:
 
-- when the tenant-wide grant is **wider** than the preset a user connects with (e.g. ticked while connecting "Read + Write", then someone connects "Read"), that connect is refused with `USER_EXTERNAL_CONNECTION_OVER_GRANTED`;
+- when the tenant-wide grant is **wider** than the preset a user connects with (e.g. ticked while connecting "Read + Write", then someone connects "Read"), that connect is refused with `USER_EXTERNAL_CONNECTION_OVER_GRANTED`, unless every extra scope is listed in the provider policy's `allowedExtraScopes`;
 - when the tenant-wide grant **equals** the preset (e.g. ticked while connecting "Read"), the connect is accepted: the connection is scope-correct, but every user in the tenant now skips the consent prompt. The server cannot detect this case at connect time, so revoke the grant as below.
 
 ## Step 4: Find and revoke a tenant-wide grant
@@ -63,7 +65,68 @@ DELETE https://graph.microsoft.com/v1.0/oauth2PermissionGrants/<id>
 
 Revoke the Read + Write consent first (Step 5, or Step 4 for a tenant-wide grant), **then** switch the connection to Read. Switching first is refused, because Entra still issues the Read + Write scopes it has consent for.
 
+## Optional: grant one read-only scope to the whole organization (e.g. Teams channel reads)
+
+**When.** An organization wants every connection to carry a **read** scope that only a tenant admin can consent to, and that the presets leave out. The motivating example is `ChannelMessage.Read.All`, which `msgraph-cli teams channel messages <team> <channel> --replies` (reading a Teams channel such as an organization's "Tech talk" channel) and Graph `teams chat search` need. The default presets stay user-consentable on purpose, so they never carry it.
+
+**Why the app must opt in first.** Entra puts a tenant-wide grant into **every** token from the app, whatever a request names. Without the opt-in:
+
+- the over-grant check refuses every connect (`connectError=USER_EXTERNAL_CONNECTION_OVER_GRANTED`);
+- the token mint refuses every connection after its next token refresh (403 `USER_EXTERNAL_CONNECTION_TOKEN_SCOPE_FORBIDDEN_ERROR`, `excessScopes: ["ChannelMessage.Read.All"]`), so msgraph-cli stops working entirely.
+
+List the scope in the provider policy's `allowedExtraScopes`. The over-grant check then ignores it, and every token-mint ceiling counts it as inside, so a "Read" login still mints a token that carries it:
+
+```ts
+providerPolicies: [{ providerType: 'microsoft', tokenExport: true, adminOnly: true, unique: true, onOverGrant: 'block', allowedExtraScopes: ['ChannelMessage.Read.All'] }]
+```
+
+Or use `MICROSOFT_GRAPH_CHANNEL_MESSAGE_READ_SCOPE` from `@dereekb/microsoft`. Use your app's provider type (e.g. `ms_graph`). A scope outside `KNOWN_MICROSOFT_GRAPH_SCOPES` keeps its casing when compared, so spell it as Entra does.
+
+**Order matters.**
+
+1. Deploy the app change.
+2. Then grant the scope (below).
+3. Then verify.
+
+Granting first breaks every connection at its next token refresh.
+
+**Grant exactly that scope, and nothing else.**
+
+- Not the portal's **Grant admin consent for &lt;tenant&gt;** button: it consents every permission configured on the registration.
+- Not the consent screen's **"Consent on behalf of your organization"** checkbox: it consents the whole requested preset.
+- Use Microsoft Graph (e.g. Graph Explorer) or PowerShell:
+  1. Look up the app's service principal object id: `GET https://graph.microsoft.com/v1.0/servicePrincipals(appId='<MICROSOFT_OAUTH_CLIENT_ID>')?$select=id`.
+  2. Look up Microsoft Graph's service principal object id: `GET https://graph.microsoft.com/v1.0/servicePrincipals(appId='00000003-0000-0000-c000-000000000000')?$select=id`.
+  3. Check Step 4's listing first. If an `AllPrincipals` grant for Microsoft Graph already exists for the app, add the scope to its space-separated `scope` (`PATCH https://graph.microsoft.com/v1.0/oauth2PermissionGrants/<id>` with the full new `scope` value) rather than creating a second grant. Otherwise create one:
+
+```http
+POST https://graph.microsoft.com/v1.0/oauth2PermissionGrants
+Content-Type: application/json
+
+{ "clientId": "<app service principal id>", "consentType": "AllPrincipals", "resourceId": "<Microsoft Graph service principal id>", "scope": "ChannelMessage.Read.All" }
+```
+
+  PowerShell: `New-MgOauth2PermissionGrant -BodyParameter @{ clientId = '<app service principal id>'; consentType = 'AllPrincipals'; resourceId = '<Microsoft Graph service principal id>'; scope = 'ChannelMessage.Read.All' }`.
+
+- It needs the `DelegatedPermissionGrant.ReadWrite.All` permission and a Privileged Role Administrator, Cloud Application Administrator or Application Administrator.
+- Keep the organization-wide grant to exactly what every user should have.
+
+**Verify.**
+
+- Step 4's `GET` shows the grant with `scope: "ChannelMessage.Read.All"`.
+- Each connection picks it up at its next token refresh (within about an hour) or on reconnect.
+- `msgraph-cli auth show` then lists `teams channel messages` as `available: true`, once a freshly minted token carries it. A CLI's cached token keeps its old scopes until it is minted again.
+
+**Never a write scope.** `allowedExtraScopes` refuses a write-capable Graph scope (`*.ReadWrite*`, `*.Send`, `*.Manage*`, …) at app startup, because a tolerated scope passes every token-mint ceiling, read-only ones included. Only scopes whose operation is `Read`, `ReadBasic` or another `Read…` variant are accepted.
+
+**Undo, in reverse order.**
+
+1. Revoke: remove the scope from the grant's `scope`, or delete a grant that holds only it (Step 4).
+2. Then remove it from `allowedExtraScopes`.
+
 ## Opting out
+
+`allowedExtraScopes` (above) is the narrow alternative: it tolerates named read-only scopes and keeps refusing everything else. `onOverGrant: 'allow'` tolerates any wider grant at connect time, but the token mint still refuses a grant wider than a caller's ceiling.
 
 An app that would rather store whatever Entra granted declares the provider policy:
 
@@ -81,4 +144,9 @@ The connection's recorded access (`ca`) then covers the full grant. The token mi
 - [Review and revoke enterprise app permissions](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/manage-application-permissions)
 - [List a service principal's oauth2PermissionGrants](https://learn.microsoft.com/en-us/graph/api/serviceprincipal-list-oauth2permissiongrants?view=graph-rest-1.0)
 - [Revoke app permissions in My Apps](https://support.microsoft.com/en-US/accounts-billing/work-school/edit-or-revoke-application-permissions-in-the-my-apps-portal)
+- [Grant tenant-wide admin consent](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/grant-admin-consent) — the ways to grant, and which roles may
+- [Create oAuth2PermissionGrant](https://learn.microsoft.com/en-us/graph/api/oauth2permissiongrant-post?view=graph-rest-1.0) — a delegated grant of exactly the listed scopes
+- [Update oAuth2PermissionGrant](https://learn.microsoft.com/en-us/graph/api/oauth2permissiongrant-update?view=graph-rest-1.0) — changing an existing grant's `scope`
+- [List channel messages](https://learn.microsoft.com/en-us/graph/api/channel-list-messages?view=graph-rest-1.0) — `ChannelMessage.Read.All` is the least-privileged delegated permission
+- [Microsoft Graph permissions reference](https://learn.microsoft.com/en-us/graph/permissions-reference) — `ChannelMessage.Read.All` requires admin consent
 - [Incremental consent](https://learn.microsoft.com/en-us/entra/msal/javascript/browser/resources-and-scopes) — tokens carry every consented scope for the resource

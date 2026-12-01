@@ -17,7 +17,7 @@ import {
 } from '@dereekb/firebase';
 import { type FirebaseServerEnvService, MISSING_ENDPOINT_OIDC_SCOPE_ERROR_CODE } from '@dereekb/firebase-server';
 import { oAuthAuthorizedSuperTestContextFactory } from '@dereekb/firebase-server/test';
-import { type MicrosoftOAuthAccessToken, type MicrosoftOAuthRefreshTokenInput } from '@dereekb/microsoft';
+import { MICROSOFT_GRAPH_CHANNEL_MESSAGE_READ_SCOPE, type MicrosoftOAuthAccessToken, type MicrosoftOAuthRefreshTokenInput } from '@dereekb/microsoft';
 import { MicrosoftOAuthApi } from '@dereekb/microsoft/nestjs';
 import { MS_IN_MINUTE } from '@dereekb/util';
 import { DEMO_TRELLO_BOT_EXTERNAL_CONNECTION_PROVIDER_TYPE as TRELLO_BOT, DEMO_ZOHO_ADMIN_EXTERNAL_CONNECTION_PROVIDER_TYPE as ZOHO_ADMIN, EXTERNAL_TOKEN_OIDC_PROVIDER_PROFILE_KEY, MICROSOFT_ADMIN_EXTERNAL_TOKEN_OIDC_SCOPE, MICROSOFT_READ_EXTERNAL_TOKEN_OIDC_SCOPE } from 'demo-firebase';
@@ -239,10 +239,13 @@ demoApiFunctionContextFactory((f: DemoApiFunctionContextFixture) => {
     describe('with a microsoft connection', () => {
       let oauthApi: MicrosoftOAuthApi;
       let refreshInputs: MicrosoftOAuthRefreshTokenInput[];
+      // the scopes a refresh comes back with; Entra issues every consented scope, so a refresh can widen the grant
+      let refreshedScopes: readonly string[];
 
       beforeEach(() => {
         oauthApi = f.instance.apiNestContext.nestApplication.get(MicrosoftOAuthApi);
         refreshInputs = [];
+        refreshedScopes = MICROSOFT_GRAPH_READ_WRITE_SCOPES;
 
         // a mint of a fresh stored token makes no Microsoft call; shadow the refresh with an OWN property
         // that records any call, so each case can assert none happened
@@ -251,7 +254,7 @@ demoApiFunctionContextFactory((f: DemoApiFunctionContextFixture) => {
           writable: true,
           value: async (input: MicrosoftOAuthRefreshTokenInput): Promise<MicrosoftOAuthAccessToken> => {
             refreshInputs.push(input);
-            return { accessToken: 'microsoft-refreshed-access-token', refreshToken: 'rotated-refresh-token', scopes: [...MICROSOFT_GRAPH_READ_WRITE_SCOPES], expiresIn: 3600, expiresAt: new Date(Date.now() + 3600 * 1000) };
+            return { accessToken: 'microsoft-refreshed-access-token', refreshToken: 'rotated-refresh-token', scopes: [...refreshedScopes], expiresIn: 3600, expiresAt: new Date(Date.now() + 3600 * 1000) };
           }
         });
       });
@@ -260,13 +263,13 @@ demoApiFunctionContextFactory((f: DemoApiFunctionContextFixture) => {
         Reflect.deleteProperty(oauthApi, 'refreshToAccessToken');
       });
 
-      function microsoftCredentials(scopes: readonly string[]) {
+      function microsoftCredentials(scopes: readonly string[], expiresAt?: Date) {
         return demoUserExternalConnectionTestCredentials({
           accessToken: 'microsoft-stored-access-token',
           refreshToken: 'microsoft-refresh-token',
           tokenType: 'Bearer',
           scopes: [...scopes],
-          expiresAt: new Date(Date.now() + MS_IN_MINUTE * 30).toISOString(),
+          expiresAt: (expiresAt ?? new Date(Date.now() + MS_IN_MINUTE * 30)).toISOString(),
           extra: { tenantId: MICROSOFT_TENANT_ID }
         });
       }
@@ -331,6 +334,53 @@ demoApiFunctionContextFactory((f: DemoApiFunctionContextFixture) => {
                       expect((res.body as UserExternalConnectionAccessTokenResponse).data).toBeUndefined();
                     });
                   });
+                });
+              });
+
+              describe('and a read connection that also carries the tolerated ChannelMessage.Read.All', () => {
+                beforeEach(async () => {
+                  await uec.connect({ providerType: MICROSOFT, credentials: microsoftCredentials([...MICROSOFT_GRAPH_READ_SCOPES, MICROSOFT_GRAPH_CHANNEL_MESSAGE_READ_SCOPE]) });
+                });
+
+                it('mints the stored token carrying the organization-wide scope', async () => {
+                  const res = await oauth.authRequest('get', MICROSOFT_TOKEN_PATH).expect(200);
+                  const result = res.body as UserExternalConnectionAccessToken;
+
+                  expect(result.accessToken).toBe('microsoft-stored-access-token');
+                  expect(result.scopes).toContain(MICROSOFT_GRAPH_CHANNEL_MESSAGE_READ_SCOPE);
+                  expect(refreshInputs.length).toBe(0);
+                });
+              });
+
+              describe('and a read connection carrying the tolerated scope plus Mail.ReadWrite', () => {
+                beforeEach(async () => {
+                  await uec.connect({ providerType: MICROSOFT, credentials: microsoftCredentials([...MICROSOFT_GRAPH_READ_SCOPES, MICROSOFT_GRAPH_CHANNEL_MESSAGE_READ_SCOPE, 'Mail.ReadWrite']) });
+                });
+
+                it('refuses the grant, naming only the untolerated scope', async () => {
+                  const res = await oauth.authRequest('get', MICROSOFT_TOKEN_PATH).expect(403);
+
+                  expect(res.body.code).toBe(USER_EXTERNAL_CONNECTION_TOKEN_SCOPE_FORBIDDEN_ERROR_CODE);
+                  expect(res.body.data?.excessScopes).toEqual(['Mail.ReadWrite']);
+                  expect(JSON.stringify(res.body)).not.toContain('access-token');
+                });
+              });
+
+              describe('and an expired read connection whose refresh comes back carrying the tolerated scope', () => {
+                beforeEach(async () => {
+                  refreshedScopes = [...MICROSOFT_GRAPH_READ_SCOPES, MICROSOFT_GRAPH_CHANNEL_MESSAGE_READ_SCOPE];
+                  await uec.connect({ providerType: MICROSOFT, credentials: microsoftCredentials(MICROSOFT_GRAPH_READ_SCOPES, new Date(Date.now() - MS_IN_MINUTE)) });
+                });
+
+                it('refreshes, stores the widened grant and mints the refreshed token', async () => {
+                  const res = await oauth.authRequest('get', MICROSOFT_TOKEN_PATH).expect(200);
+                  const result = res.body as UserExternalConnectionAccessToken;
+
+                  expect(result.accessToken).toBe('microsoft-refreshed-access-token');
+                  expect(refreshInputs.length).toBe(1);
+
+                  const { entry } = await f.userExternalConnectionAccessor.accessorForUser({ uid: au.uid })(MICROSOFT).readUserExternalConnectionForProvider();
+                  expect(entry?.ca).toContain(MICROSOFT_GRAPH_CHANNEL_MESSAGE_READ_SCOPE);
                 });
               });
 

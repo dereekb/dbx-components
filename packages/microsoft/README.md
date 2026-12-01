@@ -8,11 +8,11 @@ Microsoft identity platform (Entra ID v2) OAuth and a small Microsoft Graph clie
 
 Only single-tenant app registrations are supported: the `common`, `organizations` and `consumers` authorities are refused.
 
-See [SETUP.md](./SETUP.md) for the app registration and what tenant administrators need to know about consent (leave "Consent on behalf of your organization" unticked).
+See [SETUP.md](./SETUP.md) for the app registration and what tenant administrators need to know about consent (leave "Consent on behalf of your organization" unticked), and for [granting one read-only scope to the whole organization](./SETUP.md#optional-grant-one-read-only-scope-to-the-whole-organization-eg-teams-channel-reads) (e.g. `ChannelMessage.Read.All`, so msgraph-cli can read Teams channel messages).
 
 ## Setting up the Entra app registration
 
-Each environment (local, staging, production) needs an app registration in the tenant whose users will connect. You need permission to register apps in that tenant, and a Global Administrator or Privileged Role Administrator to grant admin consent. Microsoft's walkthrough: [Register an application](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app).
+Each environment (local, staging, production) needs an app registration in the tenant whose users will connect. You need permission to register apps in that tenant, and a Global Administrator or Privileged Role Administrator only for the optional organization-wide grants in SETUP.md. Microsoft's walkthrough: [Register an application](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app).
 
 1. **Register the app.** In the Entra admin center, open [App registrations](https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade) and choose **New registration**.
    - Supported account types: **Accounts in this organizational directory only** (single tenant).
@@ -26,7 +26,7 @@ Each environment (local, staging, production) needs an app registration in the t
    - Read: `User.Read Mail.Read Calendars.Read Files.Read.All Sites.Read.All`
    - Read + Write: the Read scopes plus `Mail.ReadWrite Mail.Send MailboxSettings.Read MailboxSettings.ReadWrite Mail.ReadWrite.Shared Mail.Send.Shared Calendars.ReadWrite Files.ReadWrite.All Team.ReadBasic.All Channel.ReadBasic.All Chat.Read Chat.ReadWrite Presence.Read ChannelMessage.Send`
 
-   `openid profile email offline_access` are requested on every connect. Then choose **Grant admin consent for &lt;tenant&gt;**, so connecting is not stopped by the tenant's user-consent policy. See the [Graph permissions reference](https://learn.microsoft.com/en-us/graph/permissions-reference) for what each scope allows.
+   `openid profile email offline_access` are requested on every connect. Do **not** choose **Grant admin consent for &lt;tenant&gt;**. It consents every listed permission for every user, and the over-grant check then refuses every connect made with a smaller preset. If the tenant's user-consent policy stops users from consenting, read [SETUP.md](./SETUP.md) before granting anything organization-wide. See the [Graph permissions reference](https://learn.microsoft.com/en-us/graph/permissions-reference) for what each scope allows.
 
 ## msgraph-cli
 
