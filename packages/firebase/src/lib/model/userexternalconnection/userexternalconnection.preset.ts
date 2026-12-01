@@ -88,8 +88,10 @@ export function userExternalConnectionScopePresetForCapabilities(input: UserExte
  *
  * Plain strings rather than `@dereekb/microsoft` constants, so the server model and the Angular UI need
  * no dependency on the Microsoft package to declare or render the presets.
+ *
+ * `Tasks.Read` reads the Planner tasks and plans the user can see — msgraph-cli `planner`.
  */
-export const MICROSOFT_GRAPH_READ_SCOPES: readonly UserExternalConnectionCapability[] = ['User.Read', 'Mail.Read', 'Calendars.Read', 'Files.Read.All', 'Sites.Read.All'];
+export const MICROSOFT_GRAPH_READ_SCOPES: readonly UserExternalConnectionCapability[] = ['User.Read', 'Mail.Read', 'Calendars.Read', 'Files.Read.All', 'Sites.Read.All', 'Tasks.Read'];
 
 /**
  * The Microsoft Graph delegated scopes the default "Read + Write" preset requests: the read set plus
@@ -140,7 +142,7 @@ export const MICROSOFT_READ_WRITE_SCOPE_PRESET_KEY: UserExternalConnectionScopeP
 export const MICROSOFT_READ_SCOPE_PRESET: UserExternalConnectionScopePreset = {
   key: MICROSOFT_READ_SCOPE_PRESET_KEY,
   label: 'Read',
-  description: 'Read your profile, mail, calendar and files.',
+  description: 'Read your profile, mail, calendar, files and Planner tasks.',
   scopes: MICROSOFT_GRAPH_READ_SCOPES
 };
 
@@ -150,7 +152,7 @@ export const MICROSOFT_READ_SCOPE_PRESET: UserExternalConnectionScopePreset = {
 export const MICROSOFT_READ_WRITE_SCOPE_PRESET: UserExternalConnectionScopePreset = {
   key: MICROSOFT_READ_WRITE_SCOPE_PRESET_KEY,
   label: 'Read + Write',
-  description: 'Read, change and send your mail (and shared mailboxes you can access), set automatic replies, change your calendar and files, read, send and delete Teams chat messages, and post to Teams channels.',
+  description: 'Read, change and send your mail (and shared mailboxes you can access), set automatic replies, change your calendar and files, read, send and delete Teams chat messages, post to Teams channels, and read your Planner tasks.',
   scopes: MICROSOFT_GRAPH_READ_WRITE_SCOPES
 };
 

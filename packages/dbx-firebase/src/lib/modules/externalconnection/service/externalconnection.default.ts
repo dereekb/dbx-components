@@ -106,7 +106,7 @@ export const DBX_FIREBASE_EXTERNAL_CONNECTION_MICROSOFT_PROVIDER: DbxFirebaseExt
   assets: {
     providerName: 'Microsoft',
     icon: 'mail',
-    description: 'Connect your Microsoft 365 account to read your mail, calendar and files.'
+    description: 'Connect your Microsoft 365 account to read your mail, calendar, files and Planner tasks.'
   },
   scopePresets: MICROSOFT_USER_EXTERNAL_CONNECTION_SCOPE_PRESETS,
   connectConfirm: {

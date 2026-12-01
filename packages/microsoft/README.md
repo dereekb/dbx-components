@@ -23,14 +23,14 @@ Each environment (local, staging, production) needs an app registration in the t
    - Directory (tenant) ID → `MICROSOFT_OAUTH_TENANT`
 3. **Create a client secret.** Under **Certificates & secrets**, choose **New client secret**. Copy its **Value** (not the Secret ID) into `MICROSOFT_OAUTH_CLIENT_SECRET`. The value is shown only once. Use a client secret, not a certificate or federated credential: the token request authenticates with `client_secret_post`. Secrets expire after at most 24 months, so set a reminder to rotate it. An app can hold several active secrets, so rotate by adding the new secret, deploying it, then deleting the old one.
 4. **Add the Graph permissions.** Under **API permissions**, choose **Add a permission** → **Microsoft Graph** → **Delegated permissions**, and add every scope your connect presets request. The default presets (`MICROSOFT_USER_EXTERNAL_CONNECTION_SCOPE_PRESETS` in `@dereekb/firebase`) request:
-   - Read: `User.Read Mail.Read Calendars.Read Files.Read.All Sites.Read.All`
+   - Read: `User.Read Mail.Read Calendars.Read Files.Read.All Sites.Read.All Tasks.Read`
    - Read + Write: the Read scopes plus `Mail.ReadWrite Mail.Send MailboxSettings.Read MailboxSettings.ReadWrite Mail.ReadWrite.Shared Mail.Send.Shared Calendars.ReadWrite Files.ReadWrite.All Team.ReadBasic.All Channel.ReadBasic.All Chat.Read Chat.ReadWrite Presence.Read ChannelMessage.Send`
 
    `openid profile email offline_access` are requested on every connect. Do **not** choose **Grant admin consent for &lt;tenant&gt;**. It consents every listed permission for every user, and the over-grant check then refuses every connect made with a smaller preset. If the tenant's user-consent policy stops users from consenting, read [SETUP.md](./SETUP.md) before granting anything organization-wide. See the [Graph permissions reference](https://learn.microsoft.com/en-us/graph/permissions-reference) for what each scope allows.
 
 ## msgraph-cli
 
-The `msgraph-cli` bin (the `./cli` export) reads and changes a user's mail, calendar, files and Teams messages through a token minted from the app's Microsoft connection. Its full docs are in `refs/msgraph-cli/REF.md` (see Agent docs below).
+The `msgraph-cli` bin (the `./cli` export) reads and changes a user's mail, calendar, files and Teams messages, and reads their Planner tasks, through a token minted from the app's Microsoft connection. Its full docs are in `refs/msgraph-cli/REF.md` (see Agent docs below).
 
 **Mail signatures.** Microsoft Graph cannot read the Outlook signature: it is not in `mailboxSettings`, and Outlook's roaming signatures have no Graph API (the beta `userConfigurations` API reaches `OWA.UserOptions`, which no longer holds it). So msgraph-cli cannot add it on its own. Export your signature once from Outlook on the web (Settings → Mail → Compose and reply) to a file, then save it:
 
@@ -58,7 +58,7 @@ msgraph-cli auth token-source refresh                                           
 
 ## Agent docs
 
-This package ships its agent docs (dbx-claude refs) in `refs/`: `refs/msgraph-cli/REF.md` documents the `msgraph-cli` command, with its mail, calendar, files and Teams commands in sub-docs under `refs/msgraph-cli/references/`. `npx msgraph-cli docs` lists them (`npx msgraph-cli docs msgraph-cli/mail` prints one), and dbx-claude discovers them from your installed `@dereekb/microsoft`, so the doc matches the version you have. They are declared in this package's `package.json` under `dbxClaude.refs`.
+This package ships its agent docs (dbx-claude refs) in `refs/`: `refs/msgraph-cli/REF.md` documents the `msgraph-cli` command, with its mail, calendar, files, Teams and Planner commands in sub-docs under `refs/msgraph-cli/references/`. `npx msgraph-cli docs` lists them (`npx msgraph-cli docs msgraph-cli/mail` prints one), and dbx-claude discovers them from your installed `@dereekb/microsoft`, so the doc matches the version you have. They are declared in this package's `package.json` under `dbxClaude.refs`.
 
 The sources for this package are in the main [@dereekb/dbx-components](https://github.com/dereekb/dbx-components) repo. Please file issues and pull requests against that repo.
 

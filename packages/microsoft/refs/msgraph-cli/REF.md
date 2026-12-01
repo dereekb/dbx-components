@@ -1,13 +1,13 @@
 ---
 name: msgraph-cli
-description: "The `msgraph-cli` command (the `msgraph-cli` bin of `@dereekb/microsoft`, run as `npx msgraph-cli`; this doc ships with that package and prints with `npx msgraph-cli docs`) for a user's Outlook mail, shared mailboxes, automatic replies, calendar, OneDrive / SharePoint files and Teams chats and channels (send, edit with `teams chat edit`, delete) through Microsoft Graph, plus a raw Graph `request`. Bulk mail changes: `mail delete` / `mail move` select by filter in the same command (`--folder inbox --from <addr>`, `--since`, `--category`, or `--search`), capped per run (`--max-messages`, `--max-seconds`) and re-runnable until `complete: true`, or take hundreds of ids in ONE call (`--ids-file`, which also reads a saved `mail list` output); either way the writes go through `$batch`, 20 per HTTP call. `mail tag` marks a selection with an Outlook category to review before acting on exactly it (`mail delete --category <name>`; `mail untag` removes the tag), and `mail undo` moves the last move or delete back from its undo journal. Attachments: `mail reply` / `forward` / `draft create` / `send` attach local files (`--attach`) and OneDrive / SharePoint files (`--attach-item <id or /path>` with `--site` / `--drive`) directly. Calendar: `calendar create` makes an Outlook event (`--start 2026-11-20T15:00 --duration 30m`, `--all-day`), reading local times in the mailbox's time zone. Bulk downloads: `files download-folder` copies a SharePoint / OneDrive folder to disk recursively and re-syncs it on re-run, `mail dump` dumps a folder (delta), a filtered list or a search, with `--attachments-only`, and `teams chat dump` keeps an incremental archive of Teams chats (JSON + Markdown per message, inline images and video clips, optional file attachments). `teams chat search` searches Teams messages through Graph (KQL; needs organization admin consent) or, with `--dir`, searches a `teams chat dump` archive on disk with no token or scope. It authenticates ONLY through a token source: each run borrows an access token minted from an app's Microsoft external connection by `<app>-cli external-token <providerType>` (no `auth login`). Covers setup (`auth token-source set/use/show/clear`, `auth show`), the global `--token-source` option and the `MSGRAPH_CLI_TOKEN_SOURCE` / `MSGRAPH_CLI_TOKEN_COMMAND` / `MSGRAPH_CLI_CONFIG_DIR` env vars, the Read / Read + Write presets and which commands need which scope, the commands that need organization (admin) consent and how they are flagged and refused, `--yes` / `--dry-run` on writes, the JSON output, and the error codes (`NOT_CONFIGURED`, `TOKEN_REJECTED`, `SCOPE_DENIED`, `ADMIN_CONSENT_REQUIRED`, `CONFIRMATION_REQUIRED`, `RATE_LIMITED`, `NOT_FOUND`, `ABORTED`, `INSUFFICIENT_SPACE`, …)."
-search: [msgraph-cli, Microsoft Graph token source, msgraph-cli setup, msgraph-cli error codes, admin consent, msgraph-cli scopes, raw graph request]
+description: "The `msgraph-cli` command (the `msgraph-cli` bin of `@dereekb/microsoft`, run as `npx msgraph-cli`; this doc ships with that package and prints with `npx msgraph-cli docs`) for a user's Outlook mail, shared mailboxes, automatic replies, calendar, OneDrive / SharePoint files, Teams chats and channels (send, edit with `teams chat edit`, delete) and Microsoft Planner tasks and plans (read only: `planner tasks` for the Assigned to me view, `planner task`, `planner plans`, `planner plan`; `Tasks.Read`) through Microsoft Graph, plus a raw Graph `request`. Bulk mail changes: `mail delete` / `mail move` select by filter in the same command (`--folder inbox --from <addr>`, `--since`, `--category`, or `--search`), capped per run (`--max-messages`, `--max-seconds`) and re-runnable until `complete: true`, or take hundreds of ids in ONE call (`--ids-file`, which also reads a saved `mail list` output); either way the writes go through `$batch`, 20 per HTTP call. `mail tag` marks a selection with an Outlook category to review before acting on exactly it (`mail delete --category <name>`; `mail untag` removes the tag), and `mail undo` moves the last move or delete back from its undo journal. Attachments: `mail reply` / `forward` / `draft create` / `send` attach local files (`--attach`) and OneDrive / SharePoint files (`--attach-item <id or /path>` with `--site` / `--drive`) directly. Calendar: `calendar create` makes an Outlook event (`--start 2026-11-20T15:00 --duration 30m`, `--all-day`), reading local times in the mailbox's time zone. Bulk downloads: `files download-folder` copies a SharePoint / OneDrive folder to disk recursively and re-syncs it on re-run, `mail dump` dumps a folder (delta), a filtered list or a search, with `--attachments-only`, and `teams chat dump` keeps an incremental archive of Teams chats (JSON + Markdown per message, inline images and video clips, optional file attachments). `teams chat search` searches Teams messages through Graph (KQL; needs organization admin consent) or, with `--dir`, searches a `teams chat dump` archive on disk with no token or scope. It authenticates ONLY through a token source: each run borrows an access token minted from an app's Microsoft external connection by `<app>-cli external-token <providerType>` (no `auth login`). Covers setup (`auth token-source set/use/show/clear`, `auth show`), the global `--token-source` option and the `MSGRAPH_CLI_TOKEN_SOURCE` / `MSGRAPH_CLI_TOKEN_COMMAND` / `MSGRAPH_CLI_CONFIG_DIR` env vars, the Read / Read + Write presets and which commands need which scope, the commands that need organization (admin) consent and how they are flagged and refused, `--yes` / `--dry-run` on writes, the JSON output, and the error codes (`NOT_CONFIGURED`, `TOKEN_REJECTED`, `SCOPE_DENIED`, `ADMIN_CONSENT_REQUIRED`, `CONFIRMATION_REQUIRED`, `RATE_LIMITED`, `NOT_FOUND`, `ABORTED`, `INSUFFICIENT_SPACE`, …)."
+search: [msgraph-cli, Microsoft Graph token source, msgraph-cli setup, msgraph-cli error codes, admin consent, msgraph-cli scopes, raw graph request, microsoft planner]
 ---
 
 # Microsoft Graph CLI
 
-Read and change a user's Outlook mail, calendar, OneDrive / SharePoint files and Teams messages with
-the `msgraph-cli` command. It ships as the `msgraph-cli` bin of `@dereekb/microsoft` (the `./cli`
+Read and change a user's Outlook mail, calendar, OneDrive / SharePoint files and Teams messages, and read
+their Microsoft Planner tasks, with the `msgraph-cli` command. It ships as the `msgraph-cli` bin of `@dereekb/microsoft` (the `./cli`
 export; peers `@dereekb/dbx-cli` and `yargs`). Inside a workspace that depends on it, run it as
 `npx msgraph-cli …`. Config lives in `~/.msgraph-cli/config.json` and cached tokens in
 `~/.msgraph-cli/.tokens.json` (`MSGRAPH_CLI_CONFIG_DIR` moves both). For maintainers, the source is
@@ -33,6 +33,7 @@ error codes. Each command group is a sub-doc (`dbx-claude-ref { ref: 'msgraph-cl
 | `calendar` | `calendar list` / `get` / `create` / `delete`, all-day events, local times in the mailbox's time zone |
 | `files` | OneDrive / SharePoint `files` commands, `download-folder`, reading .xlsx cells with `files sheet`, picking a SharePoint drive, library scopes |
 | `teams` | Teams, channels, presence, chats and channel messages, `teams chat search`, the `teams chat dump` archive |
+| `planner` | Read-only Planner: `planner tasks` ("Assigned to me"), `planner task`, `planner plans`, `planner plan`, the reconnect needed for `Tasks.Read`, what Graph cannot see |
 
 ## Important Rules
 
@@ -103,7 +104,7 @@ msgraph-cli output set|show|clear                 # saved --pick / --dump-dir de
 msgraph-cli docs [topic]                          # these docs
 ```
 
-### Mail, Calendar, Files, Teams
+### Mail, Calendar, Files, Teams, Planner
 
 The command groups live in the sub-docs, each with its commands and how they behave:
 
@@ -111,6 +112,7 @@ The command groups live in the sub-docs, each with its commands and how they beh
 - **Calendar** (`calendar …`) → `doc: 'calendar'`.
 - **Files** (`files …`, OneDrive / SharePoint) → `doc: 'files'`. Sections: Files (OneDrive / SharePoint), SharePoint and OneDrive file handling.
 - **Teams** (`teams …`) → `doc: 'teams'`. Sections: Teams, Search chats (teams chat search), Archive chats to disk (teams chat dump).
+- **Planner** (`planner …`, read only) → `doc: 'planner'`.
 
 ### Raw Request (Escape Hatch)
 
@@ -156,8 +158,8 @@ Every scope in them is user-consentable, so connecting never needs an administra
 
 | Preset (key) | Scopes |
 | --- | --- |
-| Read (`read`, the default) | `User.Read Mail.Read Calendars.Read Files.Read.All Sites.Read.All` |
-| Read + Write (`readwrite`) | Read, plus `Mail.ReadWrite Mail.Send MailboxSettings.Read MailboxSettings.ReadWrite Mail.ReadWrite.Shared Mail.Send.Shared Calendars.ReadWrite Files.ReadWrite.All Team.ReadBasic.All Channel.ReadBasic.All Chat.Read Chat.ReadWrite Presence.Read ChannelMessage.Send` (19 in all) |
+| Read (`read`, the default) | `User.Read Mail.Read Calendars.Read Files.Read.All Sites.Read.All Tasks.Read` |
+| Read + Write (`readwrite`) | Read, plus `Mail.ReadWrite Mail.Send MailboxSettings.Read MailboxSettings.ReadWrite Mail.ReadWrite.Shared Mail.Send.Shared Calendars.ReadWrite Files.ReadWrite.All Team.ReadBasic.All Channel.ReadBasic.All Chat.Read Chat.ReadWrite Presence.Read ChannelMessage.Send` (20 in all) |
 
 | Commands | Need |
 | --- | --- |
@@ -168,6 +170,7 @@ Every scope in them is user-consentable, so connecting never needs an administra
 | `teams chat dump` | Read + Write (`Chat.Read`). `--attachments` also uses `Files.Read.All`, which both presets carry |
 | `teams chat search` (Graph) | `Chat.Read` **and** `ChannelMessage.Read.All` (admin consent) |
 | `teams chat search --dir` | Nothing: it reads a dump on disk |
+| `planner tasks/task/plans/plan` | Read (`Tasks.Read`). A connection made before `Tasks.Read` joined the presets lacks it: reconnect at the same level, then `auth token-source refresh` |
 | `teams channel messages/edit/delete` | `ChannelMessage.Read.All` / `ChannelMessage.ReadWrite` (admin consent). Neither Read nor Read + Write grants them. Reads (`ChannelMessage.Read.All`) run on any connection once a tenant admin grants that scope organization-wide and the app tolerates it (`allowedExtraScopes`); edits and deletes need a preset that requests `ChannelMessage.ReadWrite` |
 
 ### Commands that need organization (admin) consent
@@ -262,6 +265,7 @@ token command fails, msgraph-cli shows the **app CLI's** code and suggestion (ex
 - **Graph's Teams message search needs admin consent too** (`ChannelMessage.Read.All`), even when it would only return 1:1 and group chat messages. The same organization-wide grant enables it. Without it, search a `teams chat dump` archive with `teams chat search --dir`.
 - **Graph's `lastModifiedDateTime` filter on chat messages acts on creation time for older messages.** It returns the messages created after the instant, and edits, deletes and reactions to older ones only sometimes, so `teams chat messages --since` is not a change feed and `teams chat dump` re-reads a lookback window instead.
 - **`teams chat dump` does not see hard deletes.** A message a retention policy purged simply stops coming back; there is no delegated delta or tombstone for chats, so its archived files stay.
+- **Premium Planner plans are invisible to Graph.** Tasks in Premium plans (Project for the web / Dataverse), Microsoft To Do tasks and flagged mail show in Planner's "My Tasks" view but not in `planner tasks`; Graph's Planner API does not serve them.
 - **`teams chat dump` keeps no edit history.** Graph keeps only the current version of a message, and the dump rewrites a changed message in place.
 
 ## When Uncertain

@@ -203,3 +203,24 @@ export interface MicrosoftGraphSite {
   readonly displayName?: Maybe<string>;
   readonly webUrl?: Maybe<string>;
 }
+
+/**
+ * A Graph `identity`: a user, application or device, by id and (when Graph includes it) display name.
+ *
+ * @see https://learn.microsoft.com/en-us/graph/api/resources/identity
+ */
+export interface MicrosoftGraphIdentity {
+  readonly id?: Maybe<string>;
+  readonly displayName?: Maybe<string>;
+}
+
+/**
+ * A Graph `identitySet`: who did something, as a user, application and/or device.
+ *
+ * @see https://learn.microsoft.com/en-us/graph/api/resources/identityset
+ */
+export interface MicrosoftGraphIdentitySet {
+  readonly user?: Maybe<MicrosoftGraphIdentity>;
+  readonly application?: Maybe<MicrosoftGraphIdentity>;
+  readonly device?: Maybe<MicrosoftGraphIdentity>;
+}

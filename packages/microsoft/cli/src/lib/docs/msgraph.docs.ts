@@ -3,6 +3,7 @@ import msgraphCliRef from '../../../../refs/msgraph-cli/REF.md?raw';
 import msgraphCliCalendarDoc from '../../../../refs/msgraph-cli/references/calendar.md?raw';
 import msgraphCliFilesDoc from '../../../../refs/msgraph-cli/references/files.md?raw';
 import msgraphCliMailDoc from '../../../../refs/msgraph-cli/references/mail.md?raw';
+import msgraphCliPlannerDoc from '../../../../refs/msgraph-cli/references/planner.md?raw';
 import msgraphCliTeamsDoc from '../../../../refs/msgraph-cli/references/teams.md?raw';
 
 /**
@@ -20,6 +21,7 @@ export const MSGRAPH_CLI_PACKAGE_REFS: EmbeddedPackageRefs = {
         calendar: msgraphCliCalendarDoc,
         files: msgraphCliFilesDoc,
         mail: msgraphCliMailDoc,
+        planner: msgraphCliPlannerDoc,
         teams: msgraphCliTeamsDoc
       }
     }

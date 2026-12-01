@@ -6,6 +6,7 @@ import { CALENDAR_COMMAND } from './lib/commands/calendar.command';
 import { CONFIG_COMMAND } from './lib/commands/config.command';
 import { FILES_COMMAND } from './lib/commands/files.command';
 import { MAIL_COMMAND } from './lib/commands/mail.command';
+import { PLANNER_COMMAND } from './lib/commands/planner.command';
 import { REQUEST_COMMAND } from './lib/commands/request.command';
 import { TEAMS_COMMAND, isMsGraphCliTeamsChatArchiveSearch } from './lib/commands/teams.command';
 import { MSGRAPH_CLI_NAME, mergeMsGraphCliOutputConfig, msGraphCliConfigStore, msGraphCliTokenSourceResolver } from './lib/config/cli.config';
@@ -30,7 +31,7 @@ const outputCommand = createOutputCommand({
 /**
  * Graph commands: they need a token source (auth middleware) and support pick/dump output filtering.
  */
-const apiCommands: CommandModule[] = [REQUEST_COMMAND, MAIL_COMMAND, CALENDAR_COMMAND, FILES_COMMAND, TEAMS_COMMAND];
+const apiCommands: CommandModule[] = [REQUEST_COMMAND, MAIL_COMMAND, CALENDAR_COMMAND, FILES_COMMAND, TEAMS_COMMAND, PLANNER_COMMAND];
 
 /**
  * `docs [topic]`: prints the agent docs @dereekb/microsoft ships under refs/, embedded in this bundle.

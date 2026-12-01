@@ -179,9 +179,10 @@ const msGraphCliPickApplier: CliOutputPickApplier<unknown> = cliCollectionPickAp
  * Prints a Graph result, applying `--pick` to each item of a collection page (`value[]`).
  *
  * @param data - The Graph result: a collection page, a single item, or an array of items.
+ * @param meta - Optional envelope metadata, e.g. `{ warnings }`.
  */
-export function outputMsGraphCliResult(data: unknown): void {
-  outputResult(data, undefined, { applyPick: msGraphCliPickApplier });
+export function outputMsGraphCliResult(data: unknown, meta?: Record<string, unknown>): void {
+  outputResult(data, meta, { applyPick: msGraphCliPickApplier });
 }
 
 let msGraphCliOutputConfigured = false;

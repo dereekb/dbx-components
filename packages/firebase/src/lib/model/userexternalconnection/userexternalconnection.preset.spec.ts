@@ -50,4 +50,17 @@ describe('MICROSOFT_USER_EXTERNAL_CONNECTION_SCOPE_PRESETS', () => {
     // admin consent is tenant-wide; ChannelMessage.Read.All is the Teams read scope that needs it
     expect(MICROSOFT_GRAPH_READ_WRITE_SCOPES).not.toContain('ChannelMessage.Read.All');
   });
+
+  it('reads Planner from both presets with Tasks.Read, and never writes tasks', () => {
+    MICROSOFT_USER_EXTERNAL_CONNECTION_SCOPE_PRESETS.forEach((preset) => {
+      expect(preset.scopes).toContain('Tasks.Read');
+      expect(preset.scopes).not.toContain('Tasks.ReadWrite');
+    });
+  });
+
+  it('matches no preset for a connection made before Tasks.Read was added to Read', () => {
+    // the pre-Planner Read grant: the connected row's preset chip disappears until the user reconnects
+    const preTasksRead = MICROSOFT_GRAPH_READ_SCOPES.filter((scope) => scope !== 'Tasks.Read');
+    expect(userExternalConnectionScopePresetForCapabilities({ presets: MICROSOFT_USER_EXTERNAL_CONNECTION_SCOPE_PRESETS, capabilities: preTasksRead })).toBeUndefined();
+  });
 });
