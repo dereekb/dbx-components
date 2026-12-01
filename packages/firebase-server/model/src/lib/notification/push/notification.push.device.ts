@@ -8,11 +8,11 @@
  * Server-side only, like `uecp`: there is deliberately no `firestore.rules` match block, so every client read and write is denied,
  * and no client collection is registered. The collection is built from the notification context's `firestoreContext`.
  */
+import { toISODateString } from '@dereekb/date';
 import { type Maybe } from '@dereekb/util';
 import {
   AbstractFirestoreDocument,
   type CollectionReference,
-  copyUserRelatedDataAccessorFactoryFunction,
   type FirebaseAuthUserId,
   type FirestoreCollection,
   type FirestoreContext,
@@ -42,6 +42,9 @@ export const notificationPushDeviceIdentity = firestoreModelIdentity('notificati
 // MARK: Model
 /**
  * A user's push device, keyed by the SHA-256 of its target (`notificationPushDeviceIdForTarget`). Server-side only.
+ *
+ * The document id is NOT the owner's uid, so the collection deliberately uses no `copyUserRelatedDataAccessorFactoryFunction`
+ * (it would overwrite `uid` with the document id on every set).
  *
  * Every write that adds or removes a device also updates the owner's `NotificationUser.pd` / `pdc` in the same transaction.
  */
@@ -128,11 +131,6 @@ export const notificationPushDeviceConverter = snapshotConverterFunctions<Notifi
   }
 });
 
-/**
- * Accessor factory that copies user-related data for {@link NotificationPushDevice} documents.
- */
-export const notificationPushDeviceAccessorFactory = copyUserRelatedDataAccessorFactoryFunction<NotificationPushDevice>();
-
 // MARK: Collection
 /**
  * Creates the collection reference for {@link NotificationPushDevice} documents.
@@ -159,7 +157,6 @@ export function notificationPushDeviceFirestoreCollection(firestoreContext: Fire
   return firestoreContext.firestoreCollection({
     modelIdentity: notificationPushDeviceIdentity,
     converter: notificationPushDeviceConverter,
-    accessorFactory: notificationPushDeviceAccessorFactory,
     collection: notificationPushDeviceCollectionReference(firestoreContext),
     makeDocument: (accessor, documentAccessor) => new NotificationPushDeviceDocument(accessor, documentAccessor),
     firestoreContext
@@ -194,5 +191,5 @@ export function notificationPushDevicesForUidQuery(uid: FirebaseAuthUserId): Fir
  * @dbxModelFirebaseIndexCategory sweep
  */
 export function notificationPushDevicesNotRefreshedSinceQuery(date: Date): FirestoreQueryConstraint[] {
-  return [where<NotificationPushDevice>('rat', '<=', date)];
+  return [where<NotificationPushDevice>('rat', '<=', toISODateString(date))];
 }

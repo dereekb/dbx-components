@@ -72,15 +72,16 @@ demoApiFunctionContextFactory((f) => {
 
             async function createAndSend(type: NotificationTemplateType = GUESTBOOK_ENTRY_CREATED_NOTIFICATION_TEMPLATE_TYPE) {
               const { notificationDocument } = await createNotificationDocument({
-                template: createNotificationTemplate({ type, notificationModel: p.document, recipients: [{ uid: u.uid }] }),
+                // the guestbook entry message factory reads the target model (m) to build its link
+                template: createNotificationTemplate({ type, notificationModel: p.document, targetModel: p.document, recipients: [{ uid: u.uid }] }),
                 accessor: f.demoFirestoreCollections.notificationCollectionFactory(nb.document).documentAccessor()
               });
 
               return { notificationDocument, ...(await send(notificationDocument)) };
             }
 
-            async function send(notificationDocument: Parameters<Awaited<ReturnType<typeof f.notificationServerActions.sendNotification>>>[0]) {
-              const sendNotification = await f.notificationServerActions.sendNotification({ key: notificationDocument.key });
+            async function send(notificationDocument: Parameters<Awaited<ReturnType<typeof f.notificationServerActions.sendNotification>>>[0], ignoreSendAtThrottle?: boolean) {
+              const sendNotification = await f.notificationServerActions.sendNotification({ key: notificationDocument.key, ignoreSendAtThrottle });
               const result = await sendNotification(notificationDocument);
               const notification = await assertSnapshotData(notificationDocument);
               return { result, notification };
@@ -163,7 +164,8 @@ demoApiFunctionContextFactory((f) => {
                 expect(failedDevice.lfc).toBe(FcmErrorCode.UNAVAILABLE);
 
                 sender.reset();
-                const second = await send(first.notificationDocument);
+                // the first attempt pushed sat out by 10 minutes, so retry past the send-at throttle
+                const second = await send(first.notificationDocument, true);
 
                 expect(sentToUser().map((x) => x.message.fid)).toEqual([failingTarget]);
                 expect(second.notification.ps).toBe(NotificationSendState.SENT);

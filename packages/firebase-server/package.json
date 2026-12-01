@@ -101,5 +101,36 @@
     "sharp": "0.35.4",
     "supertest": "^7.2.2",
     "ts-essentials": "^10.2.0"
+  },
+  "dbxClaude": {
+    "refs": [
+      {
+        "name": "dbx-push-notifications",
+        "triggers": [
+          {
+            "words": [
+              "web push",
+              "FCM",
+              "Firebase Cloud Messaging",
+              "pushSendService",
+              "NotificationPushDevice",
+              "registerPushDevice",
+              "VAPID",
+              "dbx-firebase-messaging-sw"
+            ]
+          },
+          {
+            "pathContains": [
+              "/notification/push/",
+              "/messaging/fcm"
+            ],
+            "capabilities": [
+              "dbx-components"
+            ],
+            "every": 8
+          }
+        ]
+      }
+    ]
   }
 }
