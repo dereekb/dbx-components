@@ -1,0 +1,16 @@
+{
+  "dbxHandoff": 1,
+  "thread": "external-connections-allow-named-extra-scopes-past-the-over-grant-and-mint-ceili",
+  "project": "dbx-components",
+  "from": "Michelles-MacBook-Air",
+  "to": "dbmbp",
+  "createdAt": "2026-12-01T14:42:28.275Z",
+  "base": {
+    "ref": "develop",
+    "sha": "5f1478f0b20b0b4248209afbbca5caea6fefdd81"
+  },
+  "work": {
+    "branch": "dbx-claude/work/external-connections-allow-named-extra-scopes-past-the-over-grant-and-mint-ceili"
+  },
+  "merge": false
+}
