@@ -32,7 +32,7 @@ const profileGroup = { key: 'profile', name: 'Your Profile', sortOrder: 0 };
 const guestbookGroup = { key: 'guestbook', name: 'Guestbooks', sortOrder: 1 };
 
 const typeInfos: NotificationTemplateTypeInfo[] = [
-  { type: 'E', name: 'Example', description: 'Example notification.', notificationModelIdentity: profileIdentity, group: profileGroup },
+  { type: 'E', name: 'Example', description: 'Example notification.', notificationModelIdentity: profileIdentity, group: profileGroup, userConfigurableDeliveryMethods: COLUMNS },
   { type: 'CAL_INV', name: 'Calendar Invite', description: 'Calendar invite.', notificationModelIdentity: profileIdentity, group: profileGroup, userConfigurableDeliveryMethods: [EMAIL] },
   { type: 'TEST', name: 'Test', description: 'Test.', notificationModelIdentity: profileIdentity, group: profileGroup, hideFromUserSettings: true },
   { type: 'GBE_C', name: 'Guestbook Entry Created', description: 'Created.', notificationModelIdentity: guestbookIdentity, group: guestbookGroup, sortOrder: 1 },
@@ -41,16 +41,21 @@ const typeInfos: NotificationTemplateTypeInfo[] = [
 ];
 
 describe('dbxFirebaseNotificationSettingsDeliveryMethods()', () => {
-  it('should default to the user configurable delivery methods', () => {
-    expect(dbxFirebaseNotificationSettingsDeliveryMethods(undefined)).toEqual(COLUMNS);
+  it('should default to the default settings columns', () => {
+    expect(dbxFirebaseNotificationSettingsDeliveryMethods({ typeInfos })).toEqual(COLUMNS);
   });
 
   it('should drop the hidden delivery methods', () => {
-    expect(dbxFirebaseNotificationSettingsDeliveryMethods({ hiddenDeliveryMethods: [TEXT] })).toEqual([EMAIL, NOTIFICATION_SUMMARY]);
+    expect(dbxFirebaseNotificationSettingsDeliveryMethods({ typeInfos, hiddenDeliveryMethods: [TEXT] })).toEqual([EMAIL, NOTIFICATION_SUMMARY]);
   });
 
   it('should drop the hidden delivery methods from the configured delivery methods', () => {
-    expect(dbxFirebaseNotificationSettingsDeliveryMethods({ deliveryMethods: [TEXT, EMAIL], hiddenDeliveryMethods: [TEXT] })).toEqual([EMAIL]);
+    expect(dbxFirebaseNotificationSettingsDeliveryMethods({ typeInfos, deliveryMethods: [TEXT, EMAIL], hiddenDeliveryMethods: [TEXT] })).toEqual([EMAIL]);
+  });
+
+  it('should only show the text column when a shown template type lists TEXT', () => {
+    expect(dbxFirebaseNotificationSettingsDeliveryMethods({ typeInfos, hiddenTemplateTypes: ['E'] })).toEqual([EMAIL, NOTIFICATION_SUMMARY]);
+    expect(dbxFirebaseNotificationSettingsDeliveryMethods({ typeInfos: typeInfos.filter((x) => x.type !== 'E') })).toEqual([EMAIL, NOTIFICATION_SUMMARY]);
   });
 });
 

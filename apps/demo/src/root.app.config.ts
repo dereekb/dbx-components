@@ -471,8 +471,9 @@ export const APP_CONFIG: ApplicationConfig = {
           verifyThrottleSeconds: DEMO_NOTIFICATION_HEALTH_CHECK_VERIFY_THROTTLE_SECONDS
         },
         userSettings: {
-          // demo-api sends texts through Twilio, so every delivery method shows. An app that doesn't send texts passes
-          // [NotificationDeliveryMethod.TEXT], which also drops the text message switch and the phone number for texts
+          // demo-api sends texts through Twilio, and the text column shows because GBE_C and ORTT are SMS-ready (they list TEXT).
+          // A column only shows when a shown template type lists its method, so an app with no SMS-ready type gets no text column,
+          // text message switch or phone number for texts without passing [NotificationDeliveryMethod.TEXT] here
           hiddenDeliveryMethods: [],
           textMessageDisclosure: DEMO_NOTIFICATION_TEXT_MESSAGE_DISCLOSURE,
           phoneNumberPreferredCountries: ['US', 'CA'],

@@ -138,6 +138,9 @@ export enum KnownNotificationHealthCheckIssueCode {
   METHOD_DISABLED_GLOBALLY = 'methodDisabledGlobally',
   /**
    * This delivery method is switched off for the notification template type that was checked.
+   *
+   * Its data sets `notSentByTemplateType: true` when the template type is not sent by the method at all (it does not list TEXT or PUSH, see
+   * `TEMPLATE_TYPE_ALLOWLISTED_NOTIFICATION_DELIVERY_METHODS`). It is then SKIPPED and reported instead of every other finding for the method.
    */
   METHOD_DISABLED_FOR_TEMPLATE = 'methodDisabledForTemplate',
   /**
@@ -145,6 +148,12 @@ export enum KnownNotificationHealthCheckIssueCode {
    * {@link KnownNotificationHealthCheckIssueCode.METHOD_DISABLED_FOR_TEMPLATE} when the check is not scoped to a single template type.
    */
   METHOD_NOT_ENABLED_FOR_ANY_TEMPLATE = 'methodNotEnabledForAnyTemplate',
+  /**
+   * None of the template types the check counts over is sent by this delivery method (only TEXT and PUSH depend on the template type, see
+   * `TEMPLATE_TYPE_ALLOWLISTED_NOTIFICATION_DELIVERY_METHODS`), so there is nothing to set up for it. Reported instead of every other finding
+   * for the method.
+   */
+  METHOD_NOT_SENT_BY_ANY_TEMPLATE = 'methodNotSentByAnyTemplate',
   /**
    * This delivery method is switched off for one or more of the user's individual notification boxes.
    */
@@ -535,8 +544,9 @@ export interface NotificationHealthCheck {
  *
  * - 1: per-method template type counts ({@link NotificationDeliveryHealthCheckResult.ec} / {@link NotificationDeliveryHealthCheckResult.tc}).
  * - 2: PUSH delivery findings (devices, FCM issue codes, probe acknowledgement).
+ * - 3: TEXT and PUSH are skipped for template types that do not list them ({@link KnownNotificationHealthCheckIssueCode.METHOD_NOT_SENT_BY_ANY_TEMPLATE}).
  */
-export const NOTIFICATION_HEALTH_CHECK_VERSION = 2;
+export const NOTIFICATION_HEALTH_CHECK_VERSION = 3;
 
 /**
  * Why a stored {@link NotificationHealthCheck} no longer reflects the user's current state.

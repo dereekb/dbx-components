@@ -99,6 +99,7 @@ import {
   type NotificationPushDeviceId,
   notificationTemplateTypeInfoDeliveryMethods,
   notificationTemplateTypeInfoSendsPush,
+  notificationTemplateTypeInfoSendsText,
   mergeNotificationSendPushMessagesResult,
   type RegisterNotificationUserPushDeviceParams,
   type RegisterNotificationUserPushDeviceResult,
@@ -466,7 +467,8 @@ function notificationUserSettingsAreEqual<T extends object>(a: T, b: T): boolean
  * box configs (`bc`). The global config is applied live at send time, so only a change to its lock
  * flag (`lk`) marks the box configs for sync.
  *
- * Records SMS consent (`gc.tcat`) when the global config first opts in to text messages. See {@link hasNotificationDeliveryMethodOptIn}.
+ * Records SMS consent (`gc.tcat`) when the global config first opts in to text messages for a template type that sends texts (one that lists
+ * TEXT, see `notificationTemplateTypeInfoSendsText()`). An opt-in to any other type is kept but is not consent. See {@link hasNotificationDeliveryMethodOptIn}.
  *
  * Stamps `cuat` when the update actually changes a value of `gc`, `dc` or a `bc` entry, so a stored health check (`hc`) whose last full
  * run is older reads as out of date. See `notificationHealthCheckOutOfDateReason()`.
@@ -479,7 +481,7 @@ function notificationUserSettingsAreEqual<T extends object>(a: T, b: T): boolean
  * best-effort: a failure is logged and the configs stay flagged for the next resync.
  *
  * Texts an opt-in confirmation through the text send service's `sendTextOptInConfirmation`, when configured, after the update commits (and
- * after any resync). It is sent when the update opts the global config in to texts (the change that records `gc.tcat`), or changes the
+ * after any resync). It is sent when the update opts the global config in to texts for a type that sends them (the change that records `gc.tcat`), or changes the
  * texting number (`gc.t`) while opted in, regardless of who saved the change. It is skipped for a stopped number (`tso`), including a stop
  * inherited by this update. See {@link notificationUserTextOptInConfirmationPhoneNumber}. Sending is best-effort: a failure is logged and
  * never fails the update. A re-opt-in by texting START goes through `applyNotificationUserTextOptOut`, which sends no confirmation, since
@@ -491,6 +493,12 @@ function notificationUserSettingsAreEqual<T extends object>(a: T, b: T): boolean
 export function updateNotificationUserFactory(context: NotificationServerActionsContext) {
   const { firestoreContext, firebaseServerActionTransformFunctionFactory, notificationUserCollection, appNotificationTemplateTypeInfoRecordService, notificationSendService } = context;
   const resyncNotificationUserDocument = resyncNotificationUserDocumentFactory(context);
+
+  // only an opt-in to a template type that sends texts counts as SMS consent
+  const textTemplateTypes = appNotificationTemplateTypeInfoRecordService
+    .getAllKnownTemplateTypeInfo()
+    .filter(notificationTemplateTypeInfoSendsText)
+    .map((x) => x.type);
 
   return firebaseServerActionTransformFunctionFactory(updateNotificationUserParamsType, async (params) => {
     const { gc: inputGc, dc: inputDc, bc: inputBc, resync } = params;
@@ -523,8 +531,8 @@ export function updateNotificationUserFactory(context: NotificationServerActions
         if (inputGc != null) {
           let nextGc = updateNotificationUserDefaultNotificationBoxRecipientConfig(notificationUser.gc, inputGc, allKnownNotificationTypes);
 
-          // record SMS consent when the user opts in to text messages
-          if (!hasNotificationDeliveryMethodOptIn(notificationUser.gc, NotificationDeliveryMethod.TEXT) && hasNotificationDeliveryMethodOptIn(nextGc, NotificationDeliveryMethod.TEXT)) {
+          // record SMS consent when the user opts in to text messages for a template type that sends texts
+          if (!hasNotificationDeliveryMethodOptIn(notificationUser.gc, NotificationDeliveryMethod.TEXT, textTemplateTypes) && hasNotificationDeliveryMethodOptIn(nextGc, NotificationDeliveryMethod.TEXT, textTemplateTypes)) {
             nextGc = { ...nextGc, tcat: new Date() };
           }
 
@@ -582,7 +590,7 @@ export function updateNotificationUserFactory(context: NotificationServerActions
 
         // assigned on every attempt, since the transaction may retry
         needsSync = (updateTemplate.ns ?? notificationUser.ns) === true;
-        textOptInConfirmationPhoneNumber = updateTemplate.gc == null ? undefined : notificationUserTextOptInConfirmationPhoneNumber({ previous: notificationUser, next: { gc: updateTemplate.gc, tso: updateTemplate.tso ?? notificationUser.tso } });
+        textOptInConfirmationPhoneNumber = updateTemplate.gc == null ? undefined : notificationUserTextOptInConfirmationPhoneNumber({ previous: notificationUser, next: { gc: updateTemplate.gc, tso: updateTemplate.tso ?? notificationUser.tso }, textTemplateTypes });
 
         await notificationUserDocumentInTransaction.update(updateTemplate);
       });
@@ -2052,6 +2060,11 @@ export function sendNotificationFactory(context: NotificationServerActionsContex
 
               // do phone numbers
               let tsr: E164PhoneNumber[] | undefined;
+
+              if ((ts === NotificationSendState.QUEUED || ts === NotificationSendState.SENT_PARTIAL) && !notificationTemplateTypeInfoSendsText(templateTypeInfo)) {
+                // this template type is not sent by text, so no text is built or sent, whatever the recipients' settings or ots say
+                ts = NotificationSendState.NO_TRY;
+              }
 
               if (ts === NotificationSendState.QUEUED || ts === NotificationSendState.SENT_PARTIAL) {
                 const textRecipientsAlreadySentTo = new Set<E164PhoneNumber>(currentTsr);

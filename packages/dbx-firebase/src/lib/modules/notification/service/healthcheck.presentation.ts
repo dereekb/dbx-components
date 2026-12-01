@@ -454,6 +454,7 @@ export const DEFAULT_NOTIFICATION_HEALTH_CHECK_PRESENTATION_ENTRIES: DbxFirebase
     icon: 'notifications_paused',
     details: (d) => (d['templateTypeCount'] == null ? [] : [{ label: 'Turned on for', value: `${d['enabledTemplateTypeCount'] ?? 0} of ${d['templateTypeCount']} notifications` }])
   },
+  { code: KnownNotificationHealthCheckIssueCode.METHOD_NOT_SENT_BY_ANY_TEMPLATE, label: 'Not Used', icon: 'block' },
   { code: KnownNotificationHealthCheckIssueCode.METHOD_DISABLED_FOR_BOX, label: 'Off For A Subscription', icon: 'notifications_paused' },
   // subscriptions
   { code: KnownNotificationHealthCheckIssueCode.NO_NOTIFICATION_BOXES, label: 'No Subscriptions', icon: 'inbox' },

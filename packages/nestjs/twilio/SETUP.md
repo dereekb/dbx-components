@@ -213,6 +213,21 @@ The `NotificationUser` id is the user's uid, so key analytics by `uid` and never
 
 Known limits: only the texting number (`gc.t`) is matched on STOP, not numbers on box entries, listed recipients or `dc.t` (Twilio still blocks those, and the send pipeline skips any number a loaded user stopped). STOPs from before the sync was set up, or from missed webhooks, are not backfilled; the Twilio health check still reports them from the message history.
 
+### Which notification types send texts
+
+Texts cost money, so they are an allowlist on the template type definition. A template type is sent by text only when its `NotificationTemplateTypeInfo.userConfigurableDeliveryMethods` lists TEXT, which declares it SMS-ready:
+
+```ts
+userConfigurableDeliveryMethods: [...DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS, NotificationDeliveryMethod.TEXT]
+```
+
+- The default `userConfigurableDeliveryMethods` (email and in-app summary) leaves TEXT out. Keep frequent notifications, such as likes or recurring pings, off the list.
+- Nothing texts a type that is not SMS-ready: not the recipient's settings (`st`, `sd`), a listed recipient's `st`, `onlyTextExplicitlyEnabledRecipients: false` or `Notification.ots`. The send pipeline ends its `ts` at `NO_TRY`.
+- Give each SMS-ready type a short `textContent` with a deep link. `notificationTemplateTypeInfoSendsText(info)` reads the capability.
+- The notification settings show a text column, switch and phone number only when a shown type is SMS-ready, and give only the SMS-ready rows a text toggle.
+- `onlyTextExplicitlyEnabledRecipients: false` on a type that does not list TEXT throws when the record is built.
+- The delivery check reports TEXT as a single skipped finding ("not sent by text") for a type that is not SMS-ready, with no test text.
+
 ### Sending notification texts
 
 [`@dereekb/firebase-server/twilio`](../../firebase-server/twilio/) provides `twilioNotificationTextSendService()`, a `NotificationTextSendService` for the firebase-server notification pipeline. Provide it as the `textSendService` of your `NotificationSendService`, and fall back to `ignoreSendNotificationTextSendService()` when Twilio is not configured:
@@ -238,7 +253,7 @@ The body must name your brand and the message frequency, say "Msg & data rates m
 
 The `updateNotificationUser` action sends it, best-effort, after the update commits:
 
-- **Sent** when the update opts the user in to texts (the change that records `gc.tcat`), or changes the texting number (`gc.t`) of a user who is opted in. It is sent whoever saved the change.
+- **Sent** when the update opts the user in to texts for an SMS-ready type (the change that records `gc.tcat`), or changes the texting number (`gc.t`) of a user who is opted in to one. It is sent whoever saved the change. An opt-in to a type that is not SMS-ready (see [Which notification types send texts](#which-notification-types-send-texts)) is kept but is neither consent nor confirmed.
   The notification settings page's phone number save is such an update when none of its notification types sends texts yet: it turns texts on for them, so the confirmation goes out when the number is saved.
 - **Skipped** for a number that replied STOP (`tso`, including a stop inherited from another user with the number), which Twilio would refuse with 21610 anyway.
 - **Skipped** when the user re-opts in by texting START. Twilio's Advanced Opt-Out already replies to START, so the user would get two texts.

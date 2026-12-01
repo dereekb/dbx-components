@@ -881,7 +881,8 @@ export interface Notification extends NotificationSendFlags, NotificationSendChe
    * Opt-in text/SMS override. When false, sends text/SMS to all users even if they haven't explicitly opted in
    * (still respects explicit opt-outs).
    *
-   * Overrides the system-level default for this notification's template type.
+   * Overrides the system-level default for this notification's template type. Only applies to a template type that is sent by text (one that
+   * lists TEXT, see `notificationTemplateTypeInfoSendsText()`): it never makes a type that does not list TEXT send texts.
    *
    * @dbxModelVariable optInTextSend
    */

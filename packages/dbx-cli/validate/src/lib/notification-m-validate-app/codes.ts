@@ -316,8 +316,8 @@ export enum NotificationMValidateAppCode {
    * A template's message factory returns channel content for a delivery method its `NotificationTemplateTypeInfo` does not list in `userConfigurableDeliveryMethods` or `forcedDeliveryMethods`.
    *
    * @dbxRuleSeverity warning
-   * @dbxRuleApplies Template types whose info declares an explicit `userConfigurableDeliveryMethods` array, or only a `forcedDeliveryMethods` array (forcing a method changes the `userConfigurableDeliveryMethods` default to none), and whose handler factory (or the function its `factory:` names) builds an object literal with `emailContent`, `textContent` or `notificationSummaryContent` for a method neither array lists.
-   * @dbxRuleNotApplies Infos with neither `userConfigurableDeliveryMethods` nor `forcedDeliveryMethods` (the defaults list email, text and notification summary), lists the scanner cannot read statically (including a `forcedDeliveryMethods` it cannot read), and content built outside the factory's own source — the send pipeline's runtime warning (`notificationMessageFunctionWithUnlistedDeliveryMethodsWarning`) still covers those.
+   * @dbxRuleApplies Template types whose handler factory (or the function its `factory:` names) builds an object literal with `emailContent`, `textContent` or `notificationSummaryContent` for a method the info does not list: in its `userConfigurableDeliveryMethods` (the defaults list email and notification summary; TEXT and PUSH must be listed, and a spread of `DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS` is read as those defaults) or `forcedDeliveryMethods` (forcing a method changes the `userConfigurableDeliveryMethods` default to none). So `textContent` on a type that is not SMS-ready is flagged.
+   * @dbxRuleNotApplies Lists the scanner cannot read statically (including a `forcedDeliveryMethods` it cannot read), and content built outside the factory's own source — the send pipeline's runtime warning (`notificationMessageFunctionWithUnlistedDeliveryMethodsWarning`) still covers those.
    * @dbxRuleFix Stop returning the unlisted content from the factory, or add the delivery method to the info's `userConfigurableDeliveryMethods` (or `forcedDeliveryMethods`).
    * @dbxRuleSeeAlso artifact:notification-template
    */
@@ -344,6 +344,17 @@ export enum NotificationMValidateAppCode {
    * @dbxRuleSeeAlso artifact:notification-template
    */
   NOTIF_TEMPLATE_FORCED_DELIVERY_METHOD_EXPLICIT_OPT_IN = 'NOTIF_TEMPLATE_FORCED_DELIVERY_METHOD_EXPLICIT_OPT_IN',
+
+  /**
+   * A `NotificationTemplateTypeInfo` sets `onlyTextExplicitlyEnabledRecipients: false` but does not list TEXT in `userConfigurableDeliveryMethods`. A type is only sent by text when it lists TEXT, so it would never text, and the app throws at startup when the info record is built.
+   *
+   * @dbxRuleSeverity error
+   * @dbxRuleApplies Infos with `onlyTextExplicitlyEnabledRecipients: false` whose statically read (or default) `userConfigurableDeliveryMethods` leaves TEXT out.
+   * @dbxRuleNotApplies Infos without a `false` literal, and lists the scanner cannot read statically.
+   * @dbxRuleFix Add `NotificationDeliveryMethod.TEXT` to `userConfigurableDeliveryMethods` (for example `[...DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS, NotificationDeliveryMethod.TEXT]`) to make the type SMS-ready, or remove `onlyTextExplicitlyEnabledRecipients`.
+   * @dbxRuleSeeAlso artifact:notification-template
+   */
+  NOTIF_TEMPLATE_TEXT_DEFAULT_WITHOUT_TEXT_DELIVERY_METHOD = 'NOTIF_TEMPLATE_TEXT_DEFAULT_WITHOUT_TEXT_DELIVERY_METHOD',
 
   // MARK: NotificationTaskBot
   /**

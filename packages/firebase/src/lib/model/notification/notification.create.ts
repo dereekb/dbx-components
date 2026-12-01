@@ -132,7 +132,7 @@ export interface CreateNotificationTemplateInput extends Partial<Omit<CreateNoti
    */
   readonly explicitOptInSendOnly?: Maybe<boolean>;
   /**
-   * Overrides ots
+   * Overrides ots. Only applies to a template type that is sent by text (one that lists TEXT, see `notificationTemplateTypeInfoSendsText()`).
    */
   readonly explicitOptInTextSmsSendOnly?: Maybe<boolean>;
 }

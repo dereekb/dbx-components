@@ -227,7 +227,11 @@ export class DbxFirebaseNotificationUserSettingsStore extends ComponentStore<Dbx
     shareReplay(1)
   );
 
-  readonly columns$ = this.select(this.config$, (config) => dbxFirebaseNotificationSettingsDeliveryMethods(config));
+  /**
+   * The delivery method columns. A method none of the account-level template types lists gets no column, so the columns are the same in
+   * the box view, and an app with no SMS-ready template type has no text column. See `dbxFirebaseNotificationSettingsDeliveryMethods()`.
+   */
+  readonly columns$ = this.select(this.config$, (config) => dbxFirebaseNotificationSettingsDeliveryMethods({ ...config, typeInfos: this.notificationTemplateService.appNotificationTemplateTypeInfoRecordService.getAllKnownTemplateTypeInfo() }));
 
   /**
    * Delivery methods that get an account-wide on/off switch. Only the methods that are also columns get one, so a hidden method has no switch.
@@ -371,21 +375,21 @@ export class DbxFirebaseNotificationUserSettingsStore extends ComponentStore<Dbx
    *
    * With a targeted box, only the template types of the box's model are shown.
    */
-  readonly items$ = this.select(this.config$, this.notificationBoxTarget$, (config, target) => {
+  readonly items$ = this.select(this.config$, this.notificationBoxTarget$, this.columns$, (config, target, deliveryMethods) => {
     const { groups, templateTypes, hiddenTemplateTypes, fallbackGroupBy, defaultGroup } = config;
     const recordService = this.notificationTemplateService.appNotificationTemplateTypeInfoRecordService;
     const typeInfos = target ? recordService.getTemplateTypesInfoForNotificationModel(target.modelKey) : recordService.getAllKnownTemplateTypeInfo();
-    return dbxFirebaseNotificationSettingsListItemValues({ typeInfos, deliveryMethods: dbxFirebaseNotificationSettingsDeliveryMethods(config), groups, templateTypes, hiddenTemplateTypes, fallbackGroupBy, defaultGroup });
+    return dbxFirebaseNotificationSettingsListItemValues({ typeInfos, deliveryMethods, groups, templateTypes, hiddenTemplateTypes, fallbackGroupBy, defaultGroup });
   });
 
   /**
    * The account-level rows: every known template type the config shows, ignoring a targeted box. Honours the config's `groups`,
    * `templateTypes` and `hiddenTemplateTypes` the same way {@link items$} does.
    */
-  private readonly _accountItems$: Observable<DbxFirebaseNotificationSettingsListItemValue[]> = this.select(this.config$, (config) => {
+  private readonly _accountItems$: Observable<DbxFirebaseNotificationSettingsListItemValue[]> = this.select(this.config$, this.columns$, (config, deliveryMethods) => {
     const { groups, templateTypes, hiddenTemplateTypes, fallbackGroupBy, defaultGroup } = config;
     const typeInfos = this.notificationTemplateService.appNotificationTemplateTypeInfoRecordService.getAllKnownTemplateTypeInfo();
-    return dbxFirebaseNotificationSettingsListItemValues({ typeInfos, deliveryMethods: dbxFirebaseNotificationSettingsDeliveryMethods(config), groups, templateTypes, hiddenTemplateTypes, fallbackGroupBy, defaultGroup });
+    return dbxFirebaseNotificationSettingsListItemValues({ typeInfos, deliveryMethods, groups, templateTypes, hiddenTemplateTypes, fallbackGroupBy, defaultGroup });
   });
 
   /**
@@ -456,8 +460,9 @@ export class DbxFirebaseNotificationUserSettingsStore extends ComponentStore<Dbx
    * types the delivery check counts texts over (see {@link deliveryCheckTemplateTypes$}), so once they are on, the check reads "N of N".
    *
    * Built from the account-level rows, ignoring a targeted box, because texts are opted in to account-wide, and saved to `gc`. In `perBox`
-   * mode, keep per-box template types out of the account-level rows with `groups`, `templateTypes` or `hiddenTemplateTypes`. Empty while texts
-   * are hidden. See `dbxFirebaseNotificationUserTextPhoneNumberUpdateParams()` for when a save turns them on.
+   * mode, keep per-box template types out of the account-level rows with `groups`, `templateTypes` or `hiddenTemplateTypes`. These are the
+   * SMS-ready template types (the ones that list TEXT, see `notificationTemplateTypeInfoSendsText()`). Empty while texts are hidden, or when
+   * no shown type is SMS-ready. See `dbxFirebaseNotificationUserTextPhoneNumberUpdateParams()` for when a save turns them on.
    */
   readonly textOptInTemplateTypes$: Observable<NotificationTemplateType[]> = this.select(this._accountItems$, (items) => items.filter((x) => x.deliveryMethods.includes(NotificationDeliveryMethod.TEXT)).map((x) => x.type));
 
@@ -553,6 +558,8 @@ export class DbxFirebaseNotificationUserSettingsStore extends ComponentStore<Dbx
    * Whether the phone number for texts shows. It shows while the text switch is on, including while it waits for a phone
    * number, and always when texts have no switch, since saving a phone number is then the only way to turn texts on. It also
    * stays open while the phone number is stopped, so a different number can be saved.
+   *
+   * Never shows without a text column, such as when no shown template type is SMS-ready.
    */
   readonly textPhoneNumberFormOpen$ = this.select(
     this.select({ columns: this.columns$, switchable: this.switchableDeliveryMethods$, disabled: this.disabledDeliveryMethods$, awaitingTextPhoneNumber: this.awaitingTextPhoneNumber$, textStopped: this.textPhoneNumberStopped$ }),

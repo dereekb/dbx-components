@@ -34,14 +34,7 @@ import { type NotificationSendServiceHealthCheckAutofixRequest, type Notificatio
 import { expectFail, itShouldFail } from '@dereekb/util/test';
 import { addMinutes, addSeconds } from 'date-fns';
 import { OPENROUTER_TEMPLATE_TEXT_NOTIFICATION_TEMPLATE_TYPE } from '@dereekb/openrouter/firebase';
-import {
-  DEMO_NOTIFICATION_HEALTH_CHECK_PROBE_THROTTLE_MINUTES,
-  DEMO_NOTIFICATION_HEALTH_CHECK_RUN_THROTTLE_MINUTES,
-  DEMO_NOTIFICATION_HEALTH_CHECK_VERIFY_THROTTLE_SECONDS,
-  EXAMPLE_NOTIFICATION_TEMPLATE_TYPE,
-  GUESTBOOK_ENTRY_CREATED_NOTIFICATION_TEMPLATE_TYPE,
-  GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE
-} from 'demo-firebase';
+import { DEMO_NOTIFICATION_HEALTH_CHECK_PROBE_THROTTLE_MINUTES, DEMO_NOTIFICATION_HEALTH_CHECK_RUN_THROTTLE_MINUTES, DEMO_NOTIFICATION_HEALTH_CHECK_VERIFY_THROTTLE_SECONDS, GUESTBOOK_ENTRY_CREATED_NOTIFICATION_TEMPLATE_TYPE, GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE } from 'demo-firebase';
 
 /**
  * Reads the codes out of a set of issues, for order-independent assertions.
@@ -345,7 +338,7 @@ demoApiFunctionContextFactory((f) => {
 
                 expect(issueCodes(textResult?.is ?? [])).not.toContain(KnownNotificationHealthCheckIssueCode.METHOD_NOT_ENABLED_FOR_ANY_TEMPLATE);
                 expect(textResult?.ec).toBe(1);
-                expect(textResult?.tc).toBe(4);
+                expect(textResult?.tc).toBe(2);
               });
 
               describe('template type counts', () => {
@@ -367,15 +360,15 @@ demoApiFunctionContextFactory((f) => {
                 it('should count the notifications each method is turned on for', async () => {
                   const { healthCheck } = await runFullHealthCheck();
 
-                  // texts can be sent for Example, both guestbook types and the OpenRouter template texts; the hidden test type is not counted
+                  // texts are only sent for the SMS-ready types: new guestbook entries and the OpenRouter template texts; the hidden test type is not counted
                   const textResult = notificationDeliveryHealthCheckResultForMethod(healthCheck, NotificationDeliveryMethod.TEXT);
                   expect(textResult?.ec).toBe(0);
-                  expect(textResult?.tc).toBe(4);
+                  expect(textResult?.tc).toBe(2);
 
                   const warning = issueForCode(textResult?.is ?? [], KnownNotificationHealthCheckIssueCode.METHOD_NOT_ENABLED_FOR_ANY_TEMPLATE);
-                  expect(warning?.d?.['templateTypeCount']).toBe(4);
+                  expect(warning?.d?.['templateTypeCount']).toBe(2);
                   expect(warning?.d?.['enabledTemplateTypeCount']).toBe(0);
-                  expect(warning?.m).toContain('0 of your 4');
+                  expect(warning?.m).toContain('0 of your 2');
 
                   // email is on by default, and the calendar invite always emails; the OpenRouter template texts cannot be emailed
                   const emailResult = notificationDeliveryHealthCheckResultForMethod(healthCheck, NotificationDeliveryMethod.EMAIL);
@@ -386,7 +379,7 @@ demoApiFunctionContextFactory((f) => {
                 it('should only count the template types in the requested scope, and store the scope', async () => {
                   const { healthCheck } = await runHealthCheck({ notificationTemplateType: undefined, templateTypes: [GUESTBOOK_ENTRY_CREATED_NOTIFICATION_TEMPLATE_TYPE, GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE] });
 
-                  expect(notificationDeliveryHealthCheckResultForMethod(healthCheck, NotificationDeliveryMethod.TEXT)?.tc).toBe(2);
+                  expect(notificationDeliveryHealthCheckResultForMethod(healthCheck, NotificationDeliveryMethod.TEXT)?.tc).toBe(1); // likes are not SMS-ready
                   expect(healthCheck.tt).toEqual([GUESTBOOK_ENTRY_CREATED_NOTIFICATION_TEMPLATE_TYPE, GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE]);
                 });
 
@@ -396,8 +389,27 @@ demoApiFunctionContextFactory((f) => {
                   // admin context, so force is honoured
                   const { healthCheck } = await runHealthCheck({ notificationTemplateType: undefined, force: true });
 
-                  expect(notificationDeliveryHealthCheckResultForMethod(healthCheck, NotificationDeliveryMethod.TEXT)?.tc).toBe(2);
+                  expect(notificationDeliveryHealthCheckResultForMethod(healthCheck, NotificationDeliveryMethod.TEXT)?.tc).toBe(1); // likes are not SMS-ready
                   expect(healthCheck.tt).toEqual([GUESTBOOK_ENTRY_CREATED_NOTIFICATION_TEMPLATE_TYPE, GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE]);
+                });
+
+                it('should only report that a single template type that is not SMS-ready is not sent by text', async () => {
+                  // no texting number, which would otherwise be reported
+                  const { healthCheck } = await runHealthCheck({ notificationTemplateType: GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE });
+
+                  const textResult = notificationDeliveryHealthCheckResultForMethod(healthCheck, NotificationDeliveryMethod.TEXT);
+                  expect(issueCodes(textResult?.is ?? [])).toEqual([KnownNotificationHealthCheckIssueCode.METHOD_DISABLED_FOR_TEMPLATE]);
+                  expect(textResult?.is[0].d?.['notSentByTemplateType']).toBe(true);
+                  expect(textResult?.pb).toBeUndefined();
+                });
+
+                it('should report texts as not used when no template type in the scope is SMS-ready', async () => {
+                  const { healthCheck } = await runHealthCheck({ notificationTemplateType: undefined, templateTypes: [GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE] });
+
+                  const textResult = notificationDeliveryHealthCheckResultForMethod(healthCheck, NotificationDeliveryMethod.TEXT);
+                  expect(issueCodes(textResult?.is ?? [])).toEqual([KnownNotificationHealthCheckIssueCode.METHOD_NOT_SENT_BY_ANY_TEMPLATE]);
+                  expect(textResult?.tc).toBe(0);
+                  expect(textResult?.pb).toBeUndefined();
                 });
 
                 it('should ignore unknown template types in the requested scope', async () => {
@@ -434,7 +446,7 @@ demoApiFunctionContextFactory((f) => {
 
                   const textResult = notificationDeliveryHealthCheckResultForMethod(healthCheck, NotificationDeliveryMethod.TEXT);
                   expect(textResult?.ec).toBe(0);
-                  expect(textResult?.tc).toBe(4);
+                  expect(textResult?.tc).toBe(2);
                 });
 
                 it("should read N of N once the settings page's number save turns texts on for its notification types", async () => {
@@ -442,7 +454,7 @@ demoApiFunctionContextFactory((f) => {
                   expect((await assertSnapshotData(nu.document)).gc.tcat).toBeFalsy(); // the number alone recorded no consent
 
                   // what dbxFirebaseNotificationUserTextPhoneNumberUpdateParams() sends from the demo settings page: the number, with texts on for each row that can be texted
-                  const textOptInTemplateTypes = [EXAMPLE_NOTIFICATION_TEMPLATE_TYPE, GUESTBOOK_ENTRY_CREATED_NOTIFICATION_TEMPLATE_TYPE, GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE, OPENROUTER_TEMPLATE_TEXT_NOTIFICATION_TEMPLATE_TYPE];
+                  const textOptInTemplateTypes = [GUESTBOOK_ENTRY_CREATED_NOTIFICATION_TEMPLATE_TYPE, OPENROUTER_TEMPLATE_TEXT_NOTIFICATION_TEMPLATE_TYPE];
                   await updateNotificationUser({ gc: { t, configs: textOptInTemplateTypes.map((type) => ({ type, st: true })) } });
 
                   const notificationUser = await assertSnapshotData(nu.document);
@@ -453,8 +465,8 @@ demoApiFunctionContextFactory((f) => {
                   const { healthCheck } = await runFullHealthCheck();
 
                   const textResult = notificationDeliveryHealthCheckResultForMethod(healthCheck, NotificationDeliveryMethod.TEXT);
-                  expect(textResult?.ec).toBe(4);
-                  expect(textResult?.tc).toBe(4);
+                  expect(textResult?.ec).toBe(2);
+                  expect(textResult?.tc).toBe(2);
                   expect(issueCodes(textResult?.is ?? [])).not.toContain(KnownNotificationHealthCheckIssueCode.METHOD_NOT_ENABLED_FOR_ANY_TEMPLATE);
                 });
 

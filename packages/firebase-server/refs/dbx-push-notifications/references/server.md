@@ -48,6 +48,9 @@ template sets push-specific copy with `pushContent` on its `NotificationMessage`
 `notificationMessageUnlistedDeliveryMethods` reports PUSH when a message carries `pushContent` for a type that
 does not list PUSH.
 
+TEXT is allowlisted the same way: a type texts only when it lists TEXT (see
+[Which notification types send texts](../../../../nestjs/twilio/SETUP.md#which-notification-types-send-texts)).
+
 ## The decision rule
 
 `resolveNotificationUidRecipientDelivery` receives the type's delivery methods

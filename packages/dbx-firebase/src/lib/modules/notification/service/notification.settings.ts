@@ -1,7 +1,7 @@
 import {
   DEFAULT_NOTIFICATION_SETTINGS_BOX_OVERRIDE_DESCRIPTION,
   DEFAULT_NOTIFICATION_SETTINGS_GROUP,
-  DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS,
+  notificationSettingsDeliveryMethodColumns,
   notificationSettingsCellStates,
   type NotificationSettingsCellEdits,
   type NotificationSettingsCellStatesInput,
@@ -20,6 +20,7 @@ import {
   type NotificationBoxRecipientTemplateConfigDeliveryMethodKey,
   NOTIFICATION_DELIVERY_METHOD_TEMPLATE_CONFIG_KEY,
   type NotificationTemplateType,
+  type NotificationTemplateTypeInfo,
   type NotificationTemplateTypeInfoGroup,
   type NotificationTemplateTypeInfoGroupKey,
   type NotificationUserDefaultNotificationBoxRecipientConfig,
@@ -94,7 +95,10 @@ export const DEFAULT_DBX_FIREBASE_NOTIFICATION_BOX_SETTINGS_MODE: DbxFirebaseNot
  */
 export abstract class DbxFirebaseNotificationUserSettingsConfig {
   /**
-   * Delivery method columns, in order. Defaults to {@link DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS}.
+   * Delivery method columns, in order. Defaults to `DEFAULT_NOTIFICATION_SETTINGS_DELIVERY_METHOD_COLUMNS`.
+   *
+   * A method none of the shown template types lists (configurable or forced) gets no column, so an app with no SMS-ready template type
+   * shows no text column, text switch or phone number for texts. See `notificationSettingsDeliveryMethodColumns()`.
    */
   abstract readonly deliveryMethods?: Maybe<NotificationDeliveryMethod[]>;
   /**
@@ -723,14 +727,23 @@ export function dbxFirebaseNotificationUserTextPhoneNumberUpdateParams(input: Db
 }
 
 /**
- * Returns the configured delivery method columns, defaulting to {@link DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS}, without the
- * hidden delivery methods.
+ * Input for {@link dbxFirebaseNotificationSettingsDeliveryMethods}: the settings config plus the app's template type infos.
+ */
+export interface DbxFirebaseNotificationSettingsDeliveryMethodsInput extends Partial<Pick<DbxFirebaseNotificationUserSettingsConfig, 'deliveryMethods' | 'hiddenDeliveryMethods' | 'groups' | 'templateTypes' | 'hiddenTemplateTypes' | 'fallbackGroupBy' | 'defaultGroup'>> {
+  /**
+   * The app's template type infos. Only the ones the settings show decide which columns are kept.
+   */
+  readonly typeInfos: NotificationTemplateTypeInfo[];
+}
+
+/**
+ * Returns the delivery method columns: the configured columns (defaulting to `DEFAULT_NOTIFICATION_SETTINGS_DELIVERY_METHOD_COLUMNS`),
+ * without the hidden delivery methods and without the methods none of the shown template types lists. See `notificationSettingsDeliveryMethodColumns()`.
  *
- * @param config - The settings config.
+ * @param input - The settings config and the app's template type infos.
  * @returns The delivery method columns.
  */
-export function dbxFirebaseNotificationSettingsDeliveryMethods(config: Maybe<Pick<DbxFirebaseNotificationUserSettingsConfig, 'deliveryMethods' | 'hiddenDeliveryMethods'>>): NotificationDeliveryMethod[] {
-  const deliveryMethods = config?.deliveryMethods ?? DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS;
-  const hidden = new Set(config?.hiddenDeliveryMethods ?? []);
-  return hidden.size ? deliveryMethods.filter((method) => !hidden.has(method)) : deliveryMethods;
+export function dbxFirebaseNotificationSettingsDeliveryMethods(input: DbxFirebaseNotificationSettingsDeliveryMethodsInput): NotificationDeliveryMethod[] {
+  const { typeInfos, deliveryMethods, hiddenDeliveryMethods, groups, templateTypes, hiddenTemplateTypes, fallbackGroupBy, defaultGroup } = input;
+  return notificationSettingsDeliveryMethodColumns({ typeInfos, deliveryMethods, hiddenDeliveryMethods, groups, templateTypes, hiddenTemplateTypes, fallbackGroupBy, defaultGroup });
 }

@@ -7,13 +7,14 @@ const COMPONENT_DIR = 'components/demo-firebase';
 const API_DIR = 'apps/demo-api';
 const FACTORY_PATH = 'src/app/common/model/notification/notification.factory.ts';
 
-const COMPONENT_MAIN = `import { notificationTemplateTypeInfoRecord, type NotificationTemplateType, type NotificationTemplateTypeInfo } from '@dereekb/firebase';
+const COMPONENT_MAIN = `import { DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS, NotificationDeliveryMethod, notificationTemplateTypeInfoRecord, type NotificationTemplateType, type NotificationTemplateTypeInfo } from '@dereekb/firebase';
 export const TEST_NOTIFICATION_TEMPLATE_TYPE: NotificationTemplateType = 'TEST';
 export const TEST_NOTIFICATION_TEMPLATE_TYPE_INFO: NotificationTemplateTypeInfo = {
   type: TEST_NOTIFICATION_TEMPLATE_TYPE,
   name: 'Test',
   description: 'A test notification.',
-  notificationModelIdentity: testIdentity
+  notificationModelIdentity: testIdentity,
+  userConfigurableDeliveryMethods: [...DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS, NotificationDeliveryMethod.TEXT]
 };
 export const DEMO_NOTIFICATION_TEMPLATE_TYPE_INFO_RECORD = notificationTemplateTypeInfoRecord([TEST_NOTIFICATION_TEMPLATE_TYPE_INFO]);
 `;
@@ -114,8 +115,8 @@ describe('renderNotificationManifest', () => {
           description: 'A test notification.',
           notificationModelIdentity: 'testIdentity',
           targetModelIdentity: undefined,
-          userConfigurableDeliveryMethods: undefined,
-          userConfigurableDeliveryMethodsSource: 'default',
+          userConfigurableDeliveryMethods: ['EMAIL', 'NOTIFICATION_SUMMARY', 'TEXT'],
+          userConfigurableDeliveryMethodsSource: 'declared',
           forcedDeliveryMethods: undefined,
           forcedDeliveryMethodsSource: 'default',
           factoryContentDeliveryMethods: ['TEXT'],

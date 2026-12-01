@@ -5,6 +5,7 @@ import { BehaviorSubject, firstValueFrom, of } from 'rxjs';
 import {
   AppNotificationTemplateTypeInfoRecordService,
   appNotificationTemplateTypeInfoRecordService,
+  DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS,
   firestoreModelIdentity,
   notificationBoxIdForModel,
   NotificationBoxRecipientFlag,
@@ -25,9 +26,10 @@ const { EMAIL, TEXT } = NotificationDeliveryMethod;
 const UID = 'uid1';
 
 const profileIdentity = firestoreModelIdentity('profile', 'p');
-const EXAMPLE_TYPE_INFO: NotificationTemplateTypeInfo = { type: 'E', name: 'Example', description: 'Example notification.', notificationModelIdentity: profileIdentity, group: { key: 'profile', name: 'Your Profile' } };
+const SMS_READY_DELIVERY_METHODS = [...DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS, NotificationDeliveryMethod.TEXT];
+const EXAMPLE_TYPE_INFO: NotificationTemplateTypeInfo = { type: 'E', name: 'Example', description: 'Example notification.', notificationModelIdentity: profileIdentity, group: { key: 'profile', name: 'Your Profile' }, userConfigurableDeliveryMethods: SMS_READY_DELIVERY_METHODS };
 const guestbookIdentity = firestoreModelIdentity('guestbook', 'gb');
-const GUESTBOOK_TYPE_INFO: NotificationTemplateTypeInfo = { type: 'GBE_C', name: 'Entry Created', description: 'A guestbook entry was created.', notificationModelIdentity: guestbookIdentity, group: { key: 'guestbook', name: 'Guestbooks' } };
+const GUESTBOOK_TYPE_INFO: NotificationTemplateTypeInfo = { type: 'GBE_C', name: 'Entry Created', description: 'A guestbook entry was created.', notificationModelIdentity: guestbookIdentity, group: { key: 'guestbook', name: 'Guestbooks' }, userConfigurableDeliveryMethods: SMS_READY_DELIVERY_METHODS };
 const TYPE_INFO_RECORD = { E: EXAMPLE_TYPE_INFO, GBE_C: GUESTBOOK_TYPE_INFO };
 
 const GUESTBOOK_KEY = 'gb/gb1';
@@ -242,6 +244,30 @@ describe('DbxFirebaseNotificationUserSettingsStore', () => {
     it('should ignore a targeted notification box, since the check is account-wide', async () => {
       store.setConfig({ notificationBox: { modelKey: GUESTBOOK_KEY, modelName: 'guestbook' }, notificationBoxSettingsMode: 'perBox' });
       expect([...(await firstValueFrom(store.deliveryCheckTemplateTypes$))].sort()).toEqual(['E', 'GBE_C']);
+    });
+  });
+
+  describe('without an SMS-ready template type', () => {
+    beforeEach(() => {
+      TestBed.resetTestingModule();
+      store = configureStore([], { E: { ...EXAMPLE_TYPE_INFO, userConfigurableDeliveryMethods: undefined }, GBE_C: { ...GUESTBOOK_TYPE_INFO, userConfigurableDeliveryMethods: undefined } });
+      setNotificationUser({});
+    });
+
+    it('should have no text column', async () => {
+      expect(await firstValueFrom(store.columns$)).not.toContain(TEXT);
+    });
+
+    it('should have no text switch', async () => {
+      expect(await firstValueFrom(store.switchableDeliveryMethods$)).not.toContain(TEXT);
+    });
+
+    it('should not show the phone number for texts', async () => {
+      expect(await firstValueFrom(store.textPhoneNumberFormOpen$)).toBe(false);
+    });
+
+    it('should have no text opt-in template types', async () => {
+      expect(await firstValueFrom(store.textOptInTemplateTypes$)).toEqual([]);
     });
   });
 

@@ -8,7 +8,8 @@ import {
   notificationTemplateTypeInfoForcedDeliveryMethods,
   notificationTemplateTypeInfoDeliveryMethods,
   DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS,
-  notificationTemplateTypeInfoSendsPush
+  notificationTemplateTypeInfoSendsPush,
+  notificationTemplateTypeInfoSendsText
 } from './notification.details';
 import { NotificationDeliveryMethod } from './notification.config';
 import { firestoreModelIdentity, firestoreModelKey } from '../../common';
@@ -63,6 +64,37 @@ describe('notificationTemplateTypeInfoRecord()', () => {
 
     itShouldFail('should throw an error from the record service if a method is forced on a type with onlySendToExplicitlyEnabledRecipients', () => {
       void expectFail(() => appNotificationTemplateTypeInfoRecordService({ forced: { ...baseDetail, onlySendToExplicitlyEnabledRecipients: true, forcedDeliveryMethods: [NotificationDeliveryMethod.EMAIL] } }));
+    });
+  });
+
+  describe('onlyTextExplicitlyEnabledRecipients', () => {
+    const baseDetail: NotificationTemplateTypeInfo = {
+      type: 'texts',
+      name: 'texts',
+      description: 'texts',
+      notificationModelIdentity: firestoreModelIdentity('test')
+    };
+
+    itShouldFail('should throw an error if it is false on a type that does not list TEXT', () => {
+      void expectFail(() => notificationTemplateTypeInfoRecord([{ ...baseDetail, onlyTextExplicitlyEnabledRecipients: false }]));
+    });
+
+    itShouldFail('should throw an error from the record service if it is false on a type that does not list TEXT', () => {
+      void expectFail(() => appNotificationTemplateTypeInfoRecordService({ texts: { ...baseDetail, onlyTextExplicitlyEnabledRecipients: false } }));
+    });
+
+    it('should name the type when it is false on a type that does not list TEXT', () => {
+      expect(() => notificationTemplateTypeInfoRecord([{ ...baseDetail, onlyTextExplicitlyEnabledRecipients: false }])).toThrow('NotificationTemplateType "texts" sets onlyTextExplicitlyEnabledRecipients to false');
+    });
+
+    it('should allow false on a type that lists TEXT', () => {
+      const record = notificationTemplateTypeInfoRecord([{ ...baseDetail, onlyTextExplicitlyEnabledRecipients: false, userConfigurableDeliveryMethods: [...DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS, NotificationDeliveryMethod.TEXT] }]);
+      expect(record['texts'].onlyTextExplicitlyEnabledRecipients).toBe(false);
+    });
+
+    it('should allow true or unset on a type that does not list TEXT', () => {
+      expect(() => notificationTemplateTypeInfoRecord([{ ...baseDetail, onlyTextExplicitlyEnabledRecipients: true }])).not.toThrow();
+      expect(() => notificationTemplateTypeInfoRecord([baseDetail])).not.toThrow();
     });
   });
 });
@@ -159,7 +191,7 @@ describe('notificationTemplateTypeInfoUserConfigurableDeliveryMethods()', () => 
     const result = notificationTemplateTypeInfoUserConfigurableDeliveryMethods({});
 
     expect(result).toBe(DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS);
-    expect(result).toEqual([NotificationDeliveryMethod.EMAIL, NotificationDeliveryMethod.TEXT, NotificationDeliveryMethod.NOTIFICATION_SUMMARY]);
+    expect(result).toEqual([NotificationDeliveryMethod.EMAIL, NotificationDeliveryMethod.NOTIFICATION_SUMMARY]);
     expect(result).not.toContain(NotificationDeliveryMethod.PUSH);
   });
 
@@ -233,6 +265,25 @@ describe('appNotificationTemplateTypeInfoRecordService() groups', () => {
 
   it('should throw if two groups that share a key have different definitions', () => {
     expect(() => appNotificationTemplateTypeInfoRecordService(notificationTemplateTypeInfoRecord([makeInfo('x', { group: groupA }), makeInfo('y', { group: { ...groupA, name: 'Other' } })]))).toThrow();
+  });
+});
+
+describe('notificationTemplateTypeInfoSendsText()', () => {
+  it('should be true when the user-configurable methods list TEXT', () => {
+    expect(notificationTemplateTypeInfoSendsText({ userConfigurableDeliveryMethods: [...DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS, NotificationDeliveryMethod.TEXT] })).toBe(true);
+    expect(notificationTemplateTypeInfoSendsText({ userConfigurableDeliveryMethods: [NotificationDeliveryMethod.TEXT], forcedDeliveryMethods: [NotificationDeliveryMethod.EMAIL] })).toBe(true);
+  });
+
+  it('should be false for the default delivery methods', () => {
+    expect(notificationTemplateTypeInfoSendsText({})).toBe(false);
+  });
+
+  it('should be false when TEXT is only forced, since texts cannot be forced', () => {
+    expect(notificationTemplateTypeInfoSendsText({ userConfigurableDeliveryMethods: [NotificationDeliveryMethod.EMAIL], forcedDeliveryMethods: [NotificationDeliveryMethod.TEXT] })).toBe(false);
+  });
+
+  it('should be false for an unknown template type', () => {
+    expect(notificationTemplateTypeInfoSendsText(undefined)).toBe(false);
   });
 });
 

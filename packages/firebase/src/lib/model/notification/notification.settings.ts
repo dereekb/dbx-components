@@ -7,9 +7,10 @@
  */
 import { type Maybe } from '@dereekb/util';
 import {
+  ALL_NOTIFICATION_DELIVERY_METHODS,
   effectiveNotificationBoxRecipientTemplateConfig,
   isNotificationDeliveryMethodEnabledByDefault,
-  type NotificationDeliveryMethod,
+  NotificationDeliveryMethod,
   type NotificationDeliveryMethodMap,
   type NotificationUserDefaultNotificationBoxRecipientConfig,
   type NotificationUserNotificationBoxRecipientConfig,
@@ -155,6 +156,47 @@ export type NotificationSettingsCellEdits = Record<NotificationTemplateType, Not
 export function compareNotificationTemplateTypeInfoGroups(a: Pick<NotificationTemplateTypeInfoGroup, 'name' | 'sortOrder'>, b: Pick<NotificationTemplateTypeInfoGroup, 'name' | 'sortOrder'>): number {
   const orderDiff = (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER);
   return orderDiff === 0 ? a.name.localeCompare(b.name) : orderDiff;
+}
+
+// MARK: Columns
+/**
+ * The delivery method columns the notification settings show when the app does not choose them, before the methods no shown template
+ * type is sent by are dropped. See {@link notificationSettingsDeliveryMethodColumns}.
+ *
+ * Push is left out: a user only receives push after registering a device, so an app adds the column once it ships the push client.
+ */
+export const DEFAULT_NOTIFICATION_SETTINGS_DELIVERY_METHOD_COLUMNS: NotificationDeliveryMethod[] = [NotificationDeliveryMethod.EMAIL, NotificationDeliveryMethod.TEXT, NotificationDeliveryMethod.NOTIFICATION_SUMMARY];
+
+/**
+ * Input for {@link notificationSettingsDeliveryMethodColumns}.
+ */
+export interface NotificationSettingsDeliveryMethodColumnsInput extends Omit<NotificationSettingsListItemValuesInput, 'deliveryMethods'> {
+  /**
+   * The app's columns, in order. Defaults to {@link DEFAULT_NOTIFICATION_SETTINGS_DELIVERY_METHOD_COLUMNS}.
+   */
+  readonly deliveryMethods?: Maybe<NotificationDeliveryMethod[]>;
+  /**
+   * Delivery methods to never show a column for.
+   */
+  readonly hiddenDeliveryMethods?: Maybe<NotificationDeliveryMethod[]>;
+}
+
+/**
+ * Returns the delivery method columns: the app's columns (else {@link DEFAULT_NOTIFICATION_SETTINGS_DELIVERY_METHOD_COLUMNS}), without the
+ * hidden methods and without the methods none of the shown template types lists (configurable or forced).
+ *
+ * An app with no SMS-ready template type (see `notificationTemplateTypeInfoSendsText()`) gets no text column, and so no text switch or
+ * phone number for texts. Apps read a single type's capability from `notificationTemplateTypeInfoSendsText()` or from its row's `deliveryMethods`.
+ *
+ * @param input - The app's columns, hidden methods, and the template types and selection the settings show.
+ * @returns The columns, in order.
+ */
+export function notificationSettingsDeliveryMethodColumns(input: NotificationSettingsDeliveryMethodColumnsInput): NotificationDeliveryMethod[] {
+  const { deliveryMethods, hiddenDeliveryMethods, ...listInput } = input;
+  const hidden = new Set(hiddenDeliveryMethods ?? []);
+  const shown = notificationSettingsListItemValues({ ...listInput, deliveryMethods: ALL_NOTIFICATION_DELIVERY_METHODS });
+  const offered = new Set(shown.flatMap((x) => [...x.deliveryMethods, ...(x.forcedDeliveryMethods ?? [])]));
+  return (deliveryMethods ?? DEFAULT_NOTIFICATION_SETTINGS_DELIVERY_METHOD_COLUMNS).filter((method) => !hidden.has(method) && offered.has(method));
 }
 
 // MARK: List Items

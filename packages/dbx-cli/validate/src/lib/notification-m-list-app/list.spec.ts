@@ -198,7 +198,7 @@ describe('listAppNotifications', () => {
 
   it('marks default delivery methods in the markdown', () => {
     const md = formatReportAsMarkdown(listAppNotifications(happyInspection(), { componentDir: 'components/demo-firebase', apiDir: 'apps/demo-api' }));
-    expect(md).toContain('- User-configurable delivery methods: default');
+    expect(md).toContain('- User-configurable delivery methods: default (EMAIL, NOTIFICATION_SUMMARY)');
     expect(md).not.toContain('- Factory returns content for:');
     expect(md).not.toContain('- Forced (always on) delivery methods:');
   });

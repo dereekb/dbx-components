@@ -1,4 +1,5 @@
 import type { ExtractedSourceLocation, ExtractedTaskBotProcessor, ExtractedTaskBotRegistryWiring, ExtractedTaskBotScriptTypeRef } from '../notification-m-validate-app/index.js';
+import { STATIC_DEFAULT_USER_CONFIGURABLE_DELIVERY_METHODS } from '../notification-m-validate-app/types.js';
 import type { AppNotificationsReport, TaskBotHandlerSummary, TaskBotRegistrySummary, TaskBotScriptSummary, TaskBotSummary, TaskSummary, TemplateSummary } from './types.js';
 
 /**
@@ -75,7 +76,7 @@ function formatUserConfigurableDeliveryMethods(t: TemplateSummary): string | und
       result = t.userConfigurableDeliveryMethods && t.userConfigurableDeliveryMethods.length > 0 ? t.userConfigurableDeliveryMethods.join(', ') : '_none_';
       break;
     case 'default':
-      result = t.forcedDeliveryMethodsSource === 'declared' && (t.forcedDeliveryMethods ?? []).some((method) => method !== 'TEXT') ? '_none_ (the default when the info forces a method)' : 'default';
+      result = t.forcedDeliveryMethodsSource === 'declared' && (t.forcedDeliveryMethods ?? []).some((method) => method !== 'TEXT') ? '_none_ (the default when the info forces a method)' : `default (${STATIC_DEFAULT_USER_CONFIGURABLE_DELIVERY_METHODS.join(', ')})`;
       break;
     case 'unresolved':
       result = '_unresolved_';

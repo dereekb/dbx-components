@@ -89,6 +89,15 @@ demoApiFunctionContextFactory((f) => {
             expect(confirmationsSentToUser()).toEqual([]);
           });
 
+          it('should not text a confirmation when opting in only to a template type that is not SMS-ready', async () => {
+            await updateNotificationUser({ gc: { t: phoneNumber, configs: [{ type: GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE, st: true }] } });
+
+            expect(confirmationsSentToUser()).toEqual([]);
+
+            const notificationUser = await assertSnapshotData(nu.document);
+            expect(notificationUser.gc.tcat).toBeFalsy();
+          });
+
           it('should not text a confirmation when texts are disabled for the account', async () => {
             await updateNotificationUser({ gc: { t: phoneNumber, dm: [NotificationDeliveryMethod.TEXT], configs: [{ type: GUESTBOOK_ENTRY_CREATED_NOTIFICATION_TEMPLATE_TYPE, st: true }] } });
 

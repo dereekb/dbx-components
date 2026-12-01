@@ -642,6 +642,14 @@ demoApiFunctionContextFactory((f) => {
                                   expect(notificationUser.gc.tcat).toBeInstanceOf(Date);
                                 });
 
+                                it('should not set tcat on a first text opt-in only to a template type that is not SMS-ready', async () => {
+                                  await updateGlobalConfig({ configs: [{ type: GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE, st: true }] });
+
+                                  const notificationUser = await assertSnapshotData(nu.document);
+                                  expect(notificationUser.gc.c[GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE]?.st).toBe(true); // kept, but not consent
+                                  expect(notificationUser.gc.tcat).toBeFalsy();
+                                });
+
                                 it('should not change tcat on a second opt-in or an opt-out', async () => {
                                   await updateGlobalConfig(textOptIn);
                                   const { tcat } = (await assertSnapshotData(nu.document)).gc;

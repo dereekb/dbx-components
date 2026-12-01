@@ -61,6 +61,7 @@ import {
   type AppNotificationTemplateTypeInfoRecordService,
   NOTIFICATION_HEALTH_CHECK_VERSION,
   notificationTemplateTypeInfoDeliveryMethods,
+  TEMPLATE_TYPE_ALLOWLISTED_NOTIFICATION_DELIVERY_METHODS,
   notificationTemplateTypeInfoForcedDeliveryMethods,
   effectiveNotificationBoxRecipientTemplateConfigWithoutDeliveryMethods,
   isActiveNotificationBoxRecipient,
@@ -266,8 +267,12 @@ export function notificationUserHealthCheckFactory(context: NotificationServerAc
           // A stopped number is reported from the user's own records. Consulting the provider would only repeat it, and a test text to it would fail.
           const canConsultProvider = healthCheckService != null && target != null && !targetStopped;
 
+          // TEXT and PUSH are only sent for template types that list them. A method the checked types are not sent by gets one SKIPPED
+          // finding: no box findings, no provider consult and no test message. A verify-only run still consults, so an earlier probe resolves.
+          const sendsMethod = notificationHealthCheckSendsMethod({ method, explicitOptIn, anyTemplateTypes });
+
           // whether the provider will be consulted, and so whether fresh probe findings are coming
-          const willConsultProvider = canConsultProvider && providerHasSomethingToReport;
+          const willConsultProvider = canConsultProvider && providerHasSomethingToReport && (sendsMethod || verifyPendingProbesOnly);
 
           // A verify-only run carries the previous findings forward. The stale probe findings are only
           // dropped when the provider is actually going to replace them — otherwise the method would
@@ -278,7 +283,7 @@ export function notificationUserHealthCheckFactory(context: NotificationServerAc
 
           const issues: NotificationHealthCheckIssue[] = verifyPendingProbesOnly
             ? (previousMethodResult?.is ?? []).filter((x) => !(willConsultProvider && isProbeIssueCode(x.c)))
-            : [...notificationDeliveryMethodConfigIssues({ methodContext, notificationUser, notificationTemplateType, explicitOptIn, anyTemplateTypes, templateTypeCounts }), ...(disabledMethodsByBox.get(method) ?? [])];
+            : [...notificationDeliveryMethodConfigIssues({ methodContext, notificationUser, notificationTemplateType, explicitOptIn, anyTemplateTypes, templateTypeCounts }), ...(sendsMethod ? (disabledMethodsByBox.get(method) ?? []) : [])];
 
           // keep any previously resolved probe visible unless the provider supplies a newer one
           let probe: Maybe<NotificationHealthCheckProbe> = previousProbe;
@@ -320,7 +325,7 @@ export function notificationUserHealthCheckFactory(context: NotificationServerAc
                 })
               );
             }
-          } else if (sendServiceConfigured && !healthCheckService && !verifyPendingProbesOnly && target != null && !targetStopped) {
+          } else if (sendServiceConfigured && sendsMethod && !healthCheckService && !verifyPendingProbesOnly && target != null && !targetStopped) {
             issues.push(notificationHealthCheckIssue(KnownNotificationHealthCheckIssueCode.SEND_SERVICE_HEALTH_CHECK_UNAVAILABLE, NotificationHealthCheckStatus.SKIPPED, { message: `${label} delivery could not be verified with the provider, so only your settings were checked.`, data: { method } }));
           }
 
@@ -333,7 +338,7 @@ export function notificationUserHealthCheckFactory(context: NotificationServerAc
             // whether probing is supported is only knowable here, so it is reported for a client that
             // offers a per-method test message action. A supporting provider with nothing to deliver to
             // still cannot be probed.
-            pb: healthCheckService?.supportsProbe === true && canConsultProvider ? true : undefined,
+            pb: healthCheckService?.supportsProbe === true && canConsultProvider && sendsMethod ? true : undefined,
             // a verify-only run does not re-read the configuration, so it carries the previous counts forward
             ec: verifyPendingProbesOnly ? previousMethodResult?.ec : templateTypeCounts?.enabledTemplateTypeCount,
             tc: verifyPendingProbesOnly ? previousMethodResult?.tc : templateTypeCounts?.templateTypeCount
@@ -724,6 +729,41 @@ interface NotificationDeliveryMethodConfigIssuesInput extends NotificationHealth
 }
 
 /**
+ * Input for {@link notificationHealthCheckSendsMethod}.
+ */
+interface NotificationHealthCheckSendsMethodInput {
+  readonly method: NotificationDeliveryMethod;
+  /**
+   * The checked template type's opt-in rules and delivery methods. Unset for an unknown template type.
+   */
+  readonly explicitOptIn: Maybe<NotificationHealthCheckExplicitOptIn>;
+  /**
+   * The in-scope template types of a check of the default template type. When set, `explicitOptIn` is ignored.
+   */
+  readonly anyTemplateTypes?: Maybe<NotificationHealthCheckTemplateTypeOptIn[]>;
+}
+
+/**
+ * Whether the checked template type, or for a check of the default type any in-scope template type, is sent by the method.
+ *
+ * Only the allowlisted methods (TEXT, PUSH, see `TEMPLATE_TYPE_ALLOWLISTED_NOTIFICATION_DELIVERY_METHODS`) depend on the template type;
+ * email and in-app summaries are always sent.
+ *
+ * @param input - The method, and the checked template type or in-scope template types.
+ * @returns True if the method is sent for the checked template type(s).
+ */
+function notificationHealthCheckSendsMethod(input: NotificationHealthCheckSendsMethodInput): boolean {
+  const { method, explicitOptIn, anyTemplateTypes } = input;
+  let result = true;
+
+  if (TEMPLATE_TYPE_ALLOWLISTED_NOTIFICATION_DELIVERY_METHODS.includes(method)) {
+    result = anyTemplateTypes ? anyTemplateTypes.some((x) => x.deliveryMethods == null || x.deliveryMethods.includes(method)) : explicitOptIn != null && notificationTemplateTypeInfoDeliveryMethods(explicitOptIn).includes(method);
+  }
+
+  return result;
+}
+
+/**
  * Evaluates the user's own configuration for a single delivery method.
  *
  * Resolves the method the same way {@link expandNotificationRecipients} does for a direct send (see
@@ -732,6 +772,11 @@ interface NotificationDeliveryMethodConfigIssuesInput extends NotificationHealth
  * With `anyTemplateTypes`, the per-type configuration is only reported when the method is on for none of the template types that
  * can be sent by it ({@link KnownNotificationHealthCheckIssueCode.METHOD_NOT_ENABLED_FOR_ANY_TEMPLATE}, with the counts in its data).
  * See {@link countNotificationDeliveryMethodTemplateTypes}.
+ *
+ * A TEXT or PUSH method the checked template type (or every in-scope type) is not sent by gets a single SKIPPED finding instead of every
+ * other finding after `SEND_SERVICE_NOT_CONFIGURED`: {@link KnownNotificationHealthCheckIssueCode.METHOD_NOT_SENT_BY_ANY_TEMPLATE} with
+ * `anyTemplateTypes`, otherwise {@link KnownNotificationHealthCheckIssueCode.METHOD_DISABLED_FOR_TEMPLATE} with `notSentByTemplateType`.
+ * See {@link notificationHealthCheckSendsMethod}.
  *
  * @param input - The delivery method context, the user, the template type being evaluated and its opt-in rules.
  * @returns The findings for the method.
@@ -747,6 +792,22 @@ function notificationDeliveryMethodConfigIssues(input: NotificationDeliveryMetho
     issues.push(notificationHealthCheckIssue(KnownNotificationHealthCheckIssueCode.SEND_SERVICE_NOT_CONFIGURED, NotificationHealthCheckStatus.SKIPPED, { message: `${label} notifications are not enabled on this system.`, data: { method } }));
 
     return issues; // nothing else about this method is meaningful
+  }
+
+  if (!notificationHealthCheckSendsMethod({ method, explicitOptIn, anyTemplateTypes })) {
+    issues.push(
+      anyTemplateTypes
+        ? notificationHealthCheckIssue(KnownNotificationHealthCheckIssueCode.METHOD_NOT_SENT_BY_ANY_TEMPLATE, NotificationHealthCheckStatus.SKIPPED, {
+            message: `None of your notifications are sent by ${label.toLowerCase()}.`,
+            data: { method }
+          })
+        : notificationHealthCheckIssue(KnownNotificationHealthCheckIssueCode.METHOD_DISABLED_FOR_TEMPLATE, NotificationHealthCheckStatus.SKIPPED, {
+            message: `This kind of notification is not sent by ${label.toLowerCase()}.`,
+            data: { method, notificationTemplateType, notSentByTemplateType: true }
+          })
+    );
+
+    return issues; // the user's settings for the method do not matter
   }
 
   // reported before the disabled check, since only a START from the number turns texts back on, whatever the settings say
@@ -826,14 +887,7 @@ function notificationDeliveryMethodConfigIssues(input: NotificationDeliveryMetho
   const decision = decisions[method];
 
   if (!decision.send) {
-    if (decision.source === NotificationDeliveryMethodDecisionSource.NOT_SENT_BY_TEMPLATE_TYPE) {
-      issues.push(
-        notificationHealthCheckIssue(KnownNotificationHealthCheckIssueCode.METHOD_DISABLED_FOR_TEMPLATE, NotificationHealthCheckStatus.SKIPPED, {
-          message: `This kind of notification is not sent by ${label.toLowerCase()}.`,
-          data: { method, notificationTemplateType, notSentByTemplateType: true }
-        })
-      );
-    } else if (decision.source === NotificationDeliveryMethodDecisionSource.CONFIG && decision.configIndex === 0) {
+    if (decision.source === NotificationDeliveryMethodDecisionSource.CONFIG && decision.configIndex === 0) {
       issues.push(
         notificationHealthCheckIssue(KnownNotificationHealthCheckIssueCode.METHOD_DISABLED_GLOBALLY, NotificationHealthCheckStatus.ERROR, {
           message: `${label} is switched off for you across every notification, which overrides all other settings.`,
@@ -1079,12 +1133,6 @@ function collectDisabledMethodsForBoxRecipient(input: CollectDisabledMethodsForB
 }
 
 /**
- * True if the issue code describes a delivery probe rather than a configuration finding.
- *
- * @param code - The issue code to test.
- * @returns True if the code is one of the probe lifecycle codes.
- */
-/**
  * The message and fix for a delivery method with no destination.
  *
  * @param method - The delivery method.
@@ -1137,6 +1185,12 @@ function notificationHealthCheckAcknowledgesPendingProbe(input: NotificationHeal
   return result;
 }
 
+/**
+ * True if the issue code describes a delivery probe rather than a configuration finding.
+ *
+ * @param code - The issue code to test.
+ * @returns True if the code is one of the probe lifecycle codes.
+ */
 function isProbeIssueCode(code: string): boolean {
   return PROBE_NOTIFICATION_HEALTH_CHECK_ISSUE_CODES.has(code);
 }
@@ -1154,5 +1208,6 @@ export const NOTIFICATION_HEALTH_CHECK_INTERNAL = {
   notificationDeliveryMethodConfigIssues,
   countNotificationDeliveryMethodTemplateTypes,
   notificationHealthCheckTemplateTypeScope,
+  notificationHealthCheckSendsMethod,
   collectDisabledMethodsForBoxRecipient
 } as const;

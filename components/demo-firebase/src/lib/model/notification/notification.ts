@@ -88,7 +88,9 @@ export const TEST_NOTIFICATIONS_TEMPLATE_TYPE_INFO: NotificationTemplateTypeInfo
   description: 'A test notification for profiles.',
   notificationModelIdentity: profileIdentity,
   group: DEMO_NOTIFICATION_PROFILE_SETTINGS_GROUP,
-  hideFromUserSettings: true // internal test notifications are not user-configurable
+  hideFromUserSettings: true, // internal test notifications are not user-configurable
+  // SMS-ready: hidden, it exercises every channel in the specs
+  userConfigurableDeliveryMethods: [...DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS, NotificationDeliveryMethod.TEXT]
 };
 
 // MARK: Example Notification
@@ -102,6 +104,7 @@ export const EXAMPLE_NOTIFICATION_TEMPLATE_TYPE_INFO: NotificationTemplateTypeIn
   name: 'Example Notification',
   description: 'An example notification.',
   notificationModelIdentity: profileIdentity,
+  // not SMS-ready: the recurring ping taskbot sends it repeatedly, so it keeps the default delivery methods (no texts)
   group: DEMO_NOTIFICATION_PROFILE_SETTINGS_GROUP
 };
 
@@ -169,8 +172,8 @@ export const GUESTBOOK_ENTRY_CREATED_NOTIFICATION_TEMPLATE_TYPE_INFO: Notificati
   description: 'A new guestbook entry has been created.',
   notificationModelIdentity: guestbookIdentity,
   group: DEMO_NOTIFICATION_GUESTBOOK_SETTINGS_GROUP,
-  // also sent by push
-  userConfigurableDeliveryMethods: [...DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS, NotificationDeliveryMethod.PUSH]
+  // SMS-ready: a new entry is an occasional alert worth a text. Also sent by push.
+  userConfigurableDeliveryMethods: [...DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS, NotificationDeliveryMethod.TEXT, NotificationDeliveryMethod.PUSH]
 };
 
 export interface GuestbookEntryCreatedNotificationData {}
@@ -210,7 +213,7 @@ export const GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE_INFO: Notification
   notificationModelIdentity: guestbookIdentity, // occurs in guestbooks
   targetModelIdentity: guestbookEntryIdentity, // targets guestbook entries
   group: DEMO_NOTIFICATION_GUESTBOOK_SETTINGS_GROUP,
-  // also sent by push
+  // not SMS-ready: likes are frequent, so they are deliberately not sent by text. Also sent by push.
   userConfigurableDeliveryMethods: [...DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS, NotificationDeliveryMethod.PUSH]
 };
 

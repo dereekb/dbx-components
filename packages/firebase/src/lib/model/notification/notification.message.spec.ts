@@ -19,7 +19,7 @@ describe('notificationMessageUnlistedDeliveryMethods()', () => {
 
   it('should compare against the default delivery methods when the template type lists none', () => {
     const result = notificationMessageUnlistedDeliveryMethods({ emailContent: CONTENT, textContent: CONTENT, notificationSummaryContent: {} }, {});
-    expect(result).toEqual([]);
+    expect(result).toEqual([TEXT]);
   });
 
   it('should compare against only the forced delivery methods when the template type forces methods and lists none', () => {

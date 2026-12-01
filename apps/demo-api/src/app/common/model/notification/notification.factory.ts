@@ -121,7 +121,7 @@ export function demoExampleNotificationFactory(context: DemoFirebaseServerAction
     factory: async (config: NotificationMessageFunctionFactoryConfig<ExampleNotificationData>) => {
       const { item } = config;
       const { d } = item;
-      const textContent = demoNotificationTextContent('This is an example notification. Open the app to view your notifications.', `${context.mailgunService.mailgunApi.clientUrl}/demo/app/notification`);
+      // no textContent: the type is not SMS-ready (it does not list TEXT), since the ping taskbot sends it repeatedly
 
       return notificationMessageFunction(
         async (inputContext: NotificationMessageInputContext) => {
@@ -137,7 +137,6 @@ export function demoExampleNotificationFactory(context: DemoFirebaseServerAction
             inputContext,
             item,
             content,
-            textContent,
             flag: d?.skipSend ? NotificationMessageFlag.DO_NOT_SEND : undefined
           };
 
@@ -204,8 +203,6 @@ export function demoGuestbookEntryCreatedNotificationFactory(context: DemoFireba
  * @returns A notification template service config for the guestbook entry liked type.
  */
 export function demoGuestbookEntryLikedNotificationFactory(context: DemoFirebaseServerActionsContext): NotificationTemplateServiceTypeConfig {
-  const shortLinks = demoNotificationShortLinkFactory(context);
-
   return {
     type: GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE,
     factory: async (config: NotificationMessageFunctionFactoryConfig<{}>) => {
@@ -213,7 +210,7 @@ export function demoGuestbookEntryLikedNotificationFactory(context: DemoFirebase
       // the target model is the liked guestbook entry, whose id is its creator's uid, so link to its parent guestbook
       const guestbookId = firestoreModelId(firestoreModelKeyParentKey(item.m as string) as string);
       const actionUrl = `${context.mailgunService.mailgunApi.clientUrl}/demo/app/guestbook/${guestbookId}`;
-      const textContent = demoNotificationTextContent('Your guestbook entry has a new like.', item.l ? shortLinks.urlForId(item.l) : actionUrl);
+      // no textContent: likes are frequent, so the type is deliberately not SMS-ready (it does not list TEXT)
 
       return notificationMessageFunction(async (inputContext: NotificationMessageInputContext) => {
         const content: NotificationMessageContent = {
@@ -225,8 +222,7 @@ export function demoGuestbookEntryLikedNotificationFactory(context: DemoFirebase
         const result: NotificationMessage = {
           inputContext,
           item,
-          content,
-          textContent
+          content
         };
 
         return result;

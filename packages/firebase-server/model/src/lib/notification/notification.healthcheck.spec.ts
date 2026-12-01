@@ -11,9 +11,19 @@ import {
 } from '@dereekb/firebase';
 import { NOTIFICATION_HEALTH_CHECK_INTERNAL } from './notification.healthcheck';
 
-const { buildNotificationDeliveryMethodContexts, notificationDeliveryMethodConfigIssues, countNotificationDeliveryMethodTemplateTypes, notificationHealthCheckTemplateTypeScope, collectDisabledMethodsForBoxRecipient } = NOTIFICATION_HEALTH_CHECK_INTERNAL;
+const { buildNotificationDeliveryMethodContexts, notificationDeliveryMethodConfigIssues, countNotificationDeliveryMethodTemplateTypes, notificationHealthCheckTemplateTypeScope, notificationHealthCheckSendsMethod, collectDisabledMethodsForBoxRecipient } = NOTIFICATION_HEALTH_CHECK_INTERNAL;
 
 const TEMPLATE_TYPE = 'test';
+
+/**
+ * The opt-in rules of a template type that is sent by every delivery method, so the cases below test the user's own settings.
+ */
+const SMS_READY = { userConfigurableDeliveryMethods: [NotificationDeliveryMethod.EMAIL, NotificationDeliveryMethod.TEXT, NotificationDeliveryMethod.PUSH, NotificationDeliveryMethod.NOTIFICATION_SUMMARY] };
+
+/**
+ * The opt-in rules of a template type that is only sent by the default delivery methods (not by text or push).
+ */
+const NOT_SMS_READY = {};
 
 function notificationUser(overrides: Partial<Pick<NotificationUser, 'gc' | 'dc' | 'bc' | 'tso'>> = {}): NotificationUser {
   return { uid: 'u', x: [], b: [], bc: [], gc: { c: {} }, dc: { c: {} }, ...overrides };
@@ -33,12 +43,12 @@ function methodContext(method: NotificationDeliveryMethod, overrides: MethodCont
 describe('notificationDeliveryMethodConfigIssues()', () => {
   describe('per-type opt-in', () => {
     it('should report nothing for email, which is on by default', () => {
-      const issues = notificationDeliveryMethodConfigIssues({ methodContext: methodContext(NotificationDeliveryMethod.EMAIL), notificationUser: notificationUser(), notificationTemplateType: TEMPLATE_TYPE, explicitOptIn: undefined });
+      const issues = notificationDeliveryMethodConfigIssues({ methodContext: methodContext(NotificationDeliveryMethod.EMAIL), notificationUser: notificationUser(), notificationTemplateType: TEMPLATE_TYPE, explicitOptIn: SMS_READY });
       expect(issues).toEqual([]);
     });
 
     it('should report that texts require opting in by default', () => {
-      const issues = notificationDeliveryMethodConfigIssues({ methodContext: methodContext(NotificationDeliveryMethod.TEXT), notificationUser: notificationUser(), notificationTemplateType: TEMPLATE_TYPE, explicitOptIn: undefined });
+      const issues = notificationDeliveryMethodConfigIssues({ methodContext: methodContext(NotificationDeliveryMethod.TEXT), notificationUser: notificationUser(), notificationTemplateType: TEMPLATE_TYPE, explicitOptIn: SMS_READY });
 
       expect(issues).toHaveLength(1);
       expect(issues[0].c).toBe(KnownNotificationHealthCheckIssueCode.METHOD_DISABLED_FOR_TEMPLATE);
@@ -47,7 +57,7 @@ describe('notificationDeliveryMethodConfigIssues()', () => {
     });
 
     it('should report nothing for texts when the type sends texts by default', () => {
-      const issues = notificationDeliveryMethodConfigIssues({ methodContext: methodContext(NotificationDeliveryMethod.TEXT), notificationUser: notificationUser(), notificationTemplateType: TEMPLATE_TYPE, explicitOptIn: { onlyTextExplicitlyEnabledRecipients: false } });
+      const issues = notificationDeliveryMethodConfigIssues({ methodContext: methodContext(NotificationDeliveryMethod.TEXT), notificationUser: notificationUser(), notificationTemplateType: TEMPLATE_TYPE, explicitOptIn: { ...SMS_READY, onlyTextExplicitlyEnabledRecipients: false } });
       expect(issues).toEqual([]);
     });
 
@@ -64,7 +74,7 @@ describe('notificationDeliveryMethodConfigIssues()', () => {
         methodContext: methodContext(NotificationDeliveryMethod.TEXT),
         notificationUser: notificationUser({ gc: { c: { [TEMPLATE_TYPE]: { st: true } } } }),
         notificationTemplateType: TEMPLATE_TYPE,
-        explicitOptIn: undefined
+        explicitOptIn: SMS_READY
       });
 
       expect(issues).toEqual([]);
@@ -88,7 +98,7 @@ describe('notificationDeliveryMethodConfigIssues()', () => {
         methodContext: methodContext(NotificationDeliveryMethod.EMAIL),
         notificationUser: notificationUser({ gc: { c: { [TEMPLATE_TYPE]: { se: false } } } }),
         notificationTemplateType: TEMPLATE_TYPE,
-        explicitOptIn: undefined
+        explicitOptIn: SMS_READY
       });
 
       expect(issues).toHaveLength(1);
@@ -101,7 +111,7 @@ describe('notificationDeliveryMethodConfigIssues()', () => {
         methodContext: methodContext(NotificationDeliveryMethod.EMAIL),
         notificationUser: notificationUser({ dc: { c: { [TEMPLATE_TYPE]: { se: false } } } }),
         notificationTemplateType: TEMPLATE_TYPE,
-        explicitOptIn: undefined
+        explicitOptIn: SMS_READY
       });
 
       expect(issues).toHaveLength(1);
@@ -116,7 +126,7 @@ describe('notificationDeliveryMethodConfigIssues()', () => {
         methodContext: methodContext(NotificationDeliveryMethod.TEXT, { target: null }),
         notificationUser: notificationUser({ gc: { c: { [TEMPLATE_TYPE]: { st: true } }, dm: [NotificationDeliveryMethod.TEXT] } }),
         notificationTemplateType: TEMPLATE_TYPE,
-        explicitOptIn: undefined
+        explicitOptIn: SMS_READY
       });
 
       expect(issues).toHaveLength(1);
@@ -130,7 +140,7 @@ describe('notificationDeliveryMethodConfigIssues()', () => {
         methodContext: methodContext(NotificationDeliveryMethod.TEXT),
         notificationUser: notificationUser({ dc: { c: {}, dm: [NotificationDeliveryMethod.TEXT] } }),
         notificationTemplateType: TEMPLATE_TYPE,
-        explicitOptIn: undefined
+        explicitOptIn: SMS_READY
       });
 
       expect(issues).toHaveLength(1);
@@ -142,12 +152,12 @@ describe('notificationDeliveryMethodConfigIssues()', () => {
   describe('any template type', () => {
     const OTHER_TEMPLATE_TYPE = 'other';
     const anyTemplateTypes = [
-      { notificationTemplateType: TEMPLATE_TYPE, explicitOptIn: undefined },
-      { notificationTemplateType: OTHER_TEMPLATE_TYPE, explicitOptIn: undefined }
+      { notificationTemplateType: TEMPLATE_TYPE, explicitOptIn: SMS_READY },
+      { notificationTemplateType: OTHER_TEMPLATE_TYPE, explicitOptIn: SMS_READY }
     ];
 
     function anyTemplateTypeIssues(method: NotificationDeliveryMethod, user: NotificationUser) {
-      return notificationDeliveryMethodConfigIssues({ methodContext: methodContext(method), notificationUser: user, notificationTemplateType: 'D', explicitOptIn: undefined, anyTemplateTypes });
+      return notificationDeliveryMethodConfigIssues({ methodContext: methodContext(method), notificationUser: user, notificationTemplateType: 'D', explicitOptIn: SMS_READY, anyTemplateTypes });
     }
 
     it('should report nothing when texts are on for one of the types', () => {
@@ -179,11 +189,11 @@ describe('notificationDeliveryMethodConfigIssues()', () => {
 
     it('should neither count nor be suppressed by a type that cannot be texted', () => {
       const scopedTemplateTypes = [
-        { notificationTemplateType: TEMPLATE_TYPE, explicitOptIn: undefined, deliveryMethods: [NotificationDeliveryMethod.EMAIL] },
-        { notificationTemplateType: OTHER_TEMPLATE_TYPE, explicitOptIn: undefined, deliveryMethods: [NotificationDeliveryMethod.EMAIL, NotificationDeliveryMethod.TEXT] }
+        { notificationTemplateType: TEMPLATE_TYPE, explicitOptIn: SMS_READY, deliveryMethods: [NotificationDeliveryMethod.EMAIL] },
+        { notificationTemplateType: OTHER_TEMPLATE_TYPE, explicitOptIn: SMS_READY, deliveryMethods: [NotificationDeliveryMethod.EMAIL, NotificationDeliveryMethod.TEXT] }
       ];
 
-      const issues = notificationDeliveryMethodConfigIssues({ methodContext: methodContext(NotificationDeliveryMethod.TEXT), notificationUser: notificationUser({ gc: { c: { [TEMPLATE_TYPE]: { st: true } } } }), notificationTemplateType: 'D', explicitOptIn: undefined, anyTemplateTypes: scopedTemplateTypes });
+      const issues = notificationDeliveryMethodConfigIssues({ methodContext: methodContext(NotificationDeliveryMethod.TEXT), notificationUser: notificationUser({ gc: { c: { [TEMPLATE_TYPE]: { st: true } } } }), notificationTemplateType: 'D', explicitOptIn: SMS_READY, anyTemplateTypes: scopedTemplateTypes });
 
       expect(issues).toHaveLength(1);
       expect(issues[0].c).toBe(KnownNotificationHealthCheckIssueCode.METHOD_NOT_ENABLED_FOR_ANY_TEMPLATE);
@@ -191,11 +201,14 @@ describe('notificationDeliveryMethodConfigIssues()', () => {
       expect(issues[0].d).toEqual({ method: NotificationDeliveryMethod.TEXT, enabledTemplateTypeCount: 0, templateTypeCount: 1 });
     });
 
-    it('should not report a warning when no counted type can be sent by the method', () => {
-      const emailOnlyTemplateTypes = [{ notificationTemplateType: TEMPLATE_TYPE, explicitOptIn: undefined, deliveryMethods: [NotificationDeliveryMethod.EMAIL] }];
-      const issues = notificationDeliveryMethodConfigIssues({ methodContext: methodContext(NotificationDeliveryMethod.TEXT), notificationUser: notificationUser(), notificationTemplateType: 'D', explicitOptIn: undefined, anyTemplateTypes: emailOnlyTemplateTypes });
+    it('should only report that the method is not used when no counted type can be sent by it', () => {
+      const emailOnlyTemplateTypes = [{ notificationTemplateType: TEMPLATE_TYPE, explicitOptIn: SMS_READY, deliveryMethods: [NotificationDeliveryMethod.EMAIL] }];
+      const user = notificationUser({ gc: { c: {}, dm: [NotificationDeliveryMethod.TEXT] } });
+      const issues = notificationDeliveryMethodConfigIssues({ methodContext: methodContext(NotificationDeliveryMethod.TEXT, { target: null }), notificationUser: user, notificationTemplateType: 'D', explicitOptIn: SMS_READY, anyTemplateTypes: emailOnlyTemplateTypes });
 
-      expect(issues).toEqual([]);
+      expect(issues).toHaveLength(1);
+      expect(issues[0].c).toBe(KnownNotificationHealthCheckIssueCode.METHOD_NOT_SENT_BY_ANY_TEMPLATE);
+      expect(issues[0].s).toBe(NotificationHealthCheckStatus.SKIPPED);
     });
 
     it('should report nothing for email, which is on by default', () => {
@@ -251,10 +264,10 @@ describe('notificationDeliveryMethodConfigIssues()', () => {
       const user = notificationUser({ gc: { c: { [TEMPLATE_TYPE]: { se: false }, other: { se: false } } } });
       const anyTemplateTypes = [
         { notificationTemplateType: TEMPLATE_TYPE, explicitOptIn: forcedEmail },
-        { notificationTemplateType: 'other', explicitOptIn: undefined }
+        { notificationTemplateType: 'other', explicitOptIn: SMS_READY }
       ];
 
-      const issues = notificationDeliveryMethodConfigIssues({ methodContext: methodContext(NotificationDeliveryMethod.EMAIL), notificationUser: user, notificationTemplateType: 'D', explicitOptIn: undefined, anyTemplateTypes });
+      const issues = notificationDeliveryMethodConfigIssues({ methodContext: methodContext(NotificationDeliveryMethod.EMAIL), notificationUser: user, notificationTemplateType: 'D', explicitOptIn: SMS_READY, anyTemplateTypes });
       expect(issues).toEqual([]);
     });
   });
@@ -265,7 +278,7 @@ describe('notificationDeliveryMethodConfigIssues()', () => {
         methodContext: methodContext(NotificationDeliveryMethod.TEXT, { target: '+15555550100', targetStopped: true }),
         notificationUser: notificationUser({ gc: { c: { [TEMPLATE_TYPE]: { st: true } }, t: '+15555550100' }, tso: ['+15555550100'] }),
         notificationTemplateType: TEMPLATE_TYPE,
-        explicitOptIn: undefined
+        explicitOptIn: SMS_READY
       });
 
       expect(issues).toHaveLength(1);
@@ -279,7 +292,7 @@ describe('notificationDeliveryMethodConfigIssues()', () => {
         methodContext: methodContext(NotificationDeliveryMethod.TEXT, { target: '+15555550100', targetStopped: true }),
         notificationUser: notificationUser({ gc: { c: {}, t: '+15555550100', dm: [NotificationDeliveryMethod.TEXT] }, tso: ['+15555550100'] }),
         notificationTemplateType: TEMPLATE_TYPE,
-        explicitOptIn: undefined
+        explicitOptIn: SMS_READY
       });
 
       expect(issues).toHaveLength(1);
@@ -288,18 +301,67 @@ describe('notificationDeliveryMethodConfigIssues()', () => {
   });
 
   it('should report a missing destination', () => {
-    const issues = notificationDeliveryMethodConfigIssues({ methodContext: methodContext(NotificationDeliveryMethod.TEXT, { target: null }), notificationUser: notificationUser(), notificationTemplateType: TEMPLATE_TYPE, explicitOptIn: undefined });
+    const issues = notificationDeliveryMethodConfigIssues({ methodContext: methodContext(NotificationDeliveryMethod.TEXT, { target: null }), notificationUser: notificationUser(), notificationTemplateType: TEMPLATE_TYPE, explicitOptIn: SMS_READY });
 
     expect(issues).toHaveLength(1);
     expect(issues[0].c).toBe(KnownNotificationHealthCheckIssueCode.NO_DELIVERY_TARGET);
   });
 
+  describe('template type that is not sent by the method', () => {
+    it('should only report that a template type without TEXT is not sent by text, even with no number, a stopped number or texts switched off', () => {
+      const user = notificationUser({ gc: { c: { [TEMPLATE_TYPE]: { st: true } }, dm: [NotificationDeliveryMethod.TEXT] } });
+
+      for (const context of [methodContext(NotificationDeliveryMethod.TEXT, { target: null }), methodContext(NotificationDeliveryMethod.TEXT, { targetStopped: true })]) {
+        const issues = notificationDeliveryMethodConfigIssues({ methodContext: context, notificationUser: user, notificationTemplateType: TEMPLATE_TYPE, explicitOptIn: NOT_SMS_READY });
+
+        expect(issues).toHaveLength(1);
+        expect(issues[0].c).toBe(KnownNotificationHealthCheckIssueCode.METHOD_DISABLED_FOR_TEMPLATE);
+        expect(issues[0].s).toBe(NotificationHealthCheckStatus.SKIPPED);
+        expect(issues[0].d?.['notSentByTemplateType']).toBe(true);
+      }
+    });
+
+    it('should only report that a template type without PUSH is not sent by push', () => {
+      const issues = notificationDeliveryMethodConfigIssues({ methodContext: methodContext(NotificationDeliveryMethod.PUSH, { target: null }), notificationUser: notificationUser(), notificationTemplateType: TEMPLATE_TYPE, explicitOptIn: NOT_SMS_READY });
+
+      expect(issues).toHaveLength(1);
+      expect(issues[0].c).toBe(KnownNotificationHealthCheckIssueCode.METHOD_DISABLED_FOR_TEMPLATE);
+      expect(issues[0].d?.['notSentByTemplateType']).toBe(true);
+    });
+
+    it('should treat an unknown template type as not sent by text', () => {
+      const issues = notificationDeliveryMethodConfigIssues({ methodContext: methodContext(NotificationDeliveryMethod.TEXT), notificationUser: notificationUser(), notificationTemplateType: TEMPLATE_TYPE, explicitOptIn: undefined });
+      expect(issues.map((x) => x.c)).toEqual([KnownNotificationHealthCheckIssueCode.METHOD_DISABLED_FOR_TEMPLATE]);
+    });
+  });
+
   it('should only report the send service when it is not configured', () => {
-    const issues = notificationDeliveryMethodConfigIssues({ methodContext: methodContext(NotificationDeliveryMethod.TEXT, { target: null, sendServiceConfigured: false }), notificationUser: notificationUser(), notificationTemplateType: TEMPLATE_TYPE, explicitOptIn: undefined });
+    const issues = notificationDeliveryMethodConfigIssues({ methodContext: methodContext(NotificationDeliveryMethod.TEXT, { target: null, sendServiceConfigured: false }), notificationUser: notificationUser(), notificationTemplateType: TEMPLATE_TYPE, explicitOptIn: SMS_READY });
 
     expect(issues).toHaveLength(1);
     expect(issues[0].c).toBe(KnownNotificationHealthCheckIssueCode.SEND_SERVICE_NOT_CONFIGURED);
     expect(issues[0].s).toBe(NotificationHealthCheckStatus.SKIPPED);
+  });
+});
+
+describe('notificationHealthCheckSendsMethod()', () => {
+  it('should always send email and in-app summaries', () => {
+    expect(notificationHealthCheckSendsMethod({ method: NotificationDeliveryMethod.EMAIL, explicitOptIn: undefined })).toBe(true);
+    expect(notificationHealthCheckSendsMethod({ method: NotificationDeliveryMethod.NOTIFICATION_SUMMARY, explicitOptIn: NOT_SMS_READY })).toBe(true);
+  });
+
+  it('should only send TEXT and PUSH for a checked type that lists them', () => {
+    expect(notificationHealthCheckSendsMethod({ method: NotificationDeliveryMethod.TEXT, explicitOptIn: SMS_READY })).toBe(true);
+    expect(notificationHealthCheckSendsMethod({ method: NotificationDeliveryMethod.TEXT, explicitOptIn: NOT_SMS_READY })).toBe(false);
+    expect(notificationHealthCheckSendsMethod({ method: NotificationDeliveryMethod.PUSH, explicitOptIn: NOT_SMS_READY })).toBe(false);
+    expect(notificationHealthCheckSendsMethod({ method: NotificationDeliveryMethod.TEXT, explicitOptIn: undefined })).toBe(false);
+  });
+
+  it('should send TEXT when any in-scope type lists it', () => {
+    const emailOnly = { notificationTemplateType: 'a', explicitOptIn: undefined, deliveryMethods: [NotificationDeliveryMethod.EMAIL] };
+    const withText = { notificationTemplateType: 'b', explicitOptIn: undefined, deliveryMethods: [NotificationDeliveryMethod.TEXT] };
+    expect(notificationHealthCheckSendsMethod({ method: NotificationDeliveryMethod.TEXT, explicitOptIn: undefined, anyTemplateTypes: [emailOnly] })).toBe(false);
+    expect(notificationHealthCheckSendsMethod({ method: NotificationDeliveryMethod.TEXT, explicitOptIn: undefined, anyTemplateTypes: [emailOnly, withText] })).toBe(true);
   });
 });
 
@@ -366,7 +428,7 @@ describe('notificationHealthCheckTemplateTypeScope()', () => {
   const service = appNotificationTemplateTypeInfoRecordService(
     notificationTemplateTypeInfoRecord([
       //
-      templateTypeInfo('a'),
+      templateTypeInfo('a', { userConfigurableDeliveryMethods: [NotificationDeliveryMethod.EMAIL, NotificationDeliveryMethod.TEXT, NotificationDeliveryMethod.NOTIFICATION_SUMMARY] }),
       templateTypeInfo('b', { userConfigurableDeliveryMethods: [NotificationDeliveryMethod.EMAIL] }),
       templateTypeInfo('hidden', { hideFromUserSettings: true })
     ])

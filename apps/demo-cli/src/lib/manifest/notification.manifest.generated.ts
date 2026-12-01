@@ -48,7 +48,7 @@ export const DEMO_CLI_NOTIFICATION_MANIFEST: CliNotificationManifest = {
       type: 'E',
       symbolName: 'EXAMPLE_NOTIFICATION_TEMPLATE_TYPE',
       factoryFunctionName: 'demoExampleNotificationFactory',
-      factoryContentDeliveryMethods: ['t'],
+      factoryContentDeliveryMethods: [],
       sourceFile: 'src/lib/model/notification/notification.ts'
     },
     {
@@ -62,7 +62,7 @@ export const DEMO_CLI_NOTIFICATION_MANIFEST: CliNotificationManifest = {
       type: 'GBE_L',
       symbolName: 'GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE',
       factoryFunctionName: 'demoGuestbookEntryLikedNotificationFactory',
-      factoryContentDeliveryMethods: ['t'],
+      factoryContentDeliveryMethods: [],
       sourceFile: 'src/lib/model/notification/notification.ts'
     },
     {

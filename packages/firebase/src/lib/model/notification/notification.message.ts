@@ -504,7 +504,8 @@ export function noContentNotificationMessageFunctionFactory<D extends Notificati
 
 /**
  * Returns the delivery methods that a message has channel-specific content for, but that its template type does not list in
- * `userConfigurableDeliveryMethods` or `forcedDeliveryMethods`. For example, `textContent` returned for a template type that is only sent by email.
+ * `userConfigurableDeliveryMethods` or `forcedDeliveryMethods`. For example, `textContent` returned for a template type that is not SMS-ready
+ * (does not list TEXT).
  *
  * The shared `content` is used by every delivery method, so only `emailContent`, `textContent`, `notificationSummaryContent` and `pushContent` are checked.
  *

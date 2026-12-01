@@ -13,7 +13,9 @@ import {
   updateNotificationUserNotificationSendExclusions,
   notificationSendExclusionCanSendFunction,
   isNotificationUserTextPhoneNumberStopped,
-  notificationUserTextOptInConfirmationPhoneNumber
+  notificationUserTextOptInConfirmationPhoneNumber,
+  type NotificationUidRecipientDelivery,
+  type ResolveNotificationUidRecipientDeliveryInput
 } from './notification.util';
 
 describe('updateNotificationUserNotificationSendExclusions()', () => {
@@ -236,26 +238,33 @@ describe('resolveNotificationUidRecipientDelivery()', () => {
     return { uid: 'u', i: 0, c: {}, ...input };
   }
 
+  /**
+   * Resolves for an SMS-ready template type (one that lists TEXT), so the cases below test the recipient's own settings.
+   */
+  function resolveSmsReady(input: ResolveNotificationUidRecipientDeliveryInput): NotificationUidRecipientDelivery {
+    return resolveNotificationUidRecipientDelivery({ templateTypeDeliveryMethods: [NotificationDeliveryMethod.EMAIL, NotificationDeliveryMethod.TEXT, NotificationDeliveryMethod.NOTIFICATION_SUMMARY], ...input });
+  }
+
   describe('scope', () => {
     it('should be box scope when the recipient has an active box entry', () => {
-      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, notificationBoxId, boxRecipient: boxRecipient() });
+      const result = resolveSmsReady({ notificationTemplateType, notificationBoxId, boxRecipient: boxRecipient() });
       expect(result.scope).toBe(NotificationUidRecipientDeliveryScope.BOX);
     });
 
     it('should be direct scope when the box entry is excluded', () => {
-      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, notificationBoxId, boxRecipient: boxRecipient({ x: true }), listedRecipient: { uid: 'u' } });
+      const result = resolveSmsReady({ notificationTemplateType, notificationBoxId, boxRecipient: boxRecipient({ x: true }), listedRecipient: { uid: 'u' } });
       expect(result.scope).toBe(NotificationUidRecipientDeliveryScope.DIRECT);
     });
 
     it('should be direct scope when there is no box entry', () => {
-      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, listedRecipient: { uid: 'u' } });
+      const result = resolveSmsReady({ notificationTemplateType, listedRecipient: { uid: 'u' } });
       expect(result.scope).toBe(NotificationUidRecipientDeliveryScope.DIRECT);
     });
   });
 
   describe('box scope', () => {
     it('should let the global config sd:false beat the box entry se:true', () => {
-      const result = resolveNotificationUidRecipientDelivery({
+      const result = resolveSmsReady({
         notificationTemplateType,
         notificationUser: notificationUser({ gc: { c: { [notificationTemplateType]: { sd: false } } } }),
         boxRecipient: boxRecipient({ c: { [notificationTemplateType]: { se: true } } })
@@ -267,7 +276,7 @@ describe('resolveNotificationUidRecipientDelivery()', () => {
     });
 
     it('should still email and summarize a box entry that only disables texts', () => {
-      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, boxRecipient: boxRecipient({ c: { [notificationTemplateType]: { st: false } } }) });
+      const result = resolveSmsReady({ notificationTemplateType, boxRecipient: boxRecipient({ c: { [notificationTemplateType]: { st: false } } }) });
 
       expect(result.decisions[NotificationDeliveryMethod.EMAIL].send).toBe(true);
       expect(result.decisions[NotificationDeliveryMethod.NOTIFICATION_SUMMARY].send).toBe(true);
@@ -275,7 +284,7 @@ describe('resolveNotificationUidRecipientDelivery()', () => {
     });
 
     it('should ignore the default config', () => {
-      const result = resolveNotificationUidRecipientDelivery({
+      const result = resolveSmsReady({
         notificationTemplateType,
         notificationUser: notificationUser({ dc: { c: { [notificationTemplateType]: { st: true } }, dm: [NotificationDeliveryMethod.EMAIL], f: NotificationBoxRecipientFlag.OPT_OUT } }),
         boxRecipient: boxRecipient()
@@ -287,7 +296,7 @@ describe('resolveNotificationUidRecipientDelivery()', () => {
     });
 
     it('should use the listed recipient config as the lowest level', () => {
-      const result = resolveNotificationUidRecipientDelivery({
+      const result = resolveSmsReady({
         notificationTemplateType,
         boxRecipient: boxRecipient({ c: { [notificationTemplateType]: { se: false } } }),
         listedRecipient: { uid: 'u', se: true, st: true }
@@ -299,7 +308,7 @@ describe('resolveNotificationUidRecipientDelivery()', () => {
     });
 
     it('should let a disabled delivery method beat the configs', () => {
-      const result = resolveNotificationUidRecipientDelivery({
+      const result = resolveSmsReady({
         notificationTemplateType,
         notificationUser: notificationUser({ gc: { c: { [notificationTemplateType]: { st: true } }, dm: [NotificationDeliveryMethod.TEXT] } }),
         boxRecipient: boxRecipient()
@@ -312,7 +321,7 @@ describe('resolveNotificationUidRecipientDelivery()', () => {
 
   describe('direct scope', () => {
     it('should rank the global config over the default config over the listed recipient', () => {
-      const result = resolveNotificationUidRecipientDelivery({
+      const result = resolveSmsReady({
         notificationTemplateType,
         notificationUser: notificationUser({ gc: { c: { [notificationTemplateType]: { se: false } } }, dc: { c: { [notificationTemplateType]: { se: true, st: true } } } }),
         listedRecipient: { uid: 'u', st: false, sn: false }
@@ -324,7 +333,7 @@ describe('resolveNotificationUidRecipientDelivery()', () => {
     });
 
     it('should union the global and default disabled delivery methods', () => {
-      const result = resolveNotificationUidRecipientDelivery({
+      const result = resolveSmsReady({
         notificationTemplateType,
         notificationUser: notificationUser({ dc: { c: {}, dm: [NotificationDeliveryMethod.EMAIL] } }),
         listedRecipient: { uid: 'u' }
@@ -334,7 +343,7 @@ describe('resolveNotificationUidRecipientDelivery()', () => {
     });
 
     it('should only email a listed se:true recipient with no config when ois is true (HelloSubs-like listed opt-in)', () => {
-      const result = resolveNotificationUidRecipientDelivery({
+      const result = resolveSmsReady({
         notificationTemplateType,
         explicitOptIn: { onlySendToExplicitlyEnabledRecipients: true },
         notificationUser: notificationUser({}),
@@ -349,12 +358,12 @@ describe('resolveNotificationUidRecipientDelivery()', () => {
     it('should resolve a GBE_L-like listed recipient that only gets summaries by default', () => {
       const listedRecipient = { uid: 'u', sn: true, se: false, st: false };
 
-      const defaultResult = resolveNotificationUidRecipientDelivery({ notificationTemplateType, notificationUser: notificationUser({}), listedRecipient });
+      const defaultResult = resolveSmsReady({ notificationTemplateType, notificationUser: notificationUser({}), listedRecipient });
       expect(defaultResult.decisions[NotificationDeliveryMethod.NOTIFICATION_SUMMARY].send).toBe(true);
       expect(defaultResult.decisions[NotificationDeliveryMethod.EMAIL].send).toBe(false);
       expect(defaultResult.decisions[NotificationDeliveryMethod.TEXT].send).toBe(false);
 
-      const optedInResult = resolveNotificationUidRecipientDelivery({ notificationTemplateType, notificationUser: notificationUser({ gc: { c: { [notificationTemplateType]: { st: true } } } }), listedRecipient });
+      const optedInResult = resolveSmsReady({ notificationTemplateType, notificationUser: notificationUser({ gc: { c: { [notificationTemplateType]: { st: true } } } }), listedRecipient });
       expect(optedInResult.decisions[NotificationDeliveryMethod.TEXT].send).toBe(true);
       expect(optedInResult.decisions[NotificationDeliveryMethod.NOTIFICATION_SUMMARY].send).toBe(true);
     });
@@ -362,7 +371,7 @@ describe('resolveNotificationUidRecipientDelivery()', () => {
 
   describe('suppression', () => {
     it('should suppress a box recipient whose global config opted out', () => {
-      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, notificationUser: notificationUser({ gc: { c: {}, f: NotificationBoxRecipientFlag.OPT_OUT } }), boxRecipient: boxRecipient() });
+      const result = resolveSmsReady({ notificationTemplateType, notificationUser: notificationUser({ gc: { c: {}, f: NotificationBoxRecipientFlag.OPT_OUT } }), boxRecipient: boxRecipient() });
 
       expect(result.suppression).toBe(NotificationUidRecipientSuppression.OPT_OUT);
       expect(result.decisions[NotificationDeliveryMethod.NOTIFICATION_SUMMARY].send).toBe(false);
@@ -370,17 +379,17 @@ describe('resolveNotificationUidRecipientDelivery()', () => {
     });
 
     it('should suppress a direct recipient whose default config opted out', () => {
-      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, notificationUser: notificationUser({ dc: { c: {}, f: NotificationBoxRecipientFlag.OPT_OUT } }), listedRecipient: { uid: 'u' } });
+      const result = resolveSmsReady({ notificationTemplateType, notificationUser: notificationUser({ dc: { c: {}, f: NotificationBoxRecipientFlag.OPT_OUT } }), listedRecipient: { uid: 'u' } });
       expect(result.suppression).toBe(NotificationUidRecipientSuppression.OPT_OUT);
     });
 
     it('should suppress a recipient whose exclusions exclude the box', () => {
-      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, notificationBoxId, notificationUser: notificationUser({ x: ['p'] }), boxRecipient: boxRecipient() });
+      const result = resolveSmsReady({ notificationTemplateType, notificationBoxId, notificationUser: notificationUser({ x: ['p'] }), boxRecipient: boxRecipient() });
       expect(result.suppression).toBe(NotificationUidRecipientSuppression.EXCLUDED);
     });
 
     it('should not suppress a recipient whose exclusions do not match the box', () => {
-      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, notificationBoxId, notificationUser: notificationUser({ x: ['q_1'] }), boxRecipient: boxRecipient() });
+      const result = resolveSmsReady({ notificationTemplateType, notificationBoxId, notificationUser: notificationUser({ x: ['q_1'] }), boxRecipient: boxRecipient() });
       expect(result.suppression).toBeUndefined();
     });
   });
@@ -389,7 +398,7 @@ describe('resolveNotificationUidRecipientDelivery()', () => {
     const authDetails = { email: 'auth@example.com', phoneNumber: '+10000000000', displayName: 'Auth' };
 
     it('should prefer the global config overrides', () => {
-      const result = resolveNotificationUidRecipientDelivery({
+      const result = resolveSmsReady({
         notificationTemplateType,
         notificationUser: notificationUser({ gc: { c: {}, e: 'gc@example.com', t: '+11111111111' }, dc: { c: {}, e: 'dc@example.com', t: '+12222222222' } }),
         listedRecipient: { uid: 'u', e: 'listed@example.com', t: '+13333333333' },
@@ -401,27 +410,27 @@ describe('resolveNotificationUidRecipientDelivery()', () => {
     });
 
     it('should use the default config overrides in direct scope', () => {
-      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, notificationUser: notificationUser({ dc: { c: {}, e: 'dc@example.com' } }), listedRecipient: { uid: 'u', e: 'listed@example.com' }, authDetails });
+      const result = resolveSmsReady({ notificationTemplateType, notificationUser: notificationUser({ dc: { c: {}, e: 'dc@example.com' } }), listedRecipient: { uid: 'u', e: 'listed@example.com' }, authDetails });
       expect(result.emailAddress).toBe('dc@example.com');
       expect(result.phoneNumber).toBeUndefined();
     });
 
     it('should use the box entry overrides in box scope', () => {
-      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, notificationUser: notificationUser({ dc: { c: {}, t: '+12222222222' } }), boxRecipient: boxRecipient({ t: '+14444444444' }), authDetails });
+      const result = resolveSmsReady({ notificationTemplateType, notificationUser: notificationUser({ dc: { c: {}, t: '+12222222222' } }), boxRecipient: boxRecipient({ t: '+14444444444' }), authDetails });
       expect(result.phoneNumber).toBe('+14444444444');
     });
 
     it('should fall back to the listed recipient then the auth details', () => {
-      const listed = resolveNotificationUidRecipientDelivery({ notificationTemplateType, listedRecipient: { uid: 'u', e: 'listed@example.com' }, authDetails });
+      const listed = resolveSmsReady({ notificationTemplateType, listedRecipient: { uid: 'u', e: 'listed@example.com' }, authDetails });
       expect(listed.emailAddress).toBe('listed@example.com');
 
-      const auth = resolveNotificationUidRecipientDelivery({ notificationTemplateType, listedRecipient: { uid: 'u' }, authDetails });
+      const auth = resolveSmsReady({ notificationTemplateType, listedRecipient: { uid: 'u' }, authDetails });
       expect(auth.emailAddress).toBe(authDetails.email);
       expect(auth.name).toBe(authDetails.displayName);
     });
 
     it('should not fall back to the auth phone number', () => {
-      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, notificationUser: notificationUser({}), listedRecipient: { uid: 'u' }, authDetails });
+      const result = resolveSmsReady({ notificationTemplateType, notificationUser: notificationUser({}), listedRecipient: { uid: 'u' }, authDetails });
       expect(result.phoneNumber).toBeUndefined();
     });
   });
@@ -431,7 +440,7 @@ describe('resolveNotificationUidRecipientDelivery()', () => {
     const otherPhoneNumber = '+15555550101';
 
     it('should turn the text off when the texting number replied STOP', () => {
-      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, notificationUser: notificationUser({ gc: { c: { [notificationTemplateType]: { st: true } }, t: stoppedPhoneNumber }, tso: [stoppedPhoneNumber] }), boxRecipient: boxRecipient() });
+      const result = resolveSmsReady({ notificationTemplateType, notificationUser: notificationUser({ gc: { c: { [notificationTemplateType]: { st: true } }, t: stoppedPhoneNumber }, tso: [stoppedPhoneNumber] }), boxRecipient: boxRecipient() });
 
       expect(result.phoneNumber).toBe(stoppedPhoneNumber);
       expect(result.decisions[NotificationDeliveryMethod.TEXT]).toEqual({ send: false, source: NotificationDeliveryMethodDecisionSource.STOPPED_PHONE_NUMBER });
@@ -439,14 +448,14 @@ describe('resolveNotificationUidRecipientDelivery()', () => {
     });
 
     it('should still text a number that did not reply STOP', () => {
-      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, notificationUser: notificationUser({ gc: { c: { [notificationTemplateType]: { st: true } }, t: otherPhoneNumber }, tso: [stoppedPhoneNumber] }), boxRecipient: boxRecipient() });
+      const result = resolveSmsReady({ notificationTemplateType, notificationUser: notificationUser({ gc: { c: { [notificationTemplateType]: { st: true } }, t: otherPhoneNumber }, tso: [stoppedPhoneNumber] }), boxRecipient: boxRecipient() });
 
       expect(result.phoneNumber).toBe(otherPhoneNumber);
       expect(result.decisions[NotificationDeliveryMethod.TEXT].send).toBe(true);
     });
 
     it('should keep the original decision when the text was already off', () => {
-      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, notificationUser: notificationUser({ gc: { c: { [notificationTemplateType]: { st: true } }, t: stoppedPhoneNumber, dm: [NotificationDeliveryMethod.TEXT] }, tso: [stoppedPhoneNumber] }), boxRecipient: boxRecipient() });
+      const result = resolveSmsReady({ notificationTemplateType, notificationUser: notificationUser({ gc: { c: { [notificationTemplateType]: { st: true } }, t: stoppedPhoneNumber, dm: [NotificationDeliveryMethod.TEXT] }, tso: [stoppedPhoneNumber] }), boxRecipient: boxRecipient() });
       expect(result.decisions[NotificationDeliveryMethod.TEXT]).toEqual({ send: false, source: NotificationDeliveryMethodDecisionSource.DISABLED_METHOD });
     });
   });
@@ -455,61 +464,133 @@ describe('resolveNotificationUidRecipientDelivery()', () => {
     const forcedDeliveryMethods = [NotificationDeliveryMethod.EMAIL];
 
     it('should send a forced email despite the global config se:false', () => {
-      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, forcedDeliveryMethods, notificationUser: notificationUser({ gc: { c: { [notificationTemplateType]: { se: false } } } }), boxRecipient: boxRecipient() });
+      const result = resolveSmsReady({ notificationTemplateType, forcedDeliveryMethods, notificationUser: notificationUser({ gc: { c: { [notificationTemplateType]: { se: false } } } }), boxRecipient: boxRecipient() });
       expect(result.decisions[NotificationDeliveryMethod.EMAIL]).toEqual({ send: true, source: NotificationDeliveryMethodDecisionSource.DEFAULT });
     });
 
     it('should send a forced email despite the global config sd:false, while sd still decides the other methods', () => {
-      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, forcedDeliveryMethods, notificationUser: notificationUser({ gc: { c: { [notificationTemplateType]: { sd: false } } } }), boxRecipient: boxRecipient() });
+      const result = resolveSmsReady({ notificationTemplateType, forcedDeliveryMethods, notificationUser: notificationUser({ gc: { c: { [notificationTemplateType]: { sd: false } } } }), boxRecipient: boxRecipient() });
       expect(result.decisions[NotificationDeliveryMethod.EMAIL].send).toBe(true);
       expect(result.decisions[NotificationDeliveryMethod.NOTIFICATION_SUMMARY].send).toBe(false);
     });
 
     it('should send a forced email despite the box entry se:false', () => {
-      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, forcedDeliveryMethods, notificationUser: notificationUser({}), boxRecipient: boxRecipient({ c: { [notificationTemplateType]: { se: false } } }) });
+      const result = resolveSmsReady({ notificationTemplateType, forcedDeliveryMethods, notificationUser: notificationUser({}), boxRecipient: boxRecipient({ c: { [notificationTemplateType]: { se: false } } }) });
       expect(result.decisions[NotificationDeliveryMethod.EMAIL].send).toBe(true);
     });
 
     it('should send a forced email despite the direct config se:false', () => {
-      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, forcedDeliveryMethods, notificationUser: notificationUser({ dc: { c: { [notificationTemplateType]: { se: false } } } }), listedRecipient: { uid: 'u' } });
+      const result = resolveSmsReady({ notificationTemplateType, forcedDeliveryMethods, notificationUser: notificationUser({ dc: { c: { [notificationTemplateType]: { se: false } } } }), listedRecipient: { uid: 'u' } });
       expect(result.scope).toBe(NotificationUidRecipientDeliveryScope.DIRECT);
       expect(result.decisions[NotificationDeliveryMethod.EMAIL].send).toBe(true);
     });
 
     it('should not send a forced email when the user opted out', () => {
-      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, forcedDeliveryMethods, notificationUser: notificationUser({ gc: { c: {}, f: true } }), boxRecipient: boxRecipient() });
+      const result = resolveSmsReady({ notificationTemplateType, forcedDeliveryMethods, notificationUser: notificationUser({ gc: { c: {}, f: true } }), boxRecipient: boxRecipient() });
       expect(result.decisions[NotificationDeliveryMethod.EMAIL].source).toBe(NotificationDeliveryMethodDecisionSource.SUPPRESSED);
     });
 
     it('should not send a forced email when the box is excluded', () => {
-      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, forcedDeliveryMethods, notificationBoxId, notificationUser: notificationUser({ x: [notificationBoxId] }), listedRecipient: { uid: 'u' } });
+      const result = resolveSmsReady({ notificationTemplateType, forcedDeliveryMethods, notificationBoxId, notificationUser: notificationUser({ x: [notificationBoxId] }), listedRecipient: { uid: 'u' } });
       expect(result.decisions[NotificationDeliveryMethod.EMAIL].source).toBe(NotificationDeliveryMethodDecisionSource.SUPPRESSED);
     });
 
     it('should not send a forced email when email is disabled in the global config', () => {
-      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, forcedDeliveryMethods, notificationUser: notificationUser({ gc: { c: {}, dm: [NotificationDeliveryMethod.EMAIL] } }), boxRecipient: boxRecipient() });
+      const result = resolveSmsReady({ notificationTemplateType, forcedDeliveryMethods, notificationUser: notificationUser({ gc: { c: {}, dm: [NotificationDeliveryMethod.EMAIL] } }), boxRecipient: boxRecipient() });
       expect(result.decisions[NotificationDeliveryMethod.EMAIL].source).toBe(NotificationDeliveryMethodDecisionSource.DISABLED_METHOD);
     });
 
     it('should not send a forced email when email is disabled in the direct config in direct scope', () => {
-      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, forcedDeliveryMethods, notificationUser: notificationUser({ dc: { c: {}, dm: [NotificationDeliveryMethod.EMAIL] } }), listedRecipient: { uid: 'u' } });
+      const result = resolveSmsReady({ notificationTemplateType, forcedDeliveryMethods, notificationUser: notificationUser({ dc: { c: {}, dm: [NotificationDeliveryMethod.EMAIL] } }), listedRecipient: { uid: 'u' } });
       expect(result.decisions[NotificationDeliveryMethod.EMAIL].source).toBe(NotificationDeliveryMethodDecisionSource.DISABLED_METHOD);
     });
 
     it('should not send a forced email when the listed recipient has se:false', () => {
-      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, forcedDeliveryMethods, notificationUser: notificationUser({ gc: { c: { [notificationTemplateType]: { se: true } } } }), listedRecipient: { uid: 'u', se: false } });
+      const result = resolveSmsReady({ notificationTemplateType, forcedDeliveryMethods, notificationUser: notificationUser({ gc: { c: { [notificationTemplateType]: { se: true } } } }), listedRecipient: { uid: 'u', se: false } });
       expect(result.decisions[NotificationDeliveryMethod.EMAIL].send).toBe(false);
       expect(result.decisions[NotificationDeliveryMethod.EMAIL].configIndex).toBe(2);
     });
 
     it('should not send a forced email to a recipient that did not opt in when the notification is opt-in only (ois)', () => {
-      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, forcedDeliveryMethods, explicitOptIn: { onlySendToExplicitlyEnabledRecipients: true }, notificationUser: notificationUser({ gc: { c: { [notificationTemplateType]: { se: true } } } }), boxRecipient: boxRecipient() });
+      const result = resolveSmsReady({ notificationTemplateType, forcedDeliveryMethods, explicitOptIn: { onlySendToExplicitlyEnabledRecipients: true }, notificationUser: notificationUser({ gc: { c: { [notificationTemplateType]: { se: true } } } }), boxRecipient: boxRecipient() });
       expect(result.decisions[NotificationDeliveryMethod.EMAIL]).toEqual({ send: false, source: NotificationDeliveryMethodDecisionSource.DEFAULT });
     });
 
     it('should ignore a forced text', () => {
-      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, forcedDeliveryMethods: [NotificationDeliveryMethod.TEXT], notificationUser: notificationUser({ gc: { c: { [notificationTemplateType]: { st: true } }, t: '+12345678901' } }), boxRecipient: boxRecipient() });
+      const result = resolveSmsReady({ notificationTemplateType, forcedDeliveryMethods: [NotificationDeliveryMethod.TEXT], notificationUser: notificationUser({ gc: { c: { [notificationTemplateType]: { st: true } }, t: '+12345678901' } }), boxRecipient: boxRecipient() });
       expect(result.decisions[NotificationDeliveryMethod.TEXT].source).toBe(NotificationDeliveryMethodDecisionSource.CONFIG);
+    });
+  });
+});
+
+describe('resolveNotificationUidRecipientDelivery() text', () => {
+  const notificationTemplateType = 'T';
+  const { EMAIL, TEXT, NOTIFICATION_SUMMARY } = NotificationDeliveryMethod;
+  const notSmsReady = [EMAIL, NOTIFICATION_SUMMARY];
+  const smsReady = [EMAIL, TEXT, NOTIFICATION_SUMMARY];
+  const t = '+12345678901' as const;
+  const notSent = { send: false, source: NotificationDeliveryMethodDecisionSource.NOT_SENT_BY_TEMPLATE_TYPE };
+
+  function notificationUser(input: Partial<Pick<NotificationUser, 'gc' | 'dc' | 'x' | 'tso'>>): Pick<NotificationUser, 'gc' | 'dc' | 'x' | 'tso'> {
+    return { gc: { c: {} }, dc: { c: {} }, x: [], ...input };
+  }
+
+  describe('template type that does not list TEXT', () => {
+    it('should turn TEXT off despite gc st:true', () => {
+      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, templateTypeDeliveryMethods: notSmsReady, notificationUser: notificationUser({ gc: { c: { [notificationTemplateType]: { st: true } }, t } }), listedRecipient: { uid: 'u' } });
+      expect(result.decisions[TEXT]).toEqual(notSent);
+    });
+
+    it('should turn TEXT off despite gc sd:true', () => {
+      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, templateTypeDeliveryMethods: notSmsReady, notificationUser: notificationUser({ gc: { c: { [notificationTemplateType]: { sd: true } }, t } }), listedRecipient: { uid: 'u' } });
+      expect(result.decisions[TEXT]).toEqual(notSent);
+    });
+
+    it('should turn TEXT off despite a box entry st:true', () => {
+      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, templateTypeDeliveryMethods: notSmsReady, notificationUser: notificationUser({ gc: { c: {}, t } }), boxRecipient: { uid: 'u', i: 0, c: { [notificationTemplateType]: { st: true } } } });
+      expect(result.decisions[TEXT]).toEqual(notSent);
+    });
+
+    it('should turn TEXT off despite a listed st:true', () => {
+      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, templateTypeDeliveryMethods: notSmsReady, listedRecipient: { uid: 'u', t, st: true } });
+      expect(result.decisions[TEXT]).toEqual(notSent);
+    });
+
+    it('should turn TEXT off despite onlyTextExplicitlyEnabledRecipients false (Notification.ots)', () => {
+      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, templateTypeDeliveryMethods: notSmsReady, explicitOptIn: { onlyTextExplicitlyEnabledRecipients: false }, listedRecipient: { uid: 'u', t } });
+      expect(result.decisions[TEXT]).toEqual(notSent);
+    });
+
+    it('should turn TEXT off when templateTypeDeliveryMethods is unset', () => {
+      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, notificationUser: notificationUser({ gc: { c: { [notificationTemplateType]: { st: true } }, t } }), listedRecipient: { uid: 'u' } });
+      expect(result.decisions[TEXT]).toEqual(notSent);
+    });
+
+    it('should report NOT_SENT_BY_TEMPLATE_TYPE before a stopped number', () => {
+      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, templateTypeDeliveryMethods: notSmsReady, notificationUser: notificationUser({ gc: { c: { [notificationTemplateType]: { st: true } }, t }, tso: [t] }), listedRecipient: { uid: 'u' } });
+      expect(result.decisions[TEXT]).toEqual(notSent);
+    });
+
+    it('should keep SUPPRESSED for a suppressed recipient', () => {
+      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, templateTypeDeliveryMethods: notSmsReady, notificationUser: notificationUser({ gc: { c: {}, f: NotificationBoxRecipientFlag.OPT_OUT } }), listedRecipient: { uid: 'u' } });
+      expect(result.decisions[TEXT].source).toBe(NotificationDeliveryMethodDecisionSource.SUPPRESSED);
+    });
+  });
+
+  describe('template type that lists TEXT', () => {
+    it('should keep TEXT off by default', () => {
+      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, templateTypeDeliveryMethods: smsReady, notificationUser: notificationUser({ gc: { c: {}, t } }), listedRecipient: { uid: 'u' } });
+      expect(result.decisions[TEXT]).toEqual({ send: false, source: NotificationDeliveryMethodDecisionSource.DEFAULT });
+    });
+
+    it('should send TEXT with gc st:true', () => {
+      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, templateTypeDeliveryMethods: smsReady, notificationUser: notificationUser({ gc: { c: { [notificationTemplateType]: { st: true } }, t } }), listedRecipient: { uid: 'u' } });
+      expect(result.decisions[TEXT].send).toBe(true);
+    });
+
+    it('should turn TEXT off for a stopped number', () => {
+      const result = resolveNotificationUidRecipientDelivery({ notificationTemplateType, templateTypeDeliveryMethods: smsReady, notificationUser: notificationUser({ gc: { c: { [notificationTemplateType]: { st: true } }, t }, tso: [t] }), listedRecipient: { uid: 'u' } });
+      expect(result.decisions[TEXT].source).toBe(NotificationDeliveryMethodDecisionSource.STOPPED_PHONE_NUMBER);
     });
   });
 });
@@ -539,6 +620,10 @@ describe('notificationUserTextOptInConfirmationPhoneNumber()', () => {
   describe('due', () => {
     it('should return the number for the first text opt-in with a number', () => {
       expect(notificationUserTextOptInConfirmationPhoneNumber({ previous: { gc: { c: {} } }, next: { gc: { c: textOn, t: phoneNumber } } })).toBe(phoneNumber);
+    });
+
+    it('should return the number for the first text opt-in to a template type that sends texts', () => {
+      expect(notificationUserTextOptInConfirmationPhoneNumber({ previous: { gc: { c: {} } }, next: { gc: { c: textOn, t: phoneNumber } }, textTemplateTypes: ['a'] })).toBe(phoneNumber);
     });
 
     it('should return the new number when the number changes while opted in', () => {
@@ -578,6 +663,10 @@ describe('notificationUserTextOptInConfirmationPhoneNumber()', () => {
 
     it('should return undefined when texts are disabled account-wide', () => {
       expect(notificationUserTextOptInConfirmationPhoneNumber({ previous: { gc: { c: {} } }, next: { gc: { c: textOn, t: phoneNumber, dm: [NotificationDeliveryMethod.TEXT] } } })).toBeUndefined();
+    });
+
+    it('should return undefined when the opt-in is to a template type that does not send texts', () => {
+      expect(notificationUserTextOptInConfirmationPhoneNumber({ previous: { gc: { c: {} } }, next: { gc: { c: textOn, t: phoneNumber } }, textTemplateTypes: ['b'] })).toBeUndefined();
     });
   });
 });
@@ -620,12 +709,12 @@ describe('resolveNotificationUidRecipientDelivery() push', () => {
     expect(result.decisions[PUSH].source).toBe(NotificationDeliveryMethodDecisionSource.SUPPRESSED);
   });
 
-  it('should not change the email, text and summary decisions', () => {
+  it('should not change the email and summary decisions', () => {
     const notificationUser = { gc: { c: { [notificationTemplateType]: { se: false } }, t: '+12345678901' as const }, dc: { c: {} }, x: [] };
     const withoutInput = resolveNotificationUidRecipientDelivery({ notificationTemplateType, listedRecipient, notificationUser });
     const withInput = resolveNotificationUidRecipientDelivery({ notificationTemplateType, listedRecipient, notificationUser, templateTypeDeliveryMethods: listedTypes });
 
-    for (const method of [EMAIL, TEXT, NOTIFICATION_SUMMARY]) {
+    for (const method of [EMAIL, NOTIFICATION_SUMMARY]) {
       expect(withInput.decisions[method]).toEqual(withoutInput.decisions[method]);
     }
   });

@@ -94,11 +94,24 @@ export interface AppNotificationsInspection extends TwoSideInspectionInput {
 export type NotificationDeliveryMethodName = 'EMAIL' | 'TEXT' | 'PUSH' | 'NOTIFICATION_SUMMARY';
 
 /**
+ * Mirrors `DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS` (`@dereekb/firebase`): email and in-app summaries. TEXT and PUSH are left
+ * out, so a template type is only sent by them when it lists them. Mirrored, not imported, to keep the validator dependency-light.
+ */
+export const STATIC_DEFAULT_USER_CONFIGURABLE_DELIVERY_METHODS: readonly NotificationDeliveryMethodName[] = ['EMAIL', 'NOTIFICATION_SUMMARY'];
+
+/**
+ * The name of the `@dereekb/firebase` constant {@link STATIC_DEFAULT_USER_CONFIGURABLE_DELIVERY_METHODS} mirrors. A spread of it inside a
+ * delivery method array literal is read as the static defaults.
+ */
+export const DEFAULT_USER_CONFIGURABLE_DELIVERY_METHODS_CONSTANT_NAME = 'DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS';
+
+/**
  * Where a template info's `userConfigurableDeliveryMethods` came from.
  *
  * - `default` — the property is absent (or `undefined` / `null`), so the runtime default applies: the default methods, or none when the
  *   info forces a method.
- * - `declared` — an array the extractor read statically.
+ * - `declared` — an array the extractor read statically. A spread of `DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS` inside it
+ *   is read as {@link STATIC_DEFAULT_USER_CONFIGURABLE_DELIVERY_METHODS}.
  * - `unresolved` — present, but not statically readable (an import, a call, an unknown element, ...).
  */
 export type UserConfigurableDeliveryMethodsSource = 'default' | 'declared' | 'unresolved';
@@ -145,6 +158,10 @@ export interface ExtractedTemplateTypeInfo {
    * The `onlySendToExplicitlyEnabledRecipients` boolean literal, when set to one.
    */
   readonly onlySendToExplicitlyEnabledRecipients: boolean | undefined;
+  /**
+   * The `onlyTextExplicitlyEnabledRecipients` boolean literal, when set to one.
+   */
+  readonly onlyTextExplicitlyEnabledRecipients?: boolean | undefined;
   readonly sourceFile: string;
   readonly line: number;
 }
