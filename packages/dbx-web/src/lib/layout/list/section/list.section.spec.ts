@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Component } from '@angular/core';
 import { dbxListSectionsFactory, type DbxListSectionContentContext } from './list.section';
 import { DbxListSectionExpansionState } from './list.section.expansion';
+import { DbxListSectionItemComponent, dbxListSectionViewValueListConfig } from './list.section.view.component';
 
 @Component({ template: '' })
 class TestSectionContentComponent {}
@@ -102,5 +103,20 @@ describe('DbxListSectionExpansionState', () => {
     state.setMulti(false);
     expect(state.isExpanded('a')).toBe(true);
     expect(state.isExpanded('b')).toBe(false);
+  });
+});
+
+describe('dbxListSectionViewValueListConfig()', () => {
+  it('should pass the appearance and multi values through', () => {
+    const config = dbxListSectionViewValueListConfig({ multi: false, appearance: 'outlined' });
+    expect(config.appearance).toBe('outlined');
+    expect(config.multi).toBe(false);
+    expect(config.componentClass).toBe(DbxListSectionItemComponent);
+  });
+
+  it('should leave the appearance unset by default', () => {
+    const config = dbxListSectionViewValueListConfig({});
+    expect(config.appearance).toBeUndefined();
+    expect(config.multi).toBeUndefined();
   });
 });

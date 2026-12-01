@@ -15,6 +15,14 @@ import { DbxListSectionExpansionState } from './list.section.expansion';
 
 // MARK: Config
 /**
+ * Appearance of a {@link DbxListSectionViewComponent}.
+ *
+ * - `flat`: sections are rows split by a divider (default).
+ * - `outlined`: each section header is drawn as an outlined, rounded card with a gap between cards. The expanded content appears below the card, outside its border.
+ */
+export type DbxListSectionViewAppearance = 'flat' | 'outlined';
+
+/**
  * Configuration for a {@link DbxListSectionViewComponent}.
  *
  * The item component defaults to {@link DbxListSectionItemComponent}, and the values are mapped to items keyed by their section id.
@@ -24,12 +32,16 @@ export interface DbxListSectionViewConfig<D = unknown> extends Omit<DbxValueList
    * Whether more than one section can be open at a time. Defaults to true.
    */
   readonly multi?: Maybe<boolean>;
+  /**
+   * How the sections are drawn. Defaults to `'flat'`.
+   */
+  readonly appearance?: Maybe<DbxListSectionViewAppearance>;
 }
 
 /**
  * Full value list view config used by {@link DbxListSectionViewComponent}.
  */
-export type DbxListSectionValueListViewConfig<D = unknown> = DbxValueListViewConfig<DbxListSection<D>> & Pick<DbxListSectionViewConfig<D>, 'multi'>;
+export type DbxListSectionValueListViewConfig<D = unknown> = DbxValueListViewConfig<DbxListSection<D>> & Pick<DbxListSectionViewConfig<D>, 'multi' | 'appearance'>;
 
 /**
  * Fills in the defaults of a {@link DbxListSectionViewConfig}.
@@ -86,6 +98,7 @@ let dbxListSectionItemComponentIdCounter = 0;
   host: {
     class: 'dbx-list-section',
     '[class.dbx-list-section-expanded]': 'expandedSignal()',
+    '[class.dbx-list-section-collapsed]': '!expandedSignal()',
     '[class.dbx-list-section-disabled]': 'disabledSignal()'
   },
   imports: [DbxInjectionComponent, MatIcon]
@@ -149,7 +162,8 @@ export class DbxListSectionItemComponent<D = unknown> extends AbstractDbxValueLi
   `,
   host: {
     class: 'dbx-list-section-view',
-    '[class.dbx-list-sticky-headers]': 'stickyHeaders()'
+    '[class.dbx-list-sticky-headers]': 'stickyHeaders()',
+    '[class.dbx-list-section-view-outlined]': "appearance() === 'outlined'"
   },
   providers: [DbxListSectionExpansionState],
   imports: [DbxInjectionComponent]
@@ -158,6 +172,7 @@ export class DbxListSectionViewContentComponent<D = unknown, I extends DbxValueL
   readonly expansionState = inject(DbxListSectionExpansionState);
 
   readonly multi = input<Maybe<boolean>>();
+  readonly appearance = input<Maybe<DbxListSectionViewAppearance>>();
 
   readonly trackByFunctionSignal = toSignal(this.trackBy$, { initialValue: DEFAULT_VALUE_LIST_VIEW_CONTENT_COMPONENT_TRACK_BY_FUNCTION });
 
@@ -195,13 +210,13 @@ export class DbxListSectionViewContentComponent<D = unknown, I extends DbxValueL
  *
  * @example
  * ```html
- * <dbx-list-section-view [config]="{ multi: false }"></dbx-list-section-view>
+ * <dbx-list-section-view [config]="{ multi: false, appearance: 'outlined' }"></dbx-list-section-view>
  * ```
  */
 @Component({
   selector: 'dbx-list-section-view',
   template: `
-    <dbx-list-section-view-content [items]="itemsSignal()" [multi]="config().multi" [emitAllClicks]="config().emitAllClicks" [stickyHeaders]="config().stickyHeaders ?? false" [separatorConfig]="config().separatorConfig"></dbx-list-section-view-content>
+    <dbx-list-section-view-content [items]="itemsSignal()" [multi]="config().multi" [appearance]="config().appearance" [emitAllClicks]="config().emitAllClicks" [stickyHeaders]="config().stickyHeaders ?? false" [separatorConfig]="config().separatorConfig"></dbx-list-section-view-content>
   `,
   imports: [DbxListSectionViewContentComponent]
 })

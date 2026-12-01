@@ -4,7 +4,7 @@ import { AbstractDbxListViewDirective } from '../list.view.directive';
 import { provideDbxListView } from '../list.view';
 import { AbstractDbxListWrapperDirective, DbxListWrapperComponentImportsModule, DEFAULT_LIST_WRAPPER_COMPONENT_CONFIGURATION_TEMPLATE } from '../list.directive';
 import { type DbxListSection } from './list.section';
-import { DbxListSectionViewComponent, type DbxListSectionValueListViewConfig, type DbxListSectionViewConfig, dbxListSectionViewValueListConfig } from './list.section.view.component';
+import { DbxListSectionViewComponent, type DbxListSectionValueListViewConfig, type DbxListSectionViewAppearance, type DbxListSectionViewConfig, dbxListSectionViewValueListConfig } from './list.section.view.component';
 
 /**
  * Default template string for section list view components. Renders a `dbx-list-section-view` with a `config` binding.
@@ -47,7 +47,7 @@ export abstract class AbstractDbxListSectionViewDirective<D = unknown> extends A
  *
  * @example
  * ```html
- * <dbx-list-section-list [state]="sectionsState$" [multi]="false"></dbx-list-section-list>
+ * <dbx-list-section-list [state]="sectionsState$" [multi]="false" appearance="outlined"></dbx-list-section-list>
  * ```
  */
 @Component({
@@ -60,6 +60,11 @@ export class DbxListSectionListComponent<D = unknown> extends AbstractDbxListWra
    * Whether more than one section can be open at a time. Defaults to true.
    */
   readonly multi = input<Maybe<boolean>>();
+
+  /**
+   * How the sections are drawn. Defaults to `'flat'`.
+   */
+  readonly appearance = input<Maybe<DbxListSectionViewAppearance>>();
 
   constructor() {
     super({
@@ -82,7 +87,7 @@ export class DbxListSectionListViewComponent<D = unknown> extends AbstractDbxLis
   private readonly _sectionList = inject(DbxListSectionListComponent, { optional: true });
 
   readonly configSignal = computed(() => {
-    const config: DbxListSectionViewConfig<D> = { multi: this._sectionList?.multi() };
+    const config: DbxListSectionViewConfig<D> = { multi: this._sectionList?.multi(), appearance: this._sectionList?.appearance() };
     return dbxListSectionViewValueListConfig<D>(config);
   });
 }

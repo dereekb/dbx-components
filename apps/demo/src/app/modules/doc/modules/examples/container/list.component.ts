@@ -7,9 +7,20 @@ import { DocListAnchorButtonExampleComponent } from '../examples/list.anchor-but
 import { DocListAnchorRowModifierExampleComponent } from '../examples/list.anchor-row-modifier.example.component';
 import { DocListDetailItemExampleComponent } from '../examples/list.detail-item.example.component';
 import { DocListDetailItemGroupedTodoExampleComponent } from '../examples/list.detail-item.grouped-todo.example.component';
+import { DocListSectionRequirementsExampleComponent } from '../examples/list.section.requirements.example.component';
 
 @Component({
   templateUrl: './list.component.html',
-  imports: [DbxContentContainerDirective, DocFeatureLayoutComponent, DocListStandardExampleComponent, DocListProgressExampleComponent, DocListAnchorButtonExampleComponent, DocListAnchorRowModifierExampleComponent, DocListDetailItemExampleComponent, DocListDetailItemGroupedTodoExampleComponent]
+  imports: [
+    DbxContentContainerDirective,
+    DocFeatureLayoutComponent,
+    DocListStandardExampleComponent,
+    DocListProgressExampleComponent,
+    DocListAnchorButtonExampleComponent,
+    DocListAnchorRowModifierExampleComponent,
+    DocListDetailItemExampleComponent,
+    DocListDetailItemGroupedTodoExampleComponent,
+    DocListSectionRequirementsExampleComponent
+  ]
 })
 export class DocExamplesListComponent {}
