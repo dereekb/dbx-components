@@ -175,7 +175,7 @@ export function msGraphCliPlannerPlanContextCache(graphContext: MicrosoftGraphCo
 
   async function loadAll(planIds: readonly string[]): Promise<Map<string, Maybe<MicrosoftGraphPlannerPlanContext>>> {
     const result = new Map<string, Maybe<MicrosoftGraphPlannerPlanContext>>();
-    const distinct = [...new Set(planIds)];
+    const distinct = Array.from(new Set(planIds));
 
     await runAsyncTasksForValues(
       distinct,

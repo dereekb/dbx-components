@@ -49,6 +49,19 @@
       "notes": "String identifier that routes a CRUD request to a specific sub-handler within a model's\nCRUD function. For example, a model's `update` might have specifiers like `'status'` or `'config'`\nto target different update behaviors."
     },
     {
+      "name": "FirebaseAuthErrorCode",
+      "package": "@dereekb/firebase",
+      "module": "src/lib/common/auth/auth.error",
+      "kind": "semantic-type",
+      "definition": "SuggestedString<\n  | typeof FIREBASE_AUTH_USER_NOT_FOUND_ERROR\n  | typeof FIREBASE_AUTH_WRONG_PASSWORD\n  | typeof FIREBASE_AUTH_NETWORK_REQUEST_ERROR\n  | typeof FIREBASE_AUTH_NETWORK_REQUEST_FAILED\n  | typeof FIREBASE_AUTH_PHONE_NUMBER_ALREADY_EXISTS_ERROR\n  | typeof FIREBASE_AUTH_EMAIL_ALREADY_EXISTS_ERROR\n  | typeof FIREBASE_AUTH_INVALID_PHONE_NUMBER_ERROR\n  | typeof FIREBASE_AUTH_PROVIDER_ALREADY_LINKED_ERROR\n  | typeof FIREBASE_AUTH_CREDENTIAL_ALREADY_IN_USE_ERROR\n  | typeof FIREBASE_AUTH_EMAIL_ALREADY_IN_USE_ERROR\n  | typeof FIREBASE_AUTH_QUOTA_EXCEEDED_ERROR\n  | typeof FIREBASE_AUTH_INVALID_CREDENTIAL_ERROR\n  | typeof FIREBASE_AUTH_TOO_MANY_REQUESTS_ERROR\n  | typeof FIREBASE_AUTH_USER_DISABLED_ERROR\n  | typeof FIREBASE_AUTH_INVALID_EMAIL_ERROR\n  | typeof FIREBASE_AUTH_POPUP_CLOSED_BY_USER_ERROR\n  | typeof FIREBASE_AUTH_CANCELLED_POPUP_REQUEST_ERROR\n  | typeof FIREBASE_AUTH_USER_CANCELLED_ERROR\n  | typeof FIREBASE_AUTH_POPUP_BLOCKED_ERROR\n  | typeof FIREBASE_AUTH_ACCOUNT_EXISTS_WITH_DIFFERENT_CREDENTIAL_ERROR\n  | typeof FIREBASE_AUTH_OPERATION_NOT_ALLOWED_ERROR\n  | typeof FIREBASE_AUTH_UNAUTHORIZED_DOMAIN_ERROR\n  | typeof FIREBASE_AUTH_INVALID_ACTION_CODE_ERROR\n  | typeof FIREBASE_AUTH_EXPIRED_ACTION_CODE_ERROR\n  | typeof FIREBASE_AUTH_WEAK_PASSWORD_ERROR\n>",
+      "baseType": "other",
+      "topics": [
+        "dereekb-firebase:auth",
+        "string"
+      ],
+      "notes": "Code of a {@link FirebaseAuthError}.\n\nSuggests the codes {@link firebaseAuthErrorToReadableError} has a specific message for, but accepts any\nstring since the Firebase Auth SDK can return codes that are not listed here."
+    },
+    {
       "name": "FirebaseAuthUserId",
       "package": "@dereekb/firebase",
       "module": "src/lib/common/auth/auth",
