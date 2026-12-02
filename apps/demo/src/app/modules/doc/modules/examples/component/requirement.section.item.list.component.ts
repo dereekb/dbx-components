@@ -48,8 +48,9 @@ export class DocRequirementSectionExampleState {
   readonly completedSignal = computed(() => this.valuesSignal().filter(isRequirementDone).length);
   readonly handledSignal = computed(() => this.valuesSignal().filter((x) => x.status === 'handled').length);
   readonly progressPercentSignal = computed(() => {
+    const completed = this.completedSignal();
     const total = this.totalSignal();
-    return total > 0 ? Math.round((this.completedSignal() / total) * 100) : 0;
+    return total > 0 ? Math.round((completed / total) * 100) : 0;
   });
 
   setStatus(id: string, status: RequirementStatus): void {

@@ -163,7 +163,7 @@ export function compareNotificationTemplateTypeInfoGroups(a: Pick<NotificationTe
  * The delivery method columns the notification settings show when the app does not choose them, before the methods no shown template
  * type is sent by are dropped. See {@link notificationSettingsDeliveryMethodColumns}.
  *
- * Push is left out: a user only receives push after registering a device, so an app adds the column once it ships the push client.
+ * Push is left out of the defaults; `@dereekb/dbx-firebase` adds the PUSH column when the app configures push.
  */
 export const DEFAULT_NOTIFICATION_SETTINGS_DELIVERY_METHOD_COLUMNS: NotificationDeliveryMethod[] = [NotificationDeliveryMethod.EMAIL, NotificationDeliveryMethod.TEXT, NotificationDeliveryMethod.NOTIFICATION_SUMMARY];
 

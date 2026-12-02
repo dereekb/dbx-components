@@ -350,3 +350,75 @@ export function makeBrowserAgentMatchFunction(match: BrowserAgentMatch): Browser
 
   return result;
 }
+
+// MARK: Label
+/**
+ * Display names for each known {@link BrowserAgentBrowserType}, used by {@link browserAgentInfoLabel}.
+ */
+export const BROWSER_AGENT_BROWSER_TYPE_LABELS: Readonly<Record<BrowserAgentBrowserType, Maybe<string>>> = {
+  chrome: 'Chrome',
+  safari: 'Safari',
+  firefox: 'Firefox',
+  edge: 'Edge',
+  samsung: 'Samsung Internet',
+  opera: 'Opera',
+  unknown: undefined
+};
+
+/**
+ * Builds a short, human-readable label that describes the browser and device of a {@link BrowserAgentInfo}.
+ *
+ * Used to name a device (e.g. a push notification registration) so a person can tell their devices apart. The label is descriptive only;
+ * it is not a fingerprint and is not stable across browser or OS changes.
+ *
+ * Installed iOS Home Screen apps are labeled "Home Screen app on iPhone" (or iPad), since iOS only delivers web push to Home Screen apps.
+ *
+ * @param info - The parsed browser agent info.
+ * @returns A label such as "Chrome on macOS", "Safari on iPhone", "Chrome on Android phone", or "Web browser" when nothing is known.
+ *
+ * @example
+ * ```typescript
+ * browserAgentInfoLabel(getCurrentBrowserAgentInfo()); // 'Chrome on macOS'
+ * ```
+ *
+ * @__NO_SIDE_EFFECTS__
+ */
+export function browserAgentInfoLabel(info: BrowserAgentInfo): string {
+  const { os, device, isStandalone } = info;
+  let platform: Maybe<string>;
+
+  switch (os) {
+    case 'ios':
+      platform = device === 'tablet' ? 'iPad' : 'iPhone';
+      break;
+    case 'android':
+      platform = device === 'tablet' ? 'Android tablet' : 'Android phone';
+      break;
+    case 'macos':
+      platform = 'macOS';
+      break;
+    case 'windows':
+      platform = 'Windows';
+      break;
+    case 'linux':
+      platform = 'Linux';
+      break;
+    case 'chromeos':
+      platform = 'ChromeOS';
+      break;
+    default:
+      platform = undefined;
+      break;
+  }
+
+  const browser = os === 'ios' && isStandalone ? 'Home Screen app' : (BROWSER_AGENT_BROWSER_TYPE_LABELS[info.browser] ?? info.browserName);
+  let label: string;
+
+  if (browser == null && platform == null) {
+    label = 'Web browser';
+  } else {
+    label = `${browser ?? 'Web browser'} on ${platform ?? 'this device'}`;
+  }
+
+  return label;
+}

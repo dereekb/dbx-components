@@ -50,6 +50,13 @@ dry-run mode) and `PROBE_DISPATCH_FAILED` (ERROR when every probe send failed).
    `fcmProbeNotAcknowledged` — never ERROR, because FCM did accept it. Before then it stays PENDING.
    An ack of a different probe id is ignored.
 
+**How the browser acks** (`@dereekb/dbx-firebase`, see `client`): `DbxFirebasePushNotificationService` acks
+every received push carrying `dbxProbe` once per tab, whether it arrived in the foreground or was
+forwarded by the service worker from the background, swallowing errors; a foreground probe shows "Test
+notification received". It keeps the received ids for 10 minutes, and the delivery-check store's PUSH
+verification polls send them again as `acknowledgedProbeIds`, so an ack that a racing poll overwrote
+(the stored check is not written in a transaction) is re-applied. Unknown ids are ignored.
+
 `resolveNotificationPushHealthCheckProbe({ pendingProbe, acknowledgedProbeIds, now, timeoutMinutes })`
 is the pure resolver behind steps 2 and 3. The per-method probe throttle (5 minutes by default) is
 unchanged.

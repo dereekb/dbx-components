@@ -3,7 +3,8 @@ import { AbstractDialogDirective, DbxActionModule, DbxButtonModule, DbxDialogMod
 import { type MatDialog } from '@angular/material/dialog';
 import { type WorkUsingContext, switchMapWhileTrue, type IsEqualFunction } from '@dereekb/rxjs';
 import { DemoGuestbookEntryFormComponent, type DemoGuestbookEntryFormValue, type GuestbookEntryDocumentStore } from 'demo-components';
-import { type InsertGuestbookEntryResult } from 'demo-firebase';
+import { GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE, type InsertGuestbookEntryResult } from 'demo-firebase';
+import { DbxFirebasePushNotificationPromptComponent } from '@dereekb/dbx-firebase';
 import { map } from 'rxjs';
 import { DbxActionFormDirective, DbxFormSourceDirective } from '@dereekb/dbx-form';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -22,9 +23,11 @@ export interface DemoGuestbookEntryPopupComponentConfig {
         <dbx-button [raised]="true" [text]="existsSignal() ? 'Save Changes' : 'Create Guestbook Entry'" dbxActionButton></dbx-button>
         <dbx-error dbxActionError></dbx-error>
       </div>
+      <!-- a high-intent moment: the soft ask only renders while push can be turned on here and the user has not dismissed it -->
+      <dbx-firebase-push-notification-prompt class="d-block dbx-pt3" placement="guestbook-entry" [optInTemplateTypes]="pushOptInTemplateTypes" message="Get notified when someone likes your entry."></dbx-firebase-push-notification-prompt>
     </dbx-dialog-content>
   `,
-  imports: [DbxActionFormDirective, DbxDialogModule, DbxActionModule, DbxFormSourceDirective, DbxButtonModule, DemoGuestbookEntryFormComponent, DbxErrorComponent]
+  imports: [DbxActionFormDirective, DbxDialogModule, DbxActionModule, DbxFormSourceDirective, DbxButtonModule, DemoGuestbookEntryFormComponent, DbxErrorComponent, DbxFirebasePushNotificationPromptComponent]
 })
 export class DemoGuestbookEntryPopupComponent extends AbstractDialogDirective<unknown, DemoGuestbookEntryPopupComponentConfig> {
   get guestbookEntryDocumentStore(): GuestbookEntryDocumentStore {
@@ -40,6 +43,8 @@ export class DemoGuestbookEntryPopupComponent extends AbstractDialogDirective<un
   }
 
   readonly existsSignal = toSignal(this.exists$);
+
+  readonly pushOptInTemplateTypes = [GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE];
 
   static openPopup(matDialog: MatDialog, config: DemoGuestbookEntryPopupComponentConfig) {
     return matDialog.open(DemoGuestbookEntryPopupComponent, {

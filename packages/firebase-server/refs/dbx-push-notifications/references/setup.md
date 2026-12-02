@@ -42,9 +42,16 @@ Missing rights surface as `UNAUTHENTICATED` / `PERMISSION_DENIED` → the notifi
 
 ## 5. Service worker and hosting (client half)
 
-The browser half ships later. It will need: the Firebase messaging service worker served from the app
-origin, notification permission requested from a user click, and the hosting headers that keep the
-worker updatable. Until it ships, no browser can register a device.
+The browser half ships in `@dereekb/dbx-firebase` (full detail in `client`). Per app:
+
+1. Set the Web Push certificate's public key (§ 2) as `firebase.vapidKey` in each environment; each
+   Firebase project has its own.
+2. Pass `push: { optInTemplateTypes, handlers? }` to `provideDbxFirebaseNotifications` (or
+   `provideDbxFirebase({ notifications })`); `enabled: false` on preview builds.
+3. Serve the worker at the site root with the asset entry
+   `{ glob: 'dbx-firebase-messaging-sw.js', input: 'node_modules/@dereekb/dbx-firebase/assets', output: '/' }`.
+4. Add a `firebase.json` hosting header `Cache-Control: no-cache` for `/dbx-firebase-messaging-sw.js`.
+5. Place `dbx-firebase-push-notification-enable-button` / `-prompt`; permission is requested from that click.
 
 ## 6. Quotas
 

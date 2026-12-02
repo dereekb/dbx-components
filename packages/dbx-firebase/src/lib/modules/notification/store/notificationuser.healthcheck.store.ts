@@ -6,6 +6,9 @@ import {
   type NotificationDeliveryMethodMap,
   type NotificationHealthCheckOutOfDateReason,
   type NotificationTemplateType,
+  type NotificationPushDeviceId,
+  type NotificationUser,
+  type NotificationUserPushDevice,
   notificationHealthCheckOutOfDateReason,
   notificationHealthCheckPendingProbeMethods,
   notificationUserHealthCheckNextProbeAtByMethod,
@@ -22,8 +25,93 @@ import { addMinutes, isAfter } from 'date-fns';
 import { catchError, combineLatest, distinctUntilChanged, EMPTY, exhaustMap, filter, map, type Observable, of, shareReplay, switchMap, takeWhile, tap, timer, withLatestFrom } from 'rxjs';
 import { DbxFirebaseAuthService } from '../../../auth/service/firebase.auth.service';
 import { type DbxFirebaseDocumentStoreFunctionParamsInput } from '../../../model/modules/store';
-import { DbxFirebaseNotificationHealthCheckConfig, DEFAULT_NOTIFICATION_HEALTH_CHECK_PROBE_WATCH_MINUTES } from '../service/healthcheck.presentation';
+import { DbxFirebaseNotificationHealthCheckConfig, type DbxFirebaseNotificationHealthCheckTargetLabelFunction, DEFAULT_NOTIFICATION_HEALTH_CHECK_PROBE_WATCH_MINUTES } from '../service/healthcheck.presentation';
+import { DBX_FIREBASE_PUSH_UNNAMED_DEVICE_LABEL } from '../push/push.device';
+import { DbxFirebasePushNotificationService } from '../push/push.notification.service';
 import { NotificationUserDocumentStore } from './notificationuser.document.store';
+
+/**
+ * The PUSH destination of a NotificationUser, in the same form the server stores as the method's `tg`: the ids of the
+ * registered push devices joined by commas, or null when no device is registered.
+ *
+ * Comparing this with the stored check's target is what lets the delivery check say the device list changed since it ran.
+ *
+ * @param notificationUser - The NotificationUser's push devices.
+ * @returns The joined device ids, or null without devices.
+ */
+export function dbxFirebaseNotificationUserPushDeliveryTarget(notificationUser: Pick<NotificationUser, 'pd'>): Maybe<string> {
+  return (notificationUser.pd ?? []).map((x) => x.i).join(',') || null;
+}
+
+/**
+ * Label used in the delivery check for a push device id that is no longer registered.
+ */
+export const DBX_FIREBASE_PUSH_REMOVED_DEVICE_LABEL = 'a removed device';
+
+/**
+ * Suffix added to the label of the push device that is this browser.
+ */
+export const DBX_FIREBASE_PUSH_THIS_BROWSER_LABEL_SUFFIX = ' (this browser)';
+
+/**
+ * Input for {@link dbxFirebaseNotificationHealthCheckPushTargetLabelFunction}.
+ */
+export interface DbxFirebaseNotificationHealthCheckPushTargetLabelInput {
+  /**
+   * The NotificationUser's registered push devices.
+   */
+  readonly devices: Maybe<Pick<NotificationUserPushDevice, 'i' | 'n'>[]>;
+  /**
+   * The id of this browser's registered device, when it is one of the user's.
+   */
+  readonly currentDeviceId?: Maybe<NotificationPushDeviceId>;
+}
+
+/**
+ * Creates the delivery check's target label function for PUSH, which turns the comma-joined device ids of a target into
+ * the devices' labels: the device's name (or "Unnamed device"), " (this browser)" for this browser, and "a removed device"
+ * for an id no longer registered. Other methods are left to show their raw target.
+ *
+ * @param input - The registered devices and this browser's device id.
+ * @returns The target label function.
+ */
+export function dbxFirebaseNotificationHealthCheckPushTargetLabelFunction(input: DbxFirebaseNotificationHealthCheckPushTargetLabelInput): DbxFirebaseNotificationHealthCheckTargetLabelFunction {
+  const { devices, currentDeviceId } = input;
+  const deviceById = new Map((devices ?? []).map((x) => [x.i, x]));
+
+  return (method, target) => {
+    let label: Maybe<string>;
+
+    if (method === NotificationDeliveryMethod.PUSH) {
+      label = target
+        .split(',')
+        .filter((x) => x.length > 0)
+        .map((id) => {
+          const device = deviceById.get(id);
+          const deviceLabel = device ? device.n || DBX_FIREBASE_PUSH_UNNAMED_DEVICE_LABEL : DBX_FIREBASE_PUSH_REMOVED_DEVICE_LABEL;
+          return id === currentDeviceId && device ? `${deviceLabel}${DBX_FIREBASE_PUSH_THIS_BROWSER_LABEL_SUFFIX}` : deviceLabel;
+        })
+        .join(', ');
+    }
+
+    return label;
+  };
+}
+
+/**
+ * Builds the params of a pending-probe verification poll.
+ *
+ * A poll that includes PUSH also carries the probe ids this browser received, so an acknowledgement a racing poll
+ * overwrote is applied again. The ids are left out when PUSH is not being verified or nothing was received.
+ *
+ * @param methods - The delivery methods awaiting an outcome.
+ * @param receivedProbeIds - The probe ids this browser received recently.
+ * @returns The verification params.
+ */
+export function dbxFirebaseNotificationHealthCheckVerifyParams(methods: NotificationDeliveryMethod[], receivedProbeIds: Maybe<string[]>): DbxFirebaseNotificationUserHealthCheckRunParams {
+  const acknowledgedProbeIds = methods.includes(NotificationDeliveryMethod.PUSH) && receivedProbeIds?.length ? receivedProbeIds : undefined;
+  return { verifyPendingProbesOnly: true, methods, ...(acknowledgedProbeIds ? { acknowledgedProbeIds } : {}) };
+}
 
 /**
  * Params for a health check run. The store injects the NotificationUser key, so it is not required.
@@ -156,6 +244,13 @@ export class DbxFirebaseNotificationUserHealthCheckStore extends ComponentStore<
    */
   private readonly _config = inject(DbxFirebaseNotificationHealthCheckConfig, { optional: true });
 
+  /**
+   * The push notification service, when the app configured browser push.
+   *
+   * Optional: it supplies the probe ids this browser received, which PUSH verification polls re-acknowledge.
+   */
+  private readonly _pushNotificationService = inject(DbxFirebasePushNotificationService, { optional: true });
+
   constructor() {
     super({});
   }
@@ -219,13 +314,32 @@ export class DbxFirebaseNotificationUserHealthCheckStore extends ComponentStore<
 
   // MARK: Destinations
   /**
+   * Whether the NotificationUser being checked is the signed-in user's own, as opposed to an admin viewing someone else's.
+   */
+  readonly isOwnNotificationUser$: Observable<boolean> = combineLatest([this.notificationUserDocumentStore.data$, this._authService.currentAuthUser$]).pipe(
+    map(([notificationUser, authUser]) => authUser?.uid === notificationUser.uid),
+    distinctUntilChanged(),
+    shareReplay(1)
+  );
+
+  /**
+   * The NotificationUser's registered push devices, read live from the document.
+   */
+  readonly pushDevices$: Observable<NotificationUserPushDevice[]> = this.notificationUserDocumentStore.data$.pipe(
+    map((x) => x.pd ?? []),
+    distinctUntilChanged(areEqualPOJOValues),
+    shareReplay(1)
+  );
+
+  /**
    * Where each method delivers to now, read live from the document, so it follows a contact change made after the stored check
    * was run. A test message is sent to this destination, since the server resolves it again on every run.
    *
    * Resolved like the server: the override on the global config (`gc.e` / `gc.t`), otherwise the email on the user's auth
    * record, which is only known here when the NotificationUser is the signed-in user's own. Texts only go to `gc.t`. A method whose destination cannot
-   * be known here is absent, and a method known to have no destination is null. Only email and text are resolved, since only
-   * they deliver to a contact the user can change.
+   * be known here is absent, and a method known to have no destination is null. Email and text are resolved, since they
+   * deliver to a contact the user can change, and so is push: its target is the registered device ids joined like the
+   * server's `tg` (see {@link dbxFirebaseNotificationUserPushDeliveryTarget}), so a device added or removed shows as a changed target.
    */
   readonly currentDeliveryTargetByMethod$: Observable<NotificationDeliveryMethodMap<Maybe<string>>> = combineLatest([this.notificationUserDocumentStore.data$, this._authService.currentAuthUser$]).pipe(
     map(([notificationUser, authUser]) => {
@@ -241,6 +355,8 @@ export class DbxFirebaseNotificationUserHealthCheckStore extends ComponentStore<
       if (gc.t != null || isOwnNotificationUser) {
         targets[NotificationDeliveryMethod.TEXT] = gc.t ?? null;
       }
+
+      targets[NotificationDeliveryMethod.PUSH] = dbxFirebaseNotificationUserPushDeliveryTarget(notificationUser);
 
       return targets;
     }),
@@ -414,6 +530,9 @@ export class DbxFirebaseNotificationUserHealthCheckStore extends ComponentStore<
    * NotificationUser, which is already streamed into {@link healthCheck$}, so a settled probe simply
    * appears in the report.
    *
+   * A PUSH poll also re-acknowledges the probe ids this browser received (see {@link dbxFirebaseNotificationHealthCheckVerifyParams}),
+   * since the stored check is written without a transaction and a poll can overwrite an acknowledgement.
+   *
    * Idempotent to start and safe to leave running: it does nothing at all while no probe is in flight,
    * and stops on its own once every probe has settled or aged out.
    */
@@ -431,7 +550,7 @@ export class DbxFirebaseNotificationUserHealthCheckStore extends ComponentStore<
           // does an autofix, which ends in a run of its own.
           filter(([, healthCheckResultState, healthCheckAutofixResultState]) => healthCheckResultState?.loading !== true && healthCheckAutofixResultState?.loading !== true),
           exhaustMap(([methods]) =>
-            this.notificationUserDocumentStore.healthCheck({ verifyPendingProbesOnly: true, methods }).pipe(
+            this.notificationUserDocumentStore.healthCheck(dbxFirebaseNotificationHealthCheckVerifyParams(methods, this._pushNotificationService?.receivedProbeIds())).pipe(
               catchError(() => EMPTY) // nothing to report: the poll is invisible, and the next tick retries
             )
           )

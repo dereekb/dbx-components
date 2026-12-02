@@ -116,7 +116,10 @@
               "NotificationPushDevice",
               "registerPushDevice",
               "VAPID",
-              "dbx-firebase-messaging-sw"
+              "dbx-firebase-messaging-sw",
+              "DbxFirebasePushDeviceService",
+              "DbxFirebasePushNotificationService",
+              "provideDbxFirebasePushNotifications"
             ]
           },
           {

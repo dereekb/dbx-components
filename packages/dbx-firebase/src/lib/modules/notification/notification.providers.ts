@@ -8,6 +8,8 @@ import { DbxFirebaseNotificationUserSettingsConfig } from './service/notificatio
 import { DbxFirebaseNotificationRedirectConfig } from './service/notification.redirect';
 import { type Maybe } from '@dereekb/util';
 import { type DbxWidgetEntry } from '@dereekb/dbx-web';
+import { type DbxFirebasePushNotificationsConfig } from './push/push.config';
+import { isDbxFirebasePushNotificationsEnabled, provideDbxFirebasePushNotifications } from './push/push.providers';
 
 /**
  * Configuration for DbxFirebaseNotificationModule.
@@ -48,6 +50,13 @@ export interface ProvideDbxFirebaseNotificationsConfig {
    * for each link prefix. Required to use that page.
    */
   readonly redirect?: Maybe<DbxFirebaseNotificationRedirectConfig>;
+  /**
+   * Configuration for browser push notifications. When set (and not `enabled: false`) the push services are provided, and the
+   * notification settings and delivery check gain push support.
+   *
+   * The VAPID key is set per Firebase project on `DbxFirebaseAppOptions.vapidKey`.
+   */
+  readonly push?: Maybe<DbxFirebasePushNotificationsConfig>;
 }
 
 /**
@@ -57,7 +66,7 @@ export interface ProvideDbxFirebaseNotificationsConfig {
  * @returns EnvironmentProviders.
  */
 export function provideDbxFirebaseNotifications(config: ProvideDbxFirebaseNotificationsConfig): EnvironmentProviders {
-  const { appNotificationTemplateTypeInfoRecordService, healthCheckPresentation, healthCheck, userSettings, redirect } = config;
+  const { appNotificationTemplateTypeInfoRecordService, healthCheckPresentation, healthCheck, userSettings, redirect, push } = config;
 
   const providers: (EnvironmentProviders | Provider)[] = [
     {
@@ -113,6 +122,10 @@ export function provideDbxFirebaseNotifications(config: ProvideDbxFirebaseNotifi
       provide: DbxFirebaseNotificationRedirectConfig,
       useValue: redirect
     });
+  }
+
+  if (push && isDbxFirebasePushNotificationsEnabled(push)) {
+    providers.push(provideDbxFirebasePushNotifications(push));
   }
 
   return makeEnvironmentProviders(providers);

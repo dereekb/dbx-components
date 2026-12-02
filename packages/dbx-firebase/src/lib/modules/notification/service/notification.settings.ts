@@ -1,6 +1,7 @@
 import {
   DEFAULT_NOTIFICATION_SETTINGS_BOX_OVERRIDE_DESCRIPTION,
   DEFAULT_NOTIFICATION_SETTINGS_GROUP,
+  DEFAULT_NOTIFICATION_SETTINGS_DELIVERY_METHOD_COLUMNS,
   notificationSettingsDeliveryMethodColumns,
   notificationSettingsCellStates,
   type NotificationSettingsCellEdits,
@@ -50,6 +51,16 @@ export const DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_STOPPED_MESSAGE = 'Your text
  * Delivery methods that get an account-wide on/off switch by default.
  */
 export const DEFAULT_DBX_FIREBASE_NOTIFICATION_SWITCHABLE_DELIVERY_METHODS: NotificationDeliveryMethod[] = [NotificationDeliveryMethod.TEXT];
+
+/**
+ * Delivery methods that get an account-wide on/off switch by default when the app configures push.
+ */
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_SWITCHABLE_DELIVERY_METHODS_WITH_PUSH: NotificationDeliveryMethod[] = [NotificationDeliveryMethod.TEXT, NotificationDeliveryMethod.PUSH];
+
+/**
+ * Delivery method columns shown by default when the app configures push: the default columns plus push.
+ */
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_DELIVERY_METHOD_COLUMNS_WITH_PUSH: NotificationDeliveryMethod[] = [...DEFAULT_NOTIFICATION_SETTINGS_DELIVERY_METHOD_COLUMNS, NotificationDeliveryMethod.PUSH];
 
 /**
  * Group for template types that have no group, when not grouping by notification model.
@@ -724,6 +735,34 @@ export function dbxFirebaseNotificationUserTextPhoneNumberUpdateParams(input: Db
   const configs: NotificationBoxRecipientTemplateConfigArrayEntryParam[] = hasTextOptIn ? [] : optInTemplateTypes.filter((type) => readNotificationDeliveryMethodFlag(gc?.c?.[type], NotificationDeliveryMethod.TEXT) == null).map((type) => ({ type, st: true }));
 
   return { t: phoneNumber, ...(dm.length === savedDm.length ? {} : { dm: dm.length ? dm : null }), ...(configs.length ? { configs } : {}) };
+}
+
+/**
+ * Input for {@link dbxFirebaseNotificationUserPushOptInTemplateTypes}.
+ */
+export interface DbxFirebaseNotificationUserPushOptInTemplateTypesInput {
+  /**
+   * The saved global config.
+   */
+  readonly gc?: Maybe<Pick<NotificationUserDefaultNotificationBoxRecipientConfig, 'c'>>;
+  /**
+   * The account-level template types that can send push, such as the settings store's `pushOptInTemplateTypes$`.
+   */
+  readonly pushOptInTemplateTypes?: Maybe<NotificationTemplateType[]>;
+}
+
+/**
+ * Returns the template types turning on push for this browser should opt the user in to. Mirrors the text opt-in: while none of the
+ * types explicitly sends push yet, it returns the ones left at their default; once any sends push, the user already picked, so it returns none.
+ *
+ * @param input - The saved config and the push opt-in template types.
+ * @returns The template types to opt in to.
+ */
+export function dbxFirebaseNotificationUserPushOptInTemplateTypes(input: DbxFirebaseNotificationUserPushOptInTemplateTypesInput): NotificationTemplateType[] {
+  const { gc, pushOptInTemplateTypes } = input;
+  const types = pushOptInTemplateTypes ?? [];
+  const hasPushOptIn = types.some((type) => readNotificationDeliveryMethodFlag(effectiveNotificationBoxRecipientTemplateConfig(gc?.c?.[type] ?? {}), NotificationDeliveryMethod.PUSH) === true);
+  return hasPushOptIn ? [] : types.filter((type) => readNotificationDeliveryMethodFlag(gc?.c?.[type], NotificationDeliveryMethod.PUSH) == null);
 }
 
 /**

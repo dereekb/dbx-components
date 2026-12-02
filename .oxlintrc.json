@@ -7,7 +7,7 @@
   "env": {
     "builtin": true
   },
-  "ignorePatterns": ["/dist", "/coverage", "/.angular", "/.nx", "/.tmp", "/.cache", "/.firebase", "/packages/dbx-components-cli/templates/**", "/setup/upgrades/**", "**/*.generated.*"],
+  "ignorePatterns": ["/dist", "/coverage", "/.angular", "/.nx", "/.tmp", "/.cache", "/.firebase", "/packages/dbx-components-cli/templates/**", "/setup/upgrades/**", "**/*.generated.*", "/packages/dbx-firebase/src/assets/dbx-firebase-messaging-sw.js"],
   "rules": {
     "no-unused-vars": "off",
     "unicorn/no-empty-file": "off",

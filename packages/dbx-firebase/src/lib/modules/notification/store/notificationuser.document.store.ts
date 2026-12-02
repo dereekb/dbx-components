@@ -24,6 +24,23 @@ export class NotificationUserDocumentStore extends AbstractDbxFirebaseDocumentSt
   readonly resyncNotificationUser = firebaseDocumentStoreUpdateFunction(this, this.notificationFunctions.notificationUser.updateNotificationUser.resync);
 
   /**
+   * Registers a browser push device for this NotificationUser. Self only on the server.
+   *
+   * Use the DbxFirebasePushDeviceService to register the current browser, since it also registers the device with Firebase Cloud Messaging.
+   */
+  readonly registerPushDevice = firebaseDocumentStoreUpdateFunction(this, this.notificationFunctions.notificationUser.updateNotificationUser.registerPushDevice);
+
+  /**
+   * Refreshes a push device's last-active time and optionally its label. Self only on the server.
+   */
+  readonly updatePushDevice = firebaseDocumentStoreUpdateFunction(this, this.notificationFunctions.notificationUser.updateNotificationUser.updatePushDevice);
+
+  /**
+   * Removes a push device from this NotificationUser. Idempotent.
+   */
+  readonly removePushDevice = firebaseDocumentStoreUpdateFunction(this, this.notificationFunctions.notificationUser.updateNotificationUser.removePushDevice);
+
+  /**
    * Runs a delivery health check for this NotificationUser.
    *
    * Dispatching a real test message is opt-in via the `sendProbe` param, since it delivers actual

@@ -6,7 +6,7 @@ import { DbxActionButtonDirective, DbxActionDirective, DbxActionDisabledDirectiv
 import { type DbxActionConfirmConfig, DbxActionConfirmDirective, DbxActionErrorDirective, DbxButtonComponent, DbxChipDirective, DbxColorDirective, DbxErrorComponent, DbxIconTileComponent } from '@dereekb/dbx-web';
 import { type NotificationDeliveryHealthCheckResult, type NotificationDeliveryMethodMap, type NotificationHealthCheckIssueCode } from '@dereekb/firebase';
 import { DbxFirebaseNotificationHealthCheckPresentationService } from '../service/healthcheck.presentation.service';
-import { notificationDeliveryHealthCheckTemplateTypeCountLabel } from '../service/healthcheck.presentation';
+import { type DbxFirebaseNotificationHealthCheckTargetLabelFunction, notificationDeliveryHealthCheckTemplateTypeCountLabel } from '../service/healthcheck.presentation';
 import { type DbxFirebaseNotificationHealthCheckIssueAutofixActionConfig, DbxFirebaseNotificationHealthCheckIssueComponent } from './healthcheck.issue.component';
 
 /**
@@ -82,7 +82,7 @@ export interface DbxFirebaseNotificationHealthCheckMethodProbeActionConfig {
       </div>
 
       @if (targetChangedSignal()) {
-        <div class="dbx-text-body-small dbx-hint">The results below were checked for {{ resultValue.tg ?? 'no destination' }}. Run the check again to check the current destination.</div>
+        <div class="dbx-text-body-small dbx-hint">The results below were checked for {{ checkedTargetLabelSignal() ?? 'no destination' }}. Run the check again to check the current destination.</div>
       }
 
       @for (issueSection of issueSectionsSignal(); track $index) {
@@ -94,7 +94,7 @@ export interface DbxFirebaseNotificationHealthCheckMethodProbeActionConfig {
       @if (resultValue.pr; as probe) {
         <div class="dbx-pt2 dbx-text-body-small dbx-hint">
           {{ testMessageSentLabelSignal() }} {{ probe.at | date: 'medium' }}
-          @if (probe.d) {
+          @if (probe.d && showsProbeDetailSignal()) {
             · {{ probe.d }}
           }
         </div>
@@ -160,6 +160,12 @@ export class DbxFirebaseNotificationHealthCheckMethodComponent {
   readonly showIssueDetails = input<Maybe<boolean>>();
 
   /**
+   * Turns a raw target into readable text, such as push device ids into device labels. Used for the destination line and
+   * the "checked for" note. A target it returns nothing for is shown as is.
+   */
+  readonly targetLabel = input<Maybe<DbxFirebaseNotificationHealthCheckTargetLabelFunction>>();
+
+  /**
    * The automatic fix to offer for each finding in this section, keyed by issue code.
    *
    * Only findings the provider marked as fixable should have an entry.
@@ -177,9 +183,6 @@ export class DbxFirebaseNotificationHealthCheckMethodComponent {
   });
 
   /**
-   * Whether this method delivers somewhere other than where the check delivered to.
-   */
-  /**
    * How many of the user's notifications this method is turned on for, e.g. `Turned on for 3 of 11 notifications`.
    *
    * Shown on every row rather than only when the count is zero, so "the method is on but nothing uses it" is obvious at a glance.
@@ -189,6 +192,9 @@ export class DbxFirebaseNotificationHealthCheckMethodComponent {
     return result ? notificationDeliveryHealthCheckTemplateTypeCountLabel(result) : undefined;
   });
 
+  /**
+   * Whether this method delivers somewhere other than where the check delivered to.
+   */
   readonly targetChangedSignal = computed(() => {
     const result = this.result();
     const currentTargets = this.currentTargets();
@@ -201,7 +207,21 @@ export class DbxFirebaseNotificationHealthCheckMethodComponent {
   readonly targetSignal = computed(() => {
     const currentTargets = this.currentTargets();
     const result = this.result();
-    return this.targetChangedSignal() && result ? currentTargets?.[result.me] : result?.tg;
+    const target = this.targetChangedSignal() && result ? currentTargets?.[result.me] : result?.tg;
+    return this._labelTarget(target);
+  });
+
+  /**
+   * The destination the check delivered to, as readable text.
+   */
+  readonly checkedTargetLabelSignal = computed(() => this._labelTarget(this.result()?.tg));
+
+  /**
+   * Whether the dispatched probe's detail is worth showing for this method. See {@link DbxFirebaseNotificationHealthCheckPresentationService.showsProbeDetailForDeliveryMethod}.
+   */
+  readonly showsProbeDetailSignal = computed(() => {
+    const method = this.result()?.me;
+    return method ? this._presentationService.showsProbeDetailForDeliveryMethod(method) : true;
   });
 
   readonly methodLabelSignal = computed(() => {
@@ -246,4 +266,10 @@ export class DbxFirebaseNotificationHealthCheckMethodComponent {
     const probeAction = this.probeAction();
     return probeSupported ? probeAction : undefined;
   });
+
+  private _labelTarget(target: Maybe<string>): Maybe<string> {
+    const method = this.result()?.me;
+    const targetLabel = this.targetLabel();
+    return target != null && method != null && targetLabel != null ? (targetLabel(method, target) ?? target) : target;
+  }
 }

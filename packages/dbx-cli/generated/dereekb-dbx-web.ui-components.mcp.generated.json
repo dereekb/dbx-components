@@ -3420,6 +3420,103 @@
       "minimalExample": "<dbx-list-title-group-header></dbx-list-title-group-header>"
     },
     {
+      "slug": "list-section-view",
+      "category": "list",
+      "kind": "component",
+      "selector": "dbx-list-section-view",
+      "className": "DbxListSectionViewComponent",
+      "module": "@dereekb/dbx-web",
+      "description": "Renders a list of {@link DbxListSection}s. Each section has a header that expands/collapses its content when clicked, and the content\nis an injected component — typically an inner dbx-list with the section's values.\n\nRequires a parent {@link DbxListView} context. For a ready-made list, use `dbx-list-section-list`.",
+      "inputs": [
+        {
+          "name": "config",
+          "type": "C",
+          "description": "",
+          "required": true
+        }
+      ],
+      "outputs": [],
+      "relatedSlugs": [
+        "list",
+        "list-view",
+        "list-accordion-view"
+      ],
+      "skillRefs": [
+        "dbx__ref__dbx-component-patterns"
+      ],
+      "example": "<dbx-list-section-view [config]=\"{ multi: false, appearance: 'outlined' }\"></dbx-list-section-view>",
+      "minimalExample": "<dbx-list-section-view [config]=\"sectionViewConfig\"></dbx-list-section-view>"
+    },
+    {
+      "slug": "list-section-list",
+      "category": "list",
+      "kind": "component",
+      "selector": "dbx-list-section-list",
+      "className": "DbxListSectionListComponent",
+      "module": "@dereekb/dbx-web",
+      "description": "Ready-made list of {@link DbxListSection}s. Pass the sections as the list's `state`.\n\nEach section's header expands/collapses its content. The contents are all created up front and stay alive while collapsed.",
+      "inputs": [
+        {
+          "name": "multi",
+          "type": "Maybe<boolean>",
+          "description": "Whether more than one section can be open at a time. Defaults to true.",
+          "required": false
+        },
+        {
+          "name": "appearance",
+          "type": "Maybe<DbxListSectionViewAppearance>",
+          "description": "How the sections are drawn. Defaults to `'flat'`.",
+          "required": false
+        },
+        {
+          "name": "hasMore",
+          "type": "Maybe<boolean>",
+          "description": "",
+          "required": false,
+          "default": "undefined"
+        },
+        {
+          "name": "disabled",
+          "type": "Maybe<boolean>",
+          "description": "",
+          "required": false
+        },
+        {
+          "name": "selectionMode",
+          "type": "Maybe<DbxListSelectionMode>",
+          "description": "",
+          "required": false
+        },
+        {
+          "name": "state",
+          "type": "Maybe<ObservableOrValue<S>>",
+          "description": "",
+          "required": false
+        }
+      ],
+      "outputs": [
+        {
+          "name": "clickItem",
+          "emits": "T",
+          "description": ""
+        },
+        {
+          "name": "loadMore",
+          "emits": "void",
+          "description": ""
+        }
+      ],
+      "relatedSlugs": [
+        "list-section-view",
+        "list"
+      ],
+      "skillRefs": [
+        "dbx__ref__dbx-component-patterns"
+      ],
+      "example": "<dbx-list-section-list [state]=\"sectionsState$\" [multi]=\"false\" appearance=\"outlined\"></dbx-list-section-list>",
+      "minimalExample": "<dbx-list-section-list [state]=\"sectionsState$\"></dbx-list-section-list>"
+    },
+    {
       "slug": "list-item-single-selection-modifier",
       "category": "list",
       "kind": "directive",

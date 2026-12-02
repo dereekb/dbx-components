@@ -3,10 +3,13 @@ import { NgTemplateOutlet } from '@angular/common';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { type WorkInstance, type WorkUsingContext } from '@dereekb/rxjs';
 import { filterMaybeArrayValues, type Maybe, type Seconds } from '@dereekb/util';
-import { ALL_NOTIFICATION_DELIVERY_METHODS, type NotificationDeliveryMethod, type NotificationDeliveryMethodMap, type NotificationHealthCheckIssueCode, NotificationHealthCheckIssueAutofixType, NotificationHealthCheckStatus, type NotificationTemplateType } from '@dereekb/firebase';
+import { ALL_NOTIFICATION_DELIVERY_METHODS, NotificationDeliveryMethod, type NotificationDeliveryMethodMap, type NotificationHealthCheckIssueCode, NotificationHealthCheckIssueAutofixType, NotificationHealthCheckStatus, type NotificationTemplateType } from '@dereekb/firebase';
 import { DbxActionButtonDirective, DbxActionDirective, DbxActionDisabledDirective, DbxActionHandlerDirective, DbxActionValueDirective } from '@dereekb/dbx-core';
 import { DbxActionErrorDirective, DbxButtonComponent, DbxContentPitDirective, DbxErrorComponent } from '@dereekb/dbx-web';
-import { DbxFirebaseNotificationUserHealthCheckStore, type DbxFirebaseNotificationUserHealthCheckRunParams } from '../store/notificationuser.healthcheck.store';
+import { of } from 'rxjs';
+import { DbxFirebaseNotificationUserHealthCheckStore, type DbxFirebaseNotificationUserHealthCheckRunParams, dbxFirebaseNotificationHealthCheckPushTargetLabelFunction } from '../store/notificationuser.healthcheck.store';
+import { DbxFirebasePushDeviceService } from '../push/push.device.service';
+import { DbxFirebasePushNotificationDeviceListComponent } from '../push/component/push.notification.device.list.component';
 import { type DbxFirebaseNotificationHealthCheckAutofixActionMap, type DbxFirebaseNotificationHealthCheckProbeActionMap, DbxFirebaseNotificationHealthCheckComponent } from '../component/healthcheck.component';
 import { type DbxFirebaseNotificationHealthCheckIssueAutofixActionConfig } from '../component/healthcheck.issue.component';
 import { DbxFirebaseNotificationHealthCheckPresentationService } from '../service/healthcheck.presentation.service';
@@ -95,8 +98,15 @@ interface DbxFirebaseNotificationHealthCheckProbeNoticeInput {
             [headerActionTemplate]="showRunCheckInHeaderSignal() ? runCheckTemplate : undefined"
             [probeActions]="probeActionsSignal()"
             [currentTargets]="currentDeliveryTargetByMethodSignal()"
+            [targetLabel]="targetLabelSignal()"
             [showIssueDetails]="showIssueDetails()"
             [autofixActions]="autofixActionsSignal()"></dbx-firebase-notification-healthcheck>
+          @if (showPushDeviceListSignal()) {
+            <div class="dbx-pt3">
+              <div class="dbx-text-title-small dbx-pb2">Push notification devices</div>
+              <dbx-firebase-push-notification-device-list></dbx-firebase-push-notification-device-list>
+            </div>
+          }
           @if (showRunCheckInFooterSignal()) {
             <ng-container *ngTemplateOutlet="runCheckTemplate"></ng-container>
           }
@@ -116,13 +126,31 @@ interface DbxFirebaseNotificationHealthCheckProbeNoticeInput {
   host: {
     class: 'd-block dbx-firebase-notification-healthcheck-view'
   },
-  imports: [NgTemplateOutlet, DbxActionButtonDirective, DbxActionDirective, DbxActionDisabledDirective, DbxActionErrorDirective, DbxActionHandlerDirective, DbxActionValueDirective, DbxButtonComponent, DbxContentPitDirective, DbxErrorComponent, DbxFirebaseNotificationHealthCheckComponent],
+  imports: [
+    NgTemplateOutlet,
+    DbxActionButtonDirective,
+    DbxActionDirective,
+    DbxActionDisabledDirective,
+    DbxActionErrorDirective,
+    DbxActionHandlerDirective,
+    DbxActionValueDirective,
+    DbxButtonComponent,
+    DbxContentPitDirective,
+    DbxErrorComponent,
+    DbxFirebaseNotificationHealthCheckComponent,
+    DbxFirebasePushNotificationDeviceListComponent
+  ],
   providers: [DbxFirebaseNotificationUserHealthCheckStore]
 })
 export class DbxFirebaseNotificationHealthCheckViewComponent {
   private readonly _presentationService = inject(DbxFirebaseNotificationHealthCheckPresentationService);
 
   readonly healthCheckStore = inject(DbxFirebaseNotificationUserHealthCheckStore);
+
+  /**
+   * The push device service, when the app configured browser push. Tells the view which registered device is this browser.
+   */
+  private readonly _pushDeviceService = inject(DbxFirebasePushDeviceService, { optional: true });
 
   /**
    * Whether each finding renders its structured detail, such as when and from which email an address
@@ -164,6 +192,30 @@ export class DbxFirebaseNotificationHealthCheckViewComponent {
   readonly isThrottledSignal = toSignal(this.healthCheckStore.isThrottled$, { initialValue: false });
   readonly probeThrottleSecondsRemainingByMethodSignal = toSignal(this.healthCheckStore.probeThrottleSecondsRemainingByMethod$, { initialValue: {} as NotificationDeliveryMethodMap<Seconds> });
   readonly currentDeliveryTargetByMethodSignal = toSignal(this.healthCheckStore.currentDeliveryTargetByMethod$, { initialValue: {} as NotificationDeliveryMethodMap<Maybe<string>> });
+  readonly isOwnNotificationUserSignal = toSignal(this.healthCheckStore.isOwnNotificationUser$, { initialValue: false });
+  readonly pushDevicesSignal = toSignal(this.healthCheckStore.pushDevices$, { initialValue: [] });
+  readonly currentPushDeviceIdSignal = toSignal(this._pushDeviceService?.currentDeviceId$ ?? of(undefined));
+
+  /**
+   * This browser's push device id, when the check is the signed-in user's own and this browser is one of their registered devices.
+   *
+   * A PUSH test message then goes only to this browser, where the user can see it arrive. Otherwise it goes to every device.
+   */
+  readonly thisBrowserPushDeviceIdSignal = computed(() => {
+    const pushDevices = this.pushDevicesSignal();
+    const currentDeviceId = this.currentPushDeviceIdSignal();
+    return this.isOwnNotificationUserSignal() && currentDeviceId != null && pushDevices.some((x) => x.i === currentDeviceId) ? currentDeviceId : undefined;
+  });
+
+  /**
+   * Turns PUSH targets, which are device ids, into the devices' labels.
+   */
+  readonly targetLabelSignal = computed(() => dbxFirebaseNotificationHealthCheckPushTargetLabelFunction({ devices: this.pushDevicesSignal(), currentDeviceId: this.thisBrowserPushDeviceIdSignal() }));
+
+  /**
+   * Whether the stored check covers PUSH, in which case each registered device is listed below the report.
+   */
+  readonly showPushDeviceListSignal = computed(() => (this.healthCheckSignal()?.m ?? []).some((x) => x.me === NotificationDeliveryMethod.PUSH));
 
   private readonly _lastRequestedProbeMethod = signal<Maybe<NotificationDeliveryMethod>>(undefined);
 
@@ -194,7 +246,9 @@ export class DbxFirebaseNotificationHealthCheckViewComponent {
       method,
       (_, context) => {
         this._lastRequestedProbeMethod.set(method);
-        this.runHealthCheckAsWork(context, { sendProbe: true, methods: [method] });
+        // read at click time, since the handlers are built once
+        const thisBrowserPushDeviceId = method === NotificationDeliveryMethod.PUSH ? this.thisBrowserPushDeviceIdSignal() : undefined;
+        this.runHealthCheckAsWork(context, { sendProbe: true, methods: [method], ...(thisBrowserPushDeviceId ? { probeTargets: [thisBrowserPushDeviceId] } : {}) });
       }
     ])
   );
@@ -242,7 +296,7 @@ export class DbxFirebaseNotificationHealthCheckViewComponent {
           notice: this.probeNoticeForMethod({ noun, secondsRemaining, justSent: method === justSentMethod, pending: probe?.s === NotificationHealthCheckStatus.PENDING }),
           confirm: {
             title: label,
-            prompt: `This sends a real ${methodLabel} to ${target ?? 'your contact details'} so we can confirm whether it arrives. Continue?`,
+            prompt: method === NotificationDeliveryMethod.PUSH ? this.pushProbeConfirmPrompt() : `This sends a real ${methodLabel} to ${target ?? 'your contact details'} so we can confirm whether it arrives. Continue?`,
             confirmText: label
           },
           handler: this._sendTestMessageHandlers.get(method) as WorkUsingContext
@@ -251,6 +305,30 @@ export class DbxFirebaseNotificationHealthCheckViewComponent {
 
     return probeActions;
   });
+
+  /**
+   * The confirmation for a PUSH test message, naming the devices it goes to: this browser when it is registered and the
+   * check is the user's own, otherwise every registered device.
+   *
+   * @returns The confirmation prompt.
+   */
+  private pushProbeConfirmPrompt(): string {
+    const targetLabel = this.targetLabelSignal();
+    const thisBrowserPushDeviceId = this.thisBrowserPushDeviceIdSignal();
+    const devices = this.pushDevicesSignal();
+    let destination: string;
+
+    if (thisBrowserPushDeviceId) {
+      const thisBrowserDevice = devices.find((x) => x.i === thisBrowserPushDeviceId);
+      destination = `this browser (${thisBrowserDevice?.n || 'Unnamed device'})`;
+    } else {
+      const owner = this.isOwnNotificationUserSignal() ? 'your' : 'their';
+      const labels = targetLabel(NotificationDeliveryMethod.PUSH, devices.map((x) => x.i).join(',')) ?? '';
+      destination = devices.length === 1 ? `${owner} device (${labels})` : `${owner} ${devices.length} devices (${labels})`;
+    }
+
+    return `This sends a test push notification to ${destination} so we can confirm it arrives. Continue?`;
+  }
 
   /**
    * Composes one delivery method's test message notice.

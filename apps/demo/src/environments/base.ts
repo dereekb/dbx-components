@@ -74,6 +74,9 @@ export const base: DemoEnvironment = {
     databaseURL: 'https://dereekb-components-default-rtdb.firebaseio.com',
     storageBucket: 'dereekb-components.appspot.com',
     messagingSenderId: '124286307516',
+    // Web Push certificate public key for browser push: generate it in the Firebase console (Cloud Messaging → Web configuration).
+    // See `dbx-claude-ref dbx-push-notifications` doc `setup`. Unset until the key is generated, so push shows as not set up.
+    // vapidKey: '<web push certificate public key>',
     measurementId: 'G-516GZEXT2Z',
     emulators: {
       ...firebaseInfo.emulators,

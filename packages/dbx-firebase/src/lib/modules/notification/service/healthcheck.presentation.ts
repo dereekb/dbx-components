@@ -20,12 +20,20 @@ import {
   type NotificationHealthCheckIssueCode,
   NotificationHealthCheckOutOfDateReason,
   type NotificationHealthCheckIssueData,
+  FcmNotificationHealthCheckIssueCode,
   KnownNotificationHealthCheckIssueCode,
   MailgunNotificationHealthCheckIssueCode,
   NotificationDeliveryMethod,
   NotificationHealthCheckStatus,
   TwilioNotificationHealthCheckIssueCode
 } from '@dereekb/firebase';
+
+/**
+ * Turns a delivery method's raw target into readable text, such as a list of push device ids into their labels.
+ *
+ * Returns undefined to fall back to the raw target. Passed to `dbx-firebase-notification-healthcheck` as `targetLabel`.
+ */
+export type DbxFirebaseNotificationHealthCheckTargetLabelFunction = (method: NotificationDeliveryMethod, target: string) => Maybe<string>;
 
 /**
  * One labelled value from a finding's structured detail, for an admin reviewing it.
@@ -414,7 +422,20 @@ export const NOTIFICATION_HEALTH_CHECK_PROBE_ISSUE_OUTCOMES: Record<Notification
   [KnownNotificationHealthCheckIssueCode.PROBE_DELIVERED]: 'Delivered',
   [KnownNotificationHealthCheckIssueCode.PROBE_FAILED]: 'Failed',
   [KnownNotificationHealthCheckIssueCode.PROBE_DISPATCH_FAILED]: 'Not Sent',
-  [MailgunNotificationHealthCheckIssueCode.PROBE_NOT_CONFIGURED]: 'Unavailable'
+  [MailgunNotificationHealthCheckIssueCode.PROBE_NOT_CONFIGURED]: 'Unavailable',
+  [FcmNotificationHealthCheckIssueCode.PROBE_NOT_ACKNOWLEDGED]: 'Not Confirmed'
+};
+
+/**
+ * Whether each delivery method's probe detail (`probe.d`, the provider's id for the test message) is worth showing.
+ *
+ * Hidden for push: its detail is the FCM message name, which means nothing to the person reading the report.
+ */
+export const NOTIFICATION_DELIVERY_METHOD_SHOWS_PROBE_DETAIL: Record<NotificationDeliveryMethod, boolean> = {
+  [NotificationDeliveryMethod.EMAIL]: true,
+  [NotificationDeliveryMethod.TEXT]: true,
+  [NotificationDeliveryMethod.PUSH]: false,
+  [NotificationDeliveryMethod.NOTIFICATION_SUMMARY]: true
 };
 
 /**
@@ -434,7 +455,7 @@ export function notificationHealthCheckProbeIssueLabel(code: NotificationHealthC
 }
 
 /**
- * Presentation entries for every issue code the library, the Mailgun email check and the Twilio text check emit.
+ * Presentation entries for every issue code the library, the Mailgun email check, the Twilio text check and the FCM push check emit.
  *
  * None of them set a colour — see {@link DbxFirebaseNotificationHealthCheckPresentationEntry.color}.
  */
@@ -547,5 +568,29 @@ export const DEFAULT_NOTIFICATION_HEALTH_CHECK_PRESENTATION_ENTRIES: DbxFirebase
   { code: TwilioNotificationHealthCheckIssueCode.SENDER_NOT_REGISTERED, label: 'Sender Not Registered', icon: 'gpp_bad' },
   { code: TwilioNotificationHealthCheckIssueCode.NUMBER_INVALID, label: 'Invalid Number', icon: 'phone_disabled' },
   { code: TwilioNotificationHealthCheckIssueCode.NUMBER_LANDLINE, label: 'Landline Number', icon: 'phone_disabled' },
-  { code: TwilioNotificationHealthCheckIssueCode.PROBE_NOT_CONFIGURED, label: 'Test Unavailable', icon: 'block' }
+  { code: TwilioNotificationHealthCheckIssueCode.PROBE_NOT_CONFIGURED, label: 'Test Unavailable', icon: 'block' },
+  // fcm
+  { code: FcmNotificationHealthCheckIssueCode.DEVICE_UNREGISTERED, label: 'Device Removed', icon: 'phonelink_erase' },
+  { code: FcmNotificationHealthCheckIssueCode.SENDER_MISMATCH, label: 'Registered Elsewhere', icon: 'sync_problem' },
+  {
+    code: FcmNotificationHealthCheckIssueCode.DEVICE_FAILING,
+    label: 'Device Failing',
+    icon: 'notifications_off',
+    details: (d) =>
+      presentNotificationHealthCheckIssueDetails([
+        { label: 'Failed', value: readNotificationHealthCheckIssueDataDate(d['at']) },
+        { label: 'Error code', value: typeof d['code'] === 'string' || typeof d['code'] === 'number' ? String(d['code']) : undefined }
+      ])
+  },
+  { code: FcmNotificationHealthCheckIssueCode.CREDENTIAL_ERROR, label: 'Sending System Down', icon: 'dns' },
+  { code: FcmNotificationHealthCheckIssueCode.QUOTA_EXCEEDED, label: 'Sending Limit Reached', icon: 'speed' },
+  // the label is composed per method from NOTIFICATION_HEALTH_CHECK_PROBE_ISSUE_OUTCOMES
+  { code: FcmNotificationHealthCheckIssueCode.PROBE_NOT_ACKNOWLEDGED, label: 'Test Push Not Confirmed', icon: 'notifications_paused' },
+  { code: FcmNotificationHealthCheckIssueCode.PROBE_TARGET_NOT_FOUND, label: 'Device Not Found', icon: 'device_unknown' },
+  {
+    code: FcmNotificationHealthCheckIssueCode.RECENT_DELIVERY_SUCCESS,
+    label: 'Recently Delivered',
+    icon: 'notifications_active',
+    details: (d) => presentNotificationHealthCheckIssueDetails([{ label: 'Delivered', value: readNotificationHealthCheckIssueDataDate(d['at']) }])
+  }
 ];

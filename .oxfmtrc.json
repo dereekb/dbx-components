@@ -29,6 +29,7 @@
     "/setup/**/*.template.json",
     "/packages/dbx-components-cli/templates/**/*.template.json",
     "**/*.generated.*",
+    "/packages/dbx-firebase/src/assets/dbx-firebase-messaging-sw.js",
     "/art",
     "/docker",
     ".commitlintrc.json",

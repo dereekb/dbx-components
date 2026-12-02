@@ -28,10 +28,10 @@ import {
 import { FIREBASE_AUTH_TOKEN } from '../../firebase/firebase.tokens';
 import { firebaseAuthState, firebaseIdToken } from './firebase.auth.rxjs.util';
 import { of, type Observable, distinctUntilChanged, shareReplay, map, switchMap, firstValueFrom, catchError, EMPTY, Subject, merge, tap } from 'rxjs';
-import { type AuthClaims, type AuthClaimsObject, type AuthRoleClaimsService, type AuthRoleSet, AUTH_ADMIN_ROLE, cachedGetter, type Maybe, type PasswordString } from '@dereekb/util';
+import { type AuthClaims, type AuthClaimsObject, type AuthRoleClaimsService, type AuthRoleSet, AUTH_ADMIN_ROLE, cachedGetter, type Maybe, type Milliseconds, type PasswordString } from '@dereekb/util';
 import { type AuthUserInfo, authUserInfoFromAuthUser, firebaseAuthTokenFromUser } from '../auth';
 import { authUserStateFromFirebaseAuthServiceFunction } from './firebase.auth.rxjs';
-import { type FirebaseAuthIdToken, type FirebaseAuthContextInfo, type FirebaseAuthOobCode } from '@dereekb/firebase';
+import { type FirebaseAuthIdToken, type FirebaseAuthContextInfo, type FirebaseAuthOobCode, type FirebaseAuthUserId } from '@dereekb/firebase';
 import { DBX_FIREBASE_AUTH_FLOW_TOKEN, DEFAULT_DBX_FIREBASE_AUTH_FLOW, type DbxFirebaseAuthFlow, type DbxFirebaseResolvedAuthFlow, resolveDbxFirebaseAuthFlow } from './firebase.auth.flow';
 
 /**
@@ -209,6 +209,63 @@ function sharedObservableForUidFunction<I, T>(config: SharedObservableForUidFunc
   };
 }
 
+// MARK: Before Log Out Hooks
+/**
+ * Context passed to each {@link DbxFirebaseAuthBeforeLogOutHook}.
+ */
+export interface DbxFirebaseAuthBeforeLogOutHookContext {
+  /**
+   * The uid of the user that is about to be signed out, if any.
+   */
+  readonly uid: Maybe<FirebaseAuthUserId>;
+}
+
+/**
+ * A function run by {@link DbxFirebaseAuthService.logOut} before the user is signed out, while the user's credentials are still valid.
+ *
+ * Used to make authenticated calls that must happen before sign-out, such as removing the current browser's push device.
+ */
+export type DbxFirebaseAuthBeforeLogOutHook = (context: DbxFirebaseAuthBeforeLogOutHookContext) => Promise<unknown>;
+
+/**
+ * The longest {@link DbxFirebaseAuthService.logOut} waits on any single before-log-out hook, in milliseconds.
+ */
+export const DEFAULT_DBX_FIREBASE_AUTH_BEFORE_LOG_OUT_HOOK_TIMEOUT: Milliseconds = 5000;
+
+/**
+ * Runs every before-log-out hook in parallel.
+ *
+ * Each hook is capped at the timeout, and errors are logged and swallowed, so a slow or failing hook never blocks the log out.
+ *
+ * @param hooks - The hooks to run.
+ * @param context - The context passed to each hook.
+ * @param timeout - The longest to wait on any single hook, in milliseconds.
+ * @returns A promise that resolves once every hook has settled or timed out.
+ */
+export async function runDbxFirebaseAuthBeforeLogOutHooks(hooks: Iterable<DbxFirebaseAuthBeforeLogOutHook>, context: DbxFirebaseAuthBeforeLogOutHookContext, timeout: Milliseconds = DEFAULT_DBX_FIREBASE_AUTH_BEFORE_LOG_OUT_HOOK_TIMEOUT): Promise<void> {
+  const runs = Array.from(hooks).map((hook) => {
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+
+    const timeoutPromise = new Promise<void>((resolve) => {
+      timeoutId = setTimeout(() => {
+        console.warn('DbxFirebaseAuthService: a before log out hook timed out.');
+        resolve();
+      }, timeout);
+    });
+
+    const hookPromise = Promise.resolve()
+      .then(() => hook(context))
+      .catch((e: unknown) => {
+        console.error('DbxFirebaseAuthService: a before log out hook failed.', e);
+      })
+      .finally(() => clearTimeout(timeoutId));
+
+    return Promise.race([hookPromise, timeoutPromise]);
+  });
+
+  await Promise.all(runs);
+}
+
 // MARK: Service
 @Injectable()
 export class DbxFirebaseAuthService implements DbxAuthService {
@@ -225,6 +282,8 @@ export class DbxFirebaseAuthService implements DbxAuthService {
    * without triggering a new {@link authState} emission.
    */
   private readonly _authUpdate$ = new Subject<void>();
+
+  private readonly _beforeLogOutHooks = new Set<DbxFirebaseAuthBeforeLogOutHook>();
 
   readonly currentAuthUser$: Observable<Maybe<User>> = merge(this._authState$, this._authUpdate$.pipe(map(() => this.firebaseAuth.currentUser))).pipe(timeoutStartWith(null as Maybe<User>, 1000), shareReplay(1));
   readonly currentAuthUserInfo$: Observable<Maybe<AuthUserInfo>> = this.currentAuthUser$.pipe(map((x) => (x ? authUserInfoFromAuthUser(x) : undefined)));
@@ -650,7 +709,29 @@ export class DbxFirebaseAuthService implements DbxAuthService {
     return signInWithCustomToken(this.firebaseAuth, token);
   }
 
-  logOut(): Promise<void> {
+  /**
+   * Registers a hook that {@link logOut} runs before signing the user out.
+   *
+   * @param hook - The hook to run.
+   * @returns A function that removes the hook.
+   */
+  registerBeforeLogOutHook(hook: DbxFirebaseAuthBeforeLogOutHook): () => void {
+    this._beforeLogOutHooks.add(hook);
+    return () => {
+      this._beforeLogOutHooks.delete(hook);
+    };
+  }
+
+  /**
+   * Runs every registered before-log-out hook (in parallel, each capped at {@link DEFAULT_DBX_FIREBASE_AUTH_BEFORE_LOG_OUT_HOOK_TIMEOUT}), then signs out.
+   *
+   * @returns A promise that resolves once the user is signed out.
+   */
+  async logOut(): Promise<void> {
+    if (this._beforeLogOutHooks.size > 0) {
+      await runDbxFirebaseAuthBeforeLogOutHooks(this._beforeLogOutHooks, { uid: this.firebaseAuth.currentUser?.uid });
+    }
+
     return this.firebaseAuth.signOut();
   }
 

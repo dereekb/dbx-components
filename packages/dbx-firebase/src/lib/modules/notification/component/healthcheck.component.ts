@@ -4,7 +4,7 @@ import { type Maybe } from '@dereekb/util';
 import { DbxColorDirective, DbxContentPitDirective, DbxIconTileComponent, DbxTextColorDirective } from '@dereekb/dbx-web';
 import { KnownNotificationHealthCheckIssueCode, NotificationDeliveryMethod, type NotificationDeliveryMethodMap, type NotificationHealthCheck, type NotificationHealthCheckOutOfDateReason } from '@dereekb/firebase';
 import { DbxFirebaseNotificationHealthCheckPresentationService } from '../service/healthcheck.presentation.service';
-import { DEFAULT_NOTIFICATION_HEALTH_CHECK_OUT_OF_DATE_MESSAGES } from '../service/healthcheck.presentation';
+import { type DbxFirebaseNotificationHealthCheckTargetLabelFunction, DEFAULT_NOTIFICATION_HEALTH_CHECK_OUT_OF_DATE_MESSAGES } from '../service/healthcheck.presentation';
 import { DbxFirebaseNotificationHealthCheckIssueComponent } from './healthcheck.issue.component';
 import { type DbxFirebaseNotificationHealthCheckIssueAutofixActionMap, type DbxFirebaseNotificationHealthCheckMethodProbeActionConfig, DbxFirebaseNotificationHealthCheckMethodComponent } from './healthcheck.method.component';
 
@@ -86,7 +86,13 @@ const HIDDEN_NOTIFICATION_DELIVERY_METHODS: ReadonlySet<NotificationDeliveryMeth
 
       @for (methodSection of methodSectionsSignal(); track methodSection.result.me) {
         <dbx-content-pit class="dbx-mb3">
-          <dbx-firebase-notification-healthcheck-method [result]="methodSection.result" [probeAction]="methodSection.probeAction" [currentTargets]="currentTargets()" [showIssueDetails]="showIssueDetails()" [autofixActions]="methodSection.autofixActions"></dbx-firebase-notification-healthcheck-method>
+          <dbx-firebase-notification-healthcheck-method
+            [result]="methodSection.result"
+            [probeAction]="methodSection.probeAction"
+            [currentTargets]="currentTargets()"
+            [targetLabel]="targetLabel()"
+            [showIssueDetails]="showIssueDetails()"
+            [autofixActions]="methodSection.autofixActions"></dbx-firebase-notification-healthcheck-method>
         </dbx-content-pit>
       }
     }
@@ -122,6 +128,11 @@ export class DbxFirebaseNotificationHealthCheckComponent {
    * Left unset the report shows only what the user can act on.
    */
   readonly showIssueDetails = input<Maybe<boolean>>();
+
+  /**
+   * Turns each method's raw target into readable text. See {@link DbxFirebaseNotificationHealthCheckMethodComponent.targetLabel}.
+   */
+  readonly targetLabel = input<Maybe<DbxFirebaseNotificationHealthCheckTargetLabelFunction>>();
 
   /**
    * The automatic fixes to offer in each method's section, keyed by delivery method and then issue code.
