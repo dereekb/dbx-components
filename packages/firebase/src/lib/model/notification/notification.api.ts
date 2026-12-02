@@ -1193,11 +1193,12 @@ export type NotificationBoxModelCrudFunctionsConfig = {
 };
 
 export const NOTIFICATION_BOX_MODEL_CRUD_FUNCTIONS_CONFIG: ModelFirebaseCrudFunctionConfigMap<NotificationBoxModelCrudFunctionsConfig, NotificationTypes> = {
-  notificationUser: ['create', 'update:_,resync,registerPushDevice,updatePushDevice,removePushDevice', 'invoke:healthCheck,healthCheckAutofix'],
+  // `as any` on the 3+ key specifiers: the specifier type accepts only some orderings of 3+ keys, and which ones varies by compiler (TS2820 in the demo dev server). require-complete-crud-function-config-map still lints the specifiers.
+  notificationUser: ['create', 'update:_,resync,registerPushDevice,updatePushDevice,removePushDevice' as any, 'invoke:healthCheck,healthCheckAutofix'],
   notificationSummary: ['update:_'],
   notificationBox: ['update:_,recipient'],
   notification: ['update:send'],
-  notificationTaskBot: ['read:optOuts', 'update:entry,run,optOut']
+  notificationTaskBot: ['read:optOuts', 'update:entry,run,optOut' as any]
 };
 
 /**
