@@ -103,7 +103,7 @@
           "supervise": {
             "tasks": ["demo-api:build-watch"]
           },
-          "preLaunch": ["npx", "nx", "reset", "--onlyWorkspaceData"],
+          "preLaunch": ["node", "--disable-warning=ExperimentalWarning", "tools/scripts/prepare-container-nx-state.mjs", "--container", "demo-api-server"],
           "healthCheck": {
             "url": "http://localhost:9901/mcp",
             "restartAfterSeconds": 600
