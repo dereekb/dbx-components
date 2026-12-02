@@ -178,7 +178,8 @@ export class DbxFirebasePushNotificationService implements OnDestroy {
     const handled = await this.config.navigate?.(link, push);
 
     if (!handled) {
-      const origin = window.location.origin;
+      const windowLocation = this._windowLocation();
+      const origin = windowLocation.origin;
       const url = new URL(link, origin);
 
       if (url.origin === origin) {
@@ -190,10 +191,10 @@ export class DbxFirebasePushNotificationService implements OnDestroy {
         } else if (router) {
           await router.go({ ref: path });
         } else {
-          window.location.assign(url.href);
+          windowLocation.assign(url.href);
         }
       } else {
-        window.location.assign(url.href);
+        windowLocation.assign(url.href);
       }
     }
   }
@@ -270,6 +271,15 @@ export class DbxFirebasePushNotificationService implements OnDestroy {
 
   private _snackbarDuration(): Milliseconds {
     return this.config.snackbarDuration ?? DEFAULT_DBX_FIREBASE_PUSH_SNACKBAR_DURATION;
+  }
+
+  /**
+   * The window's location, read through one method so a test can substitute it (jsdom's window.location cannot be redefined).
+   *
+   * @returns The window's location.
+   */
+  protected _windowLocation(): Pick<Location, 'origin' | 'assign'> {
+    return window.location;
   }
 
   private _isVisible(): boolean {

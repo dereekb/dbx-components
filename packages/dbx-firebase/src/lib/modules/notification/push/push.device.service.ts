@@ -592,7 +592,8 @@ export class DbxFirebasePushDeviceService implements OnDestroy {
     const hasVapidKey = Boolean(this.messagingService.vapidKey);
     const registered = uid != null && memory?.uid === uid && memory.registered;
     const baseType = dbxFirebasePushDeviceStateType({ hasVapidKey, supported: this._supported, installRequired: dbxFirebasePushInstallRequired(this.agentInfo), permission, registered });
-    const type = this._error && baseType !== 'disabled' ? 'error' : baseType;
+    // a failure never hides a state the user cannot act on (no key, unsupported browser, Home Screen install needed)
+    const type = this._error && baseType !== 'disabled' && baseType !== 'unsupported' && baseType !== 'installRequired' ? 'error' : baseType;
 
     return {
       type,
