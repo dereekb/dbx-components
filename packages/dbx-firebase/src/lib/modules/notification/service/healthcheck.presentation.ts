@@ -15,15 +15,25 @@
 import { type ArrayOrValue, type Maybe, type Minutes, type Seconds } from '@dereekb/util';
 import { type DbxThemeColor } from '@dereekb/dbx-web';
 import {
+  type NotificationDeliveryHealthCheckResult,
   type NotificationHealthCheckIssue,
   type NotificationHealthCheckIssueCode,
+  NotificationHealthCheckOutOfDateReason,
   type NotificationHealthCheckIssueData,
+  FcmNotificationHealthCheckIssueCode,
   KnownNotificationHealthCheckIssueCode,
   MailgunNotificationHealthCheckIssueCode,
   NotificationDeliveryMethod,
   NotificationHealthCheckStatus,
   TwilioNotificationHealthCheckIssueCode
 } from '@dereekb/firebase';
+
+/**
+ * Turns a delivery method's raw target into readable text, such as a list of push device ids into their labels.
+ *
+ * Returns undefined to fall back to the raw target. Passed to `dbx-firebase-notification-healthcheck` as `targetLabel`.
+ */
+export type DbxFirebaseNotificationHealthCheckTargetLabelFunction = (method: NotificationDeliveryMethod, target: string) => Maybe<string>;
 
 /**
  * One labelled value from a finding's structured detail, for an admin reviewing it.
@@ -197,6 +207,51 @@ function triggeringEmailSubject(subject: unknown): Maybe<string> {
 }
 
 /**
+ * Returns the line telling the user how many of their notifications a delivery method is turned on for, e.g.
+ * `Turned on for 3 of 11 notifications`.
+ *
+ * @param result - The method's result, with its template type counts.
+ * @returns The line, or undefined when the check reported no counts or no notification can be sent by the method.
+ */
+export function notificationDeliveryHealthCheckTemplateTypeCountLabel(result: Pick<NotificationDeliveryHealthCheckResult, 'ec' | 'tc'>): Maybe<string> {
+  const { ec, tc } = result;
+  let label: Maybe<string>;
+
+  if (ec != null && tc) {
+    const noun = tc === 1 ? 'notification' : 'notifications';
+    label = `Turned on for ${ec} of ${tc} ${noun}`;
+  }
+
+  return label;
+}
+
+/**
+ * The notice shown under "Last checked" for each reason a stored check is out of date.
+ *
+ * The VERSION message stays generic, since it also covers a check that was never run in full.
+ */
+export const DEFAULT_NOTIFICATION_HEALTH_CHECK_OUT_OF_DATE_MESSAGES: Readonly<Record<NotificationHealthCheckOutOfDateReason, string>> = {
+  [NotificationHealthCheckOutOfDateReason.SETTINGS]: 'Your notification settings changed after this check last ran. Run it again to see the current results.',
+  [NotificationHealthCheckOutOfDateReason.VERSION]: 'This check is out of date. Run it again to see the current results.'
+};
+
+/**
+ * Where the delivery check view places its "Run Check" button.
+ *
+ * - `header`: at the right end of the report's header, next to the status and "Last checked".
+ * - `footer`: below the report.
+ * - `both`: in both places.
+ *
+ * Before any check has run there is no header, so the button always renders below the "not checked yet" notice.
+ */
+export type DbxFirebaseNotificationHealthCheckRunCheckPlacement = 'header' | 'footer' | 'both';
+
+/**
+ * The default {@link DbxFirebaseNotificationHealthCheckRunCheckPlacement}.
+ */
+export const DEFAULT_NOTIFICATION_HEALTH_CHECK_RUN_CHECK_PLACEMENT: DbxFirebaseNotificationHealthCheckRunCheckPlacement = 'header';
+
+/**
  * App-level tuning for the notification delivery health check UI.
  *
  * These windows are ENFORCED BY THE SERVER; the client only counts down to them so it can disable an
@@ -367,7 +422,20 @@ export const NOTIFICATION_HEALTH_CHECK_PROBE_ISSUE_OUTCOMES: Record<Notification
   [KnownNotificationHealthCheckIssueCode.PROBE_DELIVERED]: 'Delivered',
   [KnownNotificationHealthCheckIssueCode.PROBE_FAILED]: 'Failed',
   [KnownNotificationHealthCheckIssueCode.PROBE_DISPATCH_FAILED]: 'Not Sent',
-  [MailgunNotificationHealthCheckIssueCode.PROBE_NOT_CONFIGURED]: 'Unavailable'
+  [MailgunNotificationHealthCheckIssueCode.PROBE_NOT_CONFIGURED]: 'Unavailable',
+  [FcmNotificationHealthCheckIssueCode.PROBE_NOT_ACKNOWLEDGED]: 'Not Confirmed'
+};
+
+/**
+ * Whether each delivery method's probe detail (`probe.d`, the provider's id for the test message) is worth showing.
+ *
+ * Hidden for push: its detail is the FCM message name, which means nothing to the person reading the report.
+ */
+export const NOTIFICATION_DELIVERY_METHOD_SHOWS_PROBE_DETAIL: Record<NotificationDeliveryMethod, boolean> = {
+  [NotificationDeliveryMethod.EMAIL]: true,
+  [NotificationDeliveryMethod.TEXT]: true,
+  [NotificationDeliveryMethod.PUSH]: false,
+  [NotificationDeliveryMethod.NOTIFICATION_SUMMARY]: true
 };
 
 /**
@@ -387,7 +455,7 @@ export function notificationHealthCheckProbeIssueLabel(code: NotificationHealthC
 }
 
 /**
- * Presentation entries for every issue code the library, the Mailgun email check and the Twilio text check emit.
+ * Presentation entries for every issue code the library, the Mailgun email check, the Twilio text check and the FCM push check emit.
  *
  * None of them set a colour — see {@link DbxFirebaseNotificationHealthCheckPresentationEntry.color}.
  */
@@ -401,7 +469,13 @@ export const DEFAULT_NOTIFICATION_HEALTH_CHECK_PRESENTATION_ENTRIES: DbxFirebase
   { code: KnownNotificationHealthCheckIssueCode.TEXT_PHONE_NUMBER_STOPPED, label: 'Replied STOP', icon: 'unsubscribe' },
   { code: KnownNotificationHealthCheckIssueCode.METHOD_DISABLED_GLOBALLY, label: 'Off Everywhere', icon: 'notifications_off' },
   { code: KnownNotificationHealthCheckIssueCode.METHOD_DISABLED_FOR_TEMPLATE, label: 'Off For This Type', icon: 'notifications_paused' },
-  { code: KnownNotificationHealthCheckIssueCode.METHOD_NOT_ENABLED_FOR_ANY_TEMPLATE, label: 'Off For Every Type', icon: 'notifications_paused' },
+  {
+    code: KnownNotificationHealthCheckIssueCode.METHOD_NOT_ENABLED_FOR_ANY_TEMPLATE,
+    label: 'Off For Every Type',
+    icon: 'notifications_paused',
+    details: (d) => (d['templateTypeCount'] == null ? [] : [{ label: 'Turned on for', value: `${d['enabledTemplateTypeCount'] ?? 0} of ${d['templateTypeCount']} notifications` }])
+  },
+  { code: KnownNotificationHealthCheckIssueCode.METHOD_NOT_SENT_BY_ANY_TEMPLATE, label: 'Not Used', icon: 'block' },
   { code: KnownNotificationHealthCheckIssueCode.METHOD_DISABLED_FOR_BOX, label: 'Off For A Subscription', icon: 'notifications_paused' },
   // subscriptions
   { code: KnownNotificationHealthCheckIssueCode.NO_NOTIFICATION_BOXES, label: 'No Subscriptions', icon: 'inbox' },
@@ -494,5 +568,29 @@ export const DEFAULT_NOTIFICATION_HEALTH_CHECK_PRESENTATION_ENTRIES: DbxFirebase
   { code: TwilioNotificationHealthCheckIssueCode.SENDER_NOT_REGISTERED, label: 'Sender Not Registered', icon: 'gpp_bad' },
   { code: TwilioNotificationHealthCheckIssueCode.NUMBER_INVALID, label: 'Invalid Number', icon: 'phone_disabled' },
   { code: TwilioNotificationHealthCheckIssueCode.NUMBER_LANDLINE, label: 'Landline Number', icon: 'phone_disabled' },
-  { code: TwilioNotificationHealthCheckIssueCode.PROBE_NOT_CONFIGURED, label: 'Test Unavailable', icon: 'block' }
+  { code: TwilioNotificationHealthCheckIssueCode.PROBE_NOT_CONFIGURED, label: 'Test Unavailable', icon: 'block' },
+  // fcm
+  { code: FcmNotificationHealthCheckIssueCode.DEVICE_UNREGISTERED, label: 'Device Removed', icon: 'phonelink_erase' },
+  { code: FcmNotificationHealthCheckIssueCode.SENDER_MISMATCH, label: 'Registered Elsewhere', icon: 'sync_problem' },
+  {
+    code: FcmNotificationHealthCheckIssueCode.DEVICE_FAILING,
+    label: 'Device Failing',
+    icon: 'notifications_off',
+    details: (d) =>
+      presentNotificationHealthCheckIssueDetails([
+        { label: 'Failed', value: readNotificationHealthCheckIssueDataDate(d['at']) },
+        { label: 'Error code', value: typeof d['code'] === 'string' || typeof d['code'] === 'number' ? String(d['code']) : undefined }
+      ])
+  },
+  { code: FcmNotificationHealthCheckIssueCode.CREDENTIAL_ERROR, label: 'Sending System Down', icon: 'dns' },
+  { code: FcmNotificationHealthCheckIssueCode.QUOTA_EXCEEDED, label: 'Sending Limit Reached', icon: 'speed' },
+  // the label is composed per method from NOTIFICATION_HEALTH_CHECK_PROBE_ISSUE_OUTCOMES
+  { code: FcmNotificationHealthCheckIssueCode.PROBE_NOT_ACKNOWLEDGED, label: 'Test Push Not Confirmed', icon: 'notifications_paused' },
+  { code: FcmNotificationHealthCheckIssueCode.PROBE_TARGET_NOT_FOUND, label: 'Device Not Found', icon: 'device_unknown' },
+  {
+    code: FcmNotificationHealthCheckIssueCode.RECENT_DELIVERY_SUCCESS,
+    label: 'Recently Delivered',
+    icon: 'notifications_active',
+    details: (d) => presentNotificationHealthCheckIssueDetails([{ label: 'Delivered', value: readNotificationHealthCheckIssueDataDate(d['at']) }])
+  }
 ];

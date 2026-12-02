@@ -6,7 +6,7 @@
 
 import { pushIoViolations, type IoViolationCodes, type IoViolationMessages } from '../_core/_validate/io-violations.js';
 import { attachRemediation } from '../_core/rule-catalog/index.js';
-import type { AppNotificationsInspection, ExtractedAppNotifications, ExtractedTaskHandlerEntry, ExtractedTemplateHandlerEntry, ExtractedTemplateTypeInfo, NotificationDeliveryMethodName, Violation, ViolationCode } from './types.js';
+import { type AppNotificationsInspection, type ExtractedAppNotifications, type ExtractedTaskHandlerEntry, type ExtractedTemplateHandlerEntry, type ExtractedTemplateTypeInfo, type NotificationDeliveryMethodName, type Violation, type ViolationCode, STATIC_DEFAULT_USER_CONFIGURABLE_DELIVERY_METHODS } from './types.js';
 import { pushViolation } from './violation.js';
 import { checkTaskBots } from './rules.taskbot.js';
 import { checkUpstreamTaskHandlers } from './rules.upstream.js';
@@ -51,6 +51,7 @@ export function runRules(inspection: AppNotificationsInspection, extracted: Extr
   checkTemplateHandlerFactory(extracted, violations);
   checkTemplateDeliveryMethods(extracted, violations);
   checkTemplateForcedDeliveryMethods(extracted, violations);
+  checkTemplateTextDefaultDeliveryMethods(extracted, violations);
   checkTasks(extracted, violations);
   checkUpstreamTaskHandlers(extracted, violations);
   checkTaskBots(extracted, violations);
@@ -245,9 +246,10 @@ function checkTemplateHandlerFactory(extracted: ExtractedAppNotifications, viola
  * warning (`notificationMessageFunctionWithUnlistedDeliveryMethodsWarning`):
  * flags a handler factory that builds channel content for a delivery method
  * its info's `userConfigurableDeliveryMethods` and `forcedDeliveryMethods`
- * leave out. Infos that set neither list are skipped (the defaults cover every
- * content channel), as are lists that cannot be read statically. See
- * {@link staticUserConfigurableDeliveryMethods}.
+ * leave out. Infos that set neither list are checked against the default
+ * `userConfigurableDeliveryMethods` (email and in-app summary), so `textContent`
+ * on a type that is not SMS-ready is flagged. Lists that cannot be read
+ * statically are skipped. See {@link staticUserConfigurableDeliveryMethods}.
  *
  * @param extracted - The extraction to inspect.
  * @param violations - Mutable buffer that receives the warnings.
@@ -267,7 +269,14 @@ function checkTemplateDeliveryMethods(extracted: ExtractedAppNotifications, viol
     if (unlisted.length === 0) continue;
     const listedText = listed.length > 0 ? listed.join(', ') : 'none';
     const forcedSuffix = forced.length > 0 ? ' and `forcedDeliveryMethods`' : '';
-    const listedIn = info.userConfigurableDeliveryMethodsSource === 'declared' ? `\`userConfigurableDeliveryMethods\`${forcedSuffix}` : '`forcedDeliveryMethods` (it leaves `userConfigurableDeliveryMethods` out, so it is only sent by its forced methods)';
+    let listedIn: string;
+    if (info.userConfigurableDeliveryMethodsSource === 'declared') {
+      listedIn = `\`userConfigurableDeliveryMethods\`${forcedSuffix}`;
+    } else if (forced.length > 0) {
+      listedIn = '`forcedDeliveryMethods` (it leaves `userConfigurableDeliveryMethods` out, so it is only sent by its forced methods)';
+    } else {
+      listedIn = 'the default `userConfigurableDeliveryMethods` (email and in-app summary); list TEXT to make the type SMS-ready';
+    }
     pushViolation(violations, {
       code: 'NOTIF_TEMPLATE_FACTORY_UNLISTED_DELIVERY_METHOD',
       severity: 'warning',
@@ -285,16 +294,18 @@ function checkTemplateDeliveryMethods(extracted: ExtractedAppNotifications, viol
  * default to none.
  *
  * @param info - The info to read.
- * @returns The user-configurable delivery methods, or `undefined` when they are
- * the runtime defaults or either list cannot be read statically.
+ * @returns The user-configurable delivery methods (the static defaults,
+ * {@link STATIC_DEFAULT_USER_CONFIGURABLE_DELIVERY_METHODS}, when the info leaves
+ * them out and forces nothing), or `undefined` when either list cannot be read
+ * statically.
  */
 function staticUserConfigurableDeliveryMethods(info: ExtractedTemplateTypeInfo): readonly NotificationDeliveryMethodName[] | undefined {
   let result: readonly NotificationDeliveryMethodName[] | undefined;
   if (info.forcedDeliveryMethodsSource !== 'unresolved') {
     if (info.userConfigurableDeliveryMethodsSource === 'declared') {
       result = info.userConfigurableDeliveryMethods;
-    } else if (info.userConfigurableDeliveryMethodsSource === 'default' && (info.forcedDeliveryMethods ?? []).some((method) => method !== 'TEXT')) {
-      result = [];
+    } else if (info.userConfigurableDeliveryMethodsSource === 'default') {
+      result = (info.forcedDeliveryMethods ?? []).some((method) => method !== 'TEXT') ? [] : STATIC_DEFAULT_USER_CONFIGURABLE_DELIVERY_METHODS;
     }
   }
   return result;
@@ -324,6 +335,29 @@ function checkTemplateForcedDeliveryMethods(extracted: ExtractedAppNotifications
       pushViolation(violations, {
         code: 'NOTIF_TEMPLATE_FORCED_DELIVERY_METHOD_EXPLICIT_OPT_IN',
         message: `Info \`${info.symbolName}\` forces ${forced.join(', ')} while \`onlySendToExplicitlyEnabledRecipients\` is true. A forced method is on by default, so the info record throws at startup.`,
+        side: 'component',
+        file: info.sourceFile
+      });
+    }
+  }
+}
+
+/**
+ * Build-time counterpart of the `onlyTextExplicitlyEnabledRecipients` check in
+ * `assertNotificationTemplateTypeInfo()`: flags an info that sets it to a `false`
+ * literal without listing TEXT in its (statically read, or default)
+ * `userConfigurableDeliveryMethods`. Such a type is never sent by text.
+ *
+ * @param extracted - The extraction to inspect.
+ * @param violations - Mutable buffer that receives the errors.
+ */
+function checkTemplateTextDefaultDeliveryMethods(extracted: ExtractedAppNotifications, violations: Violation[]): void {
+  for (const info of extracted.templateTypeInfos) {
+    const userConfigurable = info.onlyTextExplicitlyEnabledRecipients === false ? staticUserConfigurableDeliveryMethods(info) : undefined;
+    if (userConfigurable && !userConfigurable.includes('TEXT')) {
+      pushViolation(violations, {
+        code: 'NOTIF_TEMPLATE_TEXT_DEFAULT_WITHOUT_TEXT_DELIVERY_METHOD',
+        message: `Info \`${info.symbolName}\` sets \`onlyTextExplicitlyEnabledRecipients\` to false but does not list TEXT in \`userConfigurableDeliveryMethods\`, so it is never sent by text; the info record throws at startup.`,
         side: 'component',
         file: info.sourceFile
       });

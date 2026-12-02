@@ -6,12 +6,13 @@ import { DbxActionSnackbarErrorDirective, DbxButtonComponent } from '@dereekb/db
 import { type IsModifiedFunction, type WorkUsingContext } from '@dereekb/rxjs';
 import { combineLatest, first, map, switchMap } from 'rxjs';
 import { type DbxFirebaseNotificationUserSettingsPhoneFormConfig, type DbxFirebaseNotificationUserSettingsPhoneFormValue, DbxFirebaseNotificationUserSettingsPhoneForgeFormComponent } from '../component/notification.user.settings.phone.forge.form.component';
-import { dbxFirebaseNotificationUserTextPhoneNumberUpdateParams } from '../service/notification.settings';
 import { NotificationUserDocumentStore } from '../store/notificationuser.document.store';
 import { DbxFirebaseNotificationUserSettingsStore } from '../store/notificationuser.settings.store';
 
 /**
- * The phone number notification texts are sent to. Saving it turns texts on, which is how the user opts into texts.
+ * The phone number notification texts are sent to. Saving it turns texts on, which is how the user opts into texts. While none of the
+ * settings' notification types sends texts yet, it also turns texts on for each of them (`textOptInTemplateTypes$`), and the server records
+ * the user's text consent.
  *
  * The number is saved on its own, apart from the pending settings changes. The account phone number, when known, is only
  * suggested as the placeholder. Requires an ancestor {@link DbxFirebaseNotificationUserSettingsStore}.
@@ -49,10 +50,8 @@ export class DbxFirebaseNotificationUserSettingsPhoneComponent {
     const { phoneNumber } = value;
 
     if (phoneNumber) {
-      const savePhoneNumber = this.store.savedGc$.pipe(
-        first(),
-        switchMap((gc) => this.notificationUserDocumentStore.updateNotificationUser({ gc: dbxFirebaseNotificationUserTextPhoneNumberUpdateParams({ gc, phoneNumber }) }))
-      );
+      // opts the user in to texts for the settings' notification types when none of them sends texts yet
+      const savePhoneNumber = this.store.textPhoneNumberUpdateParams(phoneNumber).pipe(switchMap((gc) => this.notificationUserDocumentStore.updateNotificationUser({ gc })));
 
       context.startWorkingWithLoadingStateObservable(savePhoneNumber);
     } else {

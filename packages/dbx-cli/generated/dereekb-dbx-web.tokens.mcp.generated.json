@@ -1825,6 +1825,33 @@
       "componentScope": "list"
     },
     {
+      "cssVariable": "--dbx-list-accordion-view-panel-elevation",
+      "source": "dbx-web",
+      "role": "elevation",
+      "intents": [
+        "list accordion view panel elevation"
+      ],
+      "description": "Component-scoped override point (`list`) read in `packages/dbx-web/src/lib/layout/list/_list.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `0 0 transparent`.",
+      "defaults": {
+        "light": "0 0 transparent"
+      },
+      "componentScope": "list"
+    },
+    {
+      "cssVariable": "--dbx-list-accordion-view-panel-outline-color",
+      "source": "dbx-web",
+      "role": "text-color",
+      "intents": [
+        "list accordion view panel outline color",
+        "list accordion view panel outline color text"
+      ],
+      "description": "Component-scoped override point (`list`) read in `packages/dbx-web/src/lib/layout/list/_list.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `var(--dbx-divider-color)`.",
+      "defaults": {
+        "light": "var(--dbx-divider-color)"
+      },
+      "componentScope": "list"
+    },
+    {
       "cssVariable": "--dbx-list-accordion-view-radius-resolved",
       "source": "dbx-web",
       "role": "radius",
@@ -2277,6 +2304,278 @@
       "description": "Component-scoped token (`list`) declared in `packages/dbx-web/src/lib/layout/list/_list.scss`. Add a sassdoc `///` block above the declaration for richer guidance.",
       "defaults": {
         "light": "1px"
+      },
+      "componentScope": "list"
+    },
+    {
+      "cssVariable": "--dbx-list-section-divider-color",
+      "source": "dbx-web",
+      "role": "text-color",
+      "intents": [
+        "list section divider color",
+        "list section divider color text"
+      ],
+      "description": "Component-scoped override point (`list`) read in `packages/dbx-web/src/lib/layout/list/_list.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `var(--dbx-divider-color, var(--mat-sys-outline-variant))`.",
+      "defaults": {
+        "light": "var(--dbx-divider-color, var(--mat-sys-outline-variant))"
+      },
+      "componentScope": "list"
+    },
+    {
+      "cssVariable": "--dbx-list-section-group-gap",
+      "source": "dbx-web",
+      "role": "spacing",
+      "intents": [
+        "list section group gap",
+        "list section group gap spacing"
+      ],
+      "description": "Component-scoped override point (`list`) read in `packages/dbx-web/src/lib/layout/list/_list.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `var(--dbx-padding-4, 16px)`.",
+      "defaults": {
+        "light": "var(--dbx-padding-4, 16px)"
+      },
+      "componentScope": "list"
+    },
+    {
+      "cssVariable": "--dbx-list-section-header-background",
+      "source": "dbx-web",
+      "role": "misc",
+      "intents": [
+        "list section header background"
+      ],
+      "description": "Component-scoped override point (`list`) read in `packages/dbx-web/src/lib/layout/list/_list.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `transparent`.",
+      "defaults": {
+        "light": "transparent"
+      },
+      "componentScope": "list"
+    },
+    {
+      "cssVariable": "--dbx-list-section-header-expanded-background",
+      "source": "dbx-web",
+      "role": "misc",
+      "intents": [
+        "list section header expanded background"
+      ],
+      "description": "Component-scoped override point (`list`) read in `packages/dbx-web/src/lib/layout/list/_list.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `var(--dbx-list-section-header-background, transparent)`.",
+      "defaults": {
+        "light": "var(--dbx-list-section-header-background, transparent)"
+      },
+      "componentScope": "list"
+    },
+    {
+      "cssVariable": "--dbx-list-section-header-expanded-color",
+      "source": "dbx-web",
+      "role": "text-color",
+      "intents": [
+        "list section header expanded color",
+        "list section header expanded color text"
+      ],
+      "description": "Component-scoped override point (`list`) read in `packages/dbx-web/src/lib/layout/list/_list.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `inherit`.",
+      "defaults": {
+        "light": "inherit"
+      },
+      "componentScope": "list"
+    },
+    {
+      "cssVariable": "--dbx-list-section-header-expanded-outline-color",
+      "source": "dbx-web",
+      "role": "text-color",
+      "intents": [
+        "list section header expanded outline color",
+        "list section header expanded outline color text"
+      ],
+      "description": "Component-scoped override point (`list`) read in `packages/dbx-web/src/lib/layout/list/_list.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `var(--dbx-list-section-outline-color, var(--mat-sys-outline-variant))`.",
+      "defaults": {
+        "light": "var(--dbx-list-section-outline-color, var(--mat-sys-outline-variant))"
+      },
+      "componentScope": "list"
+    },
+    {
+      "cssVariable": "--dbx-list-section-header-gap",
+      "source": "dbx-web",
+      "role": "spacing",
+      "intents": [
+        "list section header gap",
+        "list section header gap spacing"
+      ],
+      "description": "Component-scoped token (`list`) declared in `packages/dbx-web/src/lib/layout/list/_list.scss`. Add a sassdoc `///` block above the declaration for richer guidance.",
+      "defaults": {
+        "light": "var(--dbx-list-section-outline-header-gap, var(--dbx-padding-4, 16px))"
+      },
+      "componentScope": "list"
+    },
+    {
+      "cssVariable": "--dbx-list-section-header-hover-background",
+      "source": "dbx-web",
+      "role": "misc",
+      "intents": [
+        "list section header hover background"
+      ],
+      "description": "Component-scoped override point (`list`) read in `packages/dbx-web/src/lib/layout/list/_list.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `color-mix(in srgb, var(--mat-sys-on-surface) 4%, transparent)`.",
+      "defaults": {
+        "light": "color-mix(in srgb, var(--mat-sys-on-surface) 4%, transparent)"
+      },
+      "componentScope": "list"
+    },
+    {
+      "cssVariable": "--dbx-list-section-header-min-height",
+      "source": "dbx-web",
+      "role": "size",
+      "intents": [
+        "list section header min height"
+      ],
+      "description": "Component-scoped token (`list`) declared in `packages/dbx-web/src/lib/layout/list/_list.scss`. Add a sassdoc `///` block above the declaration for richer guidance.",
+      "defaults": {
+        "light": "var(--dbx-list-section-outline-header-min-height, 80px)"
+      },
+      "componentScope": "list"
+    },
+    {
+      "cssVariable": "--dbx-list-section-header-padding",
+      "source": "dbx-web",
+      "role": "spacing",
+      "intents": [
+        "list section header padding",
+        "list section header padding spacing"
+      ],
+      "description": "Component-scoped token (`list`) declared in `packages/dbx-web/src/lib/layout/list/_list.scss`. Add a sassdoc `///` block above the declaration for richer guidance.",
+      "defaults": {
+        "light": "var(--dbx-list-section-outline-header-padding, var(--dbx-padding-4, 16px) var(--dbx-padding-5, 24px))"
+      },
+      "componentScope": "list"
+    },
+    {
+      "cssVariable": "--dbx-list-section-outline-background",
+      "source": "dbx-web",
+      "role": "misc",
+      "intents": [
+        "list section outline background"
+      ],
+      "description": "Component-scoped override point (`list`) read in `packages/dbx-web/src/lib/layout/list/_list.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `var(--mat-sys-surface)`.",
+      "defaults": {
+        "light": "var(--mat-sys-surface)"
+      },
+      "componentScope": "list"
+    },
+    {
+      "cssVariable": "--dbx-list-section-outline-color",
+      "source": "dbx-web",
+      "role": "text-color",
+      "intents": [
+        "list section outline color",
+        "list section outline color text"
+      ],
+      "description": "Component-scoped override point (`list`) read in `packages/dbx-web/src/lib/layout/list/_list.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `var(--mat-sys-outline-variant)`.",
+      "defaults": {
+        "light": "var(--mat-sys-outline-variant)"
+      },
+      "componentScope": "list"
+    },
+    {
+      "cssVariable": "--dbx-list-section-outline-content-gap",
+      "source": "dbx-web",
+      "role": "spacing",
+      "intents": [
+        "list section outline content gap",
+        "list section outline content gap spacing"
+      ],
+      "description": "Component-scoped override point (`list`) read in `packages/dbx-web/src/lib/layout/list/_list.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `var(--dbx-padding-2, 8px)`.",
+      "defaults": {
+        "light": "var(--dbx-padding-2, 8px)"
+      },
+      "componentScope": "list"
+    },
+    {
+      "cssVariable": "--dbx-list-section-outline-detail-weight",
+      "source": "dbx-web",
+      "role": "misc",
+      "intents": [
+        "list section outline detail weight"
+      ],
+      "description": "Component-scoped override point (`list`) read in `packages/dbx-web/src/lib/layout/list/_list.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `600`.",
+      "defaults": {
+        "light": "600"
+      },
+      "componentScope": "list"
+    },
+    {
+      "cssVariable": "--dbx-list-section-outline-gap",
+      "source": "dbx-web",
+      "role": "spacing",
+      "intents": [
+        "list section outline gap",
+        "list section outline gap spacing"
+      ],
+      "description": "Component-scoped override point (`list`) read in `packages/dbx-web/src/lib/layout/list/_list.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `var(--dbx-padding-4, 16px)`.",
+      "defaults": {
+        "light": "var(--dbx-padding-4, 16px)"
+      },
+      "componentScope": "list"
+    },
+    {
+      "cssVariable": "--dbx-list-section-outline-header-gap",
+      "source": "dbx-web",
+      "role": "spacing",
+      "intents": [
+        "list section outline header gap",
+        "list section outline header gap spacing"
+      ],
+      "description": "Component-scoped override point (`list`) read in `packages/dbx-web/src/lib/layout/list/_list.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `var(--dbx-padding-4, 16px)`.",
+      "defaults": {
+        "light": "var(--dbx-padding-4, 16px)"
+      },
+      "componentScope": "list"
+    },
+    {
+      "cssVariable": "--dbx-list-section-outline-header-min-height",
+      "source": "dbx-web",
+      "role": "size",
+      "intents": [
+        "list section outline header min height"
+      ],
+      "description": "Component-scoped override point (`list`) read in `packages/dbx-web/src/lib/layout/list/_list.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `80px`.",
+      "defaults": {
+        "light": "80px"
+      },
+      "componentScope": "list"
+    },
+    {
+      "cssVariable": "--dbx-list-section-outline-header-padding",
+      "source": "dbx-web",
+      "role": "spacing",
+      "intents": [
+        "list section outline header padding",
+        "list section outline header padding spacing"
+      ],
+      "description": "Component-scoped override point (`list`) read in `packages/dbx-web/src/lib/layout/list/_list.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `var(--dbx-padding-4, 16px) var(--dbx-padding-5, 24px)`.",
+      "defaults": {
+        "light": "var(--dbx-padding-4, 16px) var(--dbx-padding-5, 24px)"
+      },
+      "componentScope": "list"
+    },
+    {
+      "cssVariable": "--dbx-list-section-outline-radius",
+      "source": "dbx-web",
+      "role": "radius",
+      "intents": [
+        "list section outline radius",
+        "list section outline radius radius"
+      ],
+      "description": "Component-scoped override point (`list`) read in `packages/dbx-web/src/lib/layout/list/_list.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `var(--mat-sys-corner-medium, 12px)`.",
+      "defaults": {
+        "light": "var(--mat-sys-corner-medium, 12px)"
+      },
+      "componentScope": "list"
+    },
+    {
+      "cssVariable": "--dbx-list-section-outline-title-weight",
+      "source": "dbx-web",
+      "role": "misc",
+      "intents": [
+        "list section outline title weight"
+      ],
+      "description": "Component-scoped override point (`list`) read in `packages/dbx-web/src/lib/layout/list/_list.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `600`.",
+      "defaults": {
+        "light": "600"
       },
       "componentScope": "list"
     },

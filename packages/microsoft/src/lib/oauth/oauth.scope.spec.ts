@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { microsoftGraphScopesFromScopeString, normalizeMicrosoftGraphScope, normalizeMicrosoftGraphScopes } from './oauth.scope';
+import { isMicrosoftGraphReadOnlyScope, KNOWN_MICROSOFT_GRAPH_SCOPES, microsoftGraphScopesFromScopeString, normalizeMicrosoftGraphScope, normalizeMicrosoftGraphScopes } from './oauth.scope';
 
 describe('normalizeMicrosoftGraphScope()', () => {
   it('strips the graph resource prefix', () => {
@@ -29,5 +29,56 @@ describe('microsoftGraphScopesFromScopeString()', () => {
 
   it('returns an empty list for no scope string', () => {
     expect(microsoftGraphScopesFromScopeString(undefined)).toEqual([]);
+  });
+});
+
+describe('isMicrosoftGraphReadOnlyScope()', () => {
+  const READ_ONLY_SCOPES = ['User.Read', 'ChannelMessage.Read.All', 'channelmessage.read.all', 'https://graph.microsoft.com/ChannelMessage.Read.All', 'Chat.ReadBasic', 'Mail.Read.Shared', 'Files.Read.All', 'TeamsAppInstallation.ReadForUser', 'openid', 'offline_access'];
+  const NOT_READ_ONLY_SCOPES = [
+    'Mail.ReadWrite',
+    'Mail.Send',
+    'ChannelMessage.Send',
+    'ChannelMessage.ReadWrite',
+    'Calendars.ReadWrite.Shared',
+    'MailboxSettings.ReadWrite',
+    'Sites.Manage.All',
+    'Sites.FullControl.All',
+    'Directory.AccessAsUser.All',
+    'Sites.Selected',
+    'Chat.Create',
+    'TeamsAppInstallation.ReadWriteForUser',
+    '.default',
+    'https://outlook.office.com/Mail.Read'
+  ];
+
+  READ_ONLY_SCOPES.forEach((scope) => {
+    it(`returns true for ${scope}`, () => {
+      expect(isMicrosoftGraphReadOnlyScope(scope)).toBe(true);
+    });
+  });
+
+  NOT_READ_ONLY_SCOPES.forEach((scope) => {
+    it(`returns false for ${scope}`, () => {
+      expect(isMicrosoftGraphReadOnlyScope(scope)).toBe(false);
+    });
+  });
+
+  it('treats every scope of the default Read set as read-only', () => {
+    ['User.Read', 'Mail.Read', 'Calendars.Read', 'Files.Read.All', 'Sites.Read.All'].forEach((scope) => {
+      expect(isMicrosoftGraphReadOnlyScope(scope)).toBe(true);
+    });
+  });
+
+  it('treats every known ReadWrite or Send scope as not read-only', () => {
+    const writeScopes = KNOWN_MICROSOFT_GRAPH_SCOPES.filter((scope) => {
+      const operation = scope.split('.')[1];
+      return operation === 'ReadWrite' || operation === 'Send';
+    });
+
+    expect(writeScopes.length).toBeGreaterThan(0);
+
+    writeScopes.forEach((scope) => {
+      expect(isMicrosoftGraphReadOnlyScope(scope)).toBe(false);
+    });
   });
 });

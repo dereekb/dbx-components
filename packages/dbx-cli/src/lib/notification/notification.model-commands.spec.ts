@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import yargs, { type CommandModule } from 'yargs';
-import { NotificationDeliveryMethod, NotificationSendType, type FirestoreQueryConstraint, firestoreModelIdentity, notificationTemplateTypeInfoRecord } from '@dereekb/firebase';
+import { DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS, NotificationDeliveryMethod, NotificationSendType, type FirestoreQueryConstraint, firestoreModelIdentity, notificationTemplateTypeInfoRecord } from '@dereekb/firebase';
 import { setCliContext, type CliContext } from '../context/cli.context';
 import { type CliFirestoreModels } from '../firestore/firestore.models';
 import { type CliNotificationConfig } from './notification.config';
@@ -9,7 +9,7 @@ import { buildNotificationModelCommands } from './notification.model-commands';
 const profileIdentity = firestoreModelIdentity('profile', 'pr');
 
 const CONFIG: CliNotificationConfig = {
-  templateTypeInfoRecord: notificationTemplateTypeInfoRecord([{ type: 'A', name: 'Alpha', description: 'Alpha notification.', notificationModelIdentity: profileIdentity }]),
+  templateTypeInfoRecord: notificationTemplateTypeInfoRecord([{ type: 'A', name: 'Alpha', description: 'Alpha notification.', notificationModelIdentity: profileIdentity, userConfigurableDeliveryMethods: [...DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS, NotificationDeliveryMethod.TEXT] }]), // SMS-ready, so the settings show a text column
   manifest: { tasks: [{ type: 'E', symbolName: 'EXAMPLE_NOTIFICATION_TASK_TYPE', checkpoints: ['part_a', 'part_b'], hasHandler: true, sourceFile: 'example.task.ts' }], templates: [] }
 };
 

@@ -3,7 +3,10 @@ import { DatePipe } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatSlideToggle } from '@angular/material/slide-toggle';
 import { NotificationDeliveryMethod } from '@dereekb/firebase';
-import { map } from 'rxjs';
+import { combineLatest, map } from 'rxjs';
+import { DbxFirebaseAuthService } from '../../../auth/service/firebase.auth.service';
+import { DbxFirebasePushNotificationDeviceListComponent } from '../push/component/push.notification.device.list.component';
+import { DbxFirebasePushNotificationDeviceStatusComponent } from '../push/component/push.notification.device.status.component';
 import { NOTIFICATION_DELIVERY_METHOD_SHORT_LABELS } from '../service/healthcheck.presentation';
 import { DbxFirebaseNotificationUserSettingsStore } from '../store/notificationuser.settings.store';
 import { DbxFirebaseNotificationUserSettingsPhoneComponent } from './notification.user.settings.phone.component';
@@ -34,6 +37,8 @@ export function dbxFirebaseNotificationUserSettingsDeliveryMethodSwitchLabel(met
           <div class="dbx-hint dbx-small dbx-pt2">{{ textStoppedMessageSignal() }}</div>
         } @else if (deliveryMethodSwitch.awaitingPhoneNumber) {
           <div class="dbx-hint dbx-small dbx-pt2">Save a phone number for texts to turn on text messages.</div>
+        } @else if (deliveryMethodSwitch.awaitingPushDevice) {
+          <div class="dbx-hint dbx-small dbx-pt2">Turn on push notifications on this device to start getting them.</div>
         } @else if (!deliveryMethodSwitch.enabled) {
           <div class="dbx-hint dbx-small dbx-pt2">{{ deliveryMethodSwitch.offHint }}</div>
         }
@@ -51,11 +56,20 @@ export function dbxFirebaseNotificationUserSettingsDeliveryMethodSwitchLabel(met
         }
       </div>
     }
+    @if (pushPanelOpenSignal()) {
+      <div class="dbx-pb2 dbx-firebase-notification-user-settings-push">
+        <div class="dbx-text-label-medium dbx-uppercase dbx-tracked-wide dbx-hint dbx-pb2">Push Notification Devices</div>
+        @if (isOwnNotificationUserSignal()) {
+          <dbx-firebase-push-notification-device-status placement="notification-settings" [optInTemplateTypes]="pushOptInTemplateTypesSignal()"></dbx-firebase-push-notification-device-status>
+        }
+        <dbx-firebase-push-notification-device-list></dbx-firebase-push-notification-device-list>
+      </div>
+    }
   `,
   host: {
     class: 'd-block dbx-pt2 dbx-firebase-notification-user-settings-delivery'
   },
-  imports: [DatePipe, MatSlideToggle, DbxFirebaseNotificationUserSettingsPhoneComponent]
+  imports: [DatePipe, MatSlideToggle, DbxFirebaseNotificationUserSettingsPhoneComponent, DbxFirebasePushNotificationDeviceStatusComponent, DbxFirebasePushNotificationDeviceListComponent]
 })
 export class DbxFirebaseNotificationUserSettingsDeliveryComponent {
   readonly store = inject(DbxFirebaseNotificationUserSettingsStore);
@@ -75,6 +89,13 @@ export class DbxFirebaseNotificationUserSettingsDeliveryComponent {
 
   readonly disabledSignal = toSignal(this.store.disabled$, { initialValue: true });
   readonly textPhoneNumberFormOpenSignal = toSignal(this.store.textPhoneNumberFormOpen$, { initialValue: false });
+  readonly pushPanelOpenSignal = toSignal(this.store.pushPanelOpen$, { initialValue: false });
+  readonly pushOptInTemplateTypesSignal = toSignal(this.store.pushPanelOptInTemplateTypes$, { initialValue: [] });
+
+  /**
+   * Whether the NotificationUser is the signed-in user's own, so this browser's push status applies to it.
+   */
+  readonly isOwnNotificationUserSignal = toSignal(combineLatest([this.store.notificationUserDocumentStore.currentId$, inject(DbxFirebaseAuthService).currentUid$]).pipe(map(([id, uid]) => id != null && id === uid)), { initialValue: false });
   readonly textMessageDisclosureSignal = toSignal(this.store.textMessageDisclosure$);
   readonly textConsentAtSignal = toSignal(this.store.textConsentAt$);
   readonly textStoppedMessageSignal = toSignal(this.store.textStoppedMessage$);

@@ -458,6 +458,57 @@
       "derivedFieldOverrides": []
     },
     {
+      "slug": "notification-users-with-push-devices-query",
+      "name": "notificationUsersWithPushDevicesQuery",
+      "module": "@dereekb/firebase",
+      "subpath": "model/notification/notification.query",
+      "signature": "notificationUsersWithPushDevicesQuery(): FirestoreQueryConstraint[]",
+      "description": "Query constraints for finding {@link NotificationUser} documents with at least one registered push device (`pdc > 0`).\n\nPair with a Firestore `count()` to count the users who turned push on.",
+      "model": "NotificationUser",
+      "collection": "nu",
+      "isNested": false,
+      "scope": "COLLECTION",
+      "manual": false,
+      "skip": false,
+      "category": "lookup",
+      "params": [],
+      "returns": "Array of Firestore query constraints filtering for users with push devices.",
+      "tags": [
+        "lookup",
+        "notificationuser",
+        "notification",
+        "users",
+        "with",
+        "push",
+        "devices",
+        "query",
+        "notificationuserswithpushdevicesquery",
+        "user",
+        "constraints",
+        "finding",
+        "link",
+        "documents",
+        "least",
+        "one",
+        "registered",
+        "device"
+      ],
+      "constraintSequences": [
+        {
+          "pathLabel": "all",
+          "entries": [
+            {
+              "kind": "where",
+              "fieldPath": "pdc",
+              "operator": ">"
+            }
+          ]
+        }
+      ],
+      "derivedComposites": [],
+      "derivedFieldOverrides": []
+    },
+    {
       "slug": "notification-user-has-exclusion-query",
       "name": "notificationUserHasExclusionQuery",
       "module": "@dereekb/firebase",

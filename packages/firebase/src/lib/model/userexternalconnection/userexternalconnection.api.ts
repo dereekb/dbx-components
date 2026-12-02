@@ -337,7 +337,8 @@ export type UserExternalConnectionModelCrudFunctionsConfig = {
 };
 
 export const USER_EXTERNAL_CONNECTION_MODEL_CRUD_FUNCTIONS_CONFIG: ModelFirebaseCrudFunctionConfigMap<UserExternalConnectionModelCrudFunctionsConfig, UserExternalConnectionTypes> = {
-  userExternalConnection: ['create', 'read:authorizeState,data', 'update:data,disconnect,unlink']
+  // `as any`: the specifier type accepts only some orderings of 3+ keys, and which ones varies by compiler (TS2820 in demo:build:production). require-complete-crud-function-config-map still lints the specifiers.
+  userExternalConnection: ['create', 'read:authorizeState,data', 'update:data,disconnect,unlink' as any]
 };
 
 /**

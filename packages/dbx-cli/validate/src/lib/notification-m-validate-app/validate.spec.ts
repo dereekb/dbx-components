@@ -919,11 +919,27 @@ describe('validateAppNotifications — delivery methods', () => {
     expect(testHandler({ factoryReturn: EMAIL_CONTENT_RETURN })?.contentDeliveryMethods).toEqual(['EMAIL']);
   });
 
-  it('does not warn when the info leaves userConfigurableDeliveryMethods out (runtime defaults apply)', () => {
-    expect(unlistedDeliveryMethodViolations({ factoryReturn: TEXT_CONTENT_RETURN })).toHaveLength(0);
+  it('warns when the info leaves userConfigurableDeliveryMethods out and the factory returns text content (the defaults leave TEXT out)', () => {
+    const violations = unlistedDeliveryMethodViolations({ factoryReturn: TEXT_CONTENT_RETURN });
+    expect(violations).toHaveLength(1);
+    expect(violations[0].message).toContain('list TEXT to make the type SMS-ready');
+    expect(unlistedDeliveryMethodViolations({ factoryReturn: EMAIL_CONTENT_RETURN })).toHaveLength(0);
     const info = testInfo({});
     expect(info?.userConfigurableDeliveryMethodsSource).toBe('default');
     expect(info?.userConfigurableDeliveryMethods).toBeUndefined();
+  });
+
+  it('reads a spread of DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS as the defaults', () => {
+    const deliveryMethods = '[...DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS, NotificationDeliveryMethod.TEXT]';
+    const info = testInfo({ deliveryMethods });
+    expect(info?.userConfigurableDeliveryMethodsSource).toBe('declared');
+    expect(info?.userConfigurableDeliveryMethods).toEqual(['EMAIL', 'NOTIFICATION_SUMMARY', 'TEXT']);
+    expect(unlistedDeliveryMethodViolations({ deliveryMethods, factoryReturn: TEXT_CONTENT_RETURN })).toHaveLength(0);
+    expect(unlistedDeliveryMethodViolations({ deliveryMethods: '[...DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS, NotificationDeliveryMethod.PUSH]', factoryReturn: TEXT_CONTENT_RETURN })).toHaveLength(1);
+  });
+
+  it('reports any other spread as unresolved', () => {
+    expect(testInfo({ deliveryMethods: '[...OTHER_METHODS, NotificationDeliveryMethod.TEXT]' })?.userConfigurableDeliveryMethodsSource).toBe('unresolved');
   });
 
   it("reads the runtime-code string form (['e']) as a declared list", () => {
@@ -974,6 +990,31 @@ function forcedDeliveryMethodViolations(options: DeliveryMethodsFixtureOptions) 
   const result = validateAppNotifications(deliveryMethodsInspection(options), { componentDir: 'components/demo-firebase', apiDir: 'apps/demo-api' });
   return result.violations.filter((v) => v.code === 'NOTIF_TEMPLATE_FORCED_TEXT_DELIVERY_METHOD' || v.code === 'NOTIF_TEMPLATE_FORCED_DELIVERY_METHOD_EXPLICIT_OPT_IN');
 }
+
+function textDefaultViolations(options: DeliveryMethodsFixtureOptions) {
+  const result = validateAppNotifications(deliveryMethodsInspection(options), { componentDir: 'components/demo-firebase', apiDir: 'apps/demo-api' });
+  return result.violations.filter((v) => v.code === 'NOTIF_TEMPLATE_TEXT_DEFAULT_WITHOUT_TEXT_DELIVERY_METHOD');
+}
+
+describe('validateAppNotifications — onlyTextExplicitlyEnabledRecipients', () => {
+  it('reads onlyTextExplicitlyEnabledRecipients', () => {
+    expect(testInfo({ extraInfoProperties: 'onlyTextExplicitlyEnabledRecipients: false' })?.onlyTextExplicitlyEnabledRecipients).toBe(false);
+  });
+
+  it('flags NOTIF_TEMPLATE_TEXT_DEFAULT_WITHOUT_TEXT_DELIVERY_METHOD when it is false on a type that does not list TEXT', () => {
+    const violations = textDefaultViolations({ extraInfoProperties: 'onlyTextExplicitlyEnabledRecipients: false' });
+    expect(violations).toHaveLength(1);
+    expect(violations[0].severity).toBe('error');
+    expect(violations[0].side).toBe('component');
+    expect(textDefaultViolations({ deliveryMethods: '[NotificationDeliveryMethod.EMAIL]', extraInfoProperties: 'onlyTextExplicitlyEnabledRecipients: false' })).toHaveLength(1);
+  });
+
+  it('does not flag a type that lists TEXT, a true literal or an unresolved list', () => {
+    expect(textDefaultViolations({ deliveryMethods: '[...DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS, NotificationDeliveryMethod.TEXT]', extraInfoProperties: 'onlyTextExplicitlyEnabledRecipients: false' })).toHaveLength(0);
+    expect(textDefaultViolations({ extraInfoProperties: 'onlyTextExplicitlyEnabledRecipients: true' })).toHaveLength(0);
+    expect(textDefaultViolations({ deliveryMethods: 'EMAIL_ONLY', extraInfoProperties: 'onlyTextExplicitlyEnabledRecipients: false' })).toHaveLength(0);
+  });
+});
 
 describe('validateAppNotifications — forced delivery methods', () => {
   it('reads forcedDeliveryMethods and onlySendToExplicitlyEnabledRecipients', () => {

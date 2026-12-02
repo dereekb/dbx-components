@@ -19,6 +19,8 @@ const options = {
   extractLicenses: true,
   assets: [
     { glob: 'packages/firebase-server/*.md', input: '.', output: '.' },
+    // the agent docs (dbx-claude refs) this package ships
+    { glob: '**/*.md', input: 'packages/firebase-server/refs', output: 'refs' },
     { glob: 'LICENSE', input: '.', output: '.' }
   ]
 };

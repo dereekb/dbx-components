@@ -32,7 +32,7 @@ const profileGroup = { key: 'profile', name: 'Your Profile', sortOrder: 0 };
 const guestbookGroup = { key: 'guestbook', name: 'Guestbooks', sortOrder: 1 };
 
 const typeInfos: NotificationTemplateTypeInfo[] = [
-  { type: 'E', name: 'Example', description: 'Example notification.', notificationModelIdentity: profileIdentity, group: profileGroup },
+  { type: 'E', name: 'Example', description: 'Example notification.', notificationModelIdentity: profileIdentity, group: profileGroup, userConfigurableDeliveryMethods: COLUMNS },
   { type: 'CAL_INV', name: 'Calendar Invite', description: 'Calendar invite.', notificationModelIdentity: profileIdentity, group: profileGroup, userConfigurableDeliveryMethods: [EMAIL] },
   { type: 'TEST', name: 'Test', description: 'Test.', notificationModelIdentity: profileIdentity, group: profileGroup, hideFromUserSettings: true },
   { type: 'GBE_C', name: 'Guestbook Entry Created', description: 'Created.', notificationModelIdentity: guestbookIdentity, group: guestbookGroup, sortOrder: 1 },
@@ -41,16 +41,21 @@ const typeInfos: NotificationTemplateTypeInfo[] = [
 ];
 
 describe('dbxFirebaseNotificationSettingsDeliveryMethods()', () => {
-  it('should default to the user configurable delivery methods', () => {
-    expect(dbxFirebaseNotificationSettingsDeliveryMethods(undefined)).toEqual(COLUMNS);
+  it('should default to the default settings columns', () => {
+    expect(dbxFirebaseNotificationSettingsDeliveryMethods({ typeInfos })).toEqual(COLUMNS);
   });
 
   it('should drop the hidden delivery methods', () => {
-    expect(dbxFirebaseNotificationSettingsDeliveryMethods({ hiddenDeliveryMethods: [TEXT] })).toEqual([EMAIL, NOTIFICATION_SUMMARY]);
+    expect(dbxFirebaseNotificationSettingsDeliveryMethods({ typeInfos, hiddenDeliveryMethods: [TEXT] })).toEqual([EMAIL, NOTIFICATION_SUMMARY]);
   });
 
   it('should drop the hidden delivery methods from the configured delivery methods', () => {
-    expect(dbxFirebaseNotificationSettingsDeliveryMethods({ deliveryMethods: [TEXT, EMAIL], hiddenDeliveryMethods: [TEXT] })).toEqual([EMAIL]);
+    expect(dbxFirebaseNotificationSettingsDeliveryMethods({ typeInfos, deliveryMethods: [TEXT, EMAIL], hiddenDeliveryMethods: [TEXT] })).toEqual([EMAIL]);
+  });
+
+  it('should only show the text column when a shown template type lists TEXT', () => {
+    expect(dbxFirebaseNotificationSettingsDeliveryMethods({ typeInfos, hiddenTemplateTypes: ['E'] })).toEqual([EMAIL, NOTIFICATION_SUMMARY]);
+    expect(dbxFirebaseNotificationSettingsDeliveryMethods({ typeInfos: typeInfos.filter((x) => x.type !== 'E') })).toEqual([EMAIL, NOTIFICATION_SUMMARY]);
   });
 });
 
@@ -218,6 +223,48 @@ describe('dbxFirebaseNotificationUserTextPhoneNumberUpdateParams()', () => {
 
   it('should leave the other disabled methods alone', () => {
     expect(dbxFirebaseNotificationUserTextPhoneNumberUpdateParams({ gc: { dm: [EMAIL] }, phoneNumber })).toEqual({ t: phoneNumber });
+  });
+
+  describe('with textOptInTemplateTypes', () => {
+    const textOptInTemplateTypes = ['E', 'GBE_C'];
+    const allConfigs = [
+      { type: 'E', st: true },
+      { type: 'GBE_C', st: true }
+    ];
+
+    it('should turn texts on for each template type', () => {
+      expect(dbxFirebaseNotificationUserTextPhoneNumberUpdateParams({ gc: {}, phoneNumber, textOptInTemplateTypes })).toEqual({ t: phoneNumber, configs: allConfigs });
+    });
+
+    it('should turn texts on account-wide and for each template type', () => {
+      expect(dbxFirebaseNotificationUserTextPhoneNumberUpdateParams({ gc: { dm: [TEXT] }, phoneNumber, textOptInTemplateTypes })).toEqual({ t: phoneNumber, dm: null, configs: allConfigs });
+    });
+
+    it('should leave a template type set to off as it is', () => {
+      expect(dbxFirebaseNotificationUserTextPhoneNumberUpdateParams({ gc: { c: { E: { st: false } } }, phoneNumber, textOptInTemplateTypes })).toEqual({ t: phoneNumber, configs: [{ type: 'GBE_C', st: true }] });
+    });
+
+    it('should only send the text setting', () => {
+      const result = dbxFirebaseNotificationUserTextPhoneNumberUpdateParams({ gc: { c: { E: { se: false } } }, phoneNumber, textOptInTemplateTypes });
+      expect(result.configs?.find((x) => x.type === 'E')).toEqual({ type: 'E', st: true });
+    });
+
+    it('should turn texts on for a template type that only sets the default off', () => {
+      expect(dbxFirebaseNotificationUserTextPhoneNumberUpdateParams({ gc: { c: { E: { sd: false } } }, phoneNumber, textOptInTemplateTypes })).toEqual({ t: phoneNumber, configs: allConfigs });
+    });
+
+    it("should keep the user's choices once a template type sends texts", () => {
+      expect(dbxFirebaseNotificationUserTextPhoneNumberUpdateParams({ gc: { c: { E: { st: true } } }, phoneNumber, textOptInTemplateTypes })).toEqual({ t: phoneNumber });
+      expect(dbxFirebaseNotificationUserTextPhoneNumberUpdateParams({ gc: { c: { E: { sd: true } } }, phoneNumber, textOptInTemplateTypes })).toEqual({ t: phoneNumber });
+    });
+
+    it('should ignore template types outside the list', () => {
+      expect(dbxFirebaseNotificationUserTextPhoneNumberUpdateParams({ gc: { c: { X: { st: true } } }, phoneNumber, textOptInTemplateTypes })).toEqual({ t: phoneNumber, configs: allConfigs });
+    });
+
+    it('should send only the phone number when every template type is set to off', () => {
+      expect(dbxFirebaseNotificationUserTextPhoneNumberUpdateParams({ gc: { c: { E: { st: false }, GBE_C: { st: false } } }, phoneNumber, textOptInTemplateTypes })).toEqual({ t: phoneNumber });
+    });
   });
 });
 

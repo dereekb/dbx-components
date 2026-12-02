@@ -95,6 +95,18 @@ import {
   effectiveNotificationBoxRecipientConfig,
   type NotificationSendEmailMessagesResult,
   type NotificationSendNotificationSummaryMessagesResult,
+  type NotificationSendPushMessagesResult,
+  type NotificationPushDeviceId,
+  notificationTemplateTypeInfoDeliveryMethods,
+  notificationTemplateTypeInfoSendsPush,
+  notificationTemplateTypeInfoSendsText,
+  mergeNotificationSendPushMessagesResult,
+  type RegisterNotificationUserPushDeviceParams,
+  type RegisterNotificationUserPushDeviceResult,
+  type UpdateNotificationUserPushDeviceParams,
+  type UpdateNotificationUserPushDeviceResult,
+  type RemoveNotificationUserPushDeviceParams,
+  type RemoveNotificationUserPushDeviceResult,
   type NotificationSendTextMessagesResult,
   mergeNotificationSendMessagesResult,
   type AsyncNotificationSummaryUpdateAction,
@@ -138,6 +150,8 @@ import {
   removeValuesAtIndexesFromArrayCopy,
   takeFront,
   areEqualPOJOValues,
+  areEqualPOJOValuesUsingPojoFilter,
+  filterNullAndUndefinedValues,
   type EmailAddress,
   type E164PhoneNumber,
   asArray,
@@ -155,6 +169,14 @@ import { addHours, addMinutes, addSeconds, hoursToMilliseconds, isFuture } from 
 import { type NotificationTemplateServiceInstance, type NotificationTemplateServiceRef } from './notification.config.service';
 import { deleteExpiredNotificationRedirectEntries } from './notification.redirect';
 import { notificationBoxDoesNotExist, notificationBoxExclusionTargetInvalidError, notificationBoxRecipientDoesNotExistsError, notificationUserInvalidUidForCreateError } from './notification.error';
+import {
+  type CleanupStaleNotificationPushDevicesParams,
+  type CleanupStaleNotificationPushDevicesResult,
+  cleanupStaleNotificationPushDevicesFactory,
+  registerNotificationUserPushDeviceFactory,
+  removeNotificationUserPushDeviceFactory,
+  updateNotificationUserPushDeviceFactory
+} from './push/notification.push.device.action';
 import { type NotificationSendMessagesInstance } from './notification.send';
 import { type NotificationSendServiceRef } from './notification.send.service';
 import { notificationUserHealthCheckAutofixFactory, notificationUserHealthCheckFactory } from './notification.healthcheck';
@@ -287,6 +309,24 @@ export abstract class NotificationServerActions {
   abstract resyncNotificationUser(params: ResyncNotificationUserParams): Promise<TransformAndValidateFunctionResult<ResyncNotificationUserParams, (notificationUserDocument: NotificationUserDocument) => Promise<ResyncNotificationUserResult>>>;
   abstract resyncAllNotificationUsers(params?: ResyncAllNotificationUserParams): Promise<ResyncAllNotificationUsersResult>;
   abstract applyNotificationUserTextOptOut(params: ApplyNotificationUserTextOptOutParams): Promise<ApplyNotificationUserTextOptOutResult>;
+  /**
+   * Registers the caller's browser as a push device. The returned function takes the acting uid and throws unless it is the NotificationUser's own.
+   */
+  abstract registerNotificationUserPushDevice(
+    params: RegisterNotificationUserPushDeviceParams
+  ): Promise<TransformAndValidateFunctionResult<RegisterNotificationUserPushDeviceParams, (notificationUserDocument: NotificationUserDocument, actingUid: Maybe<FirebaseAuthUserId>) => Promise<RegisterNotificationUserPushDeviceResult>>>;
+  /**
+   * Refreshes one of the caller's push devices. The returned function takes the acting uid and throws unless it is the NotificationUser's own.
+   */
+  abstract updateNotificationUserPushDevice(params: UpdateNotificationUserPushDeviceParams): Promise<TransformAndValidateFunctionResult<UpdateNotificationUserPushDeviceParams, (notificationUserDocument: NotificationUserDocument, actingUid: Maybe<FirebaseAuthUserId>) => Promise<UpdateNotificationUserPushDeviceResult>>>;
+  /**
+   * Removes one of the user's push devices. Idempotent. The API layer decides who may call it (owner or admin).
+   */
+  abstract removeNotificationUserPushDevice(params: RemoveNotificationUserPushDeviceParams): Promise<TransformAndValidateFunctionResult<RemoveNotificationUserPushDeviceParams, (notificationUserDocument: NotificationUserDocument) => Promise<RemoveNotificationUserPushDeviceResult>>>;
+  /**
+   * Removes push devices not refreshed for a long time. Schedule it with the app's notification maintenance tasks.
+   */
+  abstract cleanupStaleNotificationPushDevices(params?: Maybe<CleanupStaleNotificationPushDevicesParams>): () => Promise<CleanupStaleNotificationPushDevicesResult>;
   abstract notificationUserHealthCheck(params: NotificationUserHealthCheckParams): Promise<TransformAndValidateFunctionResult<NotificationUserHealthCheckParams, (notificationUserDocument: NotificationUserDocument) => Promise<NotificationUserHealthCheckResult>>>;
   abstract notificationUserHealthCheckAutofix(params: NotificationUserHealthCheckAutofixParams): Promise<TransformAndValidateFunctionResult<NotificationUserHealthCheckAutofixParams, (notificationUserDocument: NotificationUserDocument) => Promise<NotificationUserHealthCheckAutofixResult>>>;
   abstract createNotificationSummary(params: CreateNotificationSummaryParams): AsyncNotificationSummaryCreateAction<CreateNotificationSummaryParams>;
@@ -330,6 +370,10 @@ export function notificationServerActions(context: NotificationServerActionsCont
     resyncNotificationUser: resyncNotificationUserFactory(context),
     resyncAllNotificationUsers: resyncAllNotificationUsersFactory(context),
     applyNotificationUserTextOptOut: applyNotificationUserTextOptOutFactory(context),
+    registerNotificationUserPushDevice: registerNotificationUserPushDeviceFactory(context),
+    updateNotificationUserPushDevice: updateNotificationUserPushDeviceFactory(context),
+    removeNotificationUserPushDevice: removeNotificationUserPushDeviceFactory(context),
+    cleanupStaleNotificationPushDevices: cleanupStaleNotificationPushDevicesFactory(context),
     notificationUserHealthCheck: notificationUserHealthCheckFactory(context),
     notificationUserHealthCheckAutofix: notificationUserHealthCheckAutofixFactory(context),
     createNotificationSummary: createNotificationSummaryFactory(context),
@@ -403,13 +447,31 @@ export function createNotificationUserFactory(context: NotificationServerActions
 }
 
 /**
+ * Whether two NotificationUser settings values (`gc`, `dc` or `bc`) hold the same settings.
+ *
+ * A null or undefined key reads the same as a missing one: a value read back from Firestore omits the keys a freshly built config carries as
+ * undefined, so a plain {@link areEqualPOJOValues} check would report every resave as a change.
+ *
+ * @param a - The stored value.
+ * @param b - The next value.
+ * @returns True when both hold the same settings.
+ */
+function notificationUserSettingsAreEqual<T extends object>(a: T, b: T): boolean {
+  return areEqualPOJOValuesUsingPojoFilter(a, b, filterNullAndUndefinedValues);
+}
+
+/**
  * Factory for the `updateNotificationUser` action.
  *
  * Updates a {@link NotificationUser}'s default config (`dc`), global config (`gc`), and/or
  * box configs (`bc`). The global config is applied live at send time, so only a change to its lock
  * flag (`lk`) marks the box configs for sync.
  *
- * Records SMS consent (`gc.tcat`) when the global config first opts in to text messages. See {@link hasNotificationDeliveryMethodOptIn}.
+ * Records SMS consent (`gc.tcat`) when the global config first opts in to text messages for a template type that sends texts (one that lists
+ * TEXT, see `notificationTemplateTypeInfoSendsText()`). An opt-in to any other type is kept but is not consent. See {@link hasNotificationDeliveryMethodOptIn}.
+ *
+ * Stamps `cuat` when the update actually changes a value of `gc`, `dc` or a `bc` entry, so a stored health check (`hc`) whose last full
+ * run is older reads as out of date. See `notificationHealthCheckOutOfDateReason()`.
  *
  * The stopped numbers (`tso`) are server-managed and never read from the params. An opt-out belongs to the number, so when the texting
  * number (`gc.t`) changes to a number another NotificationUser already stopped, it is added to this user's `tso` too.
@@ -419,7 +481,7 @@ export function createNotificationUserFactory(context: NotificationServerActions
  * best-effort: a failure is logged and the configs stay flagged for the next resync.
  *
  * Texts an opt-in confirmation through the text send service's `sendTextOptInConfirmation`, when configured, after the update commits (and
- * after any resync). It is sent when the update opts the global config in to texts (the change that records `gc.tcat`), or changes the
+ * after any resync). It is sent when the update opts the global config in to texts for a type that sends them (the change that records `gc.tcat`), or changes the
  * texting number (`gc.t`) while opted in, regardless of who saved the change. It is skipped for a stopped number (`tso`), including a stop
  * inherited by this update. See {@link notificationUserTextOptInConfirmationPhoneNumber}. Sending is best-effort: a failure is logged and
  * never fails the update. A re-opt-in by texting START goes through `applyNotificationUserTextOptOut`, which sends no confirmation, since
@@ -431,6 +493,12 @@ export function createNotificationUserFactory(context: NotificationServerActions
 export function updateNotificationUserFactory(context: NotificationServerActionsContext) {
   const { firestoreContext, firebaseServerActionTransformFunctionFactory, notificationUserCollection, appNotificationTemplateTypeInfoRecordService, notificationSendService } = context;
   const resyncNotificationUserDocument = resyncNotificationUserDocumentFactory(context);
+
+  // only an opt-in to a template type that sends texts counts as SMS consent
+  const textTemplateTypes = appNotificationTemplateTypeInfoRecordService
+    .getAllKnownTemplateTypeInfo()
+    .filter(notificationTemplateTypeInfoSendsText)
+    .map((x) => x.type);
 
   return firebaseServerActionTransformFunctionFactory(updateNotificationUserParamsType, async (params) => {
     const { gc: inputGc, dc: inputDc, bc: inputBc, resync } = params;
@@ -451,20 +519,26 @@ export function updateNotificationUserFactory(context: NotificationServerActions
 
         const allKnownNotificationTypes = appNotificationTemplateTypeInfoRecordService.getAllKnownTemplateTypes();
 
+        // whether the user's notification settings actually changed, which marks a stored health check out of date
+        let configChanged = false;
+
         if (inputDc != null) {
-          updateTemplate.dc = updateNotificationUserDefaultNotificationBoxRecipientConfig(notificationUser.dc, inputDc, allKnownNotificationTypes);
+          const nextDc = updateNotificationUserDefaultNotificationBoxRecipientConfig(notificationUser.dc, inputDc, allKnownNotificationTypes);
+          updateTemplate.dc = nextDc;
+          configChanged = !notificationUserSettingsAreEqual(notificationUser.dc, nextDc);
         }
 
         if (inputGc != null) {
           let nextGc = updateNotificationUserDefaultNotificationBoxRecipientConfig(notificationUser.gc, inputGc, allKnownNotificationTypes);
 
-          // record SMS consent when the user opts in to text messages
-          if (!hasNotificationDeliveryMethodOptIn(notificationUser.gc, NotificationDeliveryMethod.TEXT) && hasNotificationDeliveryMethodOptIn(nextGc, NotificationDeliveryMethod.TEXT)) {
+          // record SMS consent when the user opts in to text messages for a template type that sends texts
+          if (!hasNotificationDeliveryMethodOptIn(notificationUser.gc, NotificationDeliveryMethod.TEXT, textTemplateTypes) && hasNotificationDeliveryMethodOptIn(nextGc, NotificationDeliveryMethod.TEXT, textTemplateTypes)) {
             nextGc = { ...nextGc, tcat: new Date() };
           }
 
-          if (!areEqualPOJOValues(notificationUser.gc, nextGc)) {
+          if (!notificationUserSettingsAreEqual(notificationUser.gc, nextGc)) {
             updateTemplate.gc = nextGc;
+            configChanged = true;
 
             // inherit the stop when the texting number changes to a number another user stopped
             if (inputTextPhoneNumberIsStopped && nextGc.t === inputTextPhoneNumber && notificationUser.gc.t !== inputTextPhoneNumber && !isNotificationUserTextPhoneNumberStopped(notificationUser, inputTextPhoneNumber)) {
@@ -498,6 +572,7 @@ export function updateNotificationUserFactory(context: NotificationServerActions
               recalculateNs: false
             });
 
+            configChanged = configChanged || !notificationUserSettingsAreEqual(notificationUser.bc, withExclusions.bc);
             updateTemplate.bc = withExclusions.bc;
             updateTemplate.b = updateTemplateBc.map((x) => x.nb);
           }
@@ -508,9 +583,14 @@ export function updateNotificationUserFactory(context: NotificationServerActions
           updateTemplate.ns = calculateNsForNotificationUserNotificationBoxRecipientConfigs(updateTemplate.bc);
         }
 
+        // assigned on every attempt, like the other values, since the transaction may retry
+        if (configChanged) {
+          updateTemplate.cuat = new Date();
+        }
+
         // assigned on every attempt, since the transaction may retry
         needsSync = (updateTemplate.ns ?? notificationUser.ns) === true;
-        textOptInConfirmationPhoneNumber = updateTemplate.gc == null ? undefined : notificationUserTextOptInConfirmationPhoneNumber({ previous: notificationUser, next: { gc: updateTemplate.gc, tso: updateTemplate.tso ?? notificationUser.tso } });
+        textOptInConfirmationPhoneNumber = updateTemplate.gc == null ? undefined : notificationUserTextOptInConfirmationPhoneNumber({ previous: notificationUser, next: { gc: updateTemplate.gc, tso: updateTemplate.tso ?? notificationUser.tso }, textTemplateTypes });
 
         await notificationUserDocumentInTransaction.update(updateTemplate);
       });
@@ -1598,6 +1678,7 @@ export function sendNotificationFactory(context: NotificationServerActionsContex
       let sendEmailsResult: Maybe<NotificationSendEmailMessagesResult>;
       let sendTextsResult: Maybe<NotificationSendTextMessagesResult>;
       let sendNotificationSummaryResult: Maybe<NotificationSendNotificationSummaryMessagesResult>;
+      let sendPushNotificationsResult: Maybe<NotificationSendPushMessagesResult>;
 
       let loadMessageFunctionFailure: boolean = false;
       let buildMessageFailure: boolean = false;
@@ -1878,6 +1959,7 @@ export function sendNotificationFactory(context: NotificationServerActionsContex
               const {
                 emails: emailRecipients,
                 texts: textRecipients,
+                pushes: pushRecipients,
                 notificationSummaries: notificationSummaryRecipients
               } = await expandNotificationRecipients({
                 notification,
@@ -1888,26 +1970,27 @@ export function sendNotificationFactory(context: NotificationServerActionsContex
                 onlySendToExplicitlyEnabledRecipients,
                 onlyTextExplicitlyEnabledRecipients,
                 forcedDeliveryMethods: templateTypeInfo?.forcedDeliveryMethods,
+                templateTypeDeliveryMethods: templateTypeInfo ? notificationTemplateTypeInfoDeliveryMethods(templateTypeInfo) : undefined,
                 notificationSummaryIdForUid: notificationSendService.notificationSummaryIdForUidFunction
               });
 
-              let { es, ts, ns } = notification;
-              let ps: typeof notification.ps | undefined = undefined; // next ps value. If undefined, remains the same.
+              let { es, ts, ps, ns } = notification;
 
               // enforce the recipient limit before any channel builds or sends. NO_TRY is terminal, so the notification is never retried.
               const { maxRecipients } = messageFunction;
 
               if (maxRecipients != null) {
-                const recipientCount = countExpandedNotificationRecipientPeople({ emails: emailRecipients, texts: textRecipients, notificationSummaries: notificationSummaryRecipients });
+                const recipientCount = countExpandedNotificationRecipientPeople({ emails: emailRecipients, texts: textRecipients, pushes: pushRecipients, notificationSummaries: notificationSummaryRecipients });
 
                 if (recipientCount > maxRecipients) {
                   console.error(`Notification "${notification.id}" with type "${notificationTemplateType}" expanded to ${recipientCount} recipients, which exceeds its maxRecipients of ${maxRecipients}. Nothing was sent.`);
                   es = NotificationSendState.NO_TRY;
                   ts = NotificationSendState.NO_TRY;
+                  ps = NotificationSendState.NO_TRY;
                   ns = NotificationSendState.NO_TRY;
                 }
               }
-              const { esr: currentEsr, tsr: currentTsr } = notification;
+              const { esr: currentEsr, tsr: currentTsr, psr: currentPsr = [] } = notification;
 
               // do emails
               let esr: EmailAddress[] | undefined;
@@ -1978,6 +2061,11 @@ export function sendNotificationFactory(context: NotificationServerActionsContex
               // do phone numbers
               let tsr: E164PhoneNumber[] | undefined;
 
+              if ((ts === NotificationSendState.QUEUED || ts === NotificationSendState.SENT_PARTIAL) && !notificationTemplateTypeInfoSendsText(templateTypeInfo)) {
+                // this template type is not sent by text, so no text is built or sent, whatever the recipients' settings or ots say
+                ts = NotificationSendState.NO_TRY;
+              }
+
               if (ts === NotificationSendState.QUEUED || ts === NotificationSendState.SENT_PARTIAL) {
                 const textRecipientsAlreadySentTo = new Set<E164PhoneNumber>(currentTsr);
                 const textInputContexts: NotificationMessageInputContext[] = textRecipients
@@ -2041,8 +2129,71 @@ export function sendNotificationFactory(context: NotificationServerActionsContex
                 }
               }
 
-              ps = NotificationSendState.NO_TRY;
-              // NOTE: FCM token management will probably done with a separate system within Notification that stores FCMs for specific users in the app. May also use UIDs to determine who got the push notificdation or not...
+              // do push notifications
+              let psr: NotificationPushDeviceId[] | undefined;
+
+              if (ps === NotificationSendState.QUEUED || ps === NotificationSendState.SENT_PARTIAL) {
+                // read at call time, since the push send service may be swapped at runtime
+                const pushSendService = notificationSendService.pushSendService;
+
+                if (pushSendService == null || !notificationTemplateTypeInfoSendsPush(templateTypeInfo)) {
+                  // push is not configured, or this template type is not sent by push
+                  ps = NotificationSendState.NO_TRY;
+                } else {
+                  const devicesAlreadyPushedTo = new Set<NotificationPushDeviceId>(currentPsr);
+                  const pushInputs = pushRecipients.map((x) => ({ recipient: x, deviceIds: x.deviceIds.filter((deviceId) => !devicesAlreadyPushedTo.has(deviceId)) })).filter((x) => x.deviceIds.length > 0);
+
+                  const pushRequests = await Promise.all(
+                    pushInputs.map(async ({ recipient, deviceIds }) => {
+                      const message = await buildMessage({ recipient: { uid: recipient.uid, n: recipient.name } });
+                      return { message, deviceIds };
+                    })
+                  )
+                    .then((requests) => requests.filter((x) => !x.message.flag))
+                    .catch((e) => {
+                      console.error(`Failed building message function for type ${notificationTemplateType}: `, e);
+                      buildMessageFailure = true;
+                      return undefined;
+                    });
+
+                  if (pushRequests?.length) {
+                    let sendInstance: Maybe<NotificationSendMessagesInstance<NotificationSendPushMessagesResult>>;
+
+                    try {
+                      sendInstance = await pushSendService.buildSendInstanceForPushNotificationMessages(pushRequests);
+                    } catch (e) {
+                      console.error(`Failed building push send instance for notification "${notification.id}" with type "${notificationTemplateType}": `, e);
+                      ps = NotificationSendState.CONFIG_ERROR;
+                    }
+
+                    if (sendInstance) {
+                      try {
+                        sendPushNotificationsResult = await sendInstance();
+                      } catch (e) {
+                        console.error(`Failed sending push notification "${notification.id}" with type "${notificationTemplateType}": `, e);
+                        ps = NotificationSendState.SEND_ERROR;
+                      }
+                    }
+
+                    if (sendPushNotificationsResult != null) {
+                      const { success, failed, configErrorCode, payloadErrorCode } = sendPushNotificationsResult;
+                      psr = success.length ? [...currentPsr, ...success] : undefined;
+
+                      if (configErrorCode) {
+                        ps = NotificationSendState.CONFIG_ERROR;
+                      } else if (payloadErrorCode) {
+                        ps = NotificationSendState.BUILD_ERROR;
+                      } else if (failed.length > 0) {
+                        ps = NotificationSendState.SENT_PARTIAL;
+                      } else {
+                        ps = NotificationSendState.SENT;
+                      }
+                    }
+                  } else {
+                    ps = NotificationSendState.SENT;
+                  }
+                }
+              }
 
               // do notification summaries
               if (ns === NotificationSendState.QUEUED || ns === NotificationSendState.SENT_PARTIAL) {
@@ -2095,7 +2246,7 @@ export function sendNotificationFactory(context: NotificationServerActionsContex
               }
 
               // calculate results
-              const notificationTemplate: NotificationSendFlags & Partial<Notification> = { es, ts, ps, ns, ...(esr == null ? {} : { esr }), ...(tsr == null ? {} : { tsr }) };
+              const notificationTemplate: NotificationSendFlags & Partial<Notification> = { es, ts, ps, ns, ...(esr == null ? {} : { esr }), ...(tsr == null ? {} : { tsr }), ...(psr == null ? {} : { psr }) };
               success = notificationSendFlagsImplyIsComplete(notificationTemplate);
 
               if (success) {
@@ -2116,7 +2267,8 @@ export function sendNotificationFactory(context: NotificationServerActionsContex
                 updatedSendFlags: notificationTemplate,
                 sendEmailsResult,
                 sendTextsResult,
-                sendNotificationSummaryResult
+                sendNotificationSummaryResult,
+                sendPushNotificationsResult
               };
 
               const { onSendAttempted, onSendSuccess } = messageFunction;
@@ -2185,6 +2337,7 @@ export function sendNotificationFactory(context: NotificationServerActionsContex
         sendEmailsResult,
         sendTextsResult,
         sendNotificationSummaryResult,
+        sendPushNotificationsResult,
         loadMessageFunctionFailure,
         buildMessageFailure,
         onSendAttemptedResult,
@@ -2248,6 +2401,7 @@ export function sendQueuedNotificationsFactory(context: NotificationServerAction
       let sendEmailsResult: Maybe<NotificationSendEmailMessagesResult>;
       let sendTextsResult: Maybe<NotificationSendTextMessagesResult>;
       let sendNotificationSummaryResult: Maybe<NotificationSendNotificationSummaryMessagesResult>;
+      let sendPushNotificationsResult: Maybe<NotificationSendPushMessagesResult>;
 
       const sendNotificationParams: SendNotificationParams = { key: firestoreDummyKey(), throwErrorIfSent: false };
       const sendNotificationInstance = await sendNotification(sendNotificationParams);
@@ -2302,6 +2456,7 @@ export function sendQueuedNotificationsFactory(context: NotificationServerAction
           sendEmailsResult = mergeNotificationSendMessagesResult(sendEmailsResult, result.sendEmailsResult);
           sendTextsResult = mergeNotificationSendMessagesResult(sendTextsResult, result.sendTextsResult);
           sendNotificationSummaryResult = mergeNotificationSendMessagesResult(sendNotificationSummaryResult, result.sendNotificationSummaryResult);
+          sendPushNotificationsResult = result.sendPushNotificationsResult ? mergeNotificationSendPushMessagesResult(sendPushNotificationsResult, result.sendPushNotificationsResult) : sendPushNotificationsResult;
         });
 
         const found = sendQueuedNotificationsResults.results.length;
@@ -2329,7 +2484,8 @@ export function sendQueuedNotificationsFactory(context: NotificationServerAction
         notificationsFailed,
         sendEmailsResult,
         sendTextsResult,
-        sendNotificationSummaryResult
+        sendNotificationSummaryResult,
+        sendPushNotificationsResult
       };
 
       return result;

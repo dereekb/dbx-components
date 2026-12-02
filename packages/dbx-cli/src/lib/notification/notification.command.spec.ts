@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import yargs from 'yargs';
-import { NotificationDeliveryMethod, firestoreModelIdentity, notificationTemplateTypeInfoRecord } from '@dereekb/firebase';
+import { DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS, NotificationDeliveryMethod, firestoreModelIdentity, notificationTemplateTypeInfoRecord } from '@dereekb/firebase';
 import { type CliNotificationManifest } from '../manifest/types';
 import { createNotificationCommand } from './notification.command.factory';
 import { type CliNotificationConfig } from './notification.config';
@@ -14,7 +14,7 @@ const MANIFEST: CliNotificationManifest = {
 
 const CONFIG: CliNotificationConfig = {
   templateTypeInfoRecord: notificationTemplateTypeInfoRecord([
-    { type: 'A', name: 'Alpha', description: 'Alpha notification.', notificationModelIdentity: profileIdentity },
+    { type: 'A', name: 'Alpha', description: 'Alpha notification.', notificationModelIdentity: profileIdentity, userConfigurableDeliveryMethods: [...DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS, NotificationDeliveryMethod.TEXT] }, // SMS-ready, so the types show a text column
     { type: 'H', name: 'Hidden', description: 'Test notification.', notificationModelIdentity: profileIdentity, hideFromUserSettings: true }
   ]),
   manifest: MANIFEST
@@ -78,7 +78,9 @@ describe('createNotificationCommand()', () => {
       const text = stdout.join('');
 
       expect(text).toContain('always means the method is always on and cannot be changed');
-      expect(text).toMatch(/F\s+Forced\s+Notifications\s+always\s+-\s+-/);
+      // F only lists the forced email, so the text and summary columns are dropped
+      expect(text).toMatch(/F\s+Forced\s+Notifications\s+always[ \t]*$/m);
+      expect(text).not.toMatch(/TEXT|SUMMARY/);
     });
 
     it('prints the always on line with --expanded', async () => {

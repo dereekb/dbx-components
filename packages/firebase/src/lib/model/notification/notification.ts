@@ -70,6 +70,7 @@ import { type NotificationHealthCheck, optionalFirestoreNotificationHealthCheck 
 import { type NotificationItem, firestoreNotificationItem } from './notification.item';
 import { type NotificationTaskBotFirestoreCollection, type notificationTaskBotIdentity } from './notification.taskbot';
 import { type NotificationRedirectEntryFirestoreCollection, type notificationRedirectEntryIdentity } from './notification.redirect';
+import { type NotificationPushDeviceId, type NotificationUserPushDevice, optionalFirestoreNotificationUserPushDeviceArray } from './notification.push';
 
 /**
  * Abstract class providing access to all notification-related Firestore collections.
@@ -234,6 +235,16 @@ export interface NotificationUser extends UserRelated, UserRelatedById {
    */
   hc?: Maybe<NotificationHealthCheck>;
   /**
+   * When the user's notification settings (`gc`, `dc`, or a `bc` entry) last changed through `updateNotificationUser`.
+   *
+   * A stored {@link hc} whose last full run (`hc.fat`) is older is out of date — see `notificationHealthCheckOutOfDateReason()`.
+   *
+   * Managed by the server. Absent until the settings first change after this field was introduced.
+   *
+   * @dbxModelVariable configUpdatedAt
+   */
+  cuat?: Maybe<Date>;
+  /**
    * Phone numbers that replied STOP to a text. Texts to a number in this list resolve to off, at send time and in the health check.
    *
    * Managed by the server — set only by the text opt-out sync (`applyNotificationUserTextOptOut`), which adds the number when it replies
@@ -244,6 +255,23 @@ export interface NotificationUser extends UserRelated, UserRelatedById {
    * @dbxModelVariable textStoppedPhoneNumbers
    */
   tso?: Maybe<E164PhoneNumber[]>;
+  /**
+   * The user's registered push devices. A client-visible summary that never carries the push target.
+   *
+   * Written only by the push device actions (`registerPushDevice`, `updatePushDevice`, `removePushDevice`, the send-time
+   * prune and the stale-device cleanup), in the same transaction as the server-only `npd` documents; never by `updateNotificationUser`.
+   *
+   * @dbxModelVariable pushDevices
+   */
+  pd?: Maybe<NotificationUserPushDevice[]>;
+  /**
+   * The number of entries in {@link pd}. Queryable, so users with push turned on can be counted (`notificationUsersWithPushDevicesQuery()`).
+   *
+   * Written only together with {@link pd}.
+   *
+   * @dbxModelVariable pushDeviceCount
+   */
+  pdc?: Maybe<number>;
 }
 
 export type NotificationUserRoles = 'sync' | GrantedUpdateRole | GrantedReadRole;
@@ -269,7 +297,10 @@ export const notificationUserConverter = snapshotConverterFunctions<Notification
     }),
     ns: optionalFirestoreBoolean(),
     hc: optionalFirestoreNotificationHealthCheck,
-    tso: optionalFirestoreArray<E164PhoneNumber>({ filterUnique: true, dontStoreIfEmpty: true })
+    cuat: optionalFirestoreDate(),
+    tso: optionalFirestoreArray<E164PhoneNumber>({ filterUnique: true, dontStoreIfEmpty: true }),
+    pd: optionalFirestoreNotificationUserPushDeviceArray,
+    pdc: optionalFirestoreNumber()
   }
 });
 
@@ -780,6 +811,12 @@ export interface NotificationSendCheckpoints {
    * @dbxModelVariable taskCheckpoints
    */
   tpr: NotificationTaskCheckpointString[];
+  /**
+   * Push devices that have already received the push for this notification.
+   *
+   * @dbxModelVariable pushRecipients
+   */
+  psr: NotificationPushDeviceId[];
 }
 
 /**
@@ -844,7 +881,8 @@ export interface Notification extends NotificationSendFlags, NotificationSendChe
    * Opt-in text/SMS override. When false, sends text/SMS to all users even if they haven't explicitly opted in
    * (still respects explicit opt-outs).
    *
-   * Overrides the system-level default for this notification's template type.
+   * Overrides the system-level default for this notification's template type. Only applies to a template type that is sent by text (one that
+   * lists TEXT, see `notificationTemplateTypeInfoSendsText()`): it never makes a type that does not list TEXT send texts.
    *
    * @dbxModelVariable optInTextSend
    */
@@ -926,6 +964,7 @@ export const notificationConverter = snapshotConverterFunctions<Notification>({
     tsr: firestoreUniqueStringArray(),
     esr: firestoreUniqueStringArray(),
     tpr: firestoreUniqueStringArray(),
+    psr: firestoreUniqueStringArray(),
     ut: optionalFirestoreBoolean({ dontStoreIf: false })
   }
 });

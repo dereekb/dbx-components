@@ -1,9 +1,10 @@
-import { Component, computed, inject, input } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { Component, computed, inject, input, type TemplateRef } from '@angular/core';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { type Maybe } from '@dereekb/util';
-import { DbxColorDirective, DbxContentPitDirective, DbxIconTileComponent } from '@dereekb/dbx-web';
-import { KnownNotificationHealthCheckIssueCode, NotificationDeliveryMethod, type NotificationDeliveryMethodMap, type NotificationHealthCheck } from '@dereekb/firebase';
+import { DbxColorDirective, DbxContentPitDirective, DbxIconTileComponent, DbxTextColorDirective } from '@dereekb/dbx-web';
+import { KnownNotificationHealthCheckIssueCode, NotificationDeliveryMethod, type NotificationDeliveryMethodMap, type NotificationHealthCheck, type NotificationHealthCheckOutOfDateReason } from '@dereekb/firebase';
 import { DbxFirebaseNotificationHealthCheckPresentationService } from '../service/healthcheck.presentation.service';
+import { type DbxFirebaseNotificationHealthCheckTargetLabelFunction, DEFAULT_NOTIFICATION_HEALTH_CHECK_OUT_OF_DATE_MESSAGES } from '../service/healthcheck.presentation';
 import { DbxFirebaseNotificationHealthCheckIssueComponent } from './healthcheck.issue.component';
 import { type DbxFirebaseNotificationHealthCheckIssueAutofixActionMap, type DbxFirebaseNotificationHealthCheckMethodProbeActionConfig, DbxFirebaseNotificationHealthCheckMethodComponent } from './healthcheck.method.component';
 
@@ -61,7 +62,15 @@ const HIDDEN_NOTIFICATION_DELIVERY_METHODS: ReadonlySet<NotificationDeliveryMeth
           <div class="dbx-text-label-medium dbx-uppercase dbx-tracked-wide dbx-hint">Notification Delivery</div>
           <div class="dbx-text-title-large">{{ statusLabelSignal() }}</div>
           <div class="dbx-text-body-small dbx-hint">Last checked {{ healthCheckValue.at | date: 'medium' }}</div>
+          @if (outOfDateMessageSignal(); as outOfDateMessage) {
+            <div class="dbx-text-body-small dbx-pt1" [dbxTextColor]="'warn'">{{ outOfDateMessage }}</div>
+          }
         </div>
+        @if (headerActionTemplate(); as headerActionTemplateValue) {
+          <div class="dbx-firebase-notification-healthcheck-header-action">
+            <ng-container *ngTemplateOutlet="headerActionTemplateValue"></ng-container>
+          </div>
+        }
       </div>
 
       @if (accountIssuesSignal().length) {
@@ -77,7 +86,13 @@ const HIDDEN_NOTIFICATION_DELIVERY_METHODS: ReadonlySet<NotificationDeliveryMeth
 
       @for (methodSection of methodSectionsSignal(); track methodSection.result.me) {
         <dbx-content-pit class="dbx-mb3">
-          <dbx-firebase-notification-healthcheck-method [result]="methodSection.result" [probeAction]="methodSection.probeAction" [currentTargets]="currentTargets()" [showIssueDetails]="showIssueDetails()" [autofixActions]="methodSection.autofixActions"></dbx-firebase-notification-healthcheck-method>
+          <dbx-firebase-notification-healthcheck-method
+            [result]="methodSection.result"
+            [probeAction]="methodSection.probeAction"
+            [currentTargets]="currentTargets()"
+            [targetLabel]="targetLabel()"
+            [showIssueDetails]="showIssueDetails()"
+            [autofixActions]="methodSection.autofixActions"></dbx-firebase-notification-healthcheck-method>
         </dbx-content-pit>
       }
     }
@@ -85,7 +100,7 @@ const HIDDEN_NOTIFICATION_DELIVERY_METHODS: ReadonlySet<NotificationDeliveryMeth
   host: {
     class: 'd-block dbx-firebase-notification-healthcheck'
   },
-  imports: [DatePipe, DbxColorDirective, DbxContentPitDirective, DbxIconTileComponent, DbxFirebaseNotificationHealthCheckIssueComponent, DbxFirebaseNotificationHealthCheckMethodComponent]
+  imports: [DatePipe, NgTemplateOutlet, DbxColorDirective, DbxContentPitDirective, DbxIconTileComponent, DbxTextColorDirective, DbxFirebaseNotificationHealthCheckIssueComponent, DbxFirebaseNotificationHealthCheckMethodComponent]
 })
 export class DbxFirebaseNotificationHealthCheckComponent {
   private readonly _presentationService = inject(DbxFirebaseNotificationHealthCheckPresentationService);
@@ -115,11 +130,35 @@ export class DbxFirebaseNotificationHealthCheckComponent {
   readonly showIssueDetails = input<Maybe<boolean>>();
 
   /**
+   * Turns each method's raw target into readable text. See {@link DbxFirebaseNotificationHealthCheckMethodComponent.targetLabel}.
+   */
+  readonly targetLabel = input<Maybe<DbxFirebaseNotificationHealthCheckTargetLabelFunction>>();
+
+  /**
    * The automatic fixes to offer in each method's section, keyed by delivery method and then issue code.
    *
    * Left unset no fixes are offered, which is what a user-facing report wants: a fix is an admin action.
    */
   readonly autofixActions = input<Maybe<DbxFirebaseNotificationHealthCheckAutofixActionMap>>();
+
+  /**
+   * Why the check no longer reflects the user's current state, if it does not. Shown as a notice under "Last checked".
+   *
+   * Left unset the report reads as current, which is what an admin or historical view without the live user wants.
+   */
+  readonly outOfDateReason = input<Maybe<NotificationHealthCheckOutOfDateReason>>();
+
+  /**
+   * Rendered at the right end of the report's header, aligned with the status and "Last checked", such as the "Run Check" button.
+   *
+   * A template rather than projected content, so its owner can render the same declaration in more than one place.
+   */
+  readonly headerActionTemplate = input<Maybe<TemplateRef<unknown>>>();
+
+  readonly outOfDateMessageSignal = computed(() => {
+    const reason = this.outOfDateReason();
+    return reason ? DEFAULT_NOTIFICATION_HEALTH_CHECK_OUT_OF_DATE_MESSAGES[reason] : undefined;
+  });
 
   /**
    * The account-wide findings, which apply however each individual method is configured.

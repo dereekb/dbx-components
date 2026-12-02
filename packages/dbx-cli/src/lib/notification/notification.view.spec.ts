@@ -17,10 +17,12 @@ const MANIFEST: CliNotificationManifest = {
   templates: [{ type: 'A', symbolName: 'ALPHA_NOTIFICATION_TEMPLATE_TYPE', factoryFunctionName: 'alphaNotificationTemplate', factoryContentDeliveryMethods: ['e'], sourceFile: 'alpha.ts' }]
 };
 
+const SMS_READY = [EMAIL, TEXT, NOTIFICATION_SUMMARY];
+
 const CONFIG: CliNotificationConfig = {
   templateTypeInfoRecord: notificationTemplateTypeInfoRecord([
-    { type: 'A', name: 'Alpha', description: 'Alpha notification.', notificationModelIdentity: profileIdentity },
-    { type: 'B', name: 'Beta', description: 'Beta notification.', notificationModelIdentity: guestbookIdentity, targetModelIdentity: profileIdentity, group: { key: 'gb', name: 'Guestbooks', sortOrder: 1 }, onlySendToExplicitlyEnabledRecipients: true },
+    { type: 'A', name: 'Alpha', description: 'Alpha notification.', notificationModelIdentity: profileIdentity, userConfigurableDeliveryMethods: SMS_READY },
+    { type: 'B', name: 'Beta', description: 'Beta notification.', notificationModelIdentity: guestbookIdentity, targetModelIdentity: profileIdentity, group: { key: 'gb', name: 'Guestbooks', sortOrder: 1 }, onlySendToExplicitlyEnabledRecipients: true, userConfigurableDeliveryMethods: SMS_READY },
     { type: 'H', name: 'Hidden', description: 'Test notification.', notificationModelIdentity: profileIdentity, hideFromUserSettings: true }
   ]),
   manifest: MANIFEST
@@ -64,6 +66,11 @@ describe('notificationTypesView()', () => {
     const view = notificationTypesView({ config: { ...CONFIG, hiddenDeliveryMethods: [TEXT] } });
     expect(view.deliveryMethods).toEqual([EMAIL, NOTIFICATION_SUMMARY]);
     expect(view.types[0]?.deliveryMethods).toEqual([EMAIL, NOTIFICATION_SUMMARY]);
+  });
+
+  it('drops the text column when no shown type lists TEXT', () => {
+    const view = notificationTypesView({ config: { templateTypeInfoRecord: notificationTemplateTypeInfoRecord([{ type: 'A', name: 'Alpha', description: 'Alpha notification.', notificationModelIdentity: profileIdentity }]) } });
+    expect(view.deliveryMethods).toEqual([EMAIL, NOTIFICATION_SUMMARY]);
   });
 
   it('adds the manifest template and group key when expanded', () => {

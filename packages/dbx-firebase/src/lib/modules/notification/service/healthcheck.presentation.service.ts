@@ -13,6 +13,7 @@ import {
   NOTIFICATION_DELIVERY_METHOD_ICONS,
   NOTIFICATION_DELIVERY_METHOD_LABELS,
   NOTIFICATION_DELIVERY_METHOD_TEST_MESSAGE_LABELS,
+  NOTIFICATION_DELIVERY_METHOD_SHOWS_PROBE_DETAIL,
   NOTIFICATION_DELIVERY_METHOD_TEST_MESSAGE_NOUNS,
   NOTIFICATION_HEALTH_CHECK_STATUS_COLORS,
   NOTIFICATION_HEALTH_CHECK_STATUS_ICONS,
@@ -180,5 +181,15 @@ export class DbxFirebaseNotificationHealthCheckPresentationService {
    */
   testMessageNounForDeliveryMethod(method: NotificationDeliveryMethod): string {
     return NOTIFICATION_DELIVERY_METHOD_TEST_MESSAGE_NOUNS[method] ?? 'test message';
+  }
+
+  /**
+   * Whether a method's probe detail (`probe.d`) should be shown. See {@link NOTIFICATION_DELIVERY_METHOD_SHOWS_PROBE_DETAIL}.
+   *
+   * @param method - The delivery method.
+   * @returns True when the detail means something to the reader.
+   */
+  showsProbeDetailForDeliveryMethod(method: NotificationDeliveryMethod): boolean {
+    return NOTIFICATION_DELIVERY_METHOD_SHOWS_PROBE_DETAIL[method] ?? true;
   }
 }

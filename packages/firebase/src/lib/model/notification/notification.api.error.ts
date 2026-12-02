@@ -120,3 +120,19 @@ export const NOTIFICATION_TASK_BOT_ENTRY_DATA_PATCH_NOT_ALLOWED_ERROR_CODE = 'NO
  * `dataType`. The message lists the problems.
  */
 export const NOTIFICATION_TASK_BOT_ENTRY_DATA_PATCH_INVALID_ERROR_CODE = 'NOTIFICATION_TASK_BOT_ENTRY_DATA_PATCH_INVALID';
+
+/**
+ * Thrown when a push device is registered or refreshed for any user but the caller. Push devices are self-only, admins included,
+ * so a browser can't be bound to another user.
+ */
+export const NOTIFICATION_USER_PUSH_DEVICE_NOT_SELF_ERROR_CODE = 'NOTIFICATION_USER_PUSH_DEVICE_NOT_SELF';
+
+/**
+ * Thrown when a push device to refresh does not exist or belongs to another user. The browser registers again.
+ */
+export const NOTIFICATION_USER_PUSH_DEVICE_NOT_FOUND_ERROR_CODE = 'NOTIFICATION_USER_PUSH_DEVICE_NOT_FOUND';
+
+/**
+ * Thrown when a push device is registered but the server has no push send service configured.
+ */
+export const NOTIFICATION_PUSH_NOT_CONFIGURED_ERROR_CODE = 'NOTIFICATION_PUSH_NOT_CONFIGURED';

@@ -1,5 +1,5 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
-import { type MicrosoftOAuthAccessToken, type MicrosoftOAuthAuthorizeUrlFactory, type MicrosoftOAuthCurrentUser, normalizeMicrosoftGraphScopes } from '@dereekb/microsoft';
+import { isMicrosoftGraphReadOnlyScope, type MicrosoftOAuthAccessToken, type MicrosoftOAuthAuthorizeUrlFactory, type MicrosoftOAuthCurrentUser, normalizeMicrosoftGraphScopes } from '@dereekb/microsoft';
 import { MicrosoftOAuthApi } from '@dereekb/microsoft/nestjs';
 import { type UserExternalConnectionCapability, type UserExternalConnectionScopePreset } from '@dereekb/firebase';
 import {
@@ -117,7 +117,9 @@ export function microsoftUserExternalConnectionCredentials(input: MicrosoftUserE
  *   credentials and the access token lapses within its hour.
  * - A connect whose grant exceeds what it requested is REFUSED by default (the provider policy's
  *   `onOverGrant`): Entra issues every scope consented for Graph, so an organization-wide consent or an
- *   earlier, never-revoked consent would otherwise silently widen a "Read" connect. See `SETUP.md`.
+ *   earlier, never-revoked consent would otherwise silently widen a "Read" connect — unless every extra scope is
+ *   one the policy tolerates (`allowedExtraScopes`: read-only scopes an organization grants tenant-wide, such as
+ *   `ChannelMessage.Read.All`; a write-capable entry stops the app at startup). See `SETUP.md`.
  */
 @Injectable()
 export class MicrosoftUserExternalConnectionOAuthService extends AbstractUserExternalConnectionOAuthService {
@@ -189,6 +191,17 @@ export class MicrosoftUserExternalConnectionOAuthService extends AbstractUserExt
 
   override normalizeScopes(scopes: readonly UserExternalConnectionCapability[]): UserExternalConnectionCapability[] {
     return normalizeMicrosoftGraphScopes(scopes);
+  }
+
+  /**
+   * Graph scopes whose operation only reads (`isMicrosoftGraphReadOnlyScope()`), so a write-capable scope in the
+   * policy's `allowedExtraScopes` stops the app at startup.
+   *
+   * @param scope - The normalized scope.
+   * @returns True when the scope is read-only.
+   */
+  override isReadOnlyScope(scope: UserExternalConnectionCapability): boolean {
+    return isMicrosoftGraphReadOnlyScope(scope);
   }
 
   private _requireRefreshToken(credentials: UserExternalConnectionCredentials, method: string): string {

@@ -10,6 +10,7 @@ import { DbxFirebaseNotificationSettingsListDelegate, dbxFirebaseNotificationSet
 import { DbxFirebaseNotificationSettingsListComponent } from '../component/notification.settings.list.component';
 import { DbxFirebaseNotificationSettingsListGroupHeaderComponent } from '../component/notification.settings.list.group.component';
 import { type DbxFirebaseNotificationBoxSettingsMode, type DbxFirebaseNotificationUserSettingsUpdateParams } from '../service/notification.settings';
+import { type DbxFirebaseNotificationHealthCheckRunCheckPlacement } from '../service/healthcheck.presentation';
 import { NotificationUserDocumentStore } from '../store/notificationuser.document.store';
 import { DbxFirebaseNotificationUserSettingsStore, type DbxFirebaseNotificationUserSettingsStoreConfig, DbxFirebaseNotificationUserSettingsStoreListDelegate } from '../store/notificationuser.settings.store';
 import { DbxFirebaseNotificationHealthCheckDialogButtonComponent } from './healthcheck.dialog.button.component';
@@ -33,6 +34,10 @@ export interface DbxFirebaseNotificationUserSettingsComponentConfig extends DbxF
    * Whether to show a button that opens the delivery health check. False by default.
    */
   readonly showDeliveryCheckButton?: Maybe<boolean>;
+  /**
+   * Where the delivery check dialog places its "Run Check" button. Defaults to the header.
+   */
+  readonly deliveryCheckRunCheckPlacement?: Maybe<DbxFirebaseNotificationHealthCheckRunCheckPlacement>;
 }
 
 /**
@@ -107,7 +112,8 @@ export interface DbxFirebaseNotificationUserSettingsComponentConfig extends DbxF
         }
         <div class="dbx-flex-bar" dbxAction [dbxActionValueStream]="updateParams$" [dbxActionValueStreamIsModifiedValue]="isUpdateParamsModified" dbxActionEnforceModified dbxActionTransitionSafety="dialog" dbxActionSnackbarError [dbxActionHandler]="handleSave">
           @if (showDeliveryCheckButtonSignal()) {
-            <dbx-firebase-notification-healthcheck-dialog-button></dbx-firebase-notification-healthcheck-dialog-button>
+            <!-- the check counts each delivery method over the rows this view shows -->
+            <dbx-firebase-notification-healthcheck-dialog-button [templateTypes]="deliveryCheckTemplateTypesSignal()" [runCheckPlacement]="deliveryCheckRunCheckPlacementSignal()"></dbx-firebase-notification-healthcheck-dialog-button>
           }
           <span class="dbx-spacer"></span>
           <dbx-button text="Discard" [disabled]="!isModifiedSignal()" (buttonClick)="store.reset()"></dbx-button>
@@ -155,6 +161,8 @@ export class DbxFirebaseNotificationUserSettingsComponent {
   readonly showDeliveryMethodSettingsSignal = computed(() => this.config()?.showDeliveryMethodSettings !== false);
   readonly allowCreateSignal = computed(() => this.config()?.allowCreate !== false);
   readonly showDeliveryCheckButtonSignal = computed(() => this.config()?.showDeliveryCheckButton === true);
+  readonly deliveryCheckRunCheckPlacementSignal = computed(() => this.config()?.deliveryCheckRunCheckPlacement);
+  readonly deliveryCheckTemplateTypesSignal = toSignal(this.store.deliveryCheckTemplateTypes$);
 
   readonly pageStateSignal = toSignal(this.store.pageState$, { initialValue: 'loading' });
   readonly isModifiedSignal = toSignal(this.store.isModified$, { initialValue: false });

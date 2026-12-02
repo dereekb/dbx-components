@@ -378,6 +378,26 @@ export function normalizeUserExternalConnectionProviderScopes(oauthService: Mayb
 }
 
 /**
+ * Asserts a provider policy's `allowedExtraScopes` holds only read-only scopes, when the provider can tell
+ * (`isReadOnlyScope`). A provider without the hook is trusted as declared.
+ *
+ * Run at startup by `userExternalConnectionOAuthProviderRegistry()`, so a misconfigured app fails to boot instead of
+ * quietly letting a read-only login mint a write-capable token.
+ *
+ * @param oauthService - The provider's OAuth service; its resolved policy supplies the list.
+ * @throws {Error} When an entry is not read-only.
+ */
+export function assertUserExternalConnectionAllowedExtraScopesReadOnly(oauthService: AbstractUserExternalConnectionOAuthService): void {
+  if (oauthService.isReadOnlyScope != null) {
+    const notReadOnly = normalizeUserExternalConnectionProviderScopes(oauthService, oauthService.policy.allowedExtraScopes).filter((scope) => !oauthService.isReadOnlyScope?.(scope));
+
+    if (notReadOnly.length > 0) {
+      throw new Error(`The "${oauthService.providerType}" provider policy's allowedExtraScopes lists scopes that are not read-only: ${notReadOnly.join(' ')}. A tolerated scope counts as inside every token-mint ceiling, so only read-only scopes may be listed.`);
+    }
+  }
+}
+
+/**
  * Reads the values a `/signin` request carries.
  *
  * @param request - The incoming sign-in request.
@@ -594,6 +614,22 @@ export abstract class AbstractUserExternalConnectionOAuthService {
   normalizeScopes?(scopes: readonly UserExternalConnectionCapability[]): UserExternalConnectionCapability[];
 
   /**
+   * PROVIDER (optional): whether a scope only READS — it cannot create, change, send or delete anything.
+   *
+   * Checked against the provider policy's `allowedExtraScopes` when the app starts
+   * ({@link assertUserExternalConnectionAllowedExtraScopesReadOnly}, run by `userExternalConnectionOAuthProviderRegistry()`).
+   * A tolerated scope counts as inside every token-mint ceiling, so a write-capable one would let a read-only login
+   * mint a write-capable token.
+   *
+   * PUBLIC for the same reason as `normalizeScopes`. Receives a scope already passed through `normalizeScopes`.
+   * Absent means the provider cannot tell, and the list is trusted as declared.
+   *
+   * @param scope - The normalized scope.
+   * @returns True when the scope is read-only.
+   */
+  isReadOnlyScope?(scope: UserExternalConnectionCapability): boolean;
+
+  /**
    * The scope presets a user picks from when connecting this provider. Empty when it declares none.
    *
    * @returns The configured presets.
@@ -651,14 +687,17 @@ export abstract class AbstractUserExternalConnectionOAuthService {
    * the connect — an organization-wide consent, or an earlier, never-revoked consent for more — widens it silently.
    *
    * Skipped when the requested scopes are unknown, and when the exchange reported no scopes: a token response that
-   * omits `scope` is for what was requested. Under-grants are accepted.
+   * omits `scope` is for what was requested. Under-grants are accepted. Scopes the policy tolerates
+   * (`allowedExtraScopes`) are never counted as extra.
    *
    * @param actor - The connect actor.
    * @param exchanged - The credentials the code exchange produced.
    * @throws {Error} The over-granted error, when refused.
    */
   protected assertConnectGrantWithinRequest(actor: UserExternalConnectionConnectStateActor, exchanged: UserExternalConnectionCredentials): void {
-    if (this.policy.onOverGrant === 'block') {
+    const { onOverGrant, allowedExtraScopes } = this.policy;
+
+    if (onOverGrant === 'block') {
       const scopePreset = this.scopePresetForConnectActor(actor);
       const requested = this.requestedScopesForScopePreset(scopePreset);
       const granted = exchanged.scopes;
@@ -666,7 +705,9 @@ export abstract class AbstractUserExternalConnectionOAuthService {
       if (requested?.length && granted?.length) {
         const requestedScopes = normalizeUserExternalConnectionProviderScopes(this, requested);
         const grantedScopes = normalizeUserExternalConnectionProviderScopes(this, granted);
-        const extraScopes = excludeValuesFromArray(grantedScopes, requestedScopes);
+        // a scope the policy tolerates (e.g. an organization's tenant-wide read-only grant) is never an over-grant
+        const toleratedScopes = normalizeUserExternalConnectionProviderScopes(this, allowedExtraScopes);
+        const extraScopes = excludeValuesFromArray(grantedScopes, [...requestedScopes, ...toleratedScopes]);
 
         if (extraScopes.length) {
           const { providerType } = this;

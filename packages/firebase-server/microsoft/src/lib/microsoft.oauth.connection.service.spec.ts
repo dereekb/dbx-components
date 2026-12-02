@@ -6,8 +6,11 @@ import { type MicrosoftOAuthServiceConfig, appMicrosoftOAuthModuleMetadata } fro
 import { MICROSOFT_GRAPH_READ_SCOPES, MICROSOFT_GRAPH_READ_WRITE_SCOPES, MICROSOFT_USER_EXTERNAL_CONNECTION_PROVIDER_TYPE, USER_EXTERNAL_CONNECTION_OVER_GRANTED_ERROR_CODE, type UserExternalConnectionScopePreset } from '@dereekb/firebase';
 import { FirebaseServerEnvService } from '@dereekb/firebase-server';
 import {
+  assertUserExternalConnectionAllowedExtraScopesReadOnly,
   USER_EXTERNAL_CONNECTION_CONNECT_ERROR_PARAM,
   UserExternalConnectionAccessor,
+  UserExternalConnectionProviderPolicyRegistry,
+  userExternalConnectionProviderPolicyRegistry,
   UserExternalConnectionServerActions,
   UserExternalConnectionStateCoder,
   type UserExternalConnectionCredentials,
@@ -308,6 +311,13 @@ describe('MicrosoftUserExternalConnectionOAuthService', () => {
     });
   });
 
+  describe('isReadOnlyScope()', () => {
+    it('classifies Graph scopes by operation', () => {
+      expect(service.isReadOnlyScope('ChannelMessage.Read.All')).toBe(true);
+      expect(service.isReadOnlyScope('Mail.Send')).toBe(false);
+    });
+  });
+
   describe('requestedScopesForScopePreset()', () => {
     const CUSTOM_PRESET: UserExternalConnectionScopePreset = { key: 'mail', label: 'Mail', scopes: ['Mail.Read'] };
 
@@ -343,5 +353,72 @@ describe('MicrosoftUserExternalConnectionOAuthService', () => {
     it('normalises casing and the resource prefix', () => {
       expect(service.normalizeScopes(['mail.read', 'https://graph.microsoft.com/User.Read', 'Mail.Read'])).toEqual(['Mail.Read', 'User.Read']);
     });
+  });
+});
+
+describe('MicrosoftUserExternalConnectionOAuthService allowedExtraScopes', () => {
+  const stateCoder = userExternalConnectionStateCoder({ secret: TEST_STATE_SECRET });
+  const TENANT_SCOPE = 'ChannelMessage.Read.All';
+
+  let nest: TestingModule;
+  let service: MicrosoftUserExternalConnectionOAuthService;
+  let captured: ReturnType<typeof capturingServerActions>;
+
+  async function makeService(allowedExtraScopes: string[]): Promise<void> {
+    fakeMicrosoft = fakeMicrosoftServer();
+    captured = capturingServerActions();
+
+    const providers: Provider[] = [
+      { provide: FirebaseServerEnvService, useValue: makeEnvService() },
+      { provide: UserExternalConnectionStateCoder, useValue: stateCoder },
+      { provide: UserExternalConnectionServerActions, useValue: captured.actions },
+      { provide: UserExternalConnectionAccessor, useValue: captured.accessor },
+      { provide: UserExternalConnectionProviderPolicyRegistry, useValue: userExternalConnectionProviderPolicyRegistry([{ providerType: MICROSOFT_USER_EXTERNAL_CONNECTION_PROVIDER_TYPE, allowedExtraScopes }]) }
+    ];
+
+    const rootModule: DynamicModule = { module: TestMicrosoftUserExternalConnectionOAuthModule, providers, exports: providers, global: true };
+    nest = await Test.createTestingModule({ imports: [rootModule] }).compile();
+    service = nest.get(MicrosoftUserExternalConnectionOAuthService);
+  }
+
+  async function readConnect(scope: string) {
+    fakeMicrosoft.tokenResponse = tokenResponse({ scope });
+    const url = new URL((await service.authorizeUrlForRequest({ query: { state: stateCoder.mintState({ uid: TEST_UID, providerType: MICROSOFT_USER_EXTERNAL_CONNECTION_PROVIDER_TYPE, scopePreset: 'read' }) } } as never)) as string);
+    return service.handleCallback({ code: 'the-code', state: url.searchParams.get('state') as string });
+  }
+
+  it('accepts a read connect that also carries the tolerated organization-wide scope, storing it', async () => {
+    await makeService([TENANT_SCOPE]);
+    const result = await readConnect(`${READ_SCOPE_STRING} https://graph.microsoft.com/${TENANT_SCOPE}`);
+
+    expect(result.success).toBe(true);
+    expect(captured.connects[0].credentials.scopes).toContain(TENANT_SCOPE);
+  });
+
+  it('normalizes the tolerated entry', async () => {
+    await makeService(['channelmessage.read.all']);
+    const result = await readConnect(`${READ_SCOPE_STRING} https://graph.microsoft.com/${TENANT_SCOPE}`);
+
+    expect(result.success).toBe(true);
+  });
+
+  it('still refuses a read connect that also carries an untolerated write scope', async () => {
+    await makeService([TENANT_SCOPE]);
+    const result = await readConnect(`${READ_SCOPE_STRING} https://graph.microsoft.com/${TENANT_SCOPE} https://graph.microsoft.com/Mail.ReadWrite`);
+
+    expect(result.success).toBe(false);
+    expect(new URL(result.redirectUrl).searchParams.get(USER_EXTERNAL_CONNECTION_CONNECT_ERROR_PARAM)).toBe(USER_EXTERNAL_CONNECTION_OVER_GRANTED_ERROR_CODE);
+    expect(captured.connects).toHaveLength(0);
+    expect(captured.errors).toHaveLength(0);
+  });
+
+  it('passes the startup read-only check for a read-only list', async () => {
+    await makeService([TENANT_SCOPE]);
+    expect(() => assertUserExternalConnectionAllowedExtraScopesReadOnly(service)).not.toThrow();
+  });
+
+  it('fails the startup read-only check for a write-capable entry', async () => {
+    await makeService(['Mail.Send']);
+    expect(() => assertUserExternalConnectionAllowedExtraScopesReadOnly(service)).toThrow(/Mail\.Send/);
   });
 });

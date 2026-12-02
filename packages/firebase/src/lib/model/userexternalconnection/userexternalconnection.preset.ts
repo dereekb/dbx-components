@@ -14,8 +14,8 @@ export type UserExternalConnectionScopePresetKey = string;
  *
  * A provider with presets is connected with exactly one of them: the chosen preset decides which
  * scopes the authorize request asks for, and the connection then records what the provider actually
- * granted. A grant WIDER than the preset is refused unless the provider policy's `onOverGrant` is `allow`.
- * Switching presets is a reconnect.
+ * granted. A grant WIDER than the preset is refused unless the provider policy's `onOverGrant` is `allow`, or
+ * every extra scope is one the policy tolerates (`allowedExtraScopes`). Switching presets is a reconnect.
  */
 export interface UserExternalConnectionScopePreset {
   /**
@@ -88,8 +88,10 @@ export function userExternalConnectionScopePresetForCapabilities(input: UserExte
  *
  * Plain strings rather than `@dereekb/microsoft` constants, so the server model and the Angular UI need
  * no dependency on the Microsoft package to declare or render the presets.
+ *
+ * `Tasks.Read` reads the Planner tasks and plans the user can see — msgraph-cli `planner`.
  */
-export const MICROSOFT_GRAPH_READ_SCOPES: readonly UserExternalConnectionCapability[] = ['User.Read', 'Mail.Read', 'Calendars.Read', 'Files.Read.All', 'Sites.Read.All'];
+export const MICROSOFT_GRAPH_READ_SCOPES: readonly UserExternalConnectionCapability[] = ['User.Read', 'Mail.Read', 'Calendars.Read', 'Files.Read.All', 'Sites.Read.All', 'Tasks.Read'];
 
 /**
  * The Microsoft Graph delegated scopes the default "Read + Write" preset requests: the read set plus
@@ -100,8 +102,10 @@ export const MICROSOFT_GRAPH_READ_SCOPES: readonly UserExternalConnectionCapabil
  * Every scope here is one a user may consent to without an administrator (per the Graph permissions
  * reference — https://learn.microsoft.com/en-us/graph/permissions-reference), so connecting never
  * needs admin, and so never tenant-wide, consent. That is why `ChannelMessage.Read.All` and
- * `ChannelMessage.ReadWrite` (admin consent required) are left out — reading channel messages and
- * deleting/editing them belongs to a separate admin-only preset. A tenant's own consent policy can
+ * `ChannelMessage.ReadWrite` (admin consent required) are left out. An organization that wants channel
+ * reads grants `ChannelMessage.Read.All` tenant-wide, and the app tolerates it with the provider policy's
+ * `allowedExtraScopes` (see `@dereekb/microsoft` SETUP.md). Editing or deleting channel messages
+ * (`ChannelMessage.ReadWrite`) needs a custom preset that requests it. A tenant's own consent policy can
  * still demand approval.
  */
 export const MICROSOFT_GRAPH_READ_WRITE_SCOPES: readonly UserExternalConnectionCapability[] = [
@@ -138,7 +142,7 @@ export const MICROSOFT_READ_WRITE_SCOPE_PRESET_KEY: UserExternalConnectionScopeP
 export const MICROSOFT_READ_SCOPE_PRESET: UserExternalConnectionScopePreset = {
   key: MICROSOFT_READ_SCOPE_PRESET_KEY,
   label: 'Read',
-  description: 'Read your profile, mail, calendar and files.',
+  description: 'Read your profile, mail, calendar, files and Planner tasks.',
   scopes: MICROSOFT_GRAPH_READ_SCOPES
 };
 
@@ -148,7 +152,7 @@ export const MICROSOFT_READ_SCOPE_PRESET: UserExternalConnectionScopePreset = {
 export const MICROSOFT_READ_WRITE_SCOPE_PRESET: UserExternalConnectionScopePreset = {
   key: MICROSOFT_READ_WRITE_SCOPE_PRESET_KEY,
   label: 'Read + Write',
-  description: 'Read, change and send your mail (and shared mailboxes you can access), set automatic replies, change your calendar and files, read, send and delete Teams chat messages, and post to Teams channels.',
+  description: 'Read, change and send your mail (and shared mailboxes you can access), set automatic replies, change your calendar and files, read, send and delete Teams chat messages, post to Teams channels, and read your Planner tasks.',
   scopes: MICROSOFT_GRAPH_READ_WRITE_SCOPES
 };
 

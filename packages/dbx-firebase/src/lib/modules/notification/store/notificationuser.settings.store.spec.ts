@@ -5,6 +5,7 @@ import { BehaviorSubject, firstValueFrom, of } from 'rxjs';
 import {
   AppNotificationTemplateTypeInfoRecordService,
   appNotificationTemplateTypeInfoRecordService,
+  DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS,
   firestoreModelIdentity,
   notificationBoxIdForModel,
   NotificationBoxRecipientFlag,
@@ -15,20 +16,32 @@ import {
 } from '@dereekb/firebase';
 import { beginLoading, type LoadingState, successResult } from '@dereekb/rxjs';
 import { DbxFirebaseAuthService } from '../../../auth/service/firebase.auth.service';
-import { DbxFirebaseNotificationUserSettingsConfig, DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_FORCED_HINT, type DbxFirebaseNotificationUserSettingsNotificationBoxConfig } from '../service/notification.settings';
+import { DbxFirebaseNotificationUserSettingsConfig, DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_FORCED_HINT, type DbxFirebaseNotificationUserSettingsNotificationBoxConfig, dbxFirebaseNotificationUserPushOptInTemplateTypes } from '../service/notification.settings';
+import { DbxFirebasePushDeviceService } from '../push/push.device.service';
 import { DbxFirebaseNotificationTemplateService } from '../service/notification.template.service';
 import { DbxFirebaseNotificationBoxContext } from './notification.box.context';
 import { DbxFirebaseNotificationUserSettingsStore, type DbxFirebaseNotificationUserSettingsStoreConfig } from './notificationuser.settings.store';
 import { NotificationUserDocumentStore } from './notificationuser.document.store';
 
-const { EMAIL, TEXT } = NotificationDeliveryMethod;
+const { EMAIL, TEXT, PUSH } = NotificationDeliveryMethod;
 const UID = 'uid1';
 
 const profileIdentity = firestoreModelIdentity('profile', 'p');
-const EXAMPLE_TYPE_INFO: NotificationTemplateTypeInfo = { type: 'E', name: 'Example', description: 'Example notification.', notificationModelIdentity: profileIdentity, group: { key: 'profile', name: 'Your Profile' } };
+const SMS_READY_DELIVERY_METHODS = [...DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS, NotificationDeliveryMethod.TEXT];
+const EXAMPLE_TYPE_INFO: NotificationTemplateTypeInfo = { type: 'E', name: 'Example', description: 'Example notification.', notificationModelIdentity: profileIdentity, group: { key: 'profile', name: 'Your Profile' }, userConfigurableDeliveryMethods: SMS_READY_DELIVERY_METHODS };
 const guestbookIdentity = firestoreModelIdentity('guestbook', 'gb');
-const GUESTBOOK_TYPE_INFO: NotificationTemplateTypeInfo = { type: 'GBE_C', name: 'Entry Created', description: 'A guestbook entry was created.', notificationModelIdentity: guestbookIdentity, group: { key: 'guestbook', name: 'Guestbooks' } };
+const GUESTBOOK_TYPE_INFO: NotificationTemplateTypeInfo = { type: 'GBE_C', name: 'Entry Created', description: 'A guestbook entry was created.', notificationModelIdentity: guestbookIdentity, group: { key: 'guestbook', name: 'Guestbooks' }, userConfigurableDeliveryMethods: SMS_READY_DELIVERY_METHODS };
 const TYPE_INFO_RECORD = { E: EXAMPLE_TYPE_INFO, GBE_C: GUESTBOOK_TYPE_INFO };
+const PUSH_TYPE_INFO: NotificationTemplateTypeInfo = {
+  type: 'P',
+  name: 'Push Example',
+  description: 'A notification that can be pushed.',
+  notificationModelIdentity: profileIdentity,
+  group: { key: 'profile', name: 'Your Profile' },
+  userConfigurableDeliveryMethods: [...SMS_READY_DELIVERY_METHODS, NotificationDeliveryMethod.PUSH]
+};
+const PUSH_TYPE_INFO_RECORD = { ...TYPE_INFO_RECORD, P: PUSH_TYPE_INFO };
+const PUSH_DEVICE = { i: 'd1', n: 'Chrome on macOS', p: 'web', cat: new Date(), rat: new Date() };
 
 const GUESTBOOK_KEY = 'gb/gb1';
 const GUESTBOOK_BOX_ID = notificationBoxIdForModel(GUESTBOOK_KEY);
@@ -38,8 +51,8 @@ const OTHER_GUESTBOOK_BOX_ID = notificationBoxIdForModel(OTHER_GUESTBOOK_KEY);
 type TestGc = Partial<NotificationUser['gc']>;
 type TestBc = Partial<NotificationUserNotificationBoxRecipientConfig>[];
 
-function makeNotificationUser(gc: TestGc, bc: TestBc = []): NotificationUser & { id: string; key: string } {
-  return { id: UID, key: `nu/${UID}`, uid: UID, b: [], x: [], gc, dc: {}, bc } as unknown as NotificationUser & { id: string; key: string };
+function makeNotificationUser(gc: TestGc, bc: TestBc = [], extra: Partial<NotificationUser> = {}): NotificationUser & { id: string; key: string } {
+  return { id: UID, key: `nu/${UID}`, uid: UID, b: [], x: [], gc, dc: {}, bc, ...extra } as unknown as NotificationUser & { id: string; key: string };
 }
 
 function makeBoxConfig(nb: string, config: TestBc[number] = {}): TestBc[number] {
@@ -51,8 +64,8 @@ describe('DbxFirebaseNotificationUserSettingsStore', () => {
   let dataLoadingState$: BehaviorSubject<LoadingState<NotificationUser>>;
   let authUser$: BehaviorSubject<{ uid: string; phoneNumber: string | null }>;
 
-  function setNotificationUser(gc: TestGc, bc?: TestBc) {
-    const notificationUser = makeNotificationUser(gc, bc);
+  function setNotificationUser(gc: TestGc, bc?: TestBc, extra?: Partial<NotificationUser>) {
+    const notificationUser = makeNotificationUser(gc, bc, extra);
     dataLoadingState$.next(successResult(notificationUser));
     return notificationUser;
   }
@@ -223,6 +236,104 @@ describe('DbxFirebaseNotificationUserSettingsStore', () => {
     expect(await firstValueFrom(store.textConsentAt$)).toBeUndefined();
   });
 
+  describe('deliveryCheckTemplateTypes$', () => {
+    it('should be every visible account-level row', async () => {
+      expect([...(await firstValueFrom(store.deliveryCheckTemplateTypes$))].sort()).toEqual(['E', 'GBE_C']);
+    });
+
+    it('should honour the groups the view is scoped to', async () => {
+      store.setConfig({ groups: ['guestbook'] });
+      expect(await firstValueFrom(store.deliveryCheckTemplateTypes$)).toEqual(['GBE_C']);
+    });
+
+    it('should drop the template types hidden from the user settings', async () => {
+      TestBed.resetTestingModule();
+      store = configureStore([], { ...TYPE_INFO_RECORD, H: { type: 'H', name: 'Hidden', description: 'Hidden notification.', notificationModelIdentity: profileIdentity, hideFromUserSettings: true } });
+      expect([...(await firstValueFrom(store.deliveryCheckTemplateTypes$))].sort()).toEqual(['E', 'GBE_C']);
+    });
+
+    it('should ignore a targeted notification box, since the check is account-wide', async () => {
+      store.setConfig({ notificationBox: { modelKey: GUESTBOOK_KEY, modelName: 'guestbook' }, notificationBoxSettingsMode: 'perBox' });
+      expect([...(await firstValueFrom(store.deliveryCheckTemplateTypes$))].sort()).toEqual(['E', 'GBE_C']);
+    });
+  });
+
+  describe('without an SMS-ready template type', () => {
+    beforeEach(() => {
+      TestBed.resetTestingModule();
+      store = configureStore([], { E: { ...EXAMPLE_TYPE_INFO, userConfigurableDeliveryMethods: undefined }, GBE_C: { ...GUESTBOOK_TYPE_INFO, userConfigurableDeliveryMethods: undefined } });
+      setNotificationUser({});
+    });
+
+    it('should have no text column', async () => {
+      expect(await firstValueFrom(store.columns$)).not.toContain(TEXT);
+    });
+
+    it('should have no text switch', async () => {
+      expect(await firstValueFrom(store.switchableDeliveryMethods$)).not.toContain(TEXT);
+    });
+
+    it('should not show the phone number for texts', async () => {
+      expect(await firstValueFrom(store.textPhoneNumberFormOpen$)).toBe(false);
+    });
+
+    it('should have no text opt-in template types', async () => {
+      expect(await firstValueFrom(store.textOptInTemplateTypes$)).toEqual([]);
+    });
+  });
+
+  describe('textOptInTemplateTypes$', () => {
+    it('should be every account-level row that can be texted', async () => {
+      TestBed.resetTestingModule();
+      store = configureStore([], { ...TYPE_INFO_RECORD, EM: { type: 'EM', name: 'Email Only', description: 'Email only.', notificationModelIdentity: profileIdentity, group: EXAMPLE_TYPE_INFO.group, userConfigurableDeliveryMethods: [EMAIL] } });
+
+      expect([...(await firstValueFrom(store.deliveryCheckTemplateTypes$))].sort()).toEqual(['E', 'EM', 'GBE_C']);
+      expect([...(await firstValueFrom(store.textOptInTemplateTypes$))].sort()).toEqual(['E', 'GBE_C']);
+    });
+
+    it('should honour the groups the view is scoped to', async () => {
+      store.setConfig({ groups: ['guestbook'] });
+      expect(await firstValueFrom(store.textOptInTemplateTypes$)).toEqual(['GBE_C']);
+    });
+
+    it('should be empty while texts are hidden', async () => {
+      store.setConfig({ hiddenDeliveryMethods: [TEXT] });
+      expect(await firstValueFrom(store.textOptInTemplateTypes$)).toEqual([]);
+    });
+
+    it('should ignore a targeted notification box, since texts are opted in to account-wide', async () => {
+      store.setConfig({ notificationBox: { modelKey: GUESTBOOK_KEY, modelName: 'guestbook' }, notificationBoxSettingsMode: 'perBox' });
+      expect([...(await firstValueFrom(store.textOptInTemplateTypes$))].sort()).toEqual(['E', 'GBE_C']);
+    });
+  });
+
+  describe('textPhoneNumberUpdateParams()', () => {
+    const phoneNumber = '+15555550101';
+
+    it('should turn texts on for each template type that can be texted on the first save', async () => {
+      setNotificationUser({ dm: [TEXT] });
+
+      const result = await firstValueFrom(store.textPhoneNumberUpdateParams(phoneNumber));
+      expect(result.t).toBe(phoneNumber);
+      expect(result.dm).toBeNull();
+      expect(result.configs).toHaveLength(2);
+      expect(result.configs).toContainEqual({ type: 'E', st: true });
+      expect(result.configs).toContainEqual({ type: 'GBE_C', st: true });
+    });
+
+    it('should only turn texts on for the template types the view is scoped to', async () => {
+      store.setConfig({ groups: ['guestbook'] });
+      setNotificationUser({});
+
+      expect(await firstValueFrom(store.textPhoneNumberUpdateParams(phoneNumber))).toEqual({ t: phoneNumber, configs: [{ type: 'GBE_C', st: true }] });
+    });
+
+    it('should only save the phone number for a user who already gets texts for a template type', async () => {
+      setNotificationUser({ t: '+15555550100', c: { GBE_C: { st: true } } });
+      expect(await firstValueFrom(store.textPhoneNumberUpdateParams(phoneNumber))).toEqual({ t: phoneNumber });
+    });
+  });
+
   describe('with texts hidden', () => {
     beforeEach(() => {
       store.setConfig({ hiddenDeliveryMethods: [TEXT] });
@@ -265,7 +376,7 @@ describe('DbxFirebaseNotificationUserSettingsStore', () => {
       setNotificationUser({});
 
       expect(await firstValueFrom(store.disabledDeliveryMethods$)).toEqual([TEXT]);
-      expect(await firstValueFrom(store.deliveryMethodSwitches$)).toEqual([{ method: TEXT, enabled: false, modified: false, awaitingPhoneNumber: false, locked: false }]);
+      expect(await firstValueFrom(store.deliveryMethodSwitches$)).toEqual([{ method: TEXT, enabled: false, modified: false, awaitingPhoneNumber: false, awaitingPushDevice: false, locked: false }]);
 
       const cellStates = await firstValueFrom(store.cellStates$);
       expect(cellStates['E'][TEXT]?.disabled).toBe(true);
@@ -279,7 +390,7 @@ describe('DbxFirebaseNotificationUserSettingsStore', () => {
       store.setMethodEnabled({ method: TEXT, enabled: true });
       expect(await firstValueFrom(store.isModified$)).toBe(false);
       expect(await firstValueFrom(store.textPhoneNumberFormOpen$)).toBe(true);
-      expect((await firstValueFrom(store.deliveryMethodSwitches$))[0]).toEqual({ method: TEXT, enabled: true, modified: false, awaitingPhoneNumber: true, locked: false });
+      expect((await firstValueFrom(store.deliveryMethodSwitches$))[0]).toEqual({ method: TEXT, enabled: true, modified: false, awaitingPhoneNumber: true, awaitingPushDevice: false, locked: false });
 
       store.setMethodEnabled({ method: TEXT, enabled: false });
       expect(await firstValueFrom(store.isModified$)).toBe(false);
@@ -302,7 +413,7 @@ describe('DbxFirebaseNotificationUserSettingsStore', () => {
       expect(await firstValueFrom(store.isModified$)).toBe(false);
 
       const [textSwitch] = await firstValueFrom(store.deliveryMethodSwitches$);
-      expect(textSwitch).toEqual({ method: TEXT, enabled: true, modified: false, awaitingPhoneNumber: false, locked: false });
+      expect(textSwitch).toEqual({ method: TEXT, enabled: true, modified: false, awaitingPhoneNumber: false, awaitingPushDevice: false, locked: false });
 
       // the text switch edit is dropped with the snapshot, so turning texts off elsewhere shows
       setNotificationUser({ t: '+15555550100', dm: [TEXT, EMAIL] });
@@ -350,7 +461,7 @@ describe('DbxFirebaseNotificationUserSettingsStore', () => {
 
       expect(await firstValueFrom(store.textPhoneNumberStopped$)).toBe(true);
       expect(await firstValueFrom(store.disabledDeliveryMethods$)).toEqual([TEXT]);
-      expect(await firstValueFrom(store.deliveryMethodSwitches$)).toEqual([{ method: TEXT, enabled: false, modified: false, awaitingPhoneNumber: false, locked: true }]);
+      expect(await firstValueFrom(store.deliveryMethodSwitches$)).toEqual([{ method: TEXT, enabled: false, modified: false, awaitingPhoneNumber: false, awaitingPushDevice: false, locked: true }]);
       expect(await firstValueFrom(store.textConsentAt$)).toBeUndefined();
     });
 
@@ -380,7 +491,7 @@ describe('DbxFirebaseNotificationUserSettingsStore', () => {
 
       dataLoadingState$.next(successResult({ ...makeNotificationUser({ t: '+15555550101' }), tso: [STOPPED_PHONE] }));
       expect(await firstValueFrom(store.textPhoneNumberStopped$)).toBe(false);
-      expect((await firstValueFrom(store.deliveryMethodSwitches$))[0]).toEqual({ method: TEXT, enabled: true, modified: false, awaitingPhoneNumber: false, locked: false });
+      expect((await firstValueFrom(store.deliveryMethodSwitches$))[0]).toEqual({ method: TEXT, enabled: true, modified: false, awaitingPhoneNumber: false, awaitingPushDevice: false, locked: false });
     });
   });
   describe('with a notificationBox in global mode', () => {
@@ -720,5 +831,109 @@ describe('DbxFirebaseNotificationUserSettingsStore', () => {
       await firstValueFrom(store.updateParams$);
       expect(setLocked).toHaveBeenLastCalledWith(false);
     });
+  });
+
+  describe('push', () => {
+    it('should have no push column or switch without the push service', async () => {
+      TestBed.resetTestingModule();
+      store = configureStore([], PUSH_TYPE_INFO_RECORD);
+      setNotificationUser({});
+
+      expect(store.pushAvailable).toBe(false);
+      expect(await firstValueFrom(store.columns$)).not.toContain(PUSH);
+      expect((await firstValueFrom(store.deliveryMethodSwitches$)).map((x) => x.method)).not.toContain(PUSH);
+    });
+
+    describe('with the push service', () => {
+      beforeEach(() => {
+        TestBed.resetTestingModule();
+        store = configureStore([{ provide: DbxFirebasePushDeviceService, useValue: {} }], PUSH_TYPE_INFO_RECORD);
+      });
+
+      it('should show a push column and switch', async () => {
+        setNotificationUser({}, [], { pd: [PUSH_DEVICE] as never, pdc: 1 });
+
+        expect(store.pushAvailable).toBe(true);
+        expect(await firstValueFrom(store.columns$)).toContain(PUSH);
+        expect((await firstValueFrom(store.deliveryMethodSwitches$)).map((x) => x.method)).toContain(PUSH);
+      });
+
+      it('should let an explicit deliveryMethods config win', async () => {
+        store.setConfig({ deliveryMethods: [EMAIL] });
+        setNotificationUser({});
+
+        expect(await firstValueFrom(store.columns$)).not.toContain(PUSH);
+      });
+
+      it('should ignore push switch edits and wait for a device while no device is registered', async () => {
+        setNotificationUser({ dm: [PUSH] });
+
+        expect(await firstValueFrom(store.canEnablePush$)).toBe(false);
+        store.setMethodEnabled({ method: PUSH, enabled: true });
+
+        expect(await firstValueFrom(store.isModified$)).toBe(false);
+        expect(await firstValueFrom(store.awaitingPushDevice$)).toBe(true);
+        expect((await firstValueFrom(store.deliveryMethodSwitches$)).find((x) => x.method === PUSH)?.awaitingPushDevice).toBe(true);
+      });
+
+      it('should turn push off and on account-wide while a device is registered', async () => {
+        setNotificationUser({}, [], { pd: [PUSH_DEVICE] as never, pdc: 1 });
+
+        expect(await firstValueFrom(store.canEnablePush$)).toBe(true);
+        store.setMethodEnabled({ method: PUSH, enabled: false });
+        expect((await firstValueFrom(store.updateParams$))?.gc?.dm).toContain(PUSH);
+
+        setNotificationUser({ dm: [PUSH] }, [], { pd: [PUSH_DEVICE] as never, pdc: 1 });
+        store.setMethodEnabled({ method: PUSH, enabled: true });
+        expect((await firstValueFrom(store.updateParams$))?.gc?.dm ?? []).not.toContain(PUSH);
+      });
+
+      it('should open the push panel only while the push switch is on', async () => {
+        setNotificationUser({});
+        expect(await firstValueFrom(store.pushPanelOpen$)).toBe(false);
+
+        store.setMethodEnabled({ method: PUSH, enabled: true });
+        expect(await firstValueFrom(store.pushPanelOpen$)).toBe(true);
+
+        store.setMethodEnabled({ method: PUSH, enabled: false });
+        expect(await firstValueFrom(store.pushPanelOpen$)).toBe(false);
+      });
+
+      it('should show the push panel while push is on with a registered device, and hide it when the switch is turned off', async () => {
+        setNotificationUser({}, [], { pd: [PUSH_DEVICE] as never, pdc: 1 });
+        expect(await firstValueFrom(store.pushPanelOpen$)).toBe(true);
+
+        store.setMethodEnabled({ method: PUSH, enabled: false });
+        expect(await firstValueFrom(store.pushPanelOpen$)).toBe(false);
+      });
+
+      it('should always show the push panel when push has no switch', async () => {
+        store.setConfig({ switchableDeliveryMethods: [] });
+        setNotificationUser({});
+
+        expect(await firstValueFrom(store.pushPanelOpen$)).toBe(true);
+      });
+
+      it('should opt the push panel in to the account-level rows that can push', async () => {
+        setNotificationUser({});
+
+        expect(await firstValueFrom(store.pushOptInTemplateTypes$)).toEqual(['P']);
+        expect(await firstValueFrom(store.pushPanelOptInTemplateTypes$)).toEqual(['P']);
+      });
+    });
+  });
+});
+
+describe('dbxFirebaseNotificationUserPushOptInTemplateTypes()', () => {
+  it('should return the types whose push setting is left at its default', () => {
+    expect(dbxFirebaseNotificationUserPushOptInTemplateTypes({ gc: { c: { A: { sp: false } } } as never, pushOptInTemplateTypes: ['A', 'B'] })).toEqual(['B']);
+  });
+
+  it('should return none when a type already sends push explicitly', () => {
+    expect(dbxFirebaseNotificationUserPushOptInTemplateTypes({ gc: { c: { A: { sp: true } } } as never, pushOptInTemplateTypes: ['A', 'B'] })).toEqual([]);
+  });
+
+  it('should return every type without a saved config', () => {
+    expect(dbxFirebaseNotificationUserPushOptInTemplateTypes({ gc: undefined, pushOptInTemplateTypes: ['A', 'B'] })).toEqual(['A', 'B']);
   });
 });

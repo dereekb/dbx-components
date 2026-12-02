@@ -1,4 +1,4 @@
-import { DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS, NotificationDeliveryMethod, type NotificationSettingsFallbackGroupBy, type NotificationTemplateType, type NotificationTemplateTypeInfoGroup, type NotificationTemplateTypeInfoRecord } from '@dereekb/firebase';
+import { notificationSettingsDeliveryMethodColumns, NotificationDeliveryMethod, type NotificationSettingsFallbackGroupBy, type NotificationTemplateType, type NotificationTemplateTypeInfoGroup, type NotificationTemplateTypeInfoRecord } from '@dereekb/firebase';
 import { type Maybe } from '@dereekb/util';
 import { type CliNotificationManifest } from '../manifest/types';
 
@@ -34,7 +34,10 @@ export interface CliNotificationConfig {
    */
   readonly hiddenTemplateTypes?: Maybe<NotificationTemplateType[]>;
   /**
-   * Delivery method columns, in order. Defaults to {@link DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS}.
+   * Delivery method columns, in order. Defaults to `DEFAULT_NOTIFICATION_SETTINGS_DELIVERY_METHOD_COLUMNS`.
+   *
+   * A method none of the shown template types lists (configurable or forced) gets no column, so an app with no SMS-ready template type
+   * shows no text column. See `notificationSettingsDeliveryMethodColumns()`.
    */
   readonly deliveryMethods?: Maybe<NotificationDeliveryMethod[]>;
   /**
@@ -70,17 +73,17 @@ export const CLI_NOTIFICATION_DELIVERY_METHOD_LABELS: Readonly<Record<Notificati
 };
 
 /**
- * Returns the delivery method columns for the config, defaulting to {@link DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS}, without
- * the hidden methods. Mirrors the settings UI's column resolution.
+ * Returns the delivery method columns for the config, defaulting to `DEFAULT_NOTIFICATION_SETTINGS_DELIVERY_METHOD_COLUMNS`, without
+ * the hidden methods and without the methods none of the shown template types lists. Mirrors the settings UI's column resolution.
  *
- * @param config - The display options.
+ * @param config - The display options and the template type info record.
  * @returns The delivery method columns, in order.
  *
  * @__NO_SIDE_EFFECTS__
  */
-export function cliNotificationDeliveryMethods(config: Pick<CliNotificationConfig, 'deliveryMethods' | 'hiddenDeliveryMethods'>): NotificationDeliveryMethod[] {
-  const hidden = new Set(config.hiddenDeliveryMethods ?? []);
-  return (config.deliveryMethods ?? DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS).filter((method) => !hidden.has(method));
+export function cliNotificationDeliveryMethods(config: Pick<CliNotificationConfig, 'templateTypeInfoRecord' | 'deliveryMethods' | 'hiddenDeliveryMethods' | 'hiddenTemplateTypes' | 'fallbackGroupBy' | 'defaultGroup'>): NotificationDeliveryMethod[] {
+  const { templateTypeInfoRecord, deliveryMethods, hiddenDeliveryMethods, hiddenTemplateTypes, fallbackGroupBy, defaultGroup } = config;
+  return notificationSettingsDeliveryMethodColumns({ typeInfos: Object.values(templateTypeInfoRecord), deliveryMethods, hiddenDeliveryMethods, hiddenTemplateTypes, fallbackGroupBy, defaultGroup });
 }
 
 /**

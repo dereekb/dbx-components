@@ -2,7 +2,7 @@ import { type InjectionToken, type Provider } from '@nestjs/common';
 import { type UserExternalConnectionProviderType } from '@dereekb/firebase';
 import { type Maybe } from '@dereekb/util';
 import { userExternalConnectionProviderNotAllowedError } from '../userexternalconnection.error';
-import { type AbstractUserExternalConnectionOAuthService } from './userexternalconnection.oauth.service';
+import { type AbstractUserExternalConnectionOAuthService, assertUserExternalConnectionAllowedExtraScopesReadOnly } from './userexternalconnection.oauth.service';
 
 /**
  * The providers an app has an OAuth authorize/callback flow mounted for.
@@ -35,6 +35,8 @@ export abstract class UserExternalConnectionOAuthProviderRegistry {
  * @param services - Every {@link AbstractUserExternalConnectionOAuthService} the app has mounted.
  * @returns The registry.
  * @throws {Error} When two services claim the same provider type.
+ * @throws {Error} When a provider's policy tolerates (`allowedExtraScopes`) a scope its service classifies as not
+ *   read-only (see {@link assertUserExternalConnectionAllowedExtraScopesReadOnly}).
  *
  * @__NO_SIDE_EFFECTS__
  */
@@ -47,6 +49,9 @@ export function userExternalConnectionOAuthProviderRegistry(services: AbstractUs
     if (servicesMap.has(providerType)) {
       throw new Error(`userExternalConnectionOAuthProviderRegistry: two services are registered for the provider "${providerType}".`);
     }
+
+    // a tolerated scope passes every token-mint ceiling, so refuse a write-capable one before the app serves anything
+    assertUserExternalConnectionAllowedExtraScopesReadOnly(service);
 
     servicesMap.set(providerType, service);
   });

@@ -131,7 +131,7 @@
       "module": "@dereekb/firebase",
       "subpath": "common/auth/auth.error",
       "signature": "firebaseAuthErrorToReadableError(inputError: FirebaseAuthError): ReadableError",
-      "description": "Converts a {@link FirebaseAuthError} into a user-friendly {@link ReadableError} with a human-readable message.\n\nMaps known error codes (wrong password, user not found, network errors) to contextual messages\nsuitable for display in the UI.",
+      "description": "Converts a {@link FirebaseAuthError} into a user-friendly {@link ReadableError} with a human-readable message.\n\nMaps known error codes (invalid credential, wrong password, user not found, too many requests, disabled user,\ninvalid email, weak password, network errors, social sign-in popup/provider errors, and password reset link errors)\nto contextual messages suitable for display in the UI.",
       "params": [
         {
           "name": "inputError",

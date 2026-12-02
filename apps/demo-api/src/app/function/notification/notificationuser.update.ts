@@ -9,7 +9,16 @@ import {
   notificationUserHealthCheckAutofixParamsType,
   notificationUserHealthCheckParamsType,
   updateNotificationUserParamsType,
-  resyncNotificationUserParamsType
+  resyncNotificationUserParamsType,
+  type RegisterNotificationUserPushDeviceParams,
+  type RegisterNotificationUserPushDeviceResult,
+  type UpdateNotificationUserPushDeviceParams,
+  type UpdateNotificationUserPushDeviceResult,
+  type RemoveNotificationUserPushDeviceParams,
+  type RemoveNotificationUserPushDeviceResult,
+  registerNotificationUserPushDeviceParamsType,
+  updateNotificationUserPushDeviceParamsType,
+  removeNotificationUserPushDeviceParamsType
 } from '@dereekb/firebase';
 import { assertIsAdminInRequest, isAdminInRequest, withApiDetails } from '@dereekb/firebase-server';
 import { AUTH_ADMIN_ROLE } from '@dereekb/util';
@@ -127,5 +136,81 @@ export const notificationUserHealthCheckAutofix: DemoInvokeModelFunction<Notific
     });
 
     return notificationUserHealthCheckAutofix(notificationUserDocument);
+  }
+});
+
+/**
+ * Registers the caller's browser as one of their push devices.
+ *
+ * Self-only: the action throws unless the caller is the NotificationUser, admins included, so a browser can never be bound to
+ * another user's notifications. Requires `update` on the NotificationUser.
+ */
+export const notificationUserRegisterPushDevice: DemoUpdateModelFunction<RegisterNotificationUserPushDeviceParams, RegisterNotificationUserPushDeviceResult> = withApiDetails({
+  inputType: registerNotificationUserPushDeviceParamsType,
+  mcp: {
+    readOnly: false,
+    // Additive: adds a device, and turns push back on for the given notification types.
+    destructive: false
+  },
+  fn: async (request) => {
+    const { nest, data } = request;
+
+    const registerPushDevice = await nest.notificationActions.registerNotificationUserPushDevice(data);
+    const notificationUserDocument = await nest.useModel('notificationUser', {
+      request,
+      key: data.key,
+      roles: 'update',
+      use: (x) => x.document
+    });
+
+    return registerPushDevice(notificationUserDocument, request.auth?.uid);
+  }
+});
+
+/**
+ * Refreshes one of the caller's push devices when the app opens. Self-only, like {@link notificationUserRegisterPushDevice}.
+ */
+export const notificationUserUpdatePushDevice: DemoUpdateModelFunction<UpdateNotificationUserPushDeviceParams, UpdateNotificationUserPushDeviceResult> = withApiDetails({
+  inputType: updateNotificationUserPushDeviceParamsType,
+  mcp: {
+    readOnly: false,
+    destructive: false
+  },
+  fn: async (request) => {
+    const { nest, data } = request;
+
+    const updatePushDevice = await nest.notificationActions.updateNotificationUserPushDevice(data);
+    const notificationUserDocument = await nest.useModel('notificationUser', {
+      request,
+      key: data.key,
+      roles: 'update',
+      use: (x) => x.document
+    });
+
+    return updatePushDevice(notificationUserDocument, request.auth?.uid);
+  }
+});
+
+/**
+ * Removes one of a user's push devices. The owner or an admin may remove it. Idempotent.
+ */
+export const notificationUserRemovePushDevice: DemoUpdateModelFunction<RemoveNotificationUserPushDeviceParams, RemoveNotificationUserPushDeviceResult> = withApiDetails({
+  inputType: removeNotificationUserPushDeviceParamsType,
+  mcp: {
+    readOnly: false,
+    destructive: true
+  },
+  fn: async (request) => {
+    const { nest, data } = request;
+
+    const removePushDevice = await nest.notificationActions.removeNotificationUserPushDevice(data);
+    const notificationUserDocument = await nest.useModel('notificationUser', {
+      request,
+      key: data.key,
+      roles: 'update',
+      use: (x) => x.document
+    });
+
+    return removePushDevice(notificationUserDocument);
   }
 });

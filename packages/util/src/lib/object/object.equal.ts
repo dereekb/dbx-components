@@ -46,9 +46,10 @@ export function areEqualPOJOValuesUsingPojoFilter<F>(a: F, b: F, pojoFilter: Fil
     // filterFromPOJOFunction destroys Date instances (producing {}).
     result = isDate(a) && isDate(b) && isEqualDate(a, b);
   } else {
-    // run pojo filter before comparison
-    a = pojoFilter(a, true);
-    b = pojoFilter(b, true);
+    // run pojo filter before comparison. Primitives are passed through unfiltered: a copying filter spreads its input,
+    // which would turn every boolean and number into {} and make true equal false.
+    a = _applyPojoFilterToObject(a, pojoFilter);
+    b = _applyPojoFilterToObject(b, pojoFilter);
 
     // check one value is nullish and other is not
     if ((a == null || b == null) && (a || b)) {
@@ -67,6 +68,10 @@ export function areEqualPOJOValuesUsingPojoFilter<F>(a: F, b: F, pojoFilter: Fil
   }
 
   return result;
+}
+
+function _applyPojoFilterToObject<F>(value: F, pojoFilter: FilterFromPOJOFunction<F>): F {
+  return value != null && typeof value === 'object' ? pojoFilter(value, true) : value;
 }
 
 function _compareIterables<F>(a: F, b: F, pojoFilter: FilterFromPOJOFunction<F>): boolean {

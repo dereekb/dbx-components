@@ -456,7 +456,9 @@ demo-cli model notification task nb/pr_<uid>/nbn/<id> --expanded
 `model notificationUser settings` defaults to the logged-in user, read from the OIDC userinfo `sub`. Each
 cell shows whether the type is on for that method, and why: an explicit `gc` value, the type's `sd`
 (all methods) value, the type's default, a method turned off account-wide in `gc.dm`, or a method the
-type forces on (`forcedDeliveryMethods`, shown as `always`, which the user's cells cannot change). `--expanded`
+type forces on (`forcedDeliveryMethods`, shown as `always`, which the user's cells cannot change). A method
+column only shows when a shown type lists the method, so an app with no SMS-ready type (one that lists TEXT) shows
+no text column. `--expanded`
 adds the direct (`dc`) and NotificationBox (`bc`) configs, excluded boxes (`x`), box memberships (`b`),
 the sync flag (`ns`), the last health check (`hc`), and ready-to-run `model notificationUser update`
 payloads for changing a setting.
@@ -928,8 +930,9 @@ It runs the same rules as the `dbx_notification_m_validate_app` MCP tool, over t
 | A task type in `validate` (directly or inside the app's own `ALL_*_NOTIFICATION_TASK_TYPES` arrays it spreads or names, at any depth) has no handler | `NOTIF_TASK_IN_VALIDATE_WITHOUT_HANDLER`, `NOTIF_TASK_NOT_REGISTERED_IN_SERVICE`, `NOTIF_TASK_HANDLER_NAME_MISMATCH` | error |
 | An upstream task-type aggregate in `validate` (`...ALL_STORAGE_FILE_NOTIFICATION_TASK_TYPES`, `...ALL_FORM_SPACE_NOTIFICATION_TASK_TYPES`, or one of them as `validate` itself), directly or inside one of the app's own `ALL_*_NOTIFICATION_TASK_TYPES` arrays it spreads or names (`validate: ALL_NOTIFICATION_TASK_TYPES`, also under an alias, as a namespace member or through a local `const`), has no reachable upstream handler (`storageFileProcessingNotificationTaskHandler(...)`, `formSpaceSubmissionNotificationTaskHandler(...)`) | `NOTIF_TASK_UPSTREAM_HANDLER_NOT_REGISTERED` | error |
 | An upstream handler is reachable from `handlers`, but that service's `validate` doesn't list its aggregate, so startup no longer fails if the handler is removed (skipped when the scan can't read every value of `validate`) | `NOTIF_TASK_UPSTREAM_TASK_TYPES_NOT_IN_VALIDATE` | warning |
-| A factory returns `emailContent` / `textContent` / `notificationSummaryContent` for a delivery method the info's explicit `userConfigurableDeliveryMethods` and `forcedDeliveryMethods` leave out (an info that only forces methods is only sent by them) | `NOTIF_TEMPLATE_FACTORY_UNLISTED_DELIVERY_METHOD` | warning |
+| A factory returns `emailContent` / `textContent` / `notificationSummaryContent` for a delivery method the info's `userConfigurableDeliveryMethods` (the defaults list email and the in-app summary; TEXT must be listed) and `forcedDeliveryMethods` leave out (an info that only forces methods is only sent by them) | `NOTIF_TEMPLATE_FACTORY_UNLISTED_DELIVERY_METHOD` | warning |
 | An info forces texts, or forces a method while `onlySendToExplicitlyEnabledRecipients` is `true` | `NOTIF_TEMPLATE_FORCED_TEXT_DELIVERY_METHOD`, `NOTIF_TEMPLATE_FORCED_DELIVERY_METHOD_EXPLICIT_OPT_IN` | error |
+| An info sets `onlyTextExplicitlyEnabledRecipients: false` without listing TEXT in `userConfigurableDeliveryMethods` | `NOTIF_TEMPLATE_TEXT_DEFAULT_WITHOUT_TEXT_DELIVERY_METHOD` | error |
 | A NotificationTaskBot wiring gap: the script registry, the NTBR handler, scripts vs. processors, the repair cron, the `ntb` rule, the `nat` index (only checked for apps that use bots) | `NOTIF_TASK_BOT_*` | error / warning |
 
 …plus the rest of the `dbx_notification_m_validate_app` rule set (`dbx_explain_rule <CODE>` describes any

@@ -8,8 +8,11 @@
  *
  * 1. Suppression — the user opted out (`gc.f`, or `gc.f ?? dc.f` for direct sends), or their box exclusions (`NotificationUser.x`)
  *    exclude the notification's box. Every method is off.
- * 2. Disabled methods — the method is in `gc.dm` (unioned with `dc.dm` for direct sends). The method is off.
- * 3. Configs, highest priority first, each level made effective first (its own `sd` fills its unset channels). The first level that sets
+ * 2. Template type — texts and push are only sent for a template type that lists them (see
+ *    {@link applyTemplateTypeAllowlistToNotificationDeliveryMethodDecisions}). Otherwise the method is off, whatever the recipient's settings,
+ *    the defaults or the notification's own overrides (`Notification.ots`) say.
+ * 3. Disabled methods — the method is in `gc.dm` (unioned with `dc.dm` for direct sends). The method is off.
+ * 4. Configs, highest priority first, each level made effective first (its own `sd` fills its unset channels). The first level that sets
  *    the method decides it:
  *    - box recipients: {@link NotificationUser.gc} → the box's {@link NotificationBoxRecipient} entry (synced from the user's
  *      {@link NotificationUserNotificationBoxRecipientConfig}) → the recipient as listed on the notification (`Notification.r`)
@@ -17,9 +20,9 @@
  *
  *    For a template type's forced delivery methods (`NotificationTemplateTypeInfo.forcedDeliveryMethods`), the user's own levels (`gc` and the
  *    box entry or `dc`) are skipped: they neither set the forced method nor apply their `sd` to it. Only the listed recipient can still decide it.
- * 4. Defaults — email, push and in-app summaries are sent unless `onlySendToExplicitlyEnabledRecipients`; texts are only sent when
+ * 5. Defaults — email, push and in-app summaries are sent unless `onlySendToExplicitlyEnabledRecipients`; texts are only sent when
  *    `onlyTextExplicitlyEnabledRecipients` is false. See {@link isNotificationDeliveryMethodEnabledByDefault}.
- * 5. Stopped number — a text that would be sent is off when the resolved phone number replied STOP (it is in `NotificationUser.tso`).
+ * 6. Stopped number — a text that would be sent is off when the resolved phone number replied STOP (it is in `NotificationUser.tso`).
  *
  * Note that the global config (`gc`) is an override, not a default: a method `gc` sets for a template type beats the box entry's setting for it,
  * in every box. Only a box opt-out (an inactive box entry, whose `f` is set) beats `gc.c`, since the entry is skipped entirely. Apps should keep
@@ -259,6 +262,10 @@ export interface NotificationExplicitOptInConfig {
    * When false, sends text/SMS to all recipients regardless of explicit opt-in status (still respects explicit opt-outs).
    *
    * Defaults to true, so texts are opt-in. Overridable per-notification via `Notification.ots`.
+   *
+   * Only applies to a template type that lists TEXT (see `notificationTemplateTypeInfoSendsText()`): neither this nor `Notification.ots`
+   * makes a type that does not list TEXT send texts. Setting it to false on such a type throws when the record is built (see
+   * `assertNotificationTemplateTypeInfo()`).
    */
   readonly onlyTextExplicitlyEnabledRecipients?: Maybe<boolean>;
 }
@@ -269,6 +276,9 @@ export interface NotificationExplicitOptInConfig {
  * This is what a "Default" choice resolves to:
  * - Text is off unless `onlyTextExplicitlyEnabledRecipients` is explicitly false.
  * - Every other method is on unless `onlySendToExplicitlyEnabledRecipients` is true.
+ *
+ * TEXT and PUSH are never sent for a template type that does not list them, whatever this returns. See
+ * {@link applyTemplateTypeAllowlistToNotificationDeliveryMethodDecisions}.
  *
  * @param method - The delivery method to check.
  * @param explicitOptIn - The template/notification opt-in rules.
@@ -322,7 +332,13 @@ export enum NotificationDeliveryMethodDecisionSource {
    * The text would be sent, but the resolved phone number replied STOP (see `NotificationUser.tso`), so texts are off. Only applies to
    * {@link NotificationDeliveryMethod.TEXT}.
    */
-  STOPPED_PHONE_NUMBER = 'stopped_phone_number'
+  STOPPED_PHONE_NUMBER = 'stopped_phone_number',
+  /**
+   * The notification's template type does not list the method in its `userConfigurableDeliveryMethods` or `forcedDeliveryMethods`, so it is
+   * off whatever the recipient's settings. Only applies to the methods in {@link TEMPLATE_TYPE_ALLOWLISTED_NOTIFICATION_DELIVERY_METHODS}
+   * (TEXT and PUSH), which are sent only for template types that list them.
+   */
+  NOT_SENT_BY_TEMPLATE_TYPE = 'not_sent_by_template_type'
 }
 
 /**
@@ -408,6 +424,54 @@ export function resolveNotificationDeliveryMethodDecisions(input: ResolveNotific
   });
 
   return decisions as NotificationDeliveryMethodDecisions;
+}
+
+/**
+ * Delivery methods a template type is only sent by when it lists them (see `notificationTemplateTypeInfoDeliveryMethods()`):
+ * - TEXT, since every text costs money. See `notificationTemplateTypeInfoSendsText()`.
+ * - PUSH. See `notificationTemplateTypeInfoSendsPush()`.
+ *
+ * Neither is in `DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS`, so each app opts its template types in to them.
+ * Email and in-app summaries are not gated.
+ */
+export const TEMPLATE_TYPE_ALLOWLISTED_NOTIFICATION_DELIVERY_METHODS: NotificationDeliveryMethod[] = [NotificationDeliveryMethod.TEXT, NotificationDeliveryMethod.PUSH];
+
+/**
+ * Input for {@link applyTemplateTypeAllowlistToNotificationDeliveryMethodDecisions}.
+ */
+export interface ApplyTemplateTypeAllowlistToNotificationDeliveryMethodDecisionsInput {
+  /**
+   * The decisions to gate.
+   */
+  readonly decisions: NotificationDeliveryMethodDecisions;
+  /**
+   * Every delivery method the template type lists (`notificationTemplateTypeInfoDeliveryMethods(info)`).
+   *
+   * Unset means it lists none, as for an unknown template type, so no allowlisted method is sent.
+   */
+  readonly templateTypeDeliveryMethods?: Maybe<NotificationDeliveryMethod[]>;
+}
+
+/**
+ * Turns off, with {@link NotificationDeliveryMethodDecisionSource.NOT_SENT_BY_TEMPLATE_TYPE}, each method in
+ * {@link TEMPLATE_TYPE_ALLOWLISTED_NOTIFICATION_DELIVERY_METHODS} the template type does not list, whatever the configs, the defaults or the
+ * notification's own overrides (`Notification.ots`) decided. A SUPPRESSED decision is kept.
+ *
+ * @param input - The decisions and the template type's delivery methods.
+ * @returns The decisions, with each unlisted allowlisted method off.
+ */
+export function applyTemplateTypeAllowlistToNotificationDeliveryMethodDecisions(input: ApplyTemplateTypeAllowlistToNotificationDeliveryMethodDecisionsInput): NotificationDeliveryMethodDecisions {
+  const { decisions, templateTypeDeliveryMethods } = input;
+  const listed = new Set(templateTypeDeliveryMethods ?? []);
+  let result = decisions;
+
+  TEMPLATE_TYPE_ALLOWLISTED_NOTIFICATION_DELIVERY_METHODS.forEach((method) => {
+    if (!listed.has(method) && result[method].source !== NotificationDeliveryMethodDecisionSource.SUPPRESSED) {
+      result = { ...result, [method]: { send: false, source: NotificationDeliveryMethodDecisionSource.NOT_SENT_BY_TEMPLATE_TYPE } };
+    }
+  });
+
+  return result;
 }
 
 // MARK: Recipient
@@ -597,6 +661,8 @@ export interface NotificationUserDefaultNotificationBoxRecipientConfig extends O
   /**
    * When the user last opted in to text messages, having not been opted in before. Evidence of SMS consent only; it never gates sending.
    *
+   * Only an opt-in to a template type that sends texts (one that lists TEXT, see `notificationTemplateTypeInfoSendsText()`) counts.
+   *
    * See {@link hasNotificationDeliveryMethodOptIn}. The update that records it also sends the opt-in confirmation text, when the app
    * configures one. See `notificationUserTextOptInConfirmationPhoneNumber()` and the `updateNotificationUser` action.
    *
@@ -652,10 +718,13 @@ export function isNotificationDeliveryMethodDisabled(config: Maybe<Pick<Notifica
  *
  * @param config - The NotificationUser global/default config.
  * @param method - The delivery method to check.
+ * @param templateTypes - When given, only these template types' configs count. Pass the types that send the method; for TEXT, the
+ * SMS-ready types (see `notificationTemplateTypeInfoSendsText()`). Unset counts every type.
  * @returns True if the config opts in to the method.
  */
-export function hasNotificationDeliveryMethodOptIn(config: Maybe<Pick<NotificationUserDefaultNotificationBoxRecipientConfig, 'c' | 'dm'>>, method: NotificationDeliveryMethod): boolean {
-  return config != null && !isNotificationDeliveryMethodDisabled(config, method) && Object.values(config.c ?? {}).some((x) => readNotificationDeliveryMethodFlag(effectiveNotificationBoxRecipientTemplateConfig(x), method) === true);
+export function hasNotificationDeliveryMethodOptIn(config: Maybe<Pick<NotificationUserDefaultNotificationBoxRecipientConfig, 'c' | 'dm'>>, method: NotificationDeliveryMethod, templateTypes?: Maybe<Iterable<NotificationTemplateType>>): boolean {
+  const countedTemplateTypes = templateTypes == null ? undefined : new Set(templateTypes);
+  return config != null && !isNotificationDeliveryMethodDisabled(config, method) && Object.entries(config.c ?? {}).some(([type, x]) => (countedTemplateTypes == null || countedTemplateTypes.has(type)) && readNotificationDeliveryMethodFlag(effectiveNotificationBoxRecipientTemplateConfig(x), method) === true);
 }
 
 /**

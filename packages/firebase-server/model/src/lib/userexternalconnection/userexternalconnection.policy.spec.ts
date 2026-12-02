@@ -9,7 +9,7 @@ import { assertUserExternalConnectionProviderConnectable, resolveUserExternalCon
 describe('resolveUserExternalConnectionProviderPolicy()', () => {
   it('should default an undeclared provider to the restrictive policy', () => {
     // an unlisted provider must behave exactly as it did before policies existed
-    expect(resolveUserExternalConnectionProviderPolicy(CALCOM)).toEqual({ providerType: CALCOM, unique: false, signIn: false, signInConnects: false, onCollision: 'block', adminOnly: false, tokenExport: false, onOverGrant: 'block' });
+    expect(resolveUserExternalConnectionProviderPolicy(CALCOM)).toEqual({ providerType: CALCOM, unique: false, signIn: false, signInConnects: false, onCollision: 'block', adminOnly: false, tokenExport: false, onOverGrant: 'block', allowedExtraScopes: [] });
   });
 
   it('should NOT enable sign-in by default', () => {
@@ -32,7 +32,7 @@ describe('resolveUserExternalConnectionProviderPolicy()', () => {
 
   it('should fall back for an explicitly null field', () => {
     // `Maybe` permits an explicit null, which `??` alone would pass straight through
-    expect(resolveUserExternalConnectionProviderPolicy(DISCORD, { providerType: DISCORD, unique: null, signIn: null, signInConnects: null, onCollision: null, adminOnly: null, tokenExport: null, onOverGrant: null })).toEqual({
+    expect(resolveUserExternalConnectionProviderPolicy(DISCORD, { providerType: DISCORD, unique: null, signIn: null, signInConnects: null, onCollision: null, adminOnly: null, tokenExport: null, onOverGrant: null, allowedExtraScopes: null })).toEqual({
       providerType: DISCORD,
       unique: false,
       signIn: false,
@@ -40,7 +40,8 @@ describe('resolveUserExternalConnectionProviderPolicy()', () => {
       onCollision: 'block',
       adminOnly: false,
       tokenExport: false,
-      onOverGrant: 'block'
+      onOverGrant: 'block',
+      allowedExtraScopes: []
     });
   });
 
@@ -53,7 +54,8 @@ describe('resolveUserExternalConnectionProviderPolicy()', () => {
       onCollision: 'transfer',
       adminOnly: false,
       tokenExport: true,
-      onOverGrant: 'allow'
+      onOverGrant: 'allow',
+      allowedExtraScopes: []
     });
   });
 
@@ -61,13 +63,26 @@ describe('resolveUserExternalConnectionProviderPolicy()', () => {
     expect(resolveUserExternalConnectionProviderPolicy(CALCOM).onOverGrant).toBe('block');
     expect(resolveUserExternalConnectionProviderPolicy(DISCORD, { providerType: DISCORD, unique: true }).onOverGrant).toBe('block');
   });
+
+  it('should tolerate no extra scopes by default', () => {
+    expect(resolveUserExternalConnectionProviderPolicy(CALCOM).allowedExtraScopes).toEqual([]);
+    expect(resolveUserExternalConnectionProviderPolicy(DISCORD, { providerType: DISCORD, unique: true }).allowedExtraScopes).toEqual([]);
+  });
+
+  it('should keep a declared allowedExtraScopes list', () => {
+    expect(resolveUserExternalConnectionProviderPolicy(DISCORD, { providerType: DISCORD, allowedExtraScopes: ['guilds'] }).allowedExtraScopes).toEqual(['guilds']);
+  });
+
+  it('should fall back to an empty allowedExtraScopes list for an explicit null', () => {
+    expect(resolveUserExternalConnectionProviderPolicy(DISCORD, { providerType: DISCORD, allowedExtraScopes: null }).allowedExtraScopes).toEqual([]);
+  });
 });
 
 describe('userExternalConnectionProviderPolicyRegistry()', () => {
   const registry = userExternalConnectionProviderPolicyRegistry([{ providerType: DISCORD, unique: true, signIn: true }]);
 
   it('should resolve a declared provider', () => {
-    expect(registry.policyForProviderType(DISCORD)).toEqual({ providerType: DISCORD, unique: true, signIn: true, signInConnects: false, onCollision: 'block', adminOnly: false, tokenExport: false, onOverGrant: 'block' });
+    expect(registry.policyForProviderType(DISCORD)).toEqual({ providerType: DISCORD, unique: true, signIn: true, signInConnects: false, onCollision: 'block', adminOnly: false, tokenExport: false, onOverGrant: 'block', allowedExtraScopes: [] });
   });
 
   it('should refuse a provider that is both adminOnly and signIn', () => {
@@ -76,18 +91,28 @@ describe('userExternalConnectionProviderPolicyRegistry()', () => {
   });
 
   it('should allow an adminOnly provider that does not sign in', () => {
-    expect(userExternalConnectionProviderPolicyRegistry([{ providerType: CALCOM, adminOnly: true, tokenExport: true }]).policyForProviderType(CALCOM)).toEqual({ providerType: CALCOM, unique: false, signIn: false, signInConnects: false, onCollision: 'block', adminOnly: true, tokenExport: true, onOverGrant: 'block' });
+    expect(userExternalConnectionProviderPolicyRegistry([{ providerType: CALCOM, adminOnly: true, tokenExport: true }]).policyForProviderType(CALCOM)).toEqual({
+      providerType: CALCOM,
+      unique: false,
+      signIn: false,
+      signInConnects: false,
+      onCollision: 'block',
+      adminOnly: true,
+      tokenExport: true,
+      onOverGrant: 'block',
+      allowedExtraScopes: []
+    });
   });
 
   it('should resolve an undeclared provider to the defaults', () => {
-    expect(registry.policyForProviderType(CALCOM)).toEqual({ providerType: CALCOM, unique: false, signIn: false, signInConnects: false, onCollision: 'block', adminOnly: false, tokenExport: false, onOverGrant: 'block' });
+    expect(registry.policyForProviderType(CALCOM)).toEqual({ providerType: CALCOM, unique: false, signIn: false, signInConnects: false, onCollision: 'block', adminOnly: false, tokenExport: false, onOverGrant: 'block', allowedExtraScopes: [] });
   });
 });
 
 describe('userExternalConnectionPolicyForProviderType()', () => {
   it('should treat a missing registry as all defaults', () => {
     // the registry is optional, so every enforcement site would otherwise repeat this fallback
-    expect(userExternalConnectionPolicyForProviderType(null, DISCORD)).toEqual({ providerType: DISCORD, unique: false, signIn: false, signInConnects: false, onCollision: 'block', adminOnly: false, tokenExport: false, onOverGrant: 'block' });
+    expect(userExternalConnectionPolicyForProviderType(null, DISCORD)).toEqual({ providerType: DISCORD, unique: false, signIn: false, signInConnects: false, onCollision: 'block', adminOnly: false, tokenExport: false, onOverGrant: 'block', allowedExtraScopes: [] });
   });
 });
 

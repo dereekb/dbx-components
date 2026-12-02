@@ -28,7 +28,9 @@ import {
   readUserExternalConnectionAuthorizeStateParamsType,
   readUserExternalConnectionDataParamsType,
   regenerateStorageFileGroupContentParamsType,
+  registerNotificationUserPushDeviceParamsType,
   removeFormSpaceFileParamsType,
+  removeNotificationUserPushDeviceParamsType,
   reopenFormSpaceParamsType,
   resyncNotificationUserParamsType,
   rotateCalendarIcsParamsType,
@@ -45,6 +47,7 @@ import {
   updateNotificationTaskBotEntryParamsType,
   updateNotificationTaskBotOptOutParamsType,
   updateNotificationUserParamsType,
+  updateNotificationUserPushDeviceParamsType,
   updateOidcClientParamsType,
   updateStorageFileGroupParamsType,
   updateStorageFileParamsType,
@@ -73,7 +76,7 @@ import {
 } from 'demo-firebase';
 import { type CliApiManifest, type CliGeneratedManifestStamp, type CliModelManifest, type CliEnumManifest } from '@dereekb/dbx-cli';
 
-export const DEMO_CLI_API_MANIFEST_STAMP: CliGeneratedManifestStamp = { generatorVersion: '14.30.0' };
+export const DEMO_CLI_API_MANIFEST_STAMP: CliGeneratedManifestStamp = { generatorVersion: '14.31.0' };
 
 export const DEMO_CLI_API_MANIFEST: CliApiManifest = [
   {
@@ -385,6 +388,7 @@ export const DEMO_CLI_API_MANIFEST: CliApiManifest = [
       { name: 'sendEmailsResult', typeText: 'Maybe<NotificationSendEmailMessagesResult>' },
       { name: 'sendTextsResult', typeText: 'Maybe<NotificationSendTextMessagesResult>' },
       { name: 'sendNotificationSummaryResult', typeText: 'Maybe<NotificationSendNotificationSummaryMessagesResult>' },
+      { name: 'sendPushNotificationsResult', typeText: 'Maybe<NotificationSendPushMessagesResult>' },
       { name: 'loadMessageFunctionFailure', typeText: 'boolean' },
       { name: 'buildMessageFailure', typeText: 'boolean' },
       { name: 'onSendAttemptedResult', typeText: 'Maybe<SendNotificationResultOnSendCompleteResult>' },
@@ -573,7 +577,13 @@ export const DEMO_CLI_API_MANIFEST: CliApiManifest = [
         name: 'notificationTemplateType',
         typeText: 'Maybe<NotificationTemplateType>',
         description:
-          "The notification template type to evaluate per-template configuration against.\n\nDefaults to the app's default template type. The default template type cannot be configured in the notification settings, so\nchecking it evaluates every known template type instead, and a method's per-type configuration is only reported when no\nnotification type would send it."
+          "The notification template type to evaluate per-template configuration against.\n\nDefaults to the app's default template type. The default template type cannot be configured in the notification settings, so\nchecking it evaluates every known template type instead: each delivery method reports how many of the counted template\ntypes send it (see {@link templateTypes}), and a method's per-type configuration is only reported when none of them would."
+      },
+      {
+        name: 'templateTypes',
+        typeText: 'Maybe<NotificationTemplateType[]>',
+        description:
+          "The template types a check of the default template type counts each delivery method over — normally the types the\nuser's notification settings show (for example a settings view scoped to a set of groups).\n\nUnknown types are ignored, and an empty list counts as not given. Defaults to the scope stored on the previous check\n(`hc.tt`), then to every known template type not marked `hideFromUserSettings`.\n\nIgnored when {@link notificationTemplateType} is set."
       },
       {
         name: 'skipSubscriptionChecks',
@@ -591,6 +601,12 @@ export const DEMO_CLI_API_MANIFEST: CliApiManifest = [
         typeText: 'Maybe<boolean>',
         description:
           "Return the complete health check rather than just the part the call was about.\n\nA `sendProbe` call is about one delivery method's test message, so by default its result carries only\nthe methods it actually probed — the caller already has the rest, and a client rendering the report\nreads it from the {@link NotificationUser} document instead. Set this to get the whole check back.\n\nDefaults to false. Has no effect on a plain run, which always returns everything, and never affects\nwhat is persisted: the stored check is always the complete picture."
+      },
+      { name: 'probeTargets', typeText: 'Maybe<NotificationPushDeviceId[]>', description: "PUSH only. The devices a `sendProbe` run sends its test push to.\n\nIds that are not one of the user's devices are ignored; when none remain, no test push is sent. Defaults to every device." },
+      {
+        name: 'acknowledgedProbeIds',
+        typeText: 'Maybe<string[]>',
+        description: "PUSH only. Ids of test pushes this browser saw arrive (the push's `dbxProbe` data).\n\nA `verifyPendingProbesOnly` run naming the id of a pending probe settles it as delivered, and skips the verify window,\nsince the run that dispatched the probe just used it."
       }
     ],
     resultTypeDescription: 'The result of a `healthCheck` invocation.',
@@ -656,6 +672,49 @@ export const DEMO_CLI_API_MANIFEST: CliApiManifest = [
   {
     model: 'notificationUser',
     verb: 'update',
+    specifier: 'registerPushDevice',
+    paramsTypeName: 'RegisterNotificationUserPushDeviceParams',
+    paramsValidator: registerNotificationUserPushDeviceParamsType,
+    resultTypeName: 'RegisterNotificationUserPushDeviceResult',
+    groupName: 'NotificationBox',
+    sourceFile: 'packages/firebase/src/lib/model/notification/notification.api.ts',
+    description: "Registers the calling browser as one of the user's push devices. Self-only.",
+    paramsTypeDescription:
+      "Used for registering the calling browser as one of the user's push devices.\n\nSelf-only: the server refuses to register a device for any user but the caller, admins included, so a browser can't be bound to another user.\n\nA successful register also turns push back on: PUSH is removed from `gc.dm`, and `sp` is set for each of {@link optInTemplateTypes} that sends PUSH.",
+    paramsFields: [
+      { name: 'target', typeText: 'NotificationPushDeviceTarget', description: "The push target: the browser's Firebase Installation ID (FID) or registration token. Stored server-side only." },
+      { name: 'kind', typeText: 'Maybe<NotificationPushDeviceTargetKind>', description: 'What kind of target it is. Defaults to {@link NotificationPushDeviceTargetKind.FID}.' },
+      { name: 'platform', typeText: 'Maybe<NotificationPushDevicePlatform>', description: 'The device platform. Defaults to {@link NotificationPushDevicePlatform.WEB}.' },
+      { name: 'label', typeText: 'Maybe<string>', description: 'Label shown to the user, e.g. "Chrome on macOS".' },
+      { name: 'origin', typeText: 'Maybe<string>', description: 'The web origin the device registers from.' },
+      { name: 'previousDeviceId', typeText: 'Maybe<NotificationPushDeviceId>', description: 'The device id this browser registered before (its FID changed). The old device is removed when it belongs to the caller.' },
+      { name: 'optInTemplateTypes', typeText: 'Maybe<NotificationTemplateType[]>', description: "Template types to turn push on for (`sp: true`). Types the app doesn't know, or that don't send PUSH, are ignored." }
+    ],
+    resultTypeDescription: 'Result of registering a push device.',
+    resultFields: [
+      { name: 'deviceId', typeText: 'NotificationPushDeviceId', description: "The registered device's id." },
+      { name: 'transferred', typeText: 'boolean', description: 'True when the device was registered to another user before and moved to the caller.' },
+      { name: 'evictedDeviceIds', typeText: 'NotificationPushDeviceId[]', description: 'Devices removed to stay within the per-user cap.' }
+    ]
+  },
+  {
+    model: 'notificationUser',
+    verb: 'update',
+    specifier: 'removePushDevice',
+    paramsTypeName: 'RemoveNotificationUserPushDeviceParams',
+    paramsValidator: removeNotificationUserPushDeviceParamsType,
+    resultTypeName: 'RemoveNotificationUserPushDeviceResult',
+    groupName: 'NotificationBox',
+    sourceFile: 'packages/firebase/src/lib/model/notification/notification.api.ts',
+    description: "Removes one of the user's push devices. Owner or admin; idempotent.",
+    paramsTypeDescription: "Used for removing one of a user's push devices. The owner or an admin may remove it. Idempotent.",
+    paramsFields: [{ name: 'deviceId', typeText: 'NotificationPushDeviceId', description: 'The device to remove.' }],
+    resultTypeDescription: 'Result of removing a push device.',
+    resultFields: [{ name: 'removed', typeText: 'boolean', description: 'False when the device was already gone.' }]
+  },
+  {
+    model: 'notificationUser',
+    verb: 'update',
     specifier: 'resync',
     paramsTypeName: 'ResyncNotificationUserParams',
     paramsValidator: resyncNotificationUserParamsType,
@@ -664,6 +723,24 @@ export const DEMO_CLI_API_MANIFEST: CliApiManifest = [
     sourceFile: 'packages/firebase/src/lib/model/notification/notification.api.ts',
     description: "Re-syncs the box configs of the NotificationUser targeted by `key` into their NotificationBoxes.\n\nEach config flagged as needing a sync is merged back into its NotificationBox's recipient list, and stale box\nreferences are cleaned up. Returns how many NotificationBoxes were updated.",
     resultFields: [{ name: 'notificationBoxesUpdated', typeText: 'number' }]
+  },
+  {
+    model: 'notificationUser',
+    verb: 'update',
+    specifier: 'updatePushDevice',
+    paramsTypeName: 'UpdateNotificationUserPushDeviceParams',
+    paramsValidator: updateNotificationUserPushDeviceParamsType,
+    resultTypeName: 'UpdateNotificationUserPushDeviceResult',
+    groupName: 'NotificationBox',
+    sourceFile: 'packages/firebase/src/lib/model/notification/notification.api.ts',
+    description: "Refreshes one of the calling user's push devices. Self-only; never creates a device.",
+    paramsTypeDescription: "Used for refreshing one of the calling user's push devices (on app open). Never creates a device.\n\nSelf-only, like {@link RegisterNotificationUserPushDeviceParams}. Throws a not-found error when the device is missing or belongs to another\nuser; the browser then registers again.",
+    paramsFields: [
+      { name: 'deviceId', typeText: 'NotificationPushDeviceId', description: 'The device to refresh.' },
+      { name: 'label', typeText: 'Maybe<string>', description: 'New label, if it changed.' }
+    ],
+    resultTypeDescription: 'Result of refreshing a push device.',
+    resultFields: [{ name: 'deviceId', typeText: 'NotificationPushDeviceId' }]
   },
   {
     model: 'oidcEntry',
@@ -1630,6 +1707,7 @@ export const DEMO_CLI_MODEL_MANIFEST: CliModelManifest = [
       { name: 'tsr', longName: 'textRecipients', tsType: 'E164PhoneNumber[]', optional: false, description: 'Phone numbers that have already received the text/SMS for this notification.' },
       { name: 'esr', longName: 'emailRecipients', tsType: 'EmailAddress[]', optional: false, description: 'Email addresses that have already received the email for this notification.' },
       { name: 'tpr', longName: 'taskCheckpoints', tsType: 'NotificationTaskCheckpointString[]', optional: false, description: 'Completed checkpoint strings for multi-step task notifications.' },
+      { name: 'psr', longName: 'pushRecipients', tsType: 'NotificationPushDeviceId[]', optional: false, description: 'Push devices that have already received the push for this notification.' },
       { name: 'ut', longName: 'uniqueTask', tsType: 'Maybe<SavedToFirestoreIfTrue>', optional: true, description: 'Unique task flag. Only used for task-type notifications.' }
     ],
     read: 'admin-only',
@@ -1873,7 +1951,10 @@ export const DEMO_CLI_MODEL_MANIFEST: CliModelManifest = [
       },
       { name: 'ns', longName: 'needsConfigSync', tsType: 'Maybe<NeedsSyncBoolean>', optional: true, description: 'Whether one or more configs need to be synced to their corresponding NotificationBox recipients.' },
       { name: 'hc', longName: 'healthCheck', tsType: 'Maybe<NotificationHealthCheck>', optional: true, description: 'The result of the most recent notification delivery health check run for this user.' },
-      { name: 'tso', longName: 'textStoppedPhoneNumbers', tsType: 'Maybe<E164PhoneNumber[]>', optional: true, description: 'Phone numbers that replied STOP to a text. Texts to a number in this list resolve to off, at send time and in the health check.' }
+      { name: 'cuat', longName: 'configUpdatedAt', tsType: 'Maybe<Date>', optional: true, description: "When the user's notification settings (`gc`, `dc`, or a `bc` entry) last changed through `updateNotificationUser`." },
+      { name: 'tso', longName: 'textStoppedPhoneNumbers', tsType: 'Maybe<E164PhoneNumber[]>', optional: true, description: 'Phone numbers that replied STOP to a text. Texts to a number in this list resolve to off, at send time and in the health check.' },
+      { name: 'pd', longName: 'pushDevices', tsType: 'Maybe<NotificationUserPushDevice[]>', optional: true, description: "The user's registered push devices. A client-visible summary that never carries the push target." },
+      { name: 'pdc', longName: 'pushDeviceCount', tsType: 'Maybe<number>', optional: true, description: 'The number of entries in {@link pd}. Queryable, so users with push turned on can be counted (`notificationUsersWithPushDevicesQuery()`).' }
     ],
     read: 'system',
     serviceFactory: { exportName: 'notificationUserFirebaseModelServiceFactory', sourceFile: 'components/demo-firebase/src/lib/model/service.ts' }

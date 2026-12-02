@@ -1,7 +1,9 @@
 <!-- a NotificationUser's document id is the uid, so dbxRouteModelIdFromAuthUserId points the store at the signed-in user's -->
 <div dbxFirebaseNotificationUserDocument dbxRouteModelIdFromAuthUserId>
   <dbx-section header="Notification Settings" hint="Choose which notifications you receive, and how.">
-    <dbx-firebase-notification-user-settings></dbx-firebase-notification-user-settings>
+    <!-- browser push: the permission prompt has to come from this click, so the button is the only thing between the user and enabling -->
+    <dbx-firebase-push-notification-enable-button class="d-block dbx-pb3" placement="notification-settings" [optInTemplateTypes]="pushOptInTemplateTypes" text="Get guestbook alerts"></dbx-firebase-push-notification-enable-button>
+    <dbx-firebase-notification-user-settings [config]="settingsConfig"></dbx-firebase-notification-user-settings>
   </dbx-section>
   <dbx-section header="Bot Settings" hint="Turn off the automatic messages your account's bots send you.">
     <dbx-firebase-notification-task-bot-settings [modelKey]="profileKeySignal()"></dbx-firebase-notification-task-bot-settings>

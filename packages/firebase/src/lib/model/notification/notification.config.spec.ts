@@ -1,4 +1,5 @@
 import {
+  applyTemplateTypeAllowlistToNotificationDeliveryMethodDecisions,
   NotificationBoxRecipientFlag,
   NotificationDeliveryMethod,
   NotificationDeliveryMethodDecisionSource,
@@ -210,6 +211,40 @@ describe('resolveNotificationDeliveryMethodDecisions()', () => {
   });
 });
 
+describe('applyTemplateTypeAllowlistToNotificationDeliveryMethodDecisions()', () => {
+  const allOn = resolveNotificationDeliveryMethodDecisions({ configs: [{ sd: true }], explicitOptIn: { onlyTextExplicitlyEnabledRecipients: false } });
+  const notSent = { send: false, source: NotificationDeliveryMethodDecisionSource.NOT_SENT_BY_TEMPLATE_TYPE };
+
+  it('should turn off TEXT and PUSH when the template type does not list them', () => {
+    const result = applyTemplateTypeAllowlistToNotificationDeliveryMethodDecisions({ decisions: allOn, templateTypeDeliveryMethods: [NotificationDeliveryMethod.EMAIL, NotificationDeliveryMethod.NOTIFICATION_SUMMARY] });
+    expect(result[NotificationDeliveryMethod.TEXT]).toEqual(notSent);
+    expect(result[NotificationDeliveryMethod.PUSH]).toEqual(notSent);
+  });
+
+  it('should turn off TEXT and PUSH when the template type delivery methods are unset', () => {
+    const result = applyTemplateTypeAllowlistToNotificationDeliveryMethodDecisions({ decisions: allOn });
+    expect(result[NotificationDeliveryMethod.TEXT]).toEqual(notSent);
+    expect(result[NotificationDeliveryMethod.PUSH]).toEqual(notSent);
+  });
+
+  it('should not change EMAIL and NOTIFICATION_SUMMARY', () => {
+    const result = applyTemplateTypeAllowlistToNotificationDeliveryMethodDecisions({ decisions: allOn });
+    expect(result[NotificationDeliveryMethod.EMAIL]).toEqual(allOn[NotificationDeliveryMethod.EMAIL]);
+    expect(result[NotificationDeliveryMethod.NOTIFICATION_SUMMARY]).toEqual(allOn[NotificationDeliveryMethod.NOTIFICATION_SUMMARY]);
+  });
+
+  it('should not change the decisions of listed methods', () => {
+    const result = applyTemplateTypeAllowlistToNotificationDeliveryMethodDecisions({ decisions: allOn, templateTypeDeliveryMethods: [NotificationDeliveryMethod.TEXT, NotificationDeliveryMethod.PUSH] });
+    expect(result).toEqual(allOn);
+  });
+
+  it('should keep a SUPPRESSED decision', () => {
+    const suppressed = resolveNotificationDeliveryMethodDecisions({ configs: [], suppressed: true });
+    const result = applyTemplateTypeAllowlistToNotificationDeliveryMethodDecisions({ decisions: suppressed });
+    expect(result).toEqual(suppressed);
+  });
+});
+
 describe('mergeNotificationBoxRecipientTemplateConfigRecords()', () => {
   it('should merge per type and per channel, preferring a', () => {
     const result = mergeNotificationBoxRecipientTemplateConfigRecords({ x: { se: true }, z: { sd: false } }, { x: { se: false, st: true }, y: { sn: false } });
@@ -299,6 +334,18 @@ describe('hasNotificationDeliveryMethodOptIn()', () => {
 
   it('should return false if the method is disabled', () => {
     expect(hasNotificationDeliveryMethodOptIn({ c: { x: { st: true } }, dm: [NotificationDeliveryMethod.TEXT] }, NotificationDeliveryMethod.TEXT)).toBe(false);
+  });
+
+  describe('with templateTypes', () => {
+    it('should only count the given template types', () => {
+      expect(hasNotificationDeliveryMethodOptIn({ c: { x: { st: true } } }, NotificationDeliveryMethod.TEXT, ['y'])).toBe(false);
+      expect(hasNotificationDeliveryMethodOptIn({ c: { x: { sd: true } } }, NotificationDeliveryMethod.TEXT, ['y'])).toBe(false);
+      expect(hasNotificationDeliveryMethodOptIn({ c: { x: { st: true }, y: { st: true } } }, NotificationDeliveryMethod.TEXT, ['y'])).toBe(true);
+    });
+
+    it('should return false when no template types are given', () => {
+      expect(hasNotificationDeliveryMethodOptIn({ c: { x: { st: true } } }, NotificationDeliveryMethod.TEXT, [])).toBe(false);
+    });
   });
 });
 

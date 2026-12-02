@@ -6,7 +6,7 @@ cd "$(dirname "$0")" || exit 1
 # With dbx-claude installed and this repo configured for it (.dbx-claude/dbx-claude.json
 # `capabilityConfig.docker.options.serve`), hand off to `dbx-claude serve server`. It binds to a server that is
 # already running (started by an agent, another terminal or by hand) instead of colliding on the container
-# name, follows its output until Ctrl+C (which stops the server), runs `serve.preLaunch` (the Nx reset below)
+# name, follows its output until Ctrl+C (which stops the server), runs `serve.preLaunch` (the Nx state prep below)
 # before every launch, and with `serve.supervise` restarts the container when demo-api:build-watch dies.
 # Arguments are forwarded (--build, --watch, --restart). Set DBX_CLAUDE_SERVE=0 to use the plain docker path.
 if [ "${DBX_CLAUDE_SERVE:-}" != "0" ] && [ -f .dbx-claude/dbx-claude.json ] && command -v dbx-claude > /dev/null 2>&1; then
@@ -15,8 +15,8 @@ if [ "${DBX_CLAUDE_SERVE:-}" != "0" ] && [ -f .dbx-claude/dbx-claude.json ] && c
 fi
 
 # A server that is already running (started by dbx-claude, another terminal or by hand) holds the container
-# name and the published ports, and the `nx reset` below would wipe the Nx task state out from under it. Stop
-# here instead of resetting.
+# name and the published ports, and the Nx state prep below would rewrite the task DB it is using. Stop here
+# instead.
 if [ -n "$(docker ps --filter 'name=^demo-api-server$' --format '{{.Names}}' 2> /dev/null)" ]; then
   echo "A demo-api-server container is already running; not starting another one."
   echo "Follow it with \`docker logs -f demo-api-server\` or stop it with \`docker stop demo-api-server\`."
@@ -42,20 +42,16 @@ echo "      \`dbx-claude serve server\` is the supervised replacement; this scri
 NX_INVOCATION_ROOT_PID="$(( ($(date +%s) % 10000000) * 100 + $$ % 100 ))"
 export NX_INVOCATION_ROOT_PID
 
-# Clear stale task state before starting.
+# Prepare the Nx state the container shares with the host before starting.
 #
-# Nx records running tasks (and task invocations) in the SQLite db under .nx/workspace-data/. Since
-# nx.json pins `cacheDirectory` to .nx/cache, that db lives inside the checkout and is therefore
-# bind-mounted into the container -- which is what lets the container reuse the host's build cache.
-# The cost is that the db now OUTLIVES the container: `docker compose run --rm` (and ./down.sh)
-# SIGKILL the process, so Nx never runs its cleanup and rows for demo-api:serve / demo-api:build-watch
-# are left behind. The next run then blocks forever on "Waiting for demo-api:serve in another nx
-# process". Before `cacheDirectory` was pinned the db sat at /root/.nx inside the container and died
-# with it, so this never surfaced.
-#
-# --onlyWorkspaceData clears the db and the project-graph metadata but NOT .nx/cache, so the shared
-# build cache survives; the graph is recomputed once on the next command.
-npx nx reset --onlyWorkspaceData > /dev/null 2>&1
+# Nx keeps one task DB per machine id in .nx/workspace-data/ (<machine-id>-v3.db). That folder is bind-mounted into the
+# container via ./:/code, so the container's DB outlives the container: `docker compose run --rm` (and ./down.sh)
+# SIGKILL the process before Nx cleans up, leaving running_tasks rows for demo-api:serve / demo-api:build-watch. The
+# next container's nx has the same pid, command and cwd, takes those rows for a live process and blocks forever on
+# "Waiting for demo-api:serve in another nx process". The script empties those rows in the container's DB and, when
+# nx.json pins `cacheDirectory` into the checkout, copies the host's cache records into it so the container restores
+# what the host already built. Unlike `nx reset --onlyWorkspaceData`, it keeps the DBs and the project-graph cache.
+node --disable-warning=ExperimentalWarning tools/scripts/prepare-container-nx-state.mjs --container demo-api-server
 
 docker compose run --rm --name=demo-api-server --service-ports \
   -e NX_INVOCATION_ROOT_PID \

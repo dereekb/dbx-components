@@ -24,7 +24,13 @@
           {
             "input": "packages/dbx-firebase/src/assets",
             "glob": "**/*",
+            "ignore": ["dbx-firebase-messaging-sw.js"],
             "output": "assets/dbx-firebase"
+          },
+          {
+            "input": "packages/dbx-firebase/src/assets",
+            "glob": "dbx-firebase-messaging-sw.js",
+            "output": "/"
           },
           {
             "input": "node_modules/mapbox-gl/dist",

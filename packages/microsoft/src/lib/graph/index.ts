@@ -12,6 +12,7 @@ export * from './graph.mail.api';
 export * from './graph.mail.write.api';
 export * from './graph.mailbox.settings.api';
 export * from './graph.page';
+export * from './graph.planner.api';
 export * from './graph.raw.api';
 export * from './graph.search.api';
 export * from './graph.teams.api';

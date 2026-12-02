@@ -1,5 +1,5 @@
 import { type Maybe } from '@dereekb/util';
-import { type UserExternalConnectionProviderType, type UserExternalConnectionScopePresetKey } from '@dereekb/firebase';
+import { type UserExternalConnectionCapability, type UserExternalConnectionProviderType, type UserExternalConnectionScopePresetKey } from '@dereekb/firebase';
 import { userExternalConnectionProviderNotAllowedError, userExternalConnectionScopePresetNotAllowedError } from './userexternalconnection.error';
 import { type UserExternalConnectionOAuthProviderRegistry } from './oauth/userexternalconnection.oauth.registry';
 
@@ -103,8 +103,38 @@ export interface UserExternalConnectionProviderPolicy {
    * `requestedScopesForScopePreset()`. A provider with neither (no presets) is never checked.
    *
    * Connects only. A sign-in with {@link signInConnects} stores whatever its exchange granted.
+   *
+   * A scope listed in {@link allowedExtraScopes} is never an over-grant.
    */
   readonly onOverGrant?: Maybe<UserExternalConnectionOverGrantPolicy>;
+  /**
+   * Provider scopes a grant may carry WITHOUT the connect having requested them, and without counting against a
+   * token-mint ceiling. Defaults to none.
+   *
+   * For READ-ONLY scopes an organization grants tenant-wide. Microsoft Entra puts every consented Graph scope in
+   * every token from the app, whatever a request names. So once a tenant admin grants one admin-consent-only scope
+   * organization-wide (e.g. `ChannelMessage.Read.All`, so msgraph-cli can read Teams channel messages), every connect
+   * carries it, and so does every connection's next refresh. Without this list the connect's over-grant check
+   * ({@link onOverGrant}) refuses those connects, and the token mint refuses every connection whose grant then
+   * reaches past the caller's ceiling (403 `USER_EXTERNAL_CONNECTION_TOKEN_SCOPE_FORBIDDEN_ERROR`).
+   *
+   * A listed scope:
+   * - is never an over-grant: the connect's over-grant check ignores it;
+   * - counts as inside every token-mint ceiling for this provider (`providerScopes`), so a read-only login can still
+   *   mint a token that carries it.
+   *
+   * List READ-ONLY scopes only. A tolerated scope widens what every minted token can do, including one minted under
+   * a read-only ceiling, so a write scope here would quietly break that ceiling. A provider that can classify scopes
+   * (`isReadOnlyScope`; Microsoft can) stops the app at startup when an entry is not read-only. Other providers'
+   * lists are trusted as declared.
+   *
+   * Compared after the provider's `normalizeScopes`, like the requested, granted and ceiling scopes. For Microsoft,
+   * a scope outside `KNOWN_MICROSOFT_GRAPH_SCOPES` keeps its casing, so spell it as Entra does.
+   *
+   * Deploy the list BEFORE the organization grants the scope. If the grant comes first, every connect is refused, and
+   * so is every mint once a connection's next refresh carries the scope.
+   */
+  readonly allowedExtraScopes?: Maybe<readonly UserExternalConnectionCapability[]>;
 }
 
 /**
@@ -122,7 +152,8 @@ export const DEFAULT_USER_EXTERNAL_CONNECTION_PROVIDER_POLICY: Omit<Required<Use
   onCollision: 'block',
   adminOnly: false,
   tokenExport: false,
-  onOverGrant: 'block'
+  onOverGrant: 'block',
+  allowedExtraScopes: []
 };
 
 /**
@@ -147,6 +178,7 @@ export interface UserExternalConnectionResolvedProviderPolicy {
   readonly adminOnly: boolean;
   readonly tokenExport: boolean;
   readonly onOverGrant: UserExternalConnectionOverGrantPolicy;
+  readonly allowedExtraScopes: readonly UserExternalConnectionCapability[];
 }
 
 /**
@@ -168,7 +200,8 @@ export function resolveUserExternalConnectionProviderPolicy(providerType: UserEx
     onCollision: policy?.onCollision ?? DEFAULT_USER_EXTERNAL_CONNECTION_PROVIDER_POLICY.onCollision ?? 'block',
     adminOnly: policy?.adminOnly ?? DEFAULT_USER_EXTERNAL_CONNECTION_PROVIDER_POLICY.adminOnly ?? false,
     tokenExport: policy?.tokenExport ?? DEFAULT_USER_EXTERNAL_CONNECTION_PROVIDER_POLICY.tokenExport ?? false,
-    onOverGrant: policy?.onOverGrant ?? DEFAULT_USER_EXTERNAL_CONNECTION_PROVIDER_POLICY.onOverGrant ?? 'block'
+    onOverGrant: policy?.onOverGrant ?? DEFAULT_USER_EXTERNAL_CONNECTION_PROVIDER_POLICY.onOverGrant ?? 'block',
+    allowedExtraScopes: policy?.allowedExtraScopes ?? DEFAULT_USER_EXTERNAL_CONNECTION_PROVIDER_POLICY.allowedExtraScopes ?? []
   };
 }
 

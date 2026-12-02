@@ -1,12 +1,13 @@
 /**
  * @module notification.send
  *
- * Result types for notification delivery across each channel (email, text/SMS, in-app summary).
+ * Result types for notification delivery across each channel (email, text/SMS, in-app summary, push).
  * These types are returned by the server's send pipeline and used to update {@link NotificationSendCheckpoints}
  * for idempotent retry tracking.
  */
 import { type Maybe, type EmailAddress, type E164PhoneNumber } from '@dereekb/util';
 import { type NotificationSummaryId } from './notification.id';
+import { type NotificationPushDeviceId } from './notification.push';
 
 /**
  * Per-channel delivery result tracking which recipients succeeded, failed, or were ignored.
@@ -68,3 +69,46 @@ export type NotificationSendTextMessagesResult = NotificationSendMessagesResult<
  * In-app notification summary channel delivery result, keyed by {@link NotificationSummaryId}.
  */
 export type NotificationSendNotificationSummaryMessagesResult = NotificationSendMessagesResult<NotificationSummaryId>;
+
+/**
+ * Push channel delivery result, keyed by {@link NotificationPushDeviceId}.
+ *
+ * Besides the shared success/failed/ignored lists it reports devices that were removed because the push service said they are gone,
+ * and the push service error codes that decide the notification's push send state.
+ */
+export interface NotificationSendPushMessagesResult extends NotificationSendMessagesResult<NotificationPushDeviceId> {
+  /**
+   * Devices removed because the push service reported them unregistered, registered to another sender, or invalid. Also listed in `ignored`.
+   */
+  readonly removed?: Maybe<NotificationPushDeviceId[]>;
+  /**
+   * Set when the push service rejected the server's or the web push credentials. The notification's push state becomes `CONFIG_ERROR`.
+   */
+  readonly configErrorCode?: Maybe<string>;
+  /**
+   * Set when every push failed because the push service rejected the payload. The notification's push state becomes `BUILD_ERROR`.
+   */
+  readonly payloadErrorCode?: Maybe<string>;
+}
+
+/**
+ * Merges two {@link NotificationSendPushMessagesResult} objects. Lists are concatenated; the first error code found wins.
+ *
+ * `payloadErrorCode` is kept only when both inputs report it (or only one input exists), since it means every push failed on the payload.
+ *
+ * @param a - First result to merge.
+ * @param b - Second result to merge.
+ * @returns A new merged result.
+ */
+export function mergeNotificationSendPushMessagesResult(a: Maybe<NotificationSendPushMessagesResult>, b: Maybe<NotificationSendPushMessagesResult>): NotificationSendPushMessagesResult {
+  const base = mergeNotificationSendMessagesResult(a, b);
+  const removed = [...(a?.removed ?? []), ...(b?.removed ?? [])];
+  const payloadErrorCode = a && b ? (a.payloadErrorCode && b.payloadErrorCode ? a.payloadErrorCode : undefined) : (a ?? b)?.payloadErrorCode;
+
+  return {
+    ...base,
+    removed,
+    configErrorCode: a?.configErrorCode ?? b?.configErrorCode,
+    payloadErrorCode
+  };
+}

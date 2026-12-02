@@ -12,10 +12,21 @@ import {
   outputResult,
   sanitizeString
 } from '@dereekb/dbx-cli';
-import { MicrosoftGraphCrossDriveMoveError, MicrosoftGraphError, MicrosoftGraphLibraryNotFoundError, MicrosoftGraphMessageNotDraftError, isMicrosoftGraphAdminConsentScope, isMicrosoftGraphNotFoundError, isMicrosoftGraphServiceError, readMicrosoftGraphRequiredScopesFromErrorMessage } from '@dereekb/microsoft';
+import {
+  MicrosoftGraphCrossDriveMoveError,
+  MicrosoftGraphError,
+  MicrosoftGraphLibraryNotFoundError,
+  MicrosoftGraphMessageNotDraftError,
+  isMicrosoftGraphAdminConsentScope,
+  isMicrosoftGraphNotFoundError,
+  isMicrosoftGraphReadOnlyScope,
+  isMicrosoftGraphServiceError,
+  readMicrosoftGraphRequiredScopesFromErrorMessage
+} from '@dereekb/microsoft';
 import { type Maybe } from '@dereekb/util';
 import { FetchResponseError, FetchTimeoutError } from '@dereekb/util/fetch';
 import { MSGRAPH_CLI_NAME } from '../config/cli.config';
+import { msGraphCliOrganizationWideGrantSentence } from './admin.consent';
 
 /**
  * Matches a JWT, the shape of a Microsoft access token, wherever it appears (not only after `Bearer`).
@@ -59,9 +70,12 @@ export function msGraphCliScopeDeniedSuggestion(message: Maybe<string>): string 
   let result: string;
 
   if (required.length === 0) {
-    result = `The token lacks a scope this call needs. Use a token source whose connection was granted it (e.g. one connected with the Read + Write preset rather than Read) and whose app login allows minting it; a scope outside every preset cannot be minted. ${compare}`;
+    result = `The token lacks a scope this call needs. Use a token source whose connection was granted it (e.g. one connected with the Read + Write preset rather than Read) and whose app login allows minting it; a scope outside every preset is minted only when a tenant admin granted it organization-wide and the app tolerates it (allowedExtraScopes). ${compare}`;
   } else if (required.every(isMicrosoftGraphAdminConsentScope)) {
-    result = `This call needs one of: ${required.join(', ')}. Each needs admin consent, so no user-consentable preset (Read, Read + Write) carries it: the call only works through a token source whose connection a tenant admin consented with one of them for the organization. ${compare}`;
+    // Graph lists the least-privileged scope first, so name the first read-only one
+    const readOnly = required.find(isMicrosoftGraphReadOnlyScope);
+    const organizationWide = readOnly ? ` ${msGraphCliOrganizationWideGrantSentence(readOnly)}` : '';
+    result = `This call needs one of: ${required.join(', ')}. Each needs admin consent, so no user-consentable preset (Read, Read + Write) carries it: the call only works through a token source whose connection a tenant admin consented with one of them for the organization.${organizationWide} ${compare}`;
   } else {
     result = `This call needs one of: ${required.join(', ')}. Use a token source whose connection was granted one of them (e.g. the Read + Write preset rather than Read). ${compare}`;
   }
@@ -165,9 +179,10 @@ const msGraphCliPickApplier: CliOutputPickApplier<unknown> = cliCollectionPickAp
  * Prints a Graph result, applying `--pick` to each item of a collection page (`value[]`).
  *
  * @param data - The Graph result: a collection page, a single item, or an array of items.
+ * @param meta - Optional envelope metadata, e.g. `{ warnings }`.
  */
-export function outputMsGraphCliResult(data: unknown): void {
-  outputResult(data, undefined, { applyPick: msGraphCliPickApplier });
+export function outputMsGraphCliResult(data: unknown, meta?: Record<string, unknown>): void {
+  outputResult(data, meta, { applyPick: msGraphCliPickApplier });
 }
 
 let msGraphCliOutputConfigured = false;

@@ -20,7 +20,9 @@ import {
   DbxListItemSingleSelectionModifierDirective,
   DbxListTitleGroupDirective,
   DbxListDragDropDirective,
-  DbxListEmptyContentComponent
+  DbxListEmptyContentComponent,
+  DbxListSectionListComponent,
+  type DbxListSection
 } from '@dereekb/dbx-web';
 import { type CustomDocValue, DocCustomItemListComponent } from './../component/item.list.custom.component';
 import { type ListLoadingState, mapLoadingStateResults, successResult, beginLoading } from '@dereekb/rxjs';
@@ -39,6 +41,7 @@ import { DocItemListComponent } from '../component/item.list.component';
 import { DocSelectionItemListComponent } from '../component/item.list.selection.component';
 import { DocItemListGridComponent } from '../component/item.list.grid.component';
 import { DocItemListAccordionComponent } from '../component/item.list.accordion.component';
+import { docItemSectionsFactory } from '../component/item.list.section.component';
 
 @Component({
   templateUrl: './list.component.html',
@@ -52,6 +55,7 @@ import { DocItemListAccordionComponent } from '../component/item.list.accordion.
     DocItemListComponent,
     DocItemListGridComponent,
     DocItemListAccordionComponent,
+    DbxListSectionListComponent,
     DocSelectionItemListComponent,
     DocCustomItemListComponent,
     DbxValueListGridSizeDirective,
@@ -136,6 +140,10 @@ export class DocLayoutListComponent implements OnInit {
       })
     )
   );
+
+  readonly sectionDocValues = makeDocValues(24);
+  readonly sectionsState$: Observable<ListLoadingState<DbxListSection>> = of(successResult(docItemSectionsFactory()(this.sectionDocValues)));
+  readonly singleSectionsState$: Observable<ListLoadingState<DbxListSection>> = of(successResult(docItemSectionsFactory()(this.sectionDocValues)));
 
   readonly statePermanentlyLoading$: Observable<ListLoadingState<any>> = of(beginLoading());
   readonly stateWithNonEmptyResult$: Observable<ListLoadingState<DocValue>> = of(

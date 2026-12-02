@@ -1,4 +1,4 @@
-import { type MicrosoftOAuthAccessToken, type MicrosoftOAuthExchangeAuthorizationCodeInput } from '@dereekb/microsoft';
+import { MICROSOFT_GRAPH_CHANNEL_MESSAGE_READ_SCOPE, type MicrosoftOAuthAccessToken, type MicrosoftOAuthExchangeAuthorizationCodeInput } from '@dereekb/microsoft';
 import { MicrosoftOAuthApi } from '@dereekb/microsoft/nestjs';
 import {
   type FirebaseAuthUserId,
@@ -184,6 +184,20 @@ demoApiFunctionContextFactory((f: DemoApiFunctionContextFixture) => {
 
             const { credentials } = await readConnectionFor(au.uid);
             expect(credentials?.scopes).toEqual(smaller);
+          });
+
+          it('accepts a read connect that also carries the organization-wide ChannelMessage.Read.All the demo tolerates', async () => {
+            expect((await connect(au.uid, 'read', [...MICROSOFT_GRAPH_READ_SCOPES, MICROSOFT_GRAPH_CHANNEL_MESSAGE_READ_SCOPE])).success).toBe(true);
+
+            const { entry, credentials } = await readConnectionFor(au.uid);
+
+            expect(entry?.st).toBe('connected');
+            expect(entry?.ca).toContain(MICROSOFT_GRAPH_CHANNEL_MESSAGE_READ_SCOPE);
+            expect(credentials?.scopes).toContain(MICROSOFT_GRAPH_CHANNEL_MESSAGE_READ_SCOPE);
+          });
+
+          it('still refuses a read connect carrying the tolerated scope plus Mail.ReadWrite', async () => {
+            expectOverGrantRefusal(await connect(au.uid, 'read', [...MICROSOFT_GRAPH_READ_SCOPES, MICROSOFT_GRAPH_CHANNEL_MESSAGE_READ_SCOPE, 'Mail.ReadWrite']));
           });
         });
       });

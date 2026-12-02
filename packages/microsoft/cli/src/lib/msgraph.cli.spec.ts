@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CliError, DBX_CLI_CREDENTIAL_PROCESS_ENV_VAR, buildErrorOutput, configureOutputOptions, sanitizeString } from '@dereekb/dbx-cli';
 import { microsoftGraphRequest } from '@dereekb/microsoft';
-import { MS_IN_HOUR } from '@dereekb/util';
+import { MS_IN_HOUR, type Maybe } from '@dereekb/util';
 import { type FetchHandler } from '@dereekb/util/fetch';
 import { MSGRAPH_CLI_CONFIG_DIR_ENV_VAR, msGraphCliConfigStore, msGraphCliPaths } from './config/cli.config';
 import { createMsGraphCliAuthMiddleware, msGraphCommandHandler, resolveMsGraphCliContext } from './middleware/auth.middleware';
@@ -18,6 +18,8 @@ import { MAIL_MAILBOXES_CHECK_COMMAND } from './commands/mail.mailboxes.command'
 import { CALENDAR_CREATE_COMMAND, CALENDAR_DELETE_COMMAND } from './commands/calendar.command';
 import { FILES_DELETE_COMMAND, FILES_MOVE_COMMAND, FILES_UPLOAD_COMMAND } from './commands/files.command';
 import { MAIL_AUTO_REPLY_OFF_COMMAND, MAIL_AUTO_REPLY_RESTORE_COMMAND, MAIL_AUTO_REPLY_SET_COMMAND } from './commands/mail.auto.reply.command';
+import { PLANNER_PLAN_COMMAND, PLANNER_PLANS_COMMAND, PLANNER_TASK_COMMAND, PLANNER_TASKS_COMMAND } from './commands/planner.command';
+import { MSGRAPH_CLI_PLANNER_MAX_DETAILS } from './util/planner';
 import { TEAMS_CHANNEL_EDIT_COMMAND, TEAMS_CHAT_EDIT_COMMAND, TEAMS_CHAT_SEARCH_COMMAND, isMsGraphCliTeamsChatArchiveSearch } from './commands/teams.command';
 
 // what the entry point does at startup
@@ -213,6 +215,14 @@ describe('msgraph-cli', () => {
       expect(suggestion).toContain('ChannelMessage.Send');
       expect(suggestion).toContain('Read + Write');
       expect(suggestion).not.toContain('admin consent');
+      expect(suggestion).not.toContain('allowedExtraScopes');
+    });
+
+    it('should name the organization-wide route when a required admin-consent scope is read-only', () => {
+      const suggestion = msGraphCliScopeDeniedSuggestion("Missing scope permissions on the request. API requires one of 'ChannelMessage.Read.All, Group.Read.All'.");
+      expect(suggestion).toContain('admin consent');
+      expect(suggestion).toContain('allowedExtraScopes');
+      expect(suggestion).toContain('ChannelMessage.Read.All');
     });
 
     it('should map itemNotFound and ErrorItemNotFound to NOT_FOUND', async () => {
@@ -1224,6 +1234,274 @@ describe('msgraph-cli', () => {
       // a fake JWT (`{"alg":"RS256"}.{"sub":"user-1"}.signature`), assembled so no token literal sits in the source
       const jwt = [{ alg: 'RS256' }, { sub: 'user-1' }].map((x) => Buffer.from(JSON.stringify(x)).toString('base64url')).join('.') + '.c2lnbmF0dXJl';
       expect(sanitizeString(`token was ${jwt}`)).not.toContain(jwt);
+    });
+  });
+
+  describe('planner commands', () => {
+    const PLANNER_SCOPES = ['User.Read', 'Tasks.Read'];
+
+    async function connect(fetchHandler: FetchHandler, scopes: string[] = PLANNER_SCOPES) {
+      mkdirSync(join(dir, 'scoped'), { recursive: true });
+      const tokenSource = fakeTokenSourceCommand(join(dir, 'scoped'), { scopes });
+      await createMsGraphCliAuthMiddleware({ skipCommands: new Set(), env: { ...env, MSGRAPH_CLI_TOKEN_COMMAND: tokenSource.command }, graphFactoryConfig: { fetchHandler } })({ _: ['planner'], $0: 'msgraph-cli' });
+    }
+
+    /**
+     * A Graph stand-in answering by path (the `/v1.0` prefix stripped); records each path with its query.
+     */
+    function routedGraph(answer: (path: string, url: URL) => { readonly status?: number; readonly body: unknown }) {
+      const paths: string[] = [];
+      const fetchHandler: FetchHandler = async (request: Request) => {
+        const url = new URL(request.url);
+        const path = url.pathname.replace(/^\/v1\.0/, '');
+        paths.push(`${path}${url.search}`);
+        const { status = 200, body } = answer(path, url);
+        return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+      };
+
+      return { fetchHandler, paths };
+    }
+
+    function run(command: { readonly handler: unknown }, argv: Record<string, unknown>): Promise<void> {
+      return (command.handler as (argv: unknown) => Promise<void>)({ _: ['planner'], $0: 'msgraph-cli', ...argv });
+    }
+
+    function printed(log: { mock: { calls: unknown[][] } }) {
+      return JSON.parse(log.mock.calls[0][0] as string);
+    }
+
+    function captureOutput() {
+      const exit = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
+      const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+      return { exit, log };
+    }
+
+    // models: planneruser-list-tasks — two pages; plannertask fields
+    const PAGE_0 = {
+      value: [
+        { id: 't-done', title: 'Done', planId: 'p1', percentComplete: 100, assigneePriority: '1' },
+        { id: 't-b', title: 'Second', planId: 'p1', bucketId: 'b1', assigneePriority: '8', assignments: { 'u-me': {} } }
+      ],
+      '@odata.nextLink': 'https://graph.microsoft.com/v1.0/me/planner/tasks?$skiptoken=page1'
+    };
+    const PAGE_1 = { value: [{ id: 't-a', title: 'First', planId: 'p1', bucketId: 'b2', percentComplete: 50, assigneePriority: '7', assignments: { 'u-x': {}, 'u-me': {} }, createdBy: { user: { id: 'u-me' } } }] };
+
+    function tasksGraph(overrides?: (path: string) => Maybe<{ readonly status?: number; readonly body: unknown }>) {
+      return routedGraph((path, url) => {
+        const override = overrides?.(path);
+        let result: { readonly status?: number; readonly body: unknown };
+
+        if (override) {
+          result = override;
+        } else if (path === '/me/planner/tasks') {
+          result = { body: url.searchParams.get('$skiptoken') ? PAGE_1 : PAGE_0 };
+        } else if (path === '/me') {
+          result = { body: { id: 'u-me' } };
+        } else if (path.endsWith('/details') && path.startsWith('/planner/plans/')) {
+          result = { body: { id: 'p1', categoryDescriptions: { category1: 'Finance', category2: '' } } };
+        } else if (path.endsWith('/buckets')) {
+          result = {
+            body: {
+              value: [
+                { id: 'b2', name: 'Doing', orderHint: '2' },
+                { id: 'b1', name: 'To do', orderHint: '1' }
+              ]
+            }
+          };
+        } else if (path.startsWith('/planner/plans/')) {
+          result = { body: { id: 'p1', title: 'Q4 plan', container: { containerId: 'g1', type: 'group' } } };
+        } else if (path.endsWith('/details')) {
+          result = { body: { id: 'x', description: 'About it', checklist: { c2: { title: 'Two', orderHint: '2' }, c1: { title: 'One', orderHint: '1', isChecked: true } }, references: { 'https%3A//contoso%2Ecom/a%2Epdf': { alias: 'A', previewPriority: '1' } } } };
+        } else {
+          result = { status: 404, body: { error: { code: 'NotFound', message: 'not found' } } };
+        }
+
+        return result;
+      });
+    }
+
+    afterEach(() => {
+      configureOutputOptions({});
+    });
+
+    it('should refuse before any Graph call when the token lacks Tasks.Read', async () => {
+      const graph = tasksGraph();
+      await connect(graph.fetchHandler, ['User.Read', 'Mail.Read', 'Calendars.Read']);
+      const { exit, log } = captureOutput();
+
+      await run(PLANNER_TASKS_COMMAND, { status: 'open' });
+
+      expect(exit).toHaveBeenCalledWith(1);
+      expect(graph.paths).toHaveLength(0);
+      expect(printed(log).code).toBe('SCOPE_DENIED');
+      expect(printed(log).error).toContain('Tasks.Read');
+      expect(printed(log).suggestion).toContain('token-source refresh');
+    });
+
+    it('should page the tasks, read /me, keep open tasks in assignee order and print me', async () => {
+      const graph = tasksGraph();
+      await connect(graph.fetchHandler);
+      const { log } = captureOutput();
+
+      await run(PLANNER_TASKS_COMMAND, { status: 'open' });
+
+      const output = printed(log);
+      expect(graph.paths.filter((x) => x.startsWith('/me/planner/tasks'))).toHaveLength(2);
+      expect(graph.paths).toContain('/me?%24select=id');
+      expect(output.data.map((x: { id: string }) => x.id)).toEqual(['t-a', 't-b']);
+      expect(output.data[0].assignees).toEqual(['me', 'u-x']);
+      expect(output.data[0].createdBy).toBe('me');
+      expect(output.data[0]).not.toHaveProperty('assigneePriority');
+      expect(output.meta).toBeUndefined();
+    });
+
+    it('should apply --pick to each task', async () => {
+      const graph = tasksGraph();
+      await connect(graph.fetchHandler);
+      const { log } = captureOutput();
+      configureOutputOptions({ pick: 'id,title' });
+
+      await run(PLANNER_TASKS_COMMAND, { status: 'open' });
+
+      expect(printed(log).data).toEqual([
+        { id: 't-a', title: 'First' },
+        { id: 't-b', title: 'Second' }
+      ]);
+    });
+
+    it('should read a shared plan once (3 calls) under --expand and name the plan, bucket and labels', async () => {
+      const graph = tasksGraph();
+      await connect(graph.fetchHandler);
+      const { log } = captureOutput();
+
+      await run(PLANNER_TASKS_COMMAND, { status: 'open', expand: true });
+
+      const output = printed(log);
+      expect(graph.paths.filter((x) => x.startsWith('/planner/plans/'))).toHaveLength(3);
+      expect(output.data[0].planTitle).toBe('Q4 plan');
+      expect(output.data[0].bucketName).toBe('Doing');
+      expect(output.data[1].bucketName).toBe('To do');
+    });
+
+    it('should still print the tasks and warn when a plan answers 403 under --expand', async () => {
+      const graph = tasksGraph((path) => (path.startsWith('/planner/plans/') ? { status: 403, body: { error: { code: 'Forbidden', message: 'no access' } } } : undefined));
+      await connect(graph.fetchHandler);
+      const { exit, log } = captureOutput();
+
+      await run(PLANNER_TASKS_COMMAND, { status: 'open', expand: true });
+
+      const output = printed(log);
+      expect(exit).not.toHaveBeenCalled();
+      expect(output.data).toHaveLength(2);
+      expect(output.data[0]).not.toHaveProperty('planTitle');
+      expect(output.meta.warnings).toHaveLength(1);
+      expect(output.meta.warnings[0]).toContain('p1');
+    });
+
+    it('should read the details of each task under --details', async () => {
+      const graph = tasksGraph();
+      await connect(graph.fetchHandler);
+      const { log } = captureOutput();
+
+      await run(PLANNER_TASKS_COMMAND, { status: 'open', details: true });
+
+      expect(graph.paths.filter((x) => x.startsWith('/planner/tasks/') && x.endsWith('/details'))).toHaveLength(2);
+      expect(printed(log).data[0].description).toBe('About it');
+    });
+
+    it('should refuse --details over the cap before any details call', async () => {
+      const many = Array.from({ length: MSGRAPH_CLI_PLANNER_MAX_DETAILS + 1 }, (_, i) => ({ id: `t${i}`, title: `T${i}`, assigneePriority: String(i) }));
+      const graph = tasksGraph((path) => (path === '/me/planner/tasks' ? { body: { value: many } } : undefined));
+      await connect(graph.fetchHandler);
+      const { exit, log } = captureOutput();
+
+      await run(PLANNER_TASKS_COMMAND, { status: 'open', details: true });
+
+      expect(exit).toHaveBeenCalledWith(1);
+      expect(printed(log).code).toBe('INVALID_ARGUMENT');
+      expect(printed(log).suggestion).toContain('--plan');
+      expect(graph.paths.filter((x) => x.endsWith('/details'))).toHaveLength(0);
+    });
+
+    it('should warn when --max-pages stops the task read early', async () => {
+      const graph = tasksGraph();
+      await connect(graph.fetchHandler);
+      const { log } = captureOutput();
+
+      await run(PLANNER_TASKS_COMMAND, { status: 'all', maxPages: 1 });
+
+      const output = printed(log);
+      expect(output.data.map((x: { id: string }) => x.id)).toEqual(['t-done', 't-b']);
+      expect(output.meta.warnings[0]).toContain('--max-pages 1');
+    });
+
+    it('should read one task fully expanded: checklist in order, decoded references and names', async () => {
+      // models: plannertask-get, plannertaskdetails-get
+      const graph = tasksGraph((path) => (path === '/planner/tasks/t-a' ? { body: PAGE_1.value[0] } : undefined));
+      await connect(graph.fetchHandler);
+      const { log } = captureOutput();
+
+      await run(PLANNER_TASK_COMMAND, { id: 't-a' });
+
+      const output = printed(log).data;
+      expect(output.checklist).toEqual([
+        { id: 'c1', title: 'One', isChecked: true },
+        { id: 'c2', title: 'Two', isChecked: false }
+      ]);
+      expect(output.references).toEqual([{ url: 'https://contoso.com/a.pdf', alias: 'A' }]);
+      expect(output.planTitle).toBe('Q4 plan');
+      expect(output.bucketName).toBe('Doing');
+      expect(output.assignees).toEqual(['me', 'u-x']);
+    });
+
+    it("should list a group's plans with --group", async () => {
+      // models: plannergroup-list-plans
+      const graph = tasksGraph((path) => (path === '/groups/g1/planner/plans' ? { body: { value: [{ id: 'p1', title: 'Q4 plan', container: { containerId: 'g1', type: 'group' }, createdDateTime: '2026-01-01T00:00:00Z' }] } } : undefined));
+      await connect(graph.fetchHandler);
+      const { log } = captureOutput();
+
+      await run(PLANNER_PLANS_COMMAND, { group: 'g1' });
+
+      expect(graph.paths).toEqual(['/groups/g1/planner/plans']);
+      expect(printed(log).data).toEqual([{ id: 'p1', title: 'Q4 plan', containerType: 'group', containerId: 'g1', createdDateTime: '2026-01-01T00:00:00Z' }]);
+    });
+
+    it('should read a plan with named labels only, buckets in order and its tasks under --tasks', async () => {
+      // models: plannerplan-list-tasks — every task in the plan, ordered by orderHint
+      const planTasks = {
+        value: [
+          { id: 'pt2', title: 'Later', orderHint: '9', assignments: { 'u-x': {} } },
+          { id: 'pt1', title: 'Sooner', orderHint: '1', appliedCategories: { category1: true } }
+        ]
+      };
+      const graph = tasksGraph((path) => (path === '/planner/plans/p1/tasks' ? { body: planTasks } : undefined));
+      await connect(graph.fetchHandler);
+      const { log } = captureOutput();
+
+      await run(PLANNER_PLAN_COMMAND, { id: 'p1', tasks: true });
+
+      const output = printed(log).data;
+      expect(output.title).toBe('Q4 plan');
+      expect(output.categories).toEqual({ category1: 'Finance' });
+      expect(output.buckets).toEqual([
+        { id: 'b1', name: 'To do' },
+        { id: 'b2', name: 'Doing' }
+      ]);
+      expect(output.tasks.map((x: { id: string }) => x.id)).toEqual(['pt1', 'pt2']);
+      expect(output.tasks[0].categories).toEqual(['Finance']);
+    });
+
+    it('should explain a 403 on a token holding Tasks.Read as a membership limit', async () => {
+      const graph = tasksGraph((path) => (path === '/planner/plans/secret' ? { status: 403, body: { error: { code: 'Forbidden', message: 'You do not have the required permissions.' } } } : undefined));
+      await connect(graph.fetchHandler);
+      const { exit, log } = captureOutput();
+
+      await run(PLANNER_PLAN_COMMAND, { id: 'secret' });
+
+      expect(exit).toHaveBeenCalledWith(1);
+      expect(printed(log).code).toBe('SCOPE_DENIED');
+      expect(printed(log).suggestion).toContain('groups you belong to');
+      expect(printed(log).suggestion).not.toContain('Switch to');
     });
   });
 });

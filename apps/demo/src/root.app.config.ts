@@ -82,7 +82,9 @@ import {
   DEMO_MICROSOFT_EXTERNAL_CONNECTION_PROVIDER_TYPE,
   DEMO_TRELLO_BOT_EXTERNAL_CONNECTION_PROVIDER_TYPE,
   DEMO_FORM_SPACE_TYPE_CONFIG_SERVICE,
-  ProfileFunctions
+  ProfileFunctions,
+  GUESTBOOK_ENTRY_CREATED_NOTIFICATION_TEMPLATE_TYPE,
+  GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE
 } from 'demo-firebase';
 import { type FirestoreContext, type FirestoreModelKey, appNotificationTemplateTypeInfoRecordService, firestoreModelId, firestoreModelKeyCollectionType, firestoreModelKeyParentKey } from '@dereekb/firebase';
 import { DemoFirebaseContextService, demoSetupDevelopmentWidget } from 'demo-components';
@@ -471,8 +473,9 @@ export const APP_CONFIG: ApplicationConfig = {
           verifyThrottleSeconds: DEMO_NOTIFICATION_HEALTH_CHECK_VERIFY_THROTTLE_SECONDS
         },
         userSettings: {
-          // demo-api sends texts through Twilio, so every delivery method shows. An app that doesn't send texts passes
-          // [NotificationDeliveryMethod.TEXT], which also drops the text message switch and the phone number for texts
+          // demo-api sends texts through Twilio, and the text column shows because GBE_C and ORTT are SMS-ready (they list TEXT).
+          // A column only shows when a shown template type lists its method, so an app with no SMS-ready type gets no text column,
+          // text message switch or phone number for texts without passing [NotificationDeliveryMethod.TEXT] here
           hiddenDeliveryMethods: [],
           textMessageDisclosure: DEMO_NOTIFICATION_TEXT_MESSAGE_DISCLOSURE,
           phoneNumberPreferredCountries: ['US', 'CA'],
@@ -495,6 +498,18 @@ export const APP_CONFIG: ApplicationConfig = {
           },
           // guestbook entries have no page of their own, so a link to one opens its guestbook. Other targets use their registered sref.
           segueRefForEntry: (entry) => (entry.m != null && firestoreModelKeyCollectionType(entry.m) === guestbookEntryIdentity.collectionType ? { ref: 'demo.app.guestbook.list.guestbook', refParams: { id: firestoreModelId(firestoreModelKeyParentKey(entry.m) as FirestoreModelKey) } } : undefined)
+        },
+        // browser push. The VAPID key is set per Firebase project on environment.firebase.vapidKey; without it push shows as
+        // "not set up for this build" while the settings still list devices. The worker is served from the site root (see project.json).
+        push: {
+          optInTemplateTypes: [GUESTBOOK_ENTRY_CREATED_NOTIFICATION_TEMPLATE_TYPE, GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE],
+          handlers: [
+            {
+              notificationTemplateType: GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE,
+              // an app reacts to a received push here, e.g. to refresh a store; the snackbar and the click navigation are the defaults
+              onReceived: (push) => console.log('Guestbook entry liked push received.', push.notificationId)
+            }
+          ]
         }
       },
       provideAnalyticsUserEventsListener: true,

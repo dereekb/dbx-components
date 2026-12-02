@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type BrowserAgentBrowserType, type BrowserAgentDeviceType, type BrowserAgentInfo, type BrowserAgentOsType, type ParseBrowserAgentInfoInput, makeBrowserAgentMatchFunction, parseBrowserAgentInfo } from './agent';
+import { type BrowserAgentBrowserType, type BrowserAgentDeviceType, type BrowserAgentInfo, type BrowserAgentOsType, type ParseBrowserAgentInfoInput, browserAgentInfoLabel, makeBrowserAgentMatchFunction, parseBrowserAgentInfo } from './agent';
 
 const IPHONE_SAFARI_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
 const IPHONE_CHROME_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/126.0.6478.54 Mobile/15E148 Safari/604.1';
@@ -162,5 +162,39 @@ describe('makeBrowserAgentMatchFunction()', () => {
     expect(matchFunction).toBe(customMatchFunction);
     expect(matchFunction(windowsEdge)).toBe(true);
     expect(matchFunction(iosSafari)).toBe(false);
+  });
+});
+
+describe('browserAgentInfoLabel()', () => {
+  it('should label Chrome on macOS', () => {
+    const mac = parseBrowserAgentInfo({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36' });
+    expect(browserAgentInfoLabel(mac)).toBe('Chrome on macOS');
+  });
+
+  it('should label Safari on iPhone', () => {
+    expect(browserAgentInfoLabel(parseBrowserAgentInfo({ userAgent: IPHONE_SAFARI_UA }))).toBe('Safari on iPhone');
+  });
+
+  it('should label an installed iOS Home Screen app', () => {
+    expect(browserAgentInfoLabel(parseBrowserAgentInfo({ userAgent: IPHONE_SAFARI_UA, isStandalone: true }))).toBe('Home Screen app on iPhone');
+  });
+
+  it('should label iPadOS reporting a macOS user agent as an iPad', () => {
+    expect(browserAgentInfoLabel(parseBrowserAgentInfo({ userAgent: MAC_SAFARI_UA, maxTouchPoints: 5 }))).toBe('Safari on iPad');
+  });
+
+  it('should label Android phones and tablets', () => {
+    expect(browserAgentInfoLabel(parseBrowserAgentInfo({ userAgent: ANDROID_PHONE_CHROME_UA }))).toBe('Chrome on Android phone');
+    expect(browserAgentInfoLabel(parseBrowserAgentInfo({ userAgent: ANDROID_TABLET_CHROME_UA }))).toBe('Chrome on Android tablet');
+  });
+
+  it('should label Edge on Windows, Firefox on Linux and Samsung Internet', () => {
+    expect(browserAgentInfoLabel(parseBrowserAgentInfo({ userAgent: WINDOWS_EDGE_UA }))).toBe('Edge on Windows');
+    expect(browserAgentInfoLabel(parseBrowserAgentInfo({ userAgent: LINUX_FIREFOX_UA }))).toBe('Firefox on Linux');
+    expect(browserAgentInfoLabel(parseBrowserAgentInfo({ userAgent: ANDROID_SAMSUNG_UA }))).toBe('Samsung Internet on Android phone');
+  });
+
+  it('should label an empty user agent as a web browser', () => {
+    expect(browserAgentInfoLabel(parseBrowserAgentInfo({ userAgent: '' }))).toBe('Web browser');
   });
 });

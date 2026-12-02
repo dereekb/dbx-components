@@ -1,6 +1,7 @@
 import { InjectionToken } from '@angular/core';
 import { type PersistentCacheSettings } from 'firebase/firestore';
 import { type FirebaseOptions } from 'firebase/app';
+import { type Maybe } from '@dereekb/util';
 import { type DbxFirebaseAppCheckConfig } from './appcheck';
 import { type DbxFirebaseEmulatorsConfig } from './emulators';
 
@@ -35,4 +36,10 @@ export interface DbxFirebaseAppOptions extends FirebaseOptions {
    * Optional persistent cache setting to pass to the Firestore cache.
    */
   readonly persistentCacheSettings?: Omit<PersistentCacheSettings, 'tabManager'>;
+  /**
+   * Web Push certificate public key (Firebase console → Cloud Messaging → Web configuration).
+   *
+   * Set per Firebase project. Required for push notifications; without it the push device state is `disabled`.
+   */
+  readonly vapidKey?: Maybe<string>;
 }

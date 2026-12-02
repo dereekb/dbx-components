@@ -708,6 +708,11 @@ $list-item-padded-min-height: 42px;
     padding-bottom: var(--dbx-list-accordion-view-bottom-space, var(--dbx-padding-2));
     --dbx-list-accordion-view-radius-resolved: var(--dbx-list-accordion-view-border-radius, var(--mat-sys-corner-medium, 12px));
     --mat-expansion-container-shape: 0px;
+    // Panels are flat with a hairline border, matching the group headers, so they look the same in light and dark themes
+    // (Material's default edge is an elevation shadow, which is invisible on a dark surface). The border is a 1px ring
+    // drawn in the shadow, so it takes no layout space and adjacent panels don't double up. Set
+    // --dbx-list-accordion-view-panel-elevation (e.g. to var(--mat-sys-level2)) to add an elevation back.
+    --mat-expansion-container-elevation-shadow: 0 0 0 1px var(--dbx-list-accordion-view-panel-outline-color, var(--dbx-divider-color)), var(--dbx-list-accordion-view-panel-elevation, 0 0 transparent);
 
     // Round the top corners of the first entry (the very top of the card) AND of every group header. Group
     // headers are sticky — when one pins at the rounded top corner, the scroll frame's clip would otherwise
@@ -727,6 +732,163 @@ $list-item-padded-min-height: 42px;
     .dbx-list-view-group-header {
       margin: -1px;
       border: 1px solid var(--dbx-divider-color);
+    }
+  }
+
+  // Section list (`dbx-list-section-view`). Each section is a header row that toggles its content below it.
+  // No mat-accordion: the content is always created and only hidden while collapsed, so inner lists keep
+  // their state. Inner lists size to their rows and never scroll on their own — only the outer list scrolls.
+  .dbx-list-section-view {
+    display: block;
+  }
+
+  .dbx-list-section {
+    display: block;
+    border-bottom: 1px solid var(--dbx-list-section-divider-color, var(--dbx-divider-color, var(--mat-sys-outline-variant)));
+  }
+
+  .dbx-list-section-header {
+    display: flex;
+    align-items: center;
+    gap: var(--dbx-list-section-header-gap, var(--dbx-padding-3, 12px));
+    width: 100%;
+    min-height: var(--dbx-list-section-header-min-height, 56px);
+    padding: var(--dbx-list-section-header-padding, var(--dbx-padding-2, 8px) var(--dbx-padding-3, 16px));
+    box-sizing: border-box;
+    border: none;
+    background: var(--dbx-list-section-header-background, transparent);
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    // The hover tint is layered over the header background, so a custom --dbx-list-section-header-background stays visible.
+    &:hover:not(:disabled) {
+      $hover-background: var(--dbx-list-section-header-hover-background, color-mix(in srgb, var(--mat-sys-on-surface) 4%, transparent));
+      background-image: linear-gradient($hover-background, $hover-background);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--mat-sys-primary);
+      outline-offset: -2px;
+    }
+
+    &:disabled {
+      cursor: default;
+      opacity: 0.6;
+    }
+  }
+
+  .dbx-list-section-header-content {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .dbx-list-section-title {
+    font: var(--mat-sys-title-small);
+  }
+
+  .dbx-list-section-hint {
+    font: var(--mat-sys-body-small);
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .dbx-list-section-detail {
+    flex: 0 0 auto;
+    font: var(--mat-sys-body-small);
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .dbx-list-section-chevron {
+    flex: 0 0 auto;
+    transition: transform 150ms ease;
+  }
+
+  .dbx-list-section-expanded > .dbx-list-section-header .dbx-list-section-chevron {
+    transform: rotate(180deg);
+  }
+
+  // Open-section header. Each token falls back to the regular header styling, so nothing changes unless an app sets
+  // one. The section also carries .dbx-list-section-expanded / .dbx-list-section-collapsed for custom styling.
+  .dbx-list-section-expanded > .dbx-list-section-header {
+    background-color: var(--dbx-list-section-header-expanded-background, var(--dbx-list-section-header-background, transparent));
+    color: var(--dbx-list-section-header-expanded-color, inherit);
+  }
+
+  .dbx-list-section-content {
+    display: block;
+
+    &.dbx-list-section-content-hidden {
+      display: none;
+    }
+
+    .dbx-list {
+      height: auto;
+    }
+
+    .dbx-list-content {
+      max-height: none;
+      overflow: visible;
+    }
+
+    // Space between the groups of an inner list (e.g. one grouped by dbxListTitleGroup). An accordion view renders its
+    // group headers as siblings of the items; a standard list view renders each group as its own element.
+    .dbx-list-view-group-header:not(:first-child),
+    .dbx-list-view-group:not(.dbx-list-view-group-header, .dbx-list-view-group-footer):not(:first-child) {
+      margin-top: var(--dbx-list-section-group-gap, var(--dbx-padding-4, 16px));
+    }
+  }
+
+  // Outlined section list (`appearance: 'outlined'`). Each section header is an outlined, rounded card with a gap
+  // between cards and roomier spacing. Only the header is outlined: the expanded content appears below the card,
+  // outside its border.
+  .dbx-list-section-view.dbx-list-section-view-outlined {
+    --dbx-list-section-header-min-height: var(--dbx-list-section-outline-header-min-height, 80px);
+    --dbx-list-section-header-padding: var(--dbx-list-section-outline-header-padding, var(--dbx-padding-4, 16px) var(--dbx-padding-5, 24px));
+    --dbx-list-section-header-gap: var(--dbx-list-section-outline-header-gap, var(--dbx-padding-4, 16px));
+
+    // Each section is wrapped in a dbx-injection, so space the cards with a flex gap instead of sibling margins.
+    display: flex;
+    flex-direction: column;
+    gap: var(--dbx-list-section-outline-gap, var(--dbx-padding-4, 16px));
+
+    .dbx-list-section {
+      border: none;
+
+      > .dbx-list-section-header {
+        border: 1px solid var(--dbx-list-section-outline-color, var(--mat-sys-outline-variant));
+        border-radius: var(--dbx-list-section-outline-radius, var(--mat-sys-corner-medium, 12px));
+        background: var(--dbx-list-section-header-background, var(--dbx-list-section-outline-background, var(--mat-sys-surface)));
+      }
+
+      &.dbx-list-section-expanded > .dbx-list-section-header {
+        border-color: var(--dbx-list-section-header-expanded-outline-color, var(--dbx-list-section-outline-color, var(--mat-sys-outline-variant)));
+        background-color: var(--dbx-list-section-header-expanded-background, var(--dbx-list-section-header-background, var(--dbx-list-section-outline-background, var(--mat-sys-surface))));
+      }
+
+      > .dbx-list-section-content {
+        padding-top: var(--dbx-list-section-outline-content-gap, var(--dbx-padding-2, 8px));
+      }
+
+      > .dbx-list-section-header .dbx-list-section-header-content {
+        gap: var(--dbx-padding-1, 4px);
+      }
+
+      > .dbx-list-section-header .dbx-list-section-title {
+        font: var(--mat-sys-title-large);
+        font-weight: var(--dbx-list-section-outline-title-weight, 600);
+      }
+
+      > .dbx-list-section-header .dbx-list-section-hint {
+        font: var(--mat-sys-body-medium);
+      }
+
+      > .dbx-list-section-header .dbx-list-section-detail {
+        font: var(--mat-sys-label-large);
+        font-weight: var(--dbx-list-section-outline-detail-weight, 600);
+      }
     }
   }
 

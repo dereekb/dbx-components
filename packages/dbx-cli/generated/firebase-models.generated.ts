@@ -766,16 +766,40 @@ export const FIREBASE_MODELS: readonly FirebaseModel[] = [
         description: 'The result of the most recent notification delivery health check run for this user.'
       },
       {
+        name: 'cuat',
+        longName: 'configUpdatedAt',
+        converter: 'optionalFirestoreDate()',
+        tsType: 'Maybe<Date>',
+        optional: true,
+        description: "When the user's notification settings (`gc`, `dc`, or a `bc` entry) last changed through `updateNotificationUser`."
+      },
+      {
         name: 'tso',
         longName: 'textStoppedPhoneNumbers',
         converter: 'optionalFirestoreArray<E164PhoneNumber>({ filterUnique: true, dontStoreIfEmpty: true })',
         tsType: 'Maybe<E164PhoneNumber[]>',
         optional: true,
         description: 'Phone numbers that replied STOP to a text. Texts to a number in this list resolve to off, at send time and in the health check.'
+      },
+      {
+        name: 'pd',
+        longName: 'pushDevices',
+        converter: 'optionalFirestoreNotificationUserPushDeviceArray',
+        tsType: 'Maybe<NotificationUserPushDevice[]>',
+        optional: true,
+        description: "The user's registered push devices. A client-visible summary that never carries the push target."
+      },
+      {
+        name: 'pdc',
+        longName: 'pushDeviceCount',
+        converter: 'optionalFirestoreNumber()',
+        tsType: 'Maybe<number>',
+        optional: true,
+        description: 'The number of entries in {@link pd}. Queryable, so users with push turned on can be counted (`notificationUsersWithPushDevicesQuery()`).'
       }
     ],
     enums: [],
-    detectionHints: ['b', 'x', 'dc', 'gc', 'bc', 'ns', 'hc', 'tso'],
+    detectionHints: ['b', 'x', 'dc', 'gc', 'bc', 'ns', 'hc', 'cuat', 'tso', 'pd', 'pdc'],
     description: 'A global notification user profile that tracks notification preferences and box subscriptions.',
     modelGroup: 'Notification',
     collectionKind: 'root',
@@ -1489,6 +1513,14 @@ export const FIREBASE_MODELS: readonly FirebaseModel[] = [
         description: 'Completed checkpoint strings for multi-step task notifications.'
       },
       {
+        name: 'psr',
+        longName: 'pushRecipients',
+        converter: 'firestoreUniqueStringArray()',
+        tsType: 'NotificationPushDeviceId[]',
+        optional: false,
+        description: 'Push devices that have already received the push for this notification.'
+      },
+      {
         name: 'ut',
         longName: 'uniqueTask',
         converter: 'optionalFirestoreBoolean({ dontStoreIf: false })',
@@ -1613,7 +1645,7 @@ export const FIREBASE_MODELS: readonly FirebaseModel[] = [
         description: 'Notification recipient send flags.'
       }
     ],
-    detectionHints: ['st', 'rf', 'ts', 'es', 'ps', 'ns', 'n', 'r', 'ois', 'ots', 'sat', 'a', 'at', 'tsr', 'esr', 'tpr', 'ut'],
+    detectionHints: ['st', 'rf', 'ts', 'es', 'ps', 'ns', 'n', 'r', 'ois', 'ots', 'sat', 'a', 'at', 'tsr', 'esr', 'tpr', 'psr', 'ut'],
     description: 'Individual notification document, stored as a subcollection of {@link NotificationBox}.',
     parentIdentityConst: 'notificationBoxIdentity',
     modelGroup: 'Notification',

@@ -14,8 +14,8 @@
  * codes for provider-specific findings (e.g. an address on a Mailgun suppression list).
  */
 import { filterMaybeArrayValues, type Maybe, type Minutes, type Seconds } from '@dereekb/util';
-import { addMinutes, addSeconds } from 'date-fns';
-import { firestoreDate, firestoreEnum, firestoreObjectArray, firestoreString, firestoreSubObject, optionalFirestoreBoolean, optionalFirestoreDate, optionalFirestoreEnum, optionalFirestoreField, optionalFirestoreString } from '../../common';
+import { addMinutes, addSeconds, isAfter } from 'date-fns';
+import { firestoreDate, firestoreEnum, firestoreObjectArray, firestoreString, firestoreSubObject, optionalFirestoreArray, optionalFirestoreBoolean, optionalFirestoreDate, optionalFirestoreEnum, optionalFirestoreField, optionalFirestoreNumber, optionalFirestoreString } from '../../common';
 import { type NotificationTemplateType } from './notification.id';
 import { NotificationDeliveryMethod, type NotificationDeliveryMethodMap } from './notification.config';
 
@@ -138,6 +138,9 @@ export enum KnownNotificationHealthCheckIssueCode {
   METHOD_DISABLED_GLOBALLY = 'methodDisabledGlobally',
   /**
    * This delivery method is switched off for the notification template type that was checked.
+   *
+   * Its data sets `notSentByTemplateType: true` when the template type is not sent by the method at all (it does not list TEXT or PUSH, see
+   * `TEMPLATE_TYPE_ALLOWLISTED_NOTIFICATION_DELIVERY_METHODS`). It is then SKIPPED and reported instead of every other finding for the method.
    */
   METHOD_DISABLED_FOR_TEMPLATE = 'methodDisabledForTemplate',
   /**
@@ -145,6 +148,12 @@ export enum KnownNotificationHealthCheckIssueCode {
    * {@link KnownNotificationHealthCheckIssueCode.METHOD_DISABLED_FOR_TEMPLATE} when the check is not scoped to a single template type.
    */
   METHOD_NOT_ENABLED_FOR_ANY_TEMPLATE = 'methodNotEnabledForAnyTemplate',
+  /**
+   * None of the template types the check counts over is sent by this delivery method (only TEXT and PUSH depend on the template type, see
+   * `TEMPLATE_TYPE_ALLOWLISTED_NOTIFICATION_DELIVERY_METHODS`), so there is nothing to set up for it. Reported instead of every other finding
+   * for the method.
+   */
+  METHOD_NOT_SENT_BY_ANY_TEMPLATE = 'methodNotSentByAnyTemplate',
   /**
    * This delivery method is switched off for one or more of the user's individual notification boxes.
    */
@@ -404,6 +413,8 @@ export function untrackableNotificationHealthCheckProbe(probe: Omit<Notification
  * - `is` — findings
  * - `pr` — delivery probe
  * - `pb` — whether a test message can be dispatched through this method
+ * - `ec` — how many of the counted template types send this method to the user
+ * - `tc` — how many of the counted template types can be sent by this method at all
  */
 export interface NotificationDeliveryHealthCheckResult {
   /**
@@ -435,6 +446,26 @@ export interface NotificationDeliveryHealthCheckResult {
    * that offers a "send a test message" action: absent means no, and the action should not be offered.
    */
   pb?: Maybe<boolean>;
+  /**
+   * How many of the counted template types send this method to the user ("on for {ec} of {tc}").
+   *
+   * A counted type is on when its configuration — `gc.c` over `dc`, or any active, non-removed box
+   * subscription — resolves the method to send. A forced delivery method always counts as on. The
+   * account-wide switches (`gc.dm`, `dc.dm`), opt-outs and a STOPped number are not applied here, since
+   * each is reported as its own finding.
+   *
+   * Only reported when the default template type was checked and the method's send service is
+   * configured. Absent otherwise.
+   */
+  ec?: Maybe<number>;
+  /**
+   * How many of the counted template types can be sent by this method at all — their configurable and
+   * forced delivery methods include it. The denominator of {@link ec}.
+   *
+   * The counted types are the check's scope ({@link NotificationHealthCheck.tt}), by default every
+   * known template type that is not hidden from the user's settings.
+   */
+  tc?: Maybe<number>;
 }
 
 /**
@@ -447,6 +478,9 @@ export interface NotificationDeliveryHealthCheckResult {
  * - `t` — notification template type the configuration was evaluated against
  * - `is` — account-wide findings
  * - `m` — per-method results
+ * - `v` — check version of the last full run
+ * - `fat` — when every delivery method was last checked in one run
+ * - `tt` — the template types the per-method counts were taken over
  */
 export interface NotificationHealthCheck {
   /**
@@ -478,6 +512,99 @@ export interface NotificationHealthCheck {
    * The result for each delivery method that was checked.
    */
   m: NotificationDeliveryHealthCheckResult[];
+  /**
+   * The check version ({@link NOTIFICATION_HEALTH_CHECK_VERSION}) of the last full run — a run that
+   * checked every delivery method at once.
+   *
+   * Absent for a check stored before versions were recorded, which reads as out of date.
+   */
+  v?: Maybe<number>;
+  /**
+   * When every delivery method was last checked in one run.
+   *
+   * A run scoped to some methods (a test message, an autofix re-check) or a verify-only run advances
+   * `at` but leaves this alone, so a partial run cannot hide that the other methods' results are stale.
+   */
+  fat?: Maybe<Date>;
+  /**
+   * The template types a check of the default template type counted each delivery method over
+   * ({@link NotificationDeliveryHealthCheckResult.ec} / {@link NotificationDeliveryHealthCheckResult.tc}),
+   * when a scope was given or inherited from the previous check.
+   *
+   * Absent means the default set: every known template type not hidden from the user's settings.
+   */
+  tt?: Maybe<NotificationTemplateType[]>;
+}
+
+/**
+ * The current version of the notification health check.
+ *
+ * Bump it whenever the check gains a finding or a field a client relies on, so checks stored by an
+ * older server read as out of date (see {@link notificationHealthCheckOutOfDateReason}).
+ *
+ * - 1: per-method template type counts ({@link NotificationDeliveryHealthCheckResult.ec} / {@link NotificationDeliveryHealthCheckResult.tc}).
+ * - 2: PUSH delivery findings (devices, FCM issue codes, probe acknowledgement).
+ * - 3: TEXT and PUSH are skipped for template types that do not list them ({@link KnownNotificationHealthCheckIssueCode.METHOD_NOT_SENT_BY_ANY_TEMPLATE}).
+ */
+export const NOTIFICATION_HEALTH_CHECK_VERSION = 3;
+
+/**
+ * Why a stored {@link NotificationHealthCheck} no longer reflects the user's current state.
+ */
+export enum NotificationHealthCheckOutOfDateReason {
+  /**
+   * The check was last fully run by an older version of the check, or never fully run at all.
+   */
+  VERSION = 'version',
+  /**
+   * The user's notification settings changed after the check's last full run.
+   */
+  SETTINGS = 'settings'
+}
+
+/**
+ * Input for {@link notificationHealthCheckOutOfDateReason}.
+ */
+export interface NotificationHealthCheckOutOfDateReasonInput {
+  /**
+   * The check currently stored on the NotificationUser, if any.
+   */
+  readonly healthCheck: Maybe<Pick<NotificationHealthCheck, 'v' | 'fat'>>;
+  /**
+   * When the user's notification settings last changed (`NotificationUser.cuat`).
+   */
+  readonly settingsUpdatedAt?: Maybe<Date>;
+  /**
+   * Overrides {@link NOTIFICATION_HEALTH_CHECK_VERSION}. Exists for tests.
+   */
+  readonly currentVersion?: Maybe<number>;
+}
+
+/**
+ * Returns why a stored health check is out of date, if it is.
+ *
+ * A check is out of date when its last full run used an older check version (or it has never been
+ * fully run), or when the user's notification settings changed after that run. A check stored by a
+ * newer server (a higher version) is not out of date.
+ *
+ * @param input - The stored check and when the user's settings last changed.
+ * @returns The reason the check is out of date, or undefined when it is current or no check exists.
+ */
+export function notificationHealthCheckOutOfDateReason(input: NotificationHealthCheckOutOfDateReasonInput): Maybe<NotificationHealthCheckOutOfDateReason> {
+  const { healthCheck, settingsUpdatedAt, currentVersion = NOTIFICATION_HEALTH_CHECK_VERSION } = input;
+  let reason: Maybe<NotificationHealthCheckOutOfDateReason>;
+
+  if (healthCheck != null) {
+    const fullRunAt = healthCheck.fat;
+
+    if ((healthCheck.v ?? 0) < (currentVersion ?? NOTIFICATION_HEALTH_CHECK_VERSION)) {
+      reason = NotificationHealthCheckOutOfDateReason.VERSION;
+    } else if (settingsUpdatedAt != null && (fullRunAt == null || isAfter(settingsUpdatedAt, fullRunAt))) {
+      reason = NotificationHealthCheckOutOfDateReason.SETTINGS;
+    }
+  }
+
+  return reason;
 }
 
 /**
@@ -760,7 +887,9 @@ export const firestoreNotificationDeliveryHealthCheckResult = /* @__PURE__ */ fi
         transformFromData: (x) => notificationHealthCheckProbeMapFunctions.from(x),
         transformToData: (x) => notificationHealthCheckProbeMapFunctions.to(x)
       }),
-      pb: optionalFirestoreBoolean()
+      pb: optionalFirestoreBoolean(),
+      ec: optionalFirestoreNumber(),
+      tc: optionalFirestoreNumber()
     }
   }
 });
@@ -776,7 +905,10 @@ export const firestoreNotificationHealthCheck = /* @__PURE__ */ firestoreSubObje
       s: firestoreEnum<NotificationHealthCheckStatus>({ default: NotificationHealthCheckStatus.UNKNOWN }),
       t: optionalFirestoreString(),
       is: firestoreObjectArray({ objectField: firestoreNotificationHealthCheckIssue }),
-      m: firestoreObjectArray({ objectField: firestoreNotificationDeliveryHealthCheckResult })
+      m: firestoreObjectArray({ objectField: firestoreNotificationDeliveryHealthCheckResult }),
+      v: optionalFirestoreNumber(),
+      fat: optionalFirestoreDate(),
+      tt: optionalFirestoreArray<NotificationTemplateType>({ dontStoreIfEmpty: true })
     }
   }
 });

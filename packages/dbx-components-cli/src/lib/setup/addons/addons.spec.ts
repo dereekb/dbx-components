@@ -51,7 +51,7 @@ describe('dbx-claude add-on', () => {
     expect(addon.configure(contextWith(BASE_MANIFEST))).toEqual({ injections: [], fileEdits: [] });
   });
 
-  it('points docker serve at the API server container and supervises its build-watch task', () => {
+  it('points docker serve at the API server container, supervises its build-watch task and prepares its Nx state', () => {
     const plan = SETUP_ADDONS['dbx-claude'].buildScaffoldPlan(contextWith(BASE_MANIFEST));
     const marker = JSON.parse(plan[0].literal as string) as { capabilityConfig: { docker: { options: { serve: { service: string; containerName: string; exec: { joinCommand: boolean }; supervise: { tasks: string[] }; preLaunch: string[]; healthCheck: { url: string } } } } } };
     const serve = marker.capabilityConfig.docker.options.serve;
@@ -59,7 +59,7 @@ describe('dbx-claude add-on', () => {
     expect(serve.containerName).toBe('testproj-api-server');
     expect(serve.exec.joinCommand).toBe(true);
     expect(serve.supervise.tasks).toEqual(['testproj-api:build-watch']);
-    expect(serve.preLaunch).toEqual(['npx', 'nx', 'reset', '--onlyWorkspaceData']);
+    expect(serve.preLaunch).toEqual(['node', '--disable-warning=ExperimentalWarning', 'tools/scripts/prepare-container-nx-state.mjs', '--container', 'testproj-api-server']);
     expect(serve.healthCheck.url).toBe('http://localhost:9300/');
   });
 });

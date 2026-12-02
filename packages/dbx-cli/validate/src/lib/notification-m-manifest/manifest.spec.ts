@@ -3,8 +3,8 @@ import { listAppNotifications } from '../notification-m-list-app/index.js';
 import { validateAppNotifications, type AppNotificationsInspection, type InspectedFile } from '../notification-m-validate-app/index.js';
 import { buildNotificationManifest, NOTIFICATION_MANIFEST_VERSION, type NotificationManifest } from './index.js';
 
-// MARK: Fixture — demo-shaped component + API, with one template that declares its delivery methods
-const COMPONENT_MAIN = `import { NotificationDeliveryMethod, notificationTemplateTypeInfoRecord, type NotificationTemplateType, type NotificationTemplateTypeInfo } from '@dereekb/firebase';
+// MARK: Fixture — demo-shaped component + API; TEST opts in to TEXT with the default-spread idiom, INV declares its delivery methods
+const COMPONENT_MAIN = `import { DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS, NotificationDeliveryMethod, notificationTemplateTypeInfoRecord, type NotificationTemplateType, type NotificationTemplateTypeInfo } from '@dereekb/firebase';
 
 export const TEST_NOTIFICATION_TEMPLATE_TYPE: NotificationTemplateType = 'TEST';
 
@@ -12,7 +12,8 @@ export const TEST_NOTIFICATION_TEMPLATE_TYPE_INFO: NotificationTemplateTypeInfo 
   type: TEST_NOTIFICATION_TEMPLATE_TYPE,
   name: 'Test',
   description: 'A test notification.',
-  notificationModelIdentity: testIdentity
+  notificationModelIdentity: testIdentity,
+  userConfigurableDeliveryMethods: [...DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS, NotificationDeliveryMethod.TEXT]
 };
 
 export const INVITE_NOTIFICATION_TEMPLATE_TYPE: NotificationTemplateType = 'INV';
@@ -230,8 +231,8 @@ describe('buildNotificationManifest', () => {
   it('includes the delivery-method fields for each template', () => {
     const manifest = buildManifest(happyInspection());
     const [test, invite] = manifest.templates;
-    expect(test.userConfigurableDeliveryMethodsSource).toBe('default');
-    expect(test.userConfigurableDeliveryMethods).toBeUndefined();
+    expect(test.userConfigurableDeliveryMethodsSource).toBe('declared');
+    expect(test.userConfigurableDeliveryMethods).toEqual(['EMAIL', 'NOTIFICATION_SUMMARY', 'TEXT']);
     expect(test.factoryContentDeliveryMethods).toEqual(['TEXT']);
     expect(invite.userConfigurableDeliveryMethodsSource).toBe('declared');
     expect(invite.userConfigurableDeliveryMethods).toEqual(['NOTIFICATION_SUMMARY']);

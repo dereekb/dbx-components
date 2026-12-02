@@ -161,7 +161,10 @@ describe('UserExternalConnectionTokenApiService scope ceilings', () => {
     readonly grantedScopes?: Maybe<string[]>;
     readonly zohoScopes?: Maybe<string[]>;
     readonly config?: Maybe<UserExternalConnectionTokenApiModuleConfig>;
+    readonly allowedExtraScopes?: readonly string[];
   }
+
+  const TENANT_SCOPE = 'ChannelMessage.Read.All';
 
   function makeCeilingService(input: MakeCeilingServiceInput = {}) {
     const graphCredentials: UserExternalConnectionCredentials = { ...STORED_CREDENTIALS, accessToken: 'stored-graph-token', scopes: input.grantedScopes === undefined ? [...READ_SCOPES, ...WRITE_SCOPES] : input.grantedScopes, extra: { tenantId: 'tenant-1', secret: 'x' } };
@@ -172,7 +175,7 @@ describe('UserExternalConnectionTokenApiService scope ceilings', () => {
     const reader = { readerForUser: vi.fn(() => readerForProvider) } as unknown as UserExternalConnectionReader;
 
     // case-insensitive canonicalization, like Microsoft's
-    const canonical = new Map([...READ_SCOPES, ...WRITE_SCOPES].map((x) => [x.toLowerCase(), x]));
+    const canonical = new Map([...READ_SCOPES, ...WRITE_SCOPES, TENANT_SCOPE].map((x) => [x.toLowerCase(), x]));
     const graphService = {
       providerType: GRAPH,
       exportedCredentialExtraKeys: ['tenantId'],
@@ -181,7 +184,7 @@ describe('UserExternalConnectionTokenApiService scope ceilings', () => {
 
     const oauthRegistry = userExternalConnectionOAuthProviderRegistry([graphService, { providerType: ZOHO } as AbstractUserExternalConnectionOAuthService]);
     const policyRegistry = userExternalConnectionProviderPolicyRegistry([
-      { providerType: GRAPH, adminOnly: true, tokenExport: true },
+      { providerType: GRAPH, adminOnly: true, tokenExport: true, allowedExtraScopes: input.allowedExtraScopes },
       { providerType: ZOHO, adminOnly: true, tokenExport: true }
     ]);
 
@@ -267,6 +270,63 @@ describe('UserExternalConnectionTokenApiService scope ceilings', () => {
     const { service } = makeCeilingService({ config: {} });
     const result = await service.mintAccessToken({ auth: oidcAuthWith(), providerType: GRAPH });
     expect(result.accessToken).toBe('stored-graph-token');
+  });
+
+  describe('allowedExtraScopes', () => {
+    it('should mint the stored token when the only scope past the ceiling is tolerated', async () => {
+      const { service } = makeCeilingService({ grantedScopes: [...READ_SCOPES, TENANT_SCOPE], allowedExtraScopes: [TENANT_SCOPE] });
+      const result = await service.mintAccessToken({ auth: oidcAuthWith(READ_SCOPE), providerType: GRAPH });
+
+      expect(result.accessToken).toBe('stored-graph-token');
+      expect(result.scopes).toEqual([...READ_SCOPES, TENANT_SCOPE]);
+    });
+
+    it('should refuse the same grant when the scope is not tolerated', async () => {
+      const { service } = makeCeilingService({ grantedScopes: [...READ_SCOPES, TENANT_SCOPE] });
+      const caught = await rejectionOf(() => service.mintAccessToken({ auth: oidcAuthWith(READ_SCOPE), providerType: GRAPH }));
+
+      expect(caught?.details?.code).toBe(USER_EXTERNAL_CONNECTION_TOKEN_SCOPE_FORBIDDEN_ERROR_CODE);
+      expect(caught?.details?.data?.excessScopes).toEqual([TENANT_SCOPE]);
+    });
+
+    it('should still refuse untolerated scopes past the ceiling, naming only them', async () => {
+      const { service } = makeCeilingService({ grantedScopes: [...READ_SCOPES, TENANT_SCOPE, ...WRITE_SCOPES], allowedExtraScopes: [TENANT_SCOPE] });
+      const caught = await rejectionOf(() => service.mintAccessToken({ auth: oidcAuthWith(READ_SCOPE), providerType: GRAPH }));
+
+      expect(caught?.details?.code).toBe(USER_EXTERNAL_CONNECTION_TOKEN_SCOPE_FORBIDDEN_ERROR_CODE);
+      expect(caught?.details?.data?.excessScopes).toEqual(WRITE_SCOPES);
+      expect(JSON.stringify(caught?.details ?? {})).not.toContain('stored-graph-token');
+    });
+
+    it("should normalize the tolerated scopes through the provider's normalizeScopes", async () => {
+      const { service } = makeCeilingService({ grantedScopes: [...READ_SCOPES, TENANT_SCOPE], allowedExtraScopes: ['channelmessage.read.all'] });
+      const result = await service.mintAccessToken({ auth: oidcAuthWith(READ_SCOPE), providerType: GRAPH });
+
+      expect(result.accessToken).toBe('stored-graph-token');
+    });
+
+    it('should never create a ceiling: an OIDC caller holding none of the mapped scopes is still refused before reading the connection', async () => {
+      const { service, readUsableUserExternalConnectionCredentials } = makeCeilingService({ grantedScopes: [TENANT_SCOPE], allowedExtraScopes: [TENANT_SCOPE] });
+
+      expect(await codeOfRejection(() => service.mintAccessToken({ auth: oidcAuthWith(), providerType: GRAPH }))).toBe(USER_EXTERNAL_CONNECTION_TOKEN_SCOPE_FORBIDDEN_ERROR_CODE);
+      expect(readUsableUserExternalConnectionCredentials).not.toHaveBeenCalled();
+    });
+
+    it('should still refuse an unknown grant', async () => {
+      const { service } = makeCeilingService({ grantedScopes: null, allowedExtraScopes: [TENANT_SCOPE] });
+      const caught = await rejectionOf(() => service.mintAccessToken({ auth: oidcAuthWith(READ_SCOPE), providerType: GRAPH }));
+
+      expect(caught?.details?.code).toBe(USER_EXTERNAL_CONNECTION_TOKEN_SCOPE_FORBIDDEN_ERROR_CODE);
+      expect(caught?.details?.data?.excessScopes).toBeUndefined();
+    });
+
+    it('should still refuse under an empty held ceiling, since the untolerated scopes remain excess', async () => {
+      const { service } = makeCeilingService({ grantedScopes: [...READ_SCOPES, TENANT_SCOPE], allowedExtraScopes: [TENANT_SCOPE] });
+      const caught = await rejectionOf(() => service.mintAccessToken({ auth: oidcAuthWith(EMPTY_SCOPE), providerType: GRAPH }));
+
+      expect(caught?.details?.code).toBe(USER_EXTERNAL_CONNECTION_TOKEN_SCOPE_FORBIDDEN_ERROR_CODE);
+      expect(caught?.details?.data?.excessScopes).toEqual(READ_SCOPES);
+    });
   });
 
   describe('a provider without normalizeScopes', () => {

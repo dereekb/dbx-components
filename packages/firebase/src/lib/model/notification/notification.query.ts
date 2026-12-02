@@ -31,6 +31,22 @@ export function notificationUsersFlaggedForNeedsSyncQuery(): FirestoreQueryConst
 }
 
 /**
+ * Query constraints for finding {@link NotificationUser} documents with at least one registered push device (`pdc > 0`).
+ *
+ * Pair with a Firestore `count()` to count the users who turned push on.
+ *
+ * @returns Array of Firestore query constraints filtering for users with push devices.
+ *
+ * @dbxModelFirebaseIndex
+ * @dbxModelFirebaseIndexModel NotificationUser
+ * @dbxModelFirebaseIndexScope COLLECTION
+ * @dbxModelFirebaseIndexCategory lookup
+ */
+export function notificationUsersWithPushDevicesQuery(): FirestoreQueryConstraint[] {
+  return [where<NotificationUser>('pdc', '>', 0)];
+}
+
+/**
  * Query constraints for finding {@link NotificationUser} documents that have any of the given exclusion IDs in their `x` array.
  *
  * @param exclusionId - One or more box IDs or collection name prefixes to match against.

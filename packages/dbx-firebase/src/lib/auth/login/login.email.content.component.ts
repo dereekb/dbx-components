@@ -114,15 +114,11 @@ export class DbxFirebaseLoginEmailContentComponent {
   readonly handleLoginAction: WorkUsingObservable<DbxFirebaseEmailFormValue> = (value: DbxFirebaseEmailFormValue) => {
     this.store.setEmailFormValue(value); // also caches the username for recovery
 
-    let result;
+    const promise = this.loginMode === 'register' ? this.dbxFirebaseAuthService.registerWithEmailAndPassword(value.username, value.password) : this.dbxFirebaseAuthService.logInWithEmailAndPassword(value.username, value.password);
 
-    if (this.loginMode === 'register') {
-      result = this.dbxFirebaseAuthService.registerWithEmailAndPassword(value.username, value.password);
-    } else {
-      result = this.dbxFirebaseAuthService.logInWithEmailAndPassword(value.username, value.password).catch((error) => {
-        throw firebaseAuthErrorToReadableError(error);
-      });
-    }
+    const result = promise.catch((error) => {
+      throw firebaseAuthErrorToReadableError(error);
+    });
 
     return from(result).pipe(
       tap(() => {

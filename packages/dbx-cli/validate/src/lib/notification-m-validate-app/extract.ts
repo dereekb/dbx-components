@@ -80,28 +80,30 @@ import {
   unwrapOuterExpressions,
   type DereekbImportIndex
 } from '../_core/_validate/ast.js';
-import type {
-  AppNotificationsInspection,
-  ExtractedAppNotifications,
-  ExtractedNestedUpstreamValidateListing,
-  ExtractedTaskCheckpointAlias,
-  ExtractedTaskDataInterface,
-  ExtractedTaskHandlerEntry,
-  ExtractedTaskServiceCall,
-  ExtractedTaskServiceValidateStatus,
-  ExtractedTaskTypeAggregateArray,
-  ExtractedTaskTypeConstant,
-  ExtractedTemplateConfigsArrayFactory,
-  ExtractedTemplateConfigsArrayWiring,
-  ExtractedTemplateHandlerEntry,
-  ExtractedTemplateInfoAggregateArray,
-  ExtractedTemplateInfoRecord,
-  ExtractedTemplateInfoRecordWiring,
-  ExtractedTemplateTypeConstant,
-  ExtractedTemplateTypeInfo,
-  ExtractedUpstreamHandlerCall,
-  NotificationDeliveryMethodName,
-  UserConfigurableDeliveryMethodsSource
+import {
+  DEFAULT_USER_CONFIGURABLE_DELIVERY_METHODS_CONSTANT_NAME,
+  STATIC_DEFAULT_USER_CONFIGURABLE_DELIVERY_METHODS,
+  type AppNotificationsInspection,
+  type ExtractedAppNotifications,
+  type ExtractedNestedUpstreamValidateListing,
+  type ExtractedTaskCheckpointAlias,
+  type ExtractedTaskDataInterface,
+  type ExtractedTaskHandlerEntry,
+  type ExtractedTaskServiceCall,
+  type ExtractedTaskServiceValidateStatus,
+  type ExtractedTaskTypeAggregateArray,
+  type ExtractedTaskTypeConstant,
+  type ExtractedTemplateConfigsArrayFactory,
+  type ExtractedTemplateConfigsArrayWiring,
+  type ExtractedTemplateHandlerEntry,
+  type ExtractedTemplateInfoAggregateArray,
+  type ExtractedTemplateInfoRecord,
+  type ExtractedTemplateInfoRecordWiring,
+  type ExtractedTemplateTypeConstant,
+  type ExtractedTemplateTypeInfo,
+  type ExtractedUpstreamHandlerCall,
+  type NotificationDeliveryMethodName,
+  type UserConfigurableDeliveryMethodsSource
 } from './types.js';
 import { type ApiFunctionIndex, buildApiFunctionIndex, resolveApiFunctionReference } from './extract.function-index.js';
 import { extractAppNotificationTaskBot } from './extract.taskbot.js';
@@ -124,6 +126,7 @@ const TASK_DATA_INTERFACE_SUFFIX = 'NotificationTaskData';
 const USER_CONFIGURABLE_DELIVERY_METHODS_PROPERTY = 'userConfigurableDeliveryMethods';
 const FORCED_DELIVERY_METHODS_PROPERTY = 'forcedDeliveryMethods';
 const ONLY_SEND_TO_EXPLICITLY_ENABLED_RECIPIENTS_PROPERTY = 'onlySendToExplicitlyEnabledRecipients';
+const ONLY_TEXT_EXPLICITLY_ENABLED_RECIPIENTS_PROPERTY = 'onlyTextExplicitlyEnabledRecipients';
 const DELIVERY_METHOD_ENUM = 'NotificationDeliveryMethod';
 
 /**
@@ -272,6 +275,7 @@ function extractTemplateTypeInfos(sources: readonly SourceFile[], imports: Deree
           forcedDeliveryMethods: forcedDeliveryMethods.methods,
           forcedDeliveryMethodsSource: forcedDeliveryMethods.source,
           onlySendToExplicitlyEnabledRecipients: readBooleanProperty(obj, ONLY_SEND_TO_EXPLICITLY_ENABLED_RECIPIENTS_PROPERTY),
+          onlyTextExplicitlyEnabledRecipients: readBooleanProperty(obj, ONLY_TEXT_EXPLICITLY_ENABLED_RECIPIENTS_PROPERTY),
           sourceFile: rel,
           line: decl.getStartLineNumber()
         };
@@ -291,8 +295,9 @@ interface ReadDeliveryMethodsResult {
  * Reads an info's delivery methods list property (`userConfigurableDeliveryMethods`
  * or `forcedDeliveryMethods`) statically. An absent (or `undefined` / `null`)
  * property means the runtime defaults apply; an array literal — inline, or
- * behind one local identifier — is read element by element; anything else is
- * reported as `unresolved`.
+ * behind one local identifier — is read element by element (a spread of
+ * `DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS` reads as the static
+ * defaults); anything else is reported as `unresolved`.
  *
  * @param obj - The `NotificationTemplateTypeInfo` object literal.
  * @param sf - The source file declaring the info, used to resolve a local identifier.
@@ -316,14 +321,34 @@ function readDeliveryMethodsArray(arr: ArrayLiteralExpression | undefined): Read
   const methods: NotificationDeliveryMethodName[] = [];
   let readable = arr !== undefined;
   for (const el of arr?.getElements() ?? []) {
-    const method = readDeliveryMethodElement(unwrapAsExpressions(el));
-    if (!method) {
-      readable = false;
-    } else if (!methods.includes(method)) {
-      methods.push(method);
+    const elementMethods = readDeliveryMethodSpreadOfDefaults(el) ?? [readDeliveryMethodElement(unwrapAsExpressions(el))];
+    for (const method of elementMethods) {
+      if (!method) {
+        readable = false;
+      } else if (!methods.includes(method)) {
+        methods.push(method);
+      }
     }
   }
   const result: ReadDeliveryMethodsResult = readable ? { methods, source: 'declared' } : { methods: undefined, source: 'unresolved' };
+  return result;
+}
+
+/**
+ * Reads a spread of `DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS` (by name, or as a namespace member) as the static defaults.
+ *
+ * @param el - The array element.
+ * @returns The static defaults, or `undefined` when the element is not such a spread.
+ */
+function readDeliveryMethodSpreadOfDefaults(el: Node): readonly NotificationDeliveryMethodName[] | undefined {
+  let result: readonly NotificationDeliveryMethodName[] | undefined;
+  if (Node.isSpreadElement(el)) {
+    const expression = unwrapAsExpressions(el.getExpression());
+    const name = expression && Node.isPropertyAccessExpression(expression) ? expression.getName() : expression?.getText();
+    if (name === DEFAULT_USER_CONFIGURABLE_DELIVERY_METHODS_CONSTANT_NAME) {
+      result = STATIC_DEFAULT_USER_CONFIGURABLE_DELIVERY_METHODS;
+    }
+  }
   return result;
 }
 

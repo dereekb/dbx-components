@@ -21,7 +21,8 @@ import {
   NotificationDeliveryMethodDecisionSource,
   resolveNotificationDeliveryMethodDecisions,
   effectiveNotificationBoxRecipientTemplateConfigWithoutDeliveryMethods,
-  hasNotificationDeliveryMethodOptIn
+  hasNotificationDeliveryMethodOptIn,
+  applyTemplateTypeAllowlistToNotificationDeliveryMethodDecisions
 } from './notification.config';
 import { type AppNotificationTemplateTypeInfoRecordService, notificationTemplateTypeInfoForcedDeliveryMethods } from './notification.details';
 import { type FirebaseAuthDetails, type FirebaseAuthUserId, type FirestoreDocumentAccessor, type FirestoreModelKey, inferKeyFromTwoWayFlatFirestoreModelKey } from '../../common';
@@ -65,12 +66,18 @@ export interface NotificationUserTextOptInConfirmationPhoneNumberInput {
    * The NotificationUser after the update, including its stopped numbers (`tso`).
    */
   readonly next: Pick<NotificationUser, 'gc' | 'tso'>;
+  /**
+   * The template types that send texts (see `notificationTemplateTypeInfoSendsText()`). When given, only an opt-in to one of them counts.
+   *
+   * The server always passes the SMS-ready types.
+   */
+  readonly textTemplateTypes?: Maybe<NotificationTemplateType[]>;
 }
 
 /**
  * Returns the number to text an opt-in confirmation to after a NotificationUser update, if one is due.
  *
- * Due when the update opts the global config in to texts (the change that records `gc.tcat`), or changes the texting number (`gc.t`) of a
+ * Due when the update opts the global config in to texts for a template type that sends them (the change that records `gc.tcat`), or changes the texting number (`gc.t`) of a
  * user who is opted in. Never due without a texting number, or for a stopped number (`tso`), which Twilio refuses (21610) until it texts
  * START. A START is not an update, and Twilio already confirms it.
  *
@@ -78,10 +85,10 @@ export interface NotificationUserTextOptInConfirmationPhoneNumberInput {
  * @returns The number to confirm, or undefined if no confirmation is due.
  */
 export function notificationUserTextOptInConfirmationPhoneNumber(input: NotificationUserTextOptInConfirmationPhoneNumberInput): Maybe<E164PhoneNumber> {
-  const { previous, next } = input;
+  const { previous, next, textTemplateTypes } = input;
   const phoneNumber = next.gc.t;
-  const optedIn = hasNotificationDeliveryMethodOptIn(next.gc, NotificationDeliveryMethod.TEXT);
-  const newlyOptedIn = optedIn && !hasNotificationDeliveryMethodOptIn(previous.gc, NotificationDeliveryMethod.TEXT);
+  const optedIn = hasNotificationDeliveryMethodOptIn(next.gc, NotificationDeliveryMethod.TEXT, textTemplateTypes);
+  const newlyOptedIn = optedIn && !hasNotificationDeliveryMethodOptIn(previous.gc, NotificationDeliveryMethod.TEXT, textTemplateTypes);
   const isDue = phoneNumber != null && optedIn && (newlyOptedIn || phoneNumber !== previous.gc.t) && !isNotificationUserTextPhoneNumberStopped(next, phoneNumber);
   return isDue ? phoneNumber : undefined;
 }
@@ -212,6 +219,14 @@ export interface ResolveNotificationUidRecipientDeliveryInput {
    */
   readonly forcedDeliveryMethods?: Maybe<NotificationDeliveryMethod[]>;
   /**
+   * Every delivery method the template type lists (`notificationTemplateTypeInfoDeliveryMethods(info)`: its user-configurable plus forced methods).
+   *
+   * Texts and push are sent only for a template type that lists them (see `TEMPLATE_TYPE_ALLOWLISTED_NOTIFICATION_DELIVERY_METHODS`): when this
+   * does not include TEXT or PUSH, or is unset, that method is off with {@link NotificationDeliveryMethodDecisionSource.NOT_SENT_BY_TEMPLATE_TYPE}
+   * (unless the recipient is suppressed), whatever the recipient's settings or the opt-in rules say. Email and in-app summaries are unaffected.
+   */
+  readonly templateTypeDeliveryMethods?: Maybe<NotificationDeliveryMethod[]>;
+  /**
    * The recipient's NotificationUser, if one exists.
    */
   readonly notificationUser?: Maybe<Pick<NotificationUser, 'gc' | 'dc' | 'x' | 'tso'>>;
@@ -260,12 +275,14 @@ export interface NotificationUidRecipientDelivery {
  * The recipient is in {@link NotificationUidRecipientDeliveryScope.BOX} scope when it has an active box entry, otherwise
  * {@link NotificationUidRecipientDeliveryScope.DIRECT} scope. Then, in order:
  * 1. Suppression — box scope: `gc.f`, or `x` excludes the box. Direct scope: `gc.f ?? dc.f`, or `x` excludes the box. Every method is off.
- * 2. Disabled methods — `gc.dm` (unioned with `dc.dm` in direct scope). The method is off, regardless of configs and opt-in defaults.
- * 3. Configs, highest priority first, each made effective first — box scope: `[gc.c[T], entry.c[T], listed]`. Direct scope: `[gc.c[T], dc.c[T], listed]`.
+ * 2. Template type — TEXT and PUSH are off ({@link NotificationDeliveryMethodDecisionSource.NOT_SENT_BY_TEMPLATE_TYPE}) unless
+ *    `templateTypeDeliveryMethods` lists them. See {@link applyTemplateTypeAllowlistToNotificationDeliveryMethodDecisions}.
+ * 3. Disabled methods — `gc.dm` (unioned with `dc.dm` in direct scope). The method is off, regardless of configs and opt-in defaults.
+ * 4. Configs, highest priority first, each made effective first — box scope: `[gc.c[T], entry.c[T], listed]`. Direct scope: `[gc.c[T], dc.c[T], listed]`.
  *    For a forced delivery method (see `forcedDeliveryMethods`), `gc.c[T]` and the scope level are skipped: neither the method's flag nor the
  *    level's `sd` applies to it, so only the listed recipient or the default decides it.
- * 4. Defaults — see {@link isNotificationDeliveryMethodEnabledByDefault}.
- * 5. Stopped number — a text that would be sent is off ({@link NotificationDeliveryMethodDecisionSource.STOPPED_PHONE_NUMBER}) when the
+ * 5. Defaults — see {@link isNotificationDeliveryMethodEnabledByDefault}.
+ * 6. Stopped number — a text that would still be sent is off ({@link NotificationDeliveryMethodDecisionSource.STOPPED_PHONE_NUMBER}) when the
  *    resolved phone number replied STOP. See {@link isNotificationUserTextPhoneNumberStopped}.
  *
  * Contact details resolve as `gc.e ?? (entry.e | dc.e) ?? listed.e ?? auth email`. The phone number resolves as `gc.t ?? (entry.t | dc.t) ?? listed.t`,
@@ -297,12 +314,14 @@ export function resolveNotificationUidRecipientDelivery(input: ResolveNotificati
 
   const disabledDeliveryMethods = isBoxScope ? gc?.dm : [...(gc?.dm ?? []), ...(dc?.dm ?? [])];
 
-  const resolvedDecisions = resolveNotificationDeliveryMethodDecisions({
+  const configDecisions = resolveNotificationDeliveryMethodDecisions({
     configs: [effectiveNotificationBoxRecipientTemplateConfigWithoutDeliveryMethods(gc?.c?.[notificationTemplateType], forcedDeliveryMethods), effectiveNotificationBoxRecipientTemplateConfigWithoutDeliveryMethods(scopeConfig?.c?.[notificationTemplateType], forcedDeliveryMethods), listedRecipient],
     disabledDeliveryMethods,
     explicitOptIn,
     suppressed: suppression != null
   });
+
+  const resolvedDecisions = applyTemplateTypeAllowlistToNotificationDeliveryMethodDecisions({ decisions: configDecisions, templateTypeDeliveryMethods: input.templateTypeDeliveryMethods });
 
   const phoneNumber = gc?.t ?? scopeConfig?.t ?? listedRecipient?.t;
   const isTextStopped = resolvedDecisions[NotificationDeliveryMethod.TEXT].send && isNotificationUserTextPhoneNumberStopped(notificationUser, phoneNumber);

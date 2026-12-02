@@ -1,3 +1,38 @@
+# [14.32.0](https://github.com/dereekb/dbx-components/compare/v14.31.0-dev...v14.32.0) (2026-12-02)
+
+### Bug Fixes
+
+- **dbx-claude:** keep Nx cache state across dev-server launches ([573949de](https://github.com/dereekb/dbx-components/commit/573949dea908faf68e8d55efde16ccef0b440c2a))
+- **firebase-server:** keep npd uid, match stale devices, add push ref ([ab388042](https://github.com/dereekb/dbx-components/commit/ab3880427080d6186c6f02cae03a7b4a8fa68ef4))
+- **firebase:** cast notification crud specifiers as any ([1da209da](https://github.com/dereekb/dbx-components/commit/1da209da70f4c11c03199d49e83b3df0b3676fba))
+- **firebase:** cast notification crud specifiers as any ([0e0a9935](https://github.com/dereekb/dbx-components/commit/0e0a9935e8c24d65c4792c08f73abe60771fb181))
+- **firebase:** cast userExternalConnection crud specifiers as any ([cc1a1f0e](https://github.com/dereekb/dbx-components/commit/cc1a1f0e2569f1d557db2d4e249e9abfe54b7045))
+- **firebase:** map auth/invalid-credential to a readable message ([31f65498](https://github.com/dereekb/dbx-components/commit/31f654989502e33e55cce7f654ab512ef09e30e1))
+
+### Build System
+
+- lint fix + mcp regeneration + firestore indexes + peer dep sync ([185c7348](https://github.com/dereekb/dbx-components/commit/185c73489991468fcbe3dd8241855179233f37ba))
+
+### Documentation
+
+- **microsoft:** split the msgraph-cli ref into sub-docs ([1c077099](https://github.com/dereekb/dbx-components/commit/1c0770994b4b7865aeaaa6462539ab68061af174))
+
+### Features
+
+- **dbx-firebase:** add FCM web push client and service worker ([ffb51ff0](https://github.com/dereekb/dbx-components/commit/ffb51ff0f2bfd89ab6b48a7a274d30945cb0ddb1))
+- **dbx-firebase:** opt in to texts when saving the texting number ([5f1478f0](https://github.com/dereekb/dbx-components/commit/5f1478f0b20b0b4248209afbbca5caea6fefdd81))
+- **dbx-web:** add dbx-list-section-view collapsible section list ([348f3212](https://github.com/dereekb/dbx-components/commit/348f3212512553074c60c6cb3d2cfc0e377722f7))
+- **dbx-web:** add outlined dbx-list-section-view + requirements example ([569d9976](https://github.com/dereekb/dbx-components/commit/569d9976861f0536d119bb6af2b968bd74762097))
+- **firebase-server:** add allowedExtraScopes to provider policies ([c9833c45](https://github.com/dereekb/dbx-components/commit/c9833c45679ce95712a1558d37bb0149464018c1))
+- **firebase-server:** add FCM web push as the PUSH delivery method ([db619219](https://github.com/dereekb/dbx-components/commit/db6192194c099480460b9ffb92bc8c2932a9a857))
+- **firebase,dbx-firebase,microsoft:** msgraph-cli planner reads ([e5d14d52](https://github.com/dereekb/dbx-components/commit/e5d14d52f688b19210d358c79377580596225117))
+- **firebase:** send texts only for template types that list TEXT ([364c22d1](https://github.com/dereekb/dbx-components/commit/364c22d1d1a0c34b199473ff5feed8c1235f7630))
+- **firebase:** show per-method notification counts in delivery check ([a1c54083](https://github.com/dereekb/dbx-components/commit/a1c5408303f8653a328c92ba78e5f7de77ba526f))
+
+### Tests
+
+- **dbx-firebase:** add push device and notification service specs ([8c9134b4](https://github.com/dereekb/dbx-components/commit/8c9134b470e9278f61a67316cecbae98ecb0273e))
+
 # [14.31.0](https://github.com/dereekb/dbx-components/compare/v14.30.0-dev...v14.31.0) (2026-11-24)
 
 ### ai

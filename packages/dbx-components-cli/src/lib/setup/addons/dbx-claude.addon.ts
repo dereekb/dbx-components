@@ -26,10 +26,17 @@ const DBX_CLAUDE_MARKER_FILE = 'dbx-claude.json';
  * The `docker.options.serve` block points `dbx-claude serve server` (and `dbx-claude docker serve` /
  * `exec`) at the API's `<api>-server` compose service, and `supervise` has dbx-claude watch the API's
  * continuous `build-watch` task: when it dies, dbx-claude rebuilds on the host and restarts the container
- * instead of leaving the emulators serving a dist that never rebuilds. `preLaunch` clears the stale Nx
- * task rows a killed container leaves in the bind-mounted `.nx/workspace-data` before every launch (what
- * `serve-server.sh` does by hand), and `healthCheck` probes the Emulator UI port: the UI is the last
- * emulator to start, and the hub port is not published by `docker-compose.yml`.
+ * instead of leaving the emulators serving a dist that never rebuilds.
+ *
+ * `preLaunch` runs `tools/scripts/prepare-container-nx-state.mjs` (scaffolded from the root templates) before
+ * every launch. It empties the stale Nx task rows a killed container leaves in its DB in the bind-mounted
+ * `.nx/workspace-data`, which `serve-server.sh` does on its plain-docker path. When `nx.json` pins
+ * `cacheDirectory`, it also copies the host's cache records into that DB, so the container restores what the
+ * host built. It replaces `nx reset --onlyWorkspaceData`, which deleted every task DB and the project-graph
+ * cache, so the container rebuilt everything on each launch.
+ *
+ * `healthCheck` probes the Emulator UI port: the UI is the last emulator to start, and the hub port is not
+ * published by `docker-compose.yml`.
  *
  * @param naming - The project naming (project name, API app, docker container).
  * @returns The serialized marker JSON (trailing newline included).
@@ -54,7 +61,7 @@ function buildDbxClaudeMarker(naming: SetupNaming): string {
             supervise: {
               tasks: [`${naming.apiAppName}:build-watch`]
             },
-            preLaunch: ['npx', 'nx', 'reset', '--onlyWorkspaceData'],
+            preLaunch: ['node', '--disable-warning=ExperimentalWarning', 'tools/scripts/prepare-container-nx-state.mjs', '--container', naming.dockerContainerAppName],
             healthCheck: {
               url: `http://localhost:${naming.emulatorUiPort}/`
             }

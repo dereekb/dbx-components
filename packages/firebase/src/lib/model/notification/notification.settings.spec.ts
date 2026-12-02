@@ -2,9 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { firestoreModelIdentity } from '../../common/firestore/collection/collection';
 import { NotificationDeliveryMethod } from './notification.config';
 import { type NotificationTemplateTypeInfo } from './notification.details';
-import { compareNotificationTemplateTypeInfoGroups, DEFAULT_NOTIFICATION_SETTINGS_BOX_OVERRIDE_DESCRIPTION, DEFAULT_NOTIFICATION_SETTINGS_GROUP, notificationSettingsCellStates, notificationSettingsListItemValues } from './notification.settings';
+import {
+  compareNotificationTemplateTypeInfoGroups,
+  DEFAULT_NOTIFICATION_SETTINGS_BOX_OVERRIDE_DESCRIPTION,
+  DEFAULT_NOTIFICATION_SETTINGS_DELIVERY_METHOD_COLUMNS,
+  DEFAULT_NOTIFICATION_SETTINGS_GROUP,
+  notificationSettingsCellStates,
+  notificationSettingsDeliveryMethodColumns,
+  notificationSettingsListItemValues
+} from './notification.settings';
 
-const { EMAIL, TEXT, NOTIFICATION_SUMMARY } = NotificationDeliveryMethod;
+const { EMAIL, TEXT, PUSH, NOTIFICATION_SUMMARY } = NotificationDeliveryMethod;
 const COLUMNS = [EMAIL, TEXT, NOTIFICATION_SUMMARY];
 
 const profileIdentity = firestoreModelIdentity('profile', 'p');
@@ -13,7 +21,7 @@ const profileGroup = { key: 'profile', name: 'Your Profile', sortOrder: 0 };
 const guestbookGroup = { key: 'guestbook', name: 'Guestbooks', sortOrder: 1 };
 
 const typeInfos: NotificationTemplateTypeInfo[] = [
-  { type: 'E', name: 'Example', description: 'Example notification.', notificationModelIdentity: profileIdentity, group: profileGroup },
+  { type: 'E', name: 'Example', description: 'Example notification.', notificationModelIdentity: profileIdentity, group: profileGroup, userConfigurableDeliveryMethods: COLUMNS },
   { type: 'CAL_INV', name: 'Calendar Invite', description: 'Calendar invite.', notificationModelIdentity: profileIdentity, group: profileGroup, userConfigurableDeliveryMethods: [EMAIL] },
   { type: 'TEST', name: 'Test', description: 'Test.', notificationModelIdentity: profileIdentity, group: profileGroup, hideFromUserSettings: true },
   { type: 'GBE_C', name: 'Guestbook Entry Created', description: 'Created.', notificationModelIdentity: guestbookIdentity, group: guestbookGroup, sortOrder: 1 },
@@ -25,6 +33,42 @@ const forcedTypeInfos: NotificationTemplateTypeInfo[] = [
   { type: 'F', name: 'Forced', description: 'Forced.', notificationModelIdentity: profileIdentity, group: profileGroup, userConfigurableDeliveryMethods: COLUMNS, forcedDeliveryMethods: [EMAIL] },
   { type: 'F_ONLY', name: 'Forced Only', description: 'Forced only.', notificationModelIdentity: profileIdentity, group: profileGroup, forcedDeliveryMethods: [EMAIL] }
 ];
+
+describe('notificationSettingsDeliveryMethodColumns()', () => {
+  const smsReady: NotificationTemplateTypeInfo = { type: 'S', name: 'Sms Ready', description: 'Texts.', notificationModelIdentity: profileIdentity, userConfigurableDeliveryMethods: COLUMNS };
+  const notSmsReady: NotificationTemplateTypeInfo = { type: 'N', name: 'Not Sms Ready', description: 'No texts.', notificationModelIdentity: profileIdentity };
+
+  it('should default to the default columns', () => {
+    expect(notificationSettingsDeliveryMethodColumns({ typeInfos: [smsReady] })).toEqual(DEFAULT_NOTIFICATION_SETTINGS_DELIVERY_METHOD_COLUMNS);
+  });
+
+  it('should drop TEXT from the default columns when no shown type lists it', () => {
+    expect(notificationSettingsDeliveryMethodColumns({ typeInfos: [notSmsReady] })).toEqual([EMAIL, NOTIFICATION_SUMMARY]);
+  });
+
+  it('should keep TEXT when a shown type lists it', () => {
+    expect(notificationSettingsDeliveryMethodColumns({ typeInfos: [notSmsReady, smsReady] })).toEqual([EMAIL, TEXT, NOTIFICATION_SUMMARY]);
+  });
+
+  it('should filter explicit columns', () => {
+    expect(notificationSettingsDeliveryMethodColumns({ typeInfos: [notSmsReady], deliveryMethods: [TEXT, PUSH, EMAIL] })).toEqual([EMAIL]);
+  });
+
+  it('should remove hidden methods', () => {
+    expect(notificationSettingsDeliveryMethodColumns({ typeInfos: [smsReady], hiddenDeliveryMethods: [TEXT] })).toEqual([EMAIL, NOTIFICATION_SUMMARY]);
+  });
+
+  it('should not count hidden, hideFromUserSettings or unselected types', () => {
+    expect(notificationSettingsDeliveryMethodColumns({ typeInfos: [notSmsReady, smsReady], hiddenTemplateTypes: ['S'] })).toEqual([EMAIL, NOTIFICATION_SUMMARY]);
+    expect(notificationSettingsDeliveryMethodColumns({ typeInfos: [notSmsReady, { ...smsReady, hideFromUserSettings: true }] })).toEqual([EMAIL, NOTIFICATION_SUMMARY]);
+    expect(notificationSettingsDeliveryMethodColumns({ typeInfos: [notSmsReady, smsReady], templateTypes: ['N'] })).toEqual([EMAIL, NOTIFICATION_SUMMARY]);
+  });
+
+  it('should keep the column of a method that is only forced', () => {
+    const forcedOnly: NotificationTemplateTypeInfo = { type: 'F', name: 'Forced', description: 'Forced.', notificationModelIdentity: profileIdentity, forcedDeliveryMethods: [EMAIL] };
+    expect(notificationSettingsDeliveryMethodColumns({ typeInfos: [forcedOnly] })).toEqual([EMAIL]);
+  });
+});
 
 describe('notificationSettingsListItemValues()', () => {
   const items = notificationSettingsListItemValues({ typeInfos, deliveryMethods: COLUMNS });

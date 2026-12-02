@@ -99,9 +99,16 @@ export interface NotificationTemplateTypeInfoGroup {
 /**
  * The delivery methods a user can configure per template type by default.
  *
- * Push is left out because push notifications are not delivered yet.
+ * Text and push are left out so each app opts its template types in to them explicitly (see {@link notificationTemplateTypeInfoSendsText}
+ * and {@link notificationTemplateTypeInfoSendsPush}). Every text costs money, so listing TEXT is how an app declares a template type SMS-ready.
+ *
+ * @example
+ * ```ts
+ * // a template type that is sent by text
+ * userConfigurableDeliveryMethods: [...DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS, NotificationDeliveryMethod.TEXT]
+ * ```
  */
-export const DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS: NotificationDeliveryMethod[] = [NotificationDeliveryMethod.EMAIL, NotificationDeliveryMethod.TEXT, NotificationDeliveryMethod.NOTIFICATION_SUMMARY];
+export const DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS: NotificationDeliveryMethod[] = [NotificationDeliveryMethod.EMAIL, NotificationDeliveryMethod.NOTIFICATION_SUMMARY];
 
 /**
  * Complete metadata for a notification template type. Defines display info, model associations,
@@ -111,6 +118,9 @@ export const DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS: Notificati
  * via the {@link AppNotificationTemplateTypeInfoRecordService}.
  *
  * The {@link NotificationExplicitOptInConfig} fields decide what each delivery method does for a recipient whose config leaves it unset.
+ *
+ * Text and push are only sent for a template type that lists them (see {@link notificationTemplateTypeInfoSendsText} and
+ * {@link notificationTemplateTypeInfoSendsPush}), whatever the recipient's settings say.
  */
 export interface NotificationTemplateTypeInfo extends NotificationTemplateTypeInfoIdentityInfo, NotificationExplicitOptInConfig {
   /**
@@ -144,6 +154,13 @@ export interface NotificationTemplateTypeInfo extends NotificationTemplateTypeIn
    *
    * Defaults to {@link DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS}, or to none when the type forces a delivery method
    * (`forcedDeliveryMethods`), so a type that only sets `forcedDeliveryMethods` is only sent by its forced methods.
+   *
+   * TEXT and PUSH must be listed for the type to be sent by them. Listing TEXT declares the type SMS-ready.
+   *
+   * @example
+   * ```ts
+   * userConfigurableDeliveryMethods: [...DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS, NotificationDeliveryMethod.TEXT]
+   * ```
    */
   readonly userConfigurableDeliveryMethods?: Maybe<NotificationDeliveryMethod[]>;
   /**
@@ -214,18 +231,47 @@ export function notificationTemplateTypeInfoDeliveryMethods(info: Pick<Notificat
 }
 
 /**
+ * Whether the template type is sent by push: its user-configurable or forced delivery methods list PUSH.
+ *
+ * Push is sent only for template types that list it. An unknown template type (no info) never pushes.
+ *
+ * @param info - The template type info, if known.
+ * @returns True when the template type lists PUSH.
+ */
+export function notificationTemplateTypeInfoSendsPush(info: Maybe<Pick<NotificationTemplateTypeInfo, 'userConfigurableDeliveryMethods' | 'forcedDeliveryMethods'>>): boolean {
+  return info != null && notificationTemplateTypeInfoDeliveryMethods(info).includes(NotificationDeliveryMethod.PUSH);
+}
+
+/**
+ * Whether the template type is sent by text: its `userConfigurableDeliveryMethods` lists TEXT. Listing TEXT is how an app declares a
+ * template type SMS-ready.
+ *
+ * Texts are only sent for template types that list TEXT, since every text costs money. Texts cannot be forced, so only the
+ * user-configurable methods count. An unknown template type (no info) never texts.
+ *
+ * @param info - The template type info, if known.
+ * @returns True when the template type lists TEXT.
+ */
+export function notificationTemplateTypeInfoSendsText(info: Maybe<Pick<NotificationTemplateTypeInfo, 'userConfigurableDeliveryMethods' | 'forcedDeliveryMethods'>>): boolean {
+  return info != null && notificationTemplateTypeInfoDeliveryMethods(info).includes(NotificationDeliveryMethod.TEXT);
+}
+
+/**
  * Asserts that the template type info is valid.
  *
  * @param info - The template type info to check.
- * @throws {Error} When the info forces texts, or forces a method on a type with `onlySendToExplicitlyEnabledRecipients`.
+ * @throws {Error} When the info forces texts, forces a method on a type with `onlySendToExplicitlyEnabledRecipients`, or sets
+ * `onlyTextExplicitlyEnabledRecipients` to false without listing TEXT (see {@link notificationTemplateTypeInfoSendsText}).
  */
-export function assertNotificationTemplateTypeInfo(info: Pick<NotificationTemplateTypeInfo, 'type' | 'forcedDeliveryMethods' | 'onlySendToExplicitlyEnabledRecipients'>): void {
+export function assertNotificationTemplateTypeInfo(info: Pick<NotificationTemplateTypeInfo, 'type' | 'userConfigurableDeliveryMethods' | 'forcedDeliveryMethods' | 'onlySendToExplicitlyEnabledRecipients' | 'onlyTextExplicitlyEnabledRecipients'>): void {
   const forcedDeliveryMethods = info.forcedDeliveryMethods ?? [];
 
   if (forcedDeliveryMethods.includes(NotificationDeliveryMethod.TEXT)) {
     throw new Error(`assertNotificationTemplateTypeInfo(): NotificationTemplateType "${info.type}" cannot force the text delivery method.`);
   } else if (forcedDeliveryMethods.length > 0 && info.onlySendToExplicitlyEnabledRecipients === true) {
     throw new Error(`assertNotificationTemplateTypeInfo(): NotificationTemplateType "${info.type}" cannot force delivery methods while onlySendToExplicitlyEnabledRecipients is true.`);
+  } else if (info.onlyTextExplicitlyEnabledRecipients === false && !notificationTemplateTypeInfoSendsText(info)) {
+    throw new Error(`assertNotificationTemplateTypeInfo(): NotificationTemplateType "${info.type}" sets onlyTextExplicitlyEnabledRecipients to false but does not list TEXT in userConfigurableDeliveryMethods, so it is never sent by text.`);
   }
 }
 
@@ -239,7 +285,9 @@ export type NotificationTemplateTypeInfoRecord = Record<NotificationTemplateType
  *
  * @param infoArray - Array of template type info entries to index.
  * @returns A record keyed by template type.
- * @throws {Error} When duplicate template types are found in the input array, or an entry fails {@link assertNotificationTemplateTypeInfo}.
+ * @throws {Error} When duplicate template types are found in the input array, or an entry fails {@link assertNotificationTemplateTypeInfo}
+ * (it forces texts, forces a method with `onlySendToExplicitlyEnabledRecipients`, or sets `onlyTextExplicitlyEnabledRecipients` to false
+ * without listing TEXT).
  *
  * @example
  * ```ts

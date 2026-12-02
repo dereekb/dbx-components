@@ -15,11 +15,31 @@ import {
   type UpdateNotificationUserDefaultNotificationBoxRecipientConfigParams,
   firestoreDummyKey,
   firestoreModelKey,
+  notificationTemplateTypeInfoDeliveryMethods,
   twoWayFlatFirestoreModelKey
 } from '@dereekb/firebase';
-import { CALENDAR_EVENT_INVITE_NOTIFICATION_TEMPLATE_TYPE, CALENDAR_EVENT_INVITE_NOTIFICATION_TEMPLATE_TYPE_INFO, DEMO_API_NOTIFICATION_SUMMARY_ID_FOR_UID, EXAMPLE_NOTIFICATION_TEMPLATE_TYPE, GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE, profileIdentity } from 'demo-firebase';
+import {
+  CALENDAR_EVENT_INVITE_NOTIFICATION_TEMPLATE_TYPE,
+  CALENDAR_EVENT_INVITE_NOTIFICATION_TEMPLATE_TYPE_INFO,
+  DEMO_API_NOTIFICATION_SUMMARY_ID_FOR_UID,
+  EXAMPLE_NOTIFICATION_TEMPLATE_TYPE,
+  GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE,
+  GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE_INFO,
+  profileIdentity
+} from 'demo-firebase';
 import { expandNotificationRecipients } from '@dereekb/firebase-server/model';
 import { assertSnapshotData, assertSnapshotDataWithKey } from '@dereekb/firebase-server';
+
+/**
+ * The delivery methods of an SMS-ready template type (one that lists TEXT), passed as `templateTypeDeliveryMethods` by the direct
+ * expansion cases where the template type is incidental to what they test.
+ */
+const SMS_READY_TEMPLATE_TYPE_DELIVERY_METHODS = [NotificationDeliveryMethod.EMAIL, NotificationDeliveryMethod.TEXT, NotificationDeliveryMethod.NOTIFICATION_SUMMARY];
+
+/**
+ * The delivery methods of a template type that is not SMS-ready (the default delivery methods).
+ */
+const NOT_SMS_READY_TEMPLATE_TYPE_DELIVERY_METHODS = [NotificationDeliveryMethod.EMAIL, NotificationDeliveryMethod.NOTIFICATION_SUMMARY];
 
 demoApiFunctionContextFactory((f) => {
   describeCallableRequestTest('notification.util', { f, fns: { demoCallModel } }, ({ demoCallModelWrappedFn }) => {
@@ -209,9 +229,18 @@ demoApiFunctionContextFactory((f) => {
                   notificationBox,
                   authService: f.authService,
                   notificationUserAccessor: f.demoFirestoreCollections.notificationUserCollection.documentAccessor(),
-                  forcedDeliveryMethods: CALENDAR_EVENT_INVITE_NOTIFICATION_TEMPLATE_TYPE_INFO.forcedDeliveryMethods
+                  forcedDeliveryMethods: CALENDAR_EVENT_INVITE_NOTIFICATION_TEMPLATE_TYPE_INFO.forcedDeliveryMethods,
+                  templateTypeDeliveryMethods: notificationTemplateTypeInfoDeliveryMethods(CALENDAR_EVENT_INVITE_NOTIFICATION_TEMPLATE_TYPE_INFO)
                 });
               }
+
+              it('should never text, even when the user opts in to texts for the type in gc', async () => {
+                await nu.updateNotificationUser({ gc: { t: '+12025550197', configs: [{ type: CALENDAR_EVENT_INVITE_NOTIFICATION_TEMPLATE_TYPE, st: true }] } });
+
+                const result = await expandCalendarInviteForBoxRecipient();
+                expect(result.emails).toHaveLength(1);
+                expect(result.texts).toHaveLength(0);
+              });
 
               it('should still email when the user turned the type off in gc', async () => {
                 await nu.updateNotificationUser({ gc: { configs: [{ type: CALENDAR_EVENT_INVITE_NOTIFICATION_TEMPLATE_TYPE, se: false }] } });
@@ -244,7 +273,7 @@ demoApiFunctionContextFactory((f) => {
               const overrideEmail = 'override@example.com';
               const overridePhone = '+12025550199';
 
-              async function expandListedRecipient() {
+              async function expandListedRecipient(templateTypeDeliveryMethods: NotificationDeliveryMethod[] = SMS_READY_TEMPLATE_TYPE_DELIVERY_METHODS) {
                 const notification: Notification = {
                   ...baseNotification,
                   r: [{ uid: u.uid, se: true, st: true }]
@@ -253,9 +282,54 @@ demoApiFunctionContextFactory((f) => {
                 return expandNotificationRecipients({
                   notification,
                   authService: f.authService,
-                  notificationUserAccessor: f.demoFirestoreCollections.notificationUserCollection.documentAccessor()
+                  notificationUserAccessor: f.demoFirestoreCollections.notificationUserCollection.documentAccessor(),
+                  templateTypeDeliveryMethods // as an SMS-ready type, unless given
                 });
               }
+
+              describe('template type that is not SMS-ready', () => {
+                it('should not text a uid recipient that opted in to texts in gc', async () => {
+                  await nu.updateNotificationUser({ gc: { t: overridePhone, configs: [{ type: EXAMPLE_NOTIFICATION_TEMPLATE_TYPE, st: true }] } });
+
+                  const result = await expandListedRecipient(NOT_SMS_READY_TEMPLATE_TYPE_DELIVERY_METHODS);
+                  expect(result.emails).toHaveLength(1);
+                  expect(result.texts).toHaveLength(0);
+                });
+
+                it('should not text a listed recipient without a uid that sets st', async () => {
+                  const notification: Notification = { ...baseNotification, r: [{ t: overridePhone, st: true }] };
+
+                  const result = await expandNotificationRecipients({
+                    notification,
+                    authService: f.authService,
+                    notificationUserAccessor: f.demoFirestoreCollections.notificationUserCollection.documentAccessor(),
+                    templateTypeDeliveryMethods: NOT_SMS_READY_TEMPLATE_TYPE_DELIVERY_METHODS
+                  });
+
+                  expect(result.texts).toHaveLength(0);
+                });
+
+                it('should not text a box entry without a uid that sets st', async () => {
+                  const notificationBox: DocumentDataWithIdAndKey<NotificationBox> = {
+                    cat: new Date(),
+                    m: firestoreDummyKey(),
+                    o: firestoreDummyKey(),
+                    r: [{ i: 0, t: overridePhone, c: { [EXAMPLE_NOTIFICATION_TEMPLATE_TYPE]: { st: true } } }],
+                    w: 0,
+                    id: firestoreDummyKey(),
+                    key: firestoreDummyKey()
+                  };
+
+                  const notification: Notification = { ...baseNotification, r: [] };
+                  const args = { notification, notificationBox, authService: f.authService, notificationUserAccessor: f.demoFirestoreCollections.notificationUserCollection.documentAccessor() };
+
+                  const notSmsReadyResult = await expandNotificationRecipients({ ...args, templateTypeDeliveryMethods: NOT_SMS_READY_TEMPLATE_TYPE_DELIVERY_METHODS });
+                  expect(notSmsReadyResult.texts).toHaveLength(0);
+
+                  const smsReadyResult = await expandNotificationRecipients({ ...args, templateTypeDeliveryMethods: SMS_READY_TEMPLATE_TYPE_DELIVERY_METHODS });
+                  expect(smsReadyResult.texts).toHaveLength(1);
+                });
+              });
 
               it('should send a single email and text to the default config overrides', async () => {
                 await nu.updateNotificationUser({ dc: { e: overrideEmail, t: overridePhone } });
@@ -312,7 +386,8 @@ demoApiFunctionContextFactory((f) => {
                   const result = await expandNotificationRecipients({
                     notification,
                     authService: f.authService,
-                    notificationUserAccessor: f.demoFirestoreCollections.notificationUserCollection.documentAccessor()
+                    notificationUserAccessor: f.demoFirestoreCollections.notificationUserCollection.documentAccessor(),
+                    templateTypeDeliveryMethods: SMS_READY_TEMPLATE_TYPE_DELIVERY_METHODS // as an SMS-ready type
                   });
 
                   expect(result.texts).toHaveLength(0);
@@ -444,6 +519,10 @@ demoApiFunctionContextFactory((f) => {
                                     interface LikeNotificationShouldBeSentExpectation {
                                       readonly email: boolean;
                                       readonly text: boolean; // no text provider is configured for demo-api, but will still check expandNotificationRecipients()
+                                      /**
+                                       * The user's stored config opts in to texts for likes. Likes are not SMS-ready (GBE_L does not list TEXT), so none are sent.
+                                       */
+                                      readonly storedTextOptIn?: boolean;
                                       readonly notificationSummary: boolean;
                                       readonly checkGlobalConfig?: boolean;
                                       readonly checkDefaultConfig?: boolean;
@@ -502,7 +581,7 @@ demoApiFunctionContextFactory((f) => {
                                         notification = await assertSnapshotData(nbn.document);
                                         expect(notification.d).toBe(true);
 
-                                        expect(notification.ts).toBe(NotificationSendState.SENT);
+                                        expect(notification.ts).toBe(NotificationSendState.NO_TRY); // likes are not SMS-ready, so texts are never tried
                                         expect(notification.es).toBe(NotificationSendState.SENT);
                                         // expect(notification.ps).toBe(NotificationSendState.QUEUED);
                                         expect(notification.ns).toBe(NotificationSendState.SENT);
@@ -529,7 +608,8 @@ demoApiFunctionContextFactory((f) => {
                                             notificationUserAccessor: f.demoFirestoreCollections.notificationUserCollection.documentAccessor(),
                                             notificationSummaryIdForUid: f.notificationSendService.notificationSummaryIdForUidFunction,
                                             onlySendToExplicitlyEnabledRecipients: notification.ois,
-                                            onlyTextExplicitlyEnabledRecipients: notification.ots
+                                            onlyTextExplicitlyEnabledRecipients: notification.ots,
+                                            templateTypeDeliveryMethods: notificationTemplateTypeInfoDeliveryMethods(GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE_INFO) // likes do not list TEXT
                                           });
 
                                           expect(result._internal.globalRecipients).toHaveLength(0);
@@ -609,13 +689,15 @@ demoApiFunctionContextFactory((f) => {
 
                                               expect(userNotificationUserRecipientConfigForTemplateType?.st).toBe(true);
                                             } else {
+                                              // a stored opt-in is kept, but does nothing while the type is not SMS-ready
                                               if (expectation.checkGlobalConfig) {
-                                                expect(userGlobalConfig?.st).toBeFalsy();
+                                                expect(Boolean(userGlobalConfig?.st)).toBe(expectation.storedTextOptIn === true);
                                               } else if (expectation.checkDefaultConfig) {
-                                                expect(userDefaultConfig?.st).toBeFalsy();
+                                                expect(Boolean(userDefaultConfig?.st)).toBe(expectation.storedTextOptIn === true);
                                               }
 
-                                              expect(userNotificationUserRecipientConfigForTemplateType?.st).toBeFalsy();
+                                              // the merged recipient config carries the stored opt-in too; the template type allowlist is what keeps it from texting
+                                              expect(Boolean(userNotificationUserRecipientConfigForTemplateType?.st)).toBe(expectation.storedTextOptIn === true);
                                             }
                                           }
 
@@ -680,10 +762,10 @@ demoApiFunctionContextFactory((f) => {
                                         }
 
                                         describe('user opt in tests', () => {
-                                          describe('user opts into sms', () => {
-                                            // texts only go to a saved texting number, never the auth phone number
+                                          describe('user opts into sms (likes are not sent by text)', () => {
+                                            // GBE_L does not list TEXT, so the opt-in is kept but no text is sent
                                             beforeEachUpdateNotificationUserGlobalConfig({ t: '+12025550124', configs: [{ type: GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE, st: true }] });
-                                            describeNotificationShouldBeSentToUser({ email: false, text: true, notificationSummary: true, checkGlobalConfig: true });
+                                            describeNotificationShouldBeSentToUser({ email: false, text: false, storedTextOptIn: true, notificationSummary: true, checkGlobalConfig: true });
                                           });
 
                                           describe('user opts into sms without a texting number', () => {
@@ -749,9 +831,9 @@ demoApiFunctionContextFactory((f) => {
                                         }
 
                                         describe('user opt in tests', () => {
-                                          describe('user opts into sms', () => {
+                                          describe('user opts into sms (likes are not sent by text)', () => {
                                             beforeEachUpdateNotificationUserDefaultConfig({ t: '+12025550124', configs: [{ type: GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE, st: true }] });
-                                            describeNotificationShouldBeSentToUser({ email: false, text: true, notificationSummary: true, checkDefaultConfig: true });
+                                            describeNotificationShouldBeSentToUser({ email: false, text: false, storedTextOptIn: true, notificationSummary: true, checkDefaultConfig: true });
                                           });
 
                                           describe('user opts into emails', () => {
@@ -850,9 +932,9 @@ demoApiFunctionContextFactory((f) => {
                                           });
                                         }
 
-                                        describe('user opts into sms', () => {
+                                        describe('user opts into sms (likes are not sent by text)', () => {
                                           beforeEachUpdateNotificationUserGlobalConfig({ t: '+12025550124', configs: [{ type: GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE, st: true }] });
-                                          describeNotificationShouldBeSentToUser({ isAssociatedWithNotificationBox: true, email: false, text: true, notificationSummary: true, checkGlobalConfig: true });
+                                          describeNotificationShouldBeSentToUser({ isAssociatedWithNotificationBox: true, email: false, text: false, storedTextOptIn: true, notificationSummary: true, checkGlobalConfig: true });
                                         });
 
                                         describe('user has disabled sending for all Like notifications', () => {
@@ -891,7 +973,8 @@ demoApiFunctionContextFactory((f) => {
                                               notificationUserAccessor: f.demoFirestoreCollections.notificationUserCollection.documentAccessor(),
                                               notificationSummaryIdForUid: f.notificationSendService.notificationSummaryIdForUidFunction,
                                               onlySendToExplicitlyEnabledRecipients: notification.ois,
-                                              onlyTextExplicitlyEnabledRecipients: notification.ots
+                                              onlyTextExplicitlyEnabledRecipients: notification.ots,
+                                              templateTypeDeliveryMethods: SMS_READY_TEMPLATE_TYPE_DELIVERY_METHODS // as an SMS-ready type; likes themselves are not
                                             });
 
                                             expect(result.texts).toHaveLength(1);
