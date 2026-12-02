@@ -531,11 +531,6 @@ export class DbxFirebaseNotificationUserSettingsStore extends ComponentStore<Dbx
   readonly pushPanelOptInTemplateTypes$: Observable<NotificationTemplateType[]> = this.select(this.savedGc$, this.pushOptInTemplateTypes$, (gc, pushOptInTemplateTypes) => dbxFirebaseNotificationUserPushOptInTemplateTypes({ gc, pushOptInTemplateTypes }));
 
   /**
-   * Whether the push device panel shows: push is configured and is a column or a switch.
-   */
-  readonly pushPanelOpen$ = this.select(this.columns$, this.switchableDeliveryMethods$, (columns, switchable) => this.pushAvailable && (columns.includes(NotificationDeliveryMethod.PUSH) || switchable.includes(NotificationDeliveryMethod.PUSH)));
-
-  /**
    * When the user consented to receiving texts. Only set while texts are allowed account-wide in the saved settings, even if
    * every notification type blocks texts, and hidden while the phone number for texts is stopped.
    */
@@ -651,6 +646,18 @@ export class DbxFirebaseNotificationUserSettingsStore extends ComponentStore<Dbx
       return columns.includes(NotificationDeliveryMethod.TEXT) && (!switchable.includes(NotificationDeliveryMethod.TEXT) || textSwitchOn);
     }
   );
+
+  /**
+   * Whether the push device panel shows. Like the phone number for texts, it shows while the push switch is on, including while it
+   * waits for a registered device, and always when push has no switch, since registering a device is then the only way to turn push on.
+   *
+   * Never shows when push is not configured, or is neither a column nor a switch.
+   */
+  readonly pushPanelOpen$ = this.select(this.select({ columns: this.columns$, switchable: this.switchableDeliveryMethods$, disabled: this.disabledDeliveryMethods$, awaitingPushDevice: this.awaitingPushDevice$ }), ({ columns, switchable, disabled, awaitingPushDevice }) => {
+    const pushSwitchable = switchable.includes(NotificationDeliveryMethod.PUSH);
+    const pushSwitchOn = awaitingPushDevice || !disabled.includes(NotificationDeliveryMethod.PUSH);
+    return this.pushAvailable && (columns.includes(NotificationDeliveryMethod.PUSH) || pushSwitchable) && (!pushSwitchable || pushSwitchOn);
+  });
 
   /**
    * Whether there are any account-wide delivery settings to show: a delivery method switch, or the phone number for texts.

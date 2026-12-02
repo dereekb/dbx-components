@@ -1,6 +1,6 @@
 import { type BrowserAgentInfo } from '@dereekb/browser';
 import { type FirebaseAuthUserId, NOTIFICATION_PUSH_NOT_CONFIGURED_ERROR_CODE, type NotificationPushDeviceId, type NotificationTemplateType } from '@dereekb/firebase';
-import { type ISO8601DateString, type Maybe } from '@dereekb/util';
+import { type ISO8601DateString, type Maybe, type ReadableError } from '@dereekb/util';
 import { type DbxFirebasePushPlacement } from './push.analytics';
 
 /**
@@ -160,6 +160,19 @@ export function dbxFirebasePushErrorMessage(error: unknown): string {
   }
 
   return result;
+}
+
+/**
+ * Converts an error raised while enabling, refreshing or disabling push into a {@link ReadableError} carrying the message from
+ * {@link dbxFirebasePushErrorMessage}, so an action's error handler (such as `dbxActionSnackbarError`) shows the readable message.
+ *
+ * @param error - The error.
+ * @returns The readable error, keeping the error's code.
+ */
+export function dbxFirebasePushReadableError(error: unknown): ReadableError {
+  const code = (error as Maybe<{ readonly code?: Maybe<string> }>)?.code;
+  const message = dbxFirebasePushErrorMessage(error);
+  return code ? { code, message } : { message };
 }
 
 /**

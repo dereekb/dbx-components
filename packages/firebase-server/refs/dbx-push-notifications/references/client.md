@@ -69,16 +69,21 @@ All are provided only when `push` is configured and `enabled !== false`.
 
 `disabled` (no VAPID key) · `unsupported` (no Push API) · `installRequired` (iOS Safari tab; push only
 works from the Home Screen app) · `default` (permission not asked) · `denied` · `grantedNotRegistered`
-· `registered` · `error`. `dbxFirebasePushErrorMessage()` turns an error into user-facing text.
+· `registered` · `error`. `dbxFirebasePushErrorMessage()` turns an error into user-facing text, and
+`dbxFirebasePushReadableError()` wraps it as a `ReadableError` for an action's error handler.
 
 ### Enable from a click
 
 Safari only shows the permission prompt from a user gesture, so `Notification.requestPermission()` is
-the first statement of the click handler. The enable button does this; a custom button calls
-`deviceService.enable({ placement, optInTemplateTypes, permission: deviceService.requestPermission() })`
-with the permission promise started synchronously. Do not put a confirm dialog or a `dbxAction` in
-front of it. Enable creates the NotificationUser if needed, then registers the device with its label,
-origin, platform `WEB` and `optInTemplateTypes`.
+the first statement of the click handler. The enable button and the prompt do this inside a `dbxAction`
+handler, which runs in the click's call stack (`dbxActionButton` → `trigger()` → `dbxActionValue` →
+handler are all synchronous), and report failures with `dbxActionSnackbarError` through
+`dbxFirebasePushReadableError()`, so a failure shows once, for the button that was clicked. A custom
+button does the same: `deviceService.enable({ placement, optInTemplateTypes, permission:
+deviceService.requestPermission() })` with the permission promise started synchronously. Do not put a
+confirm dialog (`dbxActionConfirm`), a value getter that waits, or anything else asynchronous in front
+of it. Enable creates the NotificationUser if needed, then registers the device with its label, origin,
+platform `WEB` and `optInTemplateTypes`.
 
 ### The silent paths
 

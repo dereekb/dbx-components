@@ -888,6 +888,32 @@ describe('DbxFirebaseNotificationUserSettingsStore', () => {
         expect((await firstValueFrom(store.updateParams$))?.gc?.dm ?? []).not.toContain(PUSH);
       });
 
+      it('should open the push panel only while the push switch is on', async () => {
+        setNotificationUser({});
+        expect(await firstValueFrom(store.pushPanelOpen$)).toBe(false);
+
+        store.setMethodEnabled({ method: PUSH, enabled: true });
+        expect(await firstValueFrom(store.pushPanelOpen$)).toBe(true);
+
+        store.setMethodEnabled({ method: PUSH, enabled: false });
+        expect(await firstValueFrom(store.pushPanelOpen$)).toBe(false);
+      });
+
+      it('should show the push panel while push is on with a registered device, and hide it when the switch is turned off', async () => {
+        setNotificationUser({}, [], { pd: [PUSH_DEVICE] as never, pdc: 1 });
+        expect(await firstValueFrom(store.pushPanelOpen$)).toBe(true);
+
+        store.setMethodEnabled({ method: PUSH, enabled: false });
+        expect(await firstValueFrom(store.pushPanelOpen$)).toBe(false);
+      });
+
+      it('should always show the push panel when push has no switch', async () => {
+        store.setConfig({ switchableDeliveryMethods: [] });
+        setNotificationUser({});
+
+        expect(await firstValueFrom(store.pushPanelOpen$)).toBe(true);
+      });
+
       it('should opt the push panel in to the account-level rows that can push', async () => {
         setNotificationUser({});
 

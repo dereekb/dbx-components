@@ -1,8 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { DbxButtonComponent } from '@dereekb/dbx-web';
+import { DbxActionButtonDirective, DbxActionDirective, DbxActionHandlerDirective, DbxActionValueDirective } from '@dereekb/dbx-core';
+import { DbxActionSnackbarErrorDirective, DbxButtonComponent } from '@dereekb/dbx-web';
 import { type NotificationTemplateType } from '@dereekb/firebase';
+import { type WorkUsingContext } from '@dereekb/rxjs';
 import { type Maybe } from '@dereekb/util';
 import { type DbxFirebasePushPlacement } from '../push.analytics';
+import { dbxFirebasePushReadableError } from '../push.device';
 import { DbxFirebasePushDeviceService } from '../push.device.service';
 
 /**
@@ -13,7 +16,9 @@ export const DBX_FIREBASE_PUSH_INSTALL_REQUIRED_MESSAGE = 'To get push notificat
 /**
  * Turns on push notifications for this browser. Once registered it doubles as a Reconfigure button.
  *
- * Permission is requested synchronously from the click, so Safari keeps the user gesture. Renders nothing when push is not configured.
+ * Runs as its own action, so only the clicked button shows as working and a failure shows in a snackbar rather than under every
+ * enable button on the page. Permission is requested synchronously from the click (the action handler runs in the click's call stack),
+ * so Safari keeps the user gesture. Renders nothing when push is not configured.
  */
 @Component({
   selector: 'dbx-firebase-push-notification-enable-button',
@@ -29,15 +34,14 @@ export const DBX_FIREBASE_PUSH_INSTALL_REQUIRED_MESSAGE = 'To get push notificat
           <p class="dbx-hint dbx-small">Notifications are blocked for this site. Allow them in your browser's site settings, then reload the page.</p>
         }
         @default {
-          <dbx-button [raised]="!isRegisteredSignal()" [stroked]="isRegisteredSignal()" color="primary" [icon]="isRegisteredSignal() ? 'sync' : 'notifications_active'" [text]="buttonTextSignal()" [working]="state.working" (buttonClick)="onClick()"></dbx-button>
-          @if (state.error) {
-            <p class="dbx-warn dbx-small">{{ state.error }}</p>
-          }
+          <div dbxAction dbxActionValue dbxActionSnackbarError [dbxActionHandler]="handleEnable">
+            <dbx-button dbxActionButton [raised]="!isRegisteredSignal()" [stroked]="isRegisteredSignal()" color="primary" [icon]="isRegisteredSignal() ? 'sync' : 'notifications_active'" [text]="buttonTextSignal()"></dbx-button>
+          </div>
         }
       }
     }
   `,
-  imports: [DbxButtonComponent],
+  imports: [DbxActionDirective, DbxActionValueDirective, DbxActionHandlerDirective, DbxActionButtonDirective, DbxActionSnackbarErrorDirective, DbxButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true
 })
@@ -58,12 +62,17 @@ export class DbxFirebasePushNotificationEnableButtonComponent {
     return this.isRegisteredSignal() ? (reconfigureText ?? 'Reconfigure push notifications') : (text ?? 'Turn on push notifications');
   });
 
-  onClick(): void {
+  readonly handleEnable: WorkUsingContext = (_, context) => {
     const deviceService = this.deviceService as DbxFirebasePushDeviceService;
     // requested before anything is awaited, to keep the user gesture
     const permission = deviceService.requestPermission();
     const input = { placement: this.placement(), optInTemplateTypes: this.optInTemplateTypes(), permission };
     const result = this.isRegisteredSignal() ? deviceService.reconfigure(input) : deviceService.enable(input);
-    result.catch(() => undefined);
-  }
+
+    context.startWorkingWithPromise(
+      result.catch((e: unknown) => {
+        throw dbxFirebasePushReadableError(e);
+      })
+    );
+  };
 }
