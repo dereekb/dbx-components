@@ -22,6 +22,19 @@ $error-message-button-margin: 12px;
     }
   }
 
+  /// @dbx-utility error-reload
+  /// @intent error with reload — `<dbx-error-reload>` stacks the error row above a stroked Reload button
+  /// @role layout
+  /// @component DbxErrorReloadComponent
+  /// @scope component-class
+  .dbx-error-reload {
+    display: block;
+
+    .dbx-error-reload-action {
+      padding-top: theming.$padding-2;
+    }
+  }
+
   .dbx-error-default-error-widget {
     overflow: hidden;
     box-sizing: border-box;

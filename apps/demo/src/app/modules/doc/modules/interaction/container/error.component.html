@@ -8,6 +8,9 @@
       <dbx-error [error]="customInlineTestError"></dbx-error>
       <dbx-error [error]="customWidgetTestError"></dbx-error>
       <dbx-error [error]="blankReadableError"></dbx-error>
+      <h4>Loading Timeout</h4>
+      <p>Errors with DBX_LOADING_TIMEOUT_ERROR_CODE (from loadingTimeoutError()) render the default loading-timeout widget: the message with a Reload button that reloads the page.</p>
+      <dbx-error [error]="loadingTimeoutError"></dbx-error>
       <h4>[iconOnly]</h4>
       <p>dbx-error can also be simplified to showing an icon-only mode. This is useful for cases where screen space is limited. All errors, including those with custom inline error components, are reduced to only the icon.</p>
       <dbx-error [error]="readableErrorWithoutCode" [iconOnly]="true"></dbx-error>
@@ -24,6 +27,12 @@
     </doc-feature-example>
     <doc-feature-example header="dbx-error-view" hint="The base error view component that can be used to show an error message and provide access to the clicked button.">
       <dbx-error-view icon="person" message="An expected test error has occured for this view!"></dbx-error-view>
+    </doc-feature-example>
+    <doc-feature-example header="dbx-error-reload" hint="An error message with a Reload button. Use it in the error slot of dbx-loading to retry a single gate.">
+      <p>Without a reloadHandler the button reloads the page.</p>
+      <dbx-error-reload message="We couldn't load your profile."></dbx-error-reload>
+      <p>A reloadHandler is a Work function. The button runs it through a dbxAction and shows its working state and result.</p>
+      <dbx-error-reload icon="cloud_off" message="We couldn't reach the server." buttonText="Try Again" [reloadHandler]="handleReload"></dbx-error-reload>
     </doc-feature-example>
     <doc-feature-example header="Error Snackbar" hint="The error snackbar can be used in cases where screen space is limited and the error should be shown in a snackbar. The snackbar does not close while the error popover is open/active.">
       <p>The following errors are configured to only stay for 3 seconds.</p>

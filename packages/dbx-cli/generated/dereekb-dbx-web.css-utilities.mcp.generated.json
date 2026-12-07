@@ -2385,6 +2385,24 @@
       "scope": "component-class"
     },
     {
+      "slug": "error-reload",
+      "selector": ".dbx-error-reload",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/error/_error.scss",
+      "line": 30,
+      "declarations": [
+        {
+          "property": "display",
+          "value": "block"
+        }
+      ],
+      "role": "layout",
+      "intent": "error with reload — `<dbx-error-reload>` stacks the error row above a stroked Reload button",
+      "component": "DbxErrorReloadComponent",
+      "scope": "component-class"
+    },
+    {
       "slug": "faint",
       "selector": ".dbx-faint",
       "source": "@dereekb/dbx-web",
@@ -3084,7 +3102,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/list/_list.scss",
-      "line": 666,
+      "line": 738,
       "declarations": [
         {
           "property": "height",
@@ -3105,7 +3123,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/list/_list.scss",
-      "line": 372,
+      "line": 444,
       "declarations": [
         {
           "property": "--dbx-list-card-items-list-gap",
@@ -3134,7 +3152,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/list/_list.scss",
-      "line": 501,
+      "line": 573,
       "declarations": [
         {
           "property": "--dbx-list-detail-item-padding-resolved",
@@ -3199,7 +3217,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/list/_list.scss",
-      "line": 598,
+      "line": 670,
       "declarations": [
         {
           "property": "display",
@@ -3248,7 +3266,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/list/_list.scss",
-      "line": 620,
+      "line": 692,
       "declarations": [
         {
           "property": "background",
@@ -3278,7 +3296,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/list/_list.scss",
-      "line": 559,
+      "line": 631,
       "declarations": [
         {
           "property": "display",
@@ -3345,7 +3363,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/list/_list.scss",
-      "line": 580,
+      "line": 652,
       "declarations": [
         {
           "property": "align-self",
@@ -3380,7 +3398,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/list/_list.scss",
-      "line": 681,
+      "line": 753,
       "declarations": [
         {
           "property": "padding",
@@ -3400,7 +3418,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/list/_list.scss",
-      "line": 334,
+      "line": 406,
       "declarations": [
         {
           "property": "min-height",
@@ -3429,7 +3447,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/list/_list.scss",
-      "line": 343,
+      "line": 415,
       "declarations": [
         {
           "property": "min-height",
@@ -3455,7 +3473,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/list/_list.scss",
-      "line": 641,
+      "line": 713,
       "declarations": [
         {
           "property": "cursor",
@@ -3472,7 +3490,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/list/_list.scss",
-      "line": 653,
+      "line": 725,
       "declarations": [
         {
           "property": "padding",
@@ -3492,7 +3510,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/list/_list.scss",
-      "line": 426,
+      "line": 498,
       "declarations": [
         {
           "property": "--dbx-list-item-border-radius",
@@ -3519,7 +3537,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/list/_list.scss",
-      "line": 315,
+      "line": 387,
       "declarations": [],
       "role": "state",
       "intent": "pin `.dbx-list-view-group-header` rows to the top of the list while scrolling"
@@ -3530,7 +3548,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/list/_list.scss",
-      "line": 443,
+      "line": 515,
       "declarations": [
         {
           "property": "display",

@@ -35,10 +35,13 @@ interface DbxErrorComponentState {
  * with an icon and message, or a custom error widget registered via {@link DbxErrorWidgetService}.
  * Clicking the error icon opens a popover with detailed error information.
  *
+ * An error with `DBX_LOADING_TIMEOUT_ERROR_CODE` (from `loadingTimeoutError()`) renders the default loading-timeout widget:
+ * the message with a Reload button.
+ *
  * @dbxWebComponent
  * @dbxWebSlug error
  * @dbxWebCategory feedback
- * @dbxWebRelated error-snackbar, error-view, loading, error-widget-service
+ * @dbxWebRelated error-snackbar, error-view, loading, error-widget-service, error-reload, loading-timeout-error-widget
  * @dbxWebSkillRefs dbx__ref__dbx-component-patterns
  * @dbxWebMinimalExample ```html
  * <dbx-error [error]="error"></dbx-error>

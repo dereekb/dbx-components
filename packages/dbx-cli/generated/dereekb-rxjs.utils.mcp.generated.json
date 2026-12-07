@@ -4,5 +4,64 @@
   "module": "@dereekb/rxjs",
   "generatedAt": "1970-01-01T00:00:00.000Z",
   "generator": "@dereekb/dbx-components-mcp/scripts/generate-manifests.mjs",
-  "entries": []
+  "entries": [
+    {
+      "slug": "dbx-loading-timeout-error-code",
+      "name": "DBX_LOADING_TIMEOUT_ERROR_CODE",
+      "kind": "const",
+      "category": "error",
+      "module": "@dereekb/rxjs",
+      "subpath": "loading/loading.timeout",
+      "signature": "const DBX_LOADING_TIMEOUT_ERROR_CODE: StringErrorCode",
+      "description": "Error code for a loading state that stayed loading for longer than allowed.\n\n`@dereekb/dbx-web` registers a default inline `dbx-error` view for this code (the message with a Reload button), so any\n`dbx-loading` whose context emits an error with this code shows the recovery UI without per-gate markup.",
+      "params": [],
+      "returns": "StringErrorCode",
+      "tags": [
+        "loading",
+        "timeout",
+        "error-code",
+        "loading-state",
+        "reload",
+        "dbx-error",
+        "error",
+        "dbx",
+        "code",
+        "dbx_loading_timeout_error_code"
+      ],
+      "relatedSlugs": [
+        "loading-timeout-error"
+      ]
+    },
+    {
+      "slug": "loading-timeout-error",
+      "name": "loadingTimeoutError",
+      "kind": "factory",
+      "category": "error",
+      "module": "@dereekb/rxjs",
+      "subpath": "loading/loading.timeout",
+      "signature": "loadingTimeoutError(message?: Maybe<string>): ReadableErrorWithCode",
+      "description": "Creates the error for a loading state that stayed loading for longer than allowed.\n\nReplace a stuck loading state with `errorResult(loadingTimeoutError())`. Attach data by spreading: `{ ...loadingTimeoutError(), data }`.",
+      "params": [
+        {
+          "name": "message",
+          "type": "Maybe<string>",
+          "description": "- The message to show. Defaults to {@link DBX_LOADING_TIMEOUT_ERROR_MESSAGE}.",
+          "optional": true
+        }
+      ],
+      "returns": "A readable error with {@link DBX_LOADING_TIMEOUT_ERROR_CODE}.",
+      "tags": [
+        "loading",
+        "timeout",
+        "error",
+        "loading-state",
+        "reload",
+        "loadingtimeouterror"
+      ],
+      "example": "const state = errorResult(loadingTimeoutError());\n// state.error.code === DBX_LOADING_TIMEOUT_ERROR_CODE",
+      "relatedSlugs": [
+        "dbx-loading-timeout-error-code"
+      ]
+    }
+  ]
 }

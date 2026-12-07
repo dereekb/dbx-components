@@ -1,9 +1,11 @@
 import { Component, inject } from '@angular/core';
+import { loadingTimeoutError, type WorkUsingObservable } from '@dereekb/rxjs';
+import { delay, of } from 'rxjs';
 import { type Maybe, randomNumber, readableError, type ReadableError, serverError } from '@dereekb/util';
 import { LOREM } from '../../shared/lorem';
 import { CUSTOM_ERROR_WIDGET_TEST_ERROR_CODE } from '../component/error.custom.widget.component';
 import { CUSTOM_DBX_ERROR_TEST_ERROR_CODE } from '../component/error.custom.inline.widget.component';
-import { DbxErrorSnackbarService, DbxContentContainerDirective, DbxErrorComponent, DbxErrorDetailsComponent, DbxErrorViewComponent, DbxButtonComponent, DbxButtonSpacerDirective } from '@dereekb/dbx-web';
+import { DbxErrorSnackbarService, DbxContentContainerDirective, DbxErrorComponent, DbxErrorDetailsComponent, DbxErrorViewComponent, DbxButtonComponent, DbxButtonSpacerDirective, DbxErrorReloadComponent } from '@dereekb/dbx-web';
 import { DocFeatureLayoutComponent } from '../../shared/component/feature.layout.component';
 import { DocFeatureExampleComponent } from '../../shared/component/feature.example.component';
 
@@ -11,7 +13,7 @@ const TEST_ERROR_CODE = 'A_VERY_LONG_TEST_ERROR_CODE_USED_FOR_REFERENCE';
 
 @Component({
   templateUrl: './error.component.html',
-  imports: [DbxContentContainerDirective, DocFeatureLayoutComponent, DocFeatureExampleComponent, DbxErrorComponent, DbxErrorDetailsComponent, DbxErrorViewComponent, DbxButtonComponent, DbxButtonSpacerDirective]
+  imports: [DbxContentContainerDirective, DocFeatureLayoutComponent, DocFeatureExampleComponent, DbxErrorComponent, DbxErrorDetailsComponent, DbxErrorViewComponent, DbxButtonComponent, DbxButtonSpacerDirective, DbxErrorReloadComponent]
 })
 export class DocInteractionErrorComponent {
   readonly dbxErrorSnackbarService = inject(DbxErrorSnackbarService);
@@ -39,6 +41,10 @@ export class DocInteractionErrorComponent {
     message: 'This error has a custom dbx-error presentation/widget associated with it.',
     status: 200
   });
+
+  readonly loadingTimeoutError: ReadableError = loadingTimeoutError();
+
+  readonly handleReload: WorkUsingObservable = () => of(true).pipe(delay(1000));
 
   readonly customWidgetTestError: ReadableError = serverError({
     code: CUSTOM_ERROR_WIDGET_TEST_ERROR_CODE,

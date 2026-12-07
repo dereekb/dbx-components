@@ -277,7 +277,7 @@
       "selector": "dbx-error",
       "className": "DbxErrorComponent",
       "module": "@dereekb/dbx-web",
-      "description": "Root error component that displays content related to an error.\n\nConverts an {@link ErrorInput} into a {@link ReadableError} and renders either a default error view\nwith an icon and message, or a custom error widget registered via {@link DbxErrorWidgetService}.\nClicking the error icon opens a popover with detailed error information.",
+      "description": "Root error component that displays content related to an error.\n\nConverts an {@link ErrorInput} into a {@link ReadableError} and renders either a default error view\nwith an icon and message, or a custom error widget registered via {@link DbxErrorWidgetService}.\nClicking the error icon opens a popover with detailed error information.\n\nAn error with `DBX_LOADING_TIMEOUT_ERROR_CODE` (from `loadingTimeoutError()`) renders the default loading-timeout widget:\nthe message with a Reload button.",
       "inputs": [
         {
           "name": "error",
@@ -304,13 +304,71 @@
         "error-snackbar",
         "error-view",
         "loading",
-        "error-widget-service"
+        "error-widget-service",
+        "error-reload",
+        "loading-timeout-error-widget"
       ],
       "skillRefs": [
         "dbx__ref__dbx-component-patterns"
       ],
       "example": "<dbx-error [error]=\"error$ | async\"></dbx-error>",
       "minimalExample": "<dbx-error [error]=\"error\"></dbx-error>"
+    },
+    {
+      "slug": "error-reload",
+      "category": "feedback",
+      "kind": "component",
+      "selector": "dbx-error-reload",
+      "className": "DbxErrorReloadComponent",
+      "module": "@dereekb/dbx-web",
+      "description": "Error message with a stroked Reload button below it, for retrying something that failed to load.\n\nThe button runs `reloadHandler` through a `dbxAction`, so it shows its working state and a success or error echo.\nWithout a `reloadHandler`, the button does a full page reload.\n\nPut it in the `[error]` slot of `dbx-loading` to give one gate a retry. The component has no `error` input,\nbecause the bare `error` attribute is the slot selector; pass the text through `message` instead.",
+      "inputs": [
+        {
+          "name": "config",
+          "type": "Maybe<DbxErrorReloadComponentConfig>",
+          "description": "All inputs as one object. The individual inputs take precedence.",
+          "required": false
+        },
+        {
+          "name": "message",
+          "type": "Maybe<string>",
+          "description": "Message shown next to the error icon.",
+          "required": false
+        },
+        {
+          "name": "icon",
+          "type": "Maybe<string>",
+          "description": "Error icon. Defaults to `error`.",
+          "required": false
+        },
+        {
+          "name": "buttonText",
+          "type": "Maybe<string>",
+          "description": "Reload button text. Defaults to `Reload`.",
+          "required": false
+        },
+        {
+          "name": "buttonIcon",
+          "type": "Maybe<string>",
+          "description": "Reload button icon. Defaults to `refresh`.",
+          "required": false
+        },
+        {
+          "name": "reloadHandler",
+          "type": "Maybe<Work>",
+          "description": "Work run by the Reload button through a dbxAction, so the button shows its working state and a success or error echo.\n\nDefaults to a full page reload.",
+          "required": false
+        }
+      ],
+      "outputs": [],
+      "relatedSlugs": [
+        "error",
+        "error-view",
+        "loading",
+        "loading-timeout-error-widget"
+      ],
+      "example": "<!-- readonly handleReload: WorkUsingObservable = () => this.profileStore.reload(); -->\n<dbx-loading [context]=\"context\">\n  <app-profile-view></app-profile-view>\n  <dbx-error-reload error message=\"We couldn't load your profile.\" [reloadHandler]=\"handleReload\"></dbx-error-reload>\n</dbx-loading>",
+      "minimalExample": "<dbx-error-reload message=\"We couldn't load your profile.\"></dbx-error-reload>"
     },
     {
       "slug": "action-snackbar-error",
@@ -389,7 +447,7 @@
       "selector": "dbx-error-view",
       "className": "DbxErrorViewComponent",
       "module": "@dereekb/dbx-web",
-      "description": "Low-level error view that renders a Material icon button and an optional error message.\n\nEmits a {@link DbxErrorViewButtonEvent} when the button is clicked, which is typically used\nto open an error detail popover. Used internally by {@link DbxErrorComponent}.",
+      "description": "Low-level error view that renders a Material icon button and an optional error message.\n\nEmits a {@link DbxErrorViewButtonEvent} when the button is clicked, which is typically used\nto open an error detail popover. Used internally by {@link DbxErrorComponent}.\nFor an error message with a retry button, use `<dbx-error-reload>`.",
       "inputs": [
         {
           "name": "icon",
@@ -420,13 +478,14 @@
       ],
       "relatedSlugs": [
         "error",
-        "error-snackbar"
+        "error-snackbar",
+        "error-reload"
       ],
       "skillRefs": [
         "dbx__ref__dbx-component-patterns"
       ],
-      "example": "<dbx-error-view [error]=\"error\">\n  <dbx-button text=\"Retry\" [dbxAction]=\"retryAction\"></dbx-button>\n</dbx-error-view>",
-      "minimalExample": "<dbx-error-view [error]=\"error\"></dbx-error-view>"
+      "example": "<dbx-error-view icon=\"cloud_off\" [message]=\"message\" (buttonClick)=\"openDetails($event)\"></dbx-error-view>",
+      "minimalExample": "<dbx-error-view message=\"Something went wrong.\"></dbx-error-view>"
     },
     {
       "slug": "error-widget-service",
@@ -435,18 +494,39 @@
       "selector": "",
       "className": "DbxErrorWidgetService",
       "module": "@dereekb/dbx-web",
-      "description": "App-wide registry that maps an error code to custom error widget views.\n\nRegister an entry per error code to change how that error renders:\n- `errorComponentClass` is the inline view rendered inside `<dbx-error>` in place of the default message.\n- `widgetComponentClass` is the popover/details view opened from `<dbx-error>`.\n\nWidget components extend `AbstractDbxErrorWidgetComponent` to read the error's `code`, `message` and `data`.\n{@link DbxErrorWidgetService.register} replaces any existing entry with the same error code, so register both classes in one call.\n\nThe service is provided automatically. Register widgets at startup, for example in `provideAppInitializer()`.\nThe `HTTP_NETWORK_ERROR_CODE` code (set by `convertToServerErrorResponse()` when the server could not be reached) can drive an \"offline\" view.\n\nIt has two default widgets:\n\n- default: used in cases where an error has been registered by its error code\n- unknown: used in cases where an error has an error code that has not been registered\n\nBy default the DbxErrorDefaultErrorWidgetComponent is registered to both the default and unknown error entries.",
+      "description": "App-wide registry that maps an error code to custom error widget views.\n\nRegister an entry per error code to change how that error renders:\n- `errorComponentClass` is the inline view rendered inside `<dbx-error>` in place of the default message.\n- `widgetComponentClass` is the popover/details view opened from `<dbx-error>`.\n\nWidget components extend `AbstractDbxErrorWidgetComponent` to read the error's `code`, `message` and `data`.\n{@link DbxErrorWidgetService.register} replaces any existing entry with the same error code, so register both classes in one call.\n\nThe service is provided automatically. Register widgets at startup, for example in `provideAppInitializer()`.\nThe `HTTP_NETWORK_ERROR_CODE` code (set by `convertToServerErrorResponse()` when the server could not be reached) can drive an \"offline\" view.\n\nIt has two default widget views:\n\n- default: used in cases where an error has been registered by its error code\n- unknown: used in cases where an error has an error code that has not been registered\n\nBy default the DbxErrorDefaultErrorWidgetComponent is registered to both the default and unknown error entries.\n\nIt also registers {@link DbxLoadingTimeoutErrorWidgetComponent} as the default inline view for `DBX_LOADING_TIMEOUT_ERROR_CODE`,\nso a `dbx-loading` / `dbx-error` showing that code renders the message with a Reload button. Register another\n`errorComponentClass` for the code to replace it, or register `errorComponentClass: null` to fall back to the plain `dbx-error` view.",
       "inputs": [],
       "outputs": [],
       "relatedSlugs": [
         "error",
-        "error-snackbar-service"
+        "error-snackbar-service",
+        "loading-timeout-error-widget",
+        "error-reload"
       ],
       "skillRefs": [
         "dbx__ref__dbx-component-patterns"
       ],
-      "example": "provideAppInitializer(() => {\n  inject(DbxErrorWidgetService).register({ code: 'NAME_TAKEN', errorComponentClass: NameTakenErrorComponent, widgetComponentClass: NameTakenErrorWidgetComponent });\n});\n// NameTakenErrorComponent extends AbstractDbxErrorWidgetComponent to read this.code / this.message / this.data.",
+      "example": "provideAppInitializer(() => {\n  inject(DbxErrorWidgetService).register({ code: 'NAME_TAKEN', errorComponentClass: NameTakenErrorComponent, widgetComponentClass: NameTakenErrorWidgetComponent });\n});\n// NameTakenErrorComponent extends AbstractDbxErrorWidgetComponent to read this.code / this.message / this.data.\n\n// Replace the default loading-timeout view, or opt out of it:\nprovideAppInitializer(() => {\n  inject(DbxErrorWidgetService).register({ code: DBX_LOADING_TIMEOUT_ERROR_CODE, errorComponentClass: AppLoadingTimeoutErrorComponent });\n  // inject(DbxErrorWidgetService).register({ code: DBX_LOADING_TIMEOUT_ERROR_CODE, errorComponentClass: null });\n});",
       "minimalExample": "inject(DbxErrorWidgetService).register({ code: HTTP_NETWORK_ERROR_CODE, errorComponentClass: AppOfflineErrorComponent });"
+    },
+    {
+      "slug": "loading-timeout-error-widget",
+      "category": "feedback",
+      "kind": "component",
+      "selector": "",
+      "className": "DbxLoadingTimeoutErrorWidgetComponent",
+      "module": "@dereekb/dbx-web",
+      "description": "Inline `dbx-error` view for `DBX_LOADING_TIMEOUT_ERROR_CODE`: the error message with an hourglass icon and a Reload button.\n\n{@link DbxErrorWidgetService} registers it by default, so every `dbx-error` / `dbx-loading` that shows an error with\n`DBX_LOADING_TIMEOUT_ERROR_CODE` (for example `errorResult(loadingTimeoutError())`) gets this recovery UI without\nper-gate markup. Falls back to `DBX_LOADING_TIMEOUT_ERROR_MESSAGE` when the error has no message.\n\nRetry is a full page reload on purpose. Re-keying a document store with the same id is a no-op, stores are often keyed\nfrom an observable, and a reload also clears a stuck Firestore multi-tab or network state.\n\nReplace it app-wide by registering another `errorComponentClass` for the code; a custom view can reuse `<dbx-error-reload>`.",
+      "inputs": [],
+      "outputs": [],
+      "relatedSlugs": [
+        "error",
+        "error-widget-service",
+        "loading",
+        "error-reload"
+      ],
+      "example": "<!-- A context error with DBX_LOADING_TIMEOUT_ERROR_CODE renders this widget in place of the default error view. -->\n<dbx-loading [context]=\"context\">\n  <app-profile-view></app-profile-view>\n</dbx-loading>",
+      "minimalExample": "<dbx-error [error]=\"loadingTimeoutError\"></dbx-error>"
     },
     {
       "slug": "basic-loading",
@@ -600,7 +680,7 @@
       "selector": "dbx-loading",
       "className": "DbxLoadingComponent",
       "module": "@dereekb/dbx-web",
-      "description": "Primary loading wrapper that shows a spinner/progress bar while data is being fetched,\nthen reveals projected content on completion, or displays an error state.\n\nAccepts a {@link LoadingContext} observable via the `context` input to automatically\ntrack loading and error state from reactive streams. Also supports manual `loading`\nand `error` inputs for simpler use cases.",
+      "description": "Primary loading wrapper that shows a spinner/progress bar while data is being fetched,\nthen reveals projected content on completion, or displays an error state.\n\nAccepts a {@link LoadingContext} observable via the `context` input to automatically\ntrack loading and error state from reactive streams (for example `loadingStateContext({ obs: state$ })`).\nAlso supports manual `loading` and `error` inputs for simpler use cases.\n\nErrors render through `dbx-error`, so an error with `DBX_LOADING_TIMEOUT_ERROR_CODE` shows the default loading-timeout\nwidget with a Reload button. Project `<dbx-error-reload error>` into the `[error]` slot to give one gate its own retry.",
       "inputs": [
         {
           "name": "padding",
@@ -663,13 +743,15 @@
       "relatedSlugs": [
         "basic-loading",
         "loading-progress",
-        "error"
+        "error",
+        "error-reload",
+        "loading-timeout-error-widget"
       ],
       "skillRefs": [
         "dbx__ref__dbx-component-patterns"
       ],
-      "example": "<dbx-loading [state]=\"state$ | async\" text=\"Loading items...\">\n  <dbx-list [state$]=\"state$\" [config]=\"listConfig\"></dbx-list>\n</dbx-loading>",
-      "minimalExample": "<dbx-loading [state]=\"state$ | async\">Body</dbx-loading>"
+      "example": "<dbx-loading [context]=\"context\" text=\"Loading items...\">\n  <app-item-list></app-item-list>\n  <dbx-error-reload error message=\"We couldn't load your items.\" [reloadHandler]=\"handleReload\"></dbx-error-reload>\n</dbx-loading>",
+      "minimalExample": "<dbx-loading [context]=\"context\">Body</dbx-loading>"
     },
     {
       "slug": "resized",
