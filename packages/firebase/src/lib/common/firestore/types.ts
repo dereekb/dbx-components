@@ -123,9 +123,29 @@ export type DocumentDataWithKey<T = DocumentData> = T & { key: FirestoreModelKey
  */
 export type DocumentDataWithIdAndKey<T = DocumentData> = DocumentDataWithId<T> & DocumentDataWithKey<T>;
 
+/**
+ * Mirrors the client SDK's SnapshotMetadata.
+ */
+export interface SnapshotMetadata {
+  /**
+   * True if the snapshot was raised from the local cache instead of a server-confirmed answer.
+   */
+  readonly fromCache: boolean;
+  /**
+   * True if the snapshot contains the result of local writes that the server has not committed yet.
+   */
+  readonly hasPendingWrites: boolean;
+}
+
 export interface DocumentSnapshot<T = DocumentData> {
   readonly id: string;
   readonly ref: DocumentReference<T>;
+  /**
+   * Metadata about the snapshot.
+   *
+   * Only available on client SDK snapshots. Server (firebase-admin) snapshots do not have it, and never come from a local cache.
+   */
+  readonly metadata?: SnapshotMetadata;
   data(options?: SnapshotOptions): T | undefined;
 }
 

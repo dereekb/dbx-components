@@ -1,6 +1,6 @@
 import { type Observable } from 'rxjs';
 import type { Maybe } from '@dereekb/util';
-import { type DocumentData, type DocumentReference, type DocumentSnapshot, type FirestoreDataConverter, type PartialWithFieldValue, type SetOptions, type UpdateData, type WithFieldValue, type WriteResult } from '../types';
+import { type DocumentData, type DocumentReference, type DocumentSnapshot, type FirestoreDataConverter, type PartialWithFieldValue, type SetOptions, type SnapshotListenOptions, type UpdateData, type WithFieldValue, type WriteResult } from '../types';
 import { type FirestoreAccessorArrayUpdate, type FirestoreAccessorIncrementUpdate, type FirestoreDocumentDataAccessor, type FirestoreDocumentDataAccessorFactory, type FirestoreDocumentDeleteParams, type FirestoreDocumentUpdateParams } from './accessor';
 
 // MARK: Abstract Wrapper
@@ -47,10 +47,11 @@ export abstract class AbstractFirestoreDocumentDataAccessorWrapper<T, D = Docume
   /**
    * Streams document snapshots from the wrapped accessor.
    *
+   * @param options - Listen options passed to the wrapped accessor.
    * @returns An Observable that emits DocumentSnapshots when the document changes.
    */
-  stream(): Observable<DocumentSnapshot<T>> {
-    return this.accessor.stream();
+  stream(options?: Maybe<SnapshotListenOptions>): Observable<DocumentSnapshot<T>> {
+    return this.accessor.stream(options);
   }
 
   /**

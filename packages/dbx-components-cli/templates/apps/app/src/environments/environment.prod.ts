@@ -4,8 +4,7 @@ export const environment: APP_CODE_PREFIXEnvironment = {
   ...base,
   production: true,
   firebase: {
-    enableIndexedDbPersistence: false,
-    enableMultiTabIndexedDbPersistence: true,
+    firestorePersistence: 'off',
     enabledLoginMethods: ['email', 'google', 'github'],
     // You can find this info at: https://console.firebase.google.com/u/0/project/FIREBASE_PROJECT_ID/settings/general/
     // Copy paste to override the below

@@ -47,6 +47,8 @@ export const base: APP_CODE_PREFIXEnvironment = {
     segment: '0GAAlnvz7dqWk5N6t3Cw89Ep6N1G1MQM'
   },
   firebase: {
+    // 'off' (memory cache) gives the fastest first reads; 'single-tab' / 'multi-tab' add an IndexedDB cache for reloads and offline reads, at the cost of first-read latency for 'multi-tab'.
+    firestorePersistence: 'off',
     enabledLoginMethods: ['email', 'google', 'github'],
     // You can find this info at: https://console.firebase.google.com/u/0/project/FIREBASE_STAGING_PROJECT_ID/settings/general/
     // Copy paste to override the below

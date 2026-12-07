@@ -1,9 +1,9 @@
 import { inject, Injectable, Injector } from '@angular/core';
 import { authorizedTestWithMockItemCollection, type MockItem, MockItemCollections, type MockItemDocument } from '@dereekb/firebase/test';
-import { type DocumentReference } from '@dereekb/firebase';
+import { type DocumentReference, type DocumentSnapshot } from '@dereekb/firebase';
 import { AbstractDbxFirebaseDocumentStore } from './store.document';
-import { isLoadingStateLoading, SubscriptionObject } from '@dereekb/rxjs';
-import { filter, first, of, timeout } from 'rxjs';
+import { isLoadingStateLoading, type LoadingState, SubscriptionObject } from '@dereekb/rxjs';
+import { filter, first, firstValueFrom, lastValueFrom, of, skip, timeout } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { callbackTest } from '@dereekb/util/test';
 import { newWithInjector } from '@dereekb/dbx-core';
@@ -201,6 +201,35 @@ describe('AbstractDbxFirebaseDocumentStore', () => {
           );
         });
 
+        describe('waitForServerSnapshot', () => {
+          beforeEach(() => {
+            store.setWaitForServerSnapshot('missing');
+          });
+
+          it('should settle a missing document as not existing with a server-confirmed snapshot.', async () => {
+            const state = await firstValueFrom(
+              store.snapshotLoadingState$.pipe(
+                filter((x) => !isLoadingStateLoading(x)),
+                timeout(5000)
+              )
+            );
+
+            expect(state.value?.metadata).toBeDefined();
+            expect(state.value?.metadata?.fromCache).toBe(false);
+            expect(state.value?.data()).toBeUndefined();
+
+            const exists = await firstValueFrom(store.exists$);
+            expect(exists).toBe(false);
+          });
+
+          it('should settle an existing document to its data.', async () => {
+            await testDoc.accessor.set({ test: true });
+
+            const data = await firstValueFrom(store.data$.pipe(timeout(5000)));
+            expect(data.test).toBe(true);
+          });
+        });
+
         describe('document exists', () => {
           const testValue = true;
 
@@ -217,6 +246,97 @@ describe('AbstractDbxFirebaseDocumentStore', () => {
               });
             })
           );
+
+          describe('re-keying', () => {
+            let otherDoc: MockItemDocument;
+
+            beforeEach(async () => {
+              otherDoc = f.instance.mockItemCollection.documentAccessor().newDocument();
+              await otherDoc.accessor.set({ test: false });
+            });
+
+            it('should emit loading immediately and never emit the previous document after a re-key.', async () => {
+              const firstState = await firstValueFrom(
+                store.snapshotLoadingState$.pipe(
+                  filter((x) => !isLoadingStateLoading(x)),
+                  timeout(5000)
+                )
+              );
+
+              expect(firstState.value?.id).toBe(testDoc.id);
+
+              const emissions: LoadingState<DocumentSnapshot<MockItem>>[] = [];
+
+              // skip the replayed state of the first document
+              sub.subscription = store.snapshotLoadingState$.pipe(skip(1)).subscribe((x) => emissions.push(x));
+              store.setId(otherDoc.id);
+
+              expect(emissions.length).toBeGreaterThan(0);
+              expect(isLoadingStateLoading(emissions[0])).toBe(true);
+
+              const otherState = await firstValueFrom(
+                store.snapshotLoadingState$.pipe(
+                  filter((x) => !isLoadingStateLoading(x)),
+                  timeout(5000)
+                )
+              );
+
+              expect(otherState.value?.id).toBe(otherDoc.id);
+              expect(emissions.some((x) => x.value?.id === testDoc.id)).toBe(false);
+            });
+
+            it('data$ should not replay the previous document data after a re-key to a missing document.', async () => {
+              const data = await firstValueFrom(store.data$.pipe(timeout(5000)));
+              expect(data.id).toBe(testDoc.id);
+
+              const missingDoc = f.instance.mockItemCollection.documentAccessor().newDocument();
+              store.setId(missingDoc.id);
+
+              const lateData = await firstValueFrom(store.data$.pipe(timeout({ first: 200, with: () => of(null) })));
+              expect(lateData).toBeNull();
+            });
+          });
+
+          describe('clearRefs()', () => {
+            it('should be loading and snapshot$ should emit nothing after clearRefs().', async () => {
+              await firstValueFrom(
+                store.snapshotLoadingState$.pipe(
+                  filter((x) => !isLoadingStateLoading(x)),
+                  timeout(5000)
+                )
+              );
+
+              store.clearRefs();
+
+              const state = await firstValueFrom(store.snapshotLoadingState$);
+              expect(isLoadingStateLoading(state)).toBe(true);
+
+              const hasRef = await firstValueFrom(store.hasRef$);
+              expect(hasRef).toBe(false);
+
+              const snapshot = await firstValueFrom(store.snapshot$.pipe(timeout({ first: 200, with: () => of(null) })));
+              expect(snapshot).toBeNull();
+            });
+          });
+
+          describe('_destroyNow()', () => {
+            it('should complete snapshotLoadingState$ and snapshot$.', async () => {
+              await firstValueFrom(
+                store.snapshotLoadingState$.pipe(
+                  filter((x) => !isLoadingStateLoading(x)),
+                  timeout(5000)
+                )
+              );
+
+              const loadingStateCompleted = lastValueFrom(store.snapshotLoadingState$.pipe(timeout(1000)));
+              const snapshotCompleted = lastValueFrom(store.snapshot$.pipe(timeout(1000)));
+
+              store._destroyNow();
+
+              await expect(loadingStateCompleted).resolves.toBeDefined();
+              await expect(snapshotCompleted).resolves.toBeDefined();
+            });
+          });
 
           it(
             'dataLoadingState$ should return a success state',

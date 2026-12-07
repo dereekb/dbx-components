@@ -13,7 +13,9 @@ import {
   type FirestoreModelCollectionAndIdPairObject,
   type DocumentSnapshot,
   type DocumentDataWithIdAndKey,
-  type FirestoreModelIdentity
+  type FirestoreModelIdentity,
+  type WaitForServerSnapshotConfig,
+  type WaitForServerSnapshotInput
 } from '@dereekb/firebase';
 import { type LoadingState, type ObservableOrValue } from '@dereekb/rxjs';
 import { type Maybe } from '@dereekb/util';
@@ -89,12 +91,20 @@ export interface DbxFirebaseDocumentReadOnlyStore<T, D extends FirestoreDocument
    * Defaults to `STREAM` (realtime `onSnapshot` subscriptions). Affects how {@link snapshot$} fetches data.
    */
   readonly streamMode$: Observable<FirestoreAccessorStreamMode>;
+  /**
+   * The normalized waitForServerSnapshot setting, or undefined when off (the default).
+   *
+   * When set, {@link snapshot$} listens with `includeMetadataChanges` and holds cached snapshots back as loading until the server
+   * answers, bounded by the configured timeout. Only applies to the `STREAM` stream mode.
+   */
+  readonly waitForServerSnapshot$: Observable<Maybe<WaitForServerSnapshotConfig>>;
 
   // MARK: Document
   /**
    * The resolved {@link FirestoreDocument} based on the current input (id, key, or ref).
    *
-   * Resolution priority: `ref > key > id`. Emits `undefined` when no input is set.
+   * Resolution priority: `ref > key > id`. Emits `undefined` when no input is set, or when the collection needed to resolve
+   * the input is not available (for example, a parent-linked store whose parent has no key).
    * This represents the document accessor object, not the fetched Firestore data.
    */
   readonly currentDocument$: Observable<Maybe<D>>;
@@ -128,6 +138,9 @@ export interface DbxFirebaseDocumentReadOnlyStore<T, D extends FirestoreDocument
   readonly ref$: Observable<DocumentReference<T>>;
   /**
    * Whether the store currently points to a resolved document with a non-null reference.
+   *
+   * Emits `false` while the store has no input, or while the input cannot resolve yet (for example, a parent-linked store
+   * whose parent has no key). Use it to tell "not keyed" apart from "still loading".
    */
   readonly hasRef$: Observable<boolean>;
   /**
@@ -161,13 +174,17 @@ export interface DbxFirebaseDocumentReadOnlyStore<T, D extends FirestoreDocument
    *
    * Emits a loading state when no document is resolved yet, and a success state once a document object exists.
    * This reflects document resolution, not whether Firestore data has been fetched.
+   *
+   * While the store has no document (see {@link hasRef$}) this is loading. Combine with {@link hasRef$} to tell "not keyed" from "still loading".
    */
   readonly documentLoadingState$: Observable<LoadingState<D>>;
   /**
    * Live Firestore snapshot stream for the resolved document.
    *
    * Uses the current {@link streamMode$} to determine streaming behavior (realtime vs one-shot).
-   * Resubscribes when the document or stream mode changes.
+   * Each document gets one Firestore listener, released when the document, stream mode or {@link waitForServerSnapshot$} changes,
+   * when the store is unkeyed, or when the store is destroyed. Emits nothing while the store has no document, and never replays a
+   * previous document's snapshot.
    */
   readonly snapshot$: Observable<DocumentSnapshot<T>>;
   /**
@@ -175,6 +192,11 @@ export interface DbxFirebaseDocumentReadOnlyStore<T, D extends FirestoreDocument
    *
    * Resets to loading when the document changes, then emits success with the snapshot.
    * Permission errors are caught and wrapped as error states.
+   *
+   * While the store has no document (see {@link hasRef$}) this is loading. Combine with {@link hasRef$} to tell "not keyed" from "still loading".
+   * Switching away from a previous document emits loading immediately; a first keying emits loading only if the snapshot takes longer than 50 ms.
+   *
+   * The snapshot's `metadata.fromCache` (client SDK only) tells whether the value came from the local cache.
    */
   readonly snapshotLoadingState$: Observable<LoadingState<DocumentSnapshot<T>>>;
   /**
@@ -184,13 +206,15 @@ export interface DbxFirebaseDocumentReadOnlyStore<T, D extends FirestoreDocument
   /**
    * Non-nullable version of {@link currentData$}. Only emits once Firestore data has arrived.
    *
-   * Resets when the document changes and waits for the new document's data before emitting again.
+   * Resets when the document changes and waits for the new document's data before emitting again. Never replays a previous document's data.
    */
   readonly data$: Observable<DocumentDataWithIdAndKey<T>>;
   /**
    * {@link LoadingState} wrapper around the document data.
    *
    * If the snapshot exists but the document is not found in Firestore, emits an error state.
+   *
+   * While the store has no document (see {@link hasRef$}) this is loading. Combine with {@link hasRef$} to tell "not keyed" from "still loading".
    */
   readonly dataLoadingState$: Observable<LoadingState<DocumentDataWithIdAndKey<T>>>;
   /**
@@ -208,6 +232,9 @@ export interface DbxFirebaseDocumentReadOnlyStore<T, D extends FirestoreDocument
    * Whether the document exists in Firestore.
    *
    * `true` if the document has data, `false` if not found. Permission-denied errors are treated as non-existent.
+   *
+   * Also emits `false` while the data is loading or the store has no document. When you need a settled answer, wait on
+   * {@link dataLoadingState$} / {@link snapshotLoadingState$}, or combine {@link currentExists$} with {@link isLoadingData$}.
    */
   readonly exists$: Observable<boolean>;
   /**
@@ -254,6 +281,16 @@ export interface DbxFirebaseDocumentStore<T, D extends FirestoreDocument<T> = Fi
    * Sets the stream mode.
    */
   readonly setStreamMode: (observableOrValue: ObservableOrValue<FirestoreAccessorStreamMode>) => Subscription;
+
+  /**
+   * Sets the waitForServerSnapshot setting. Pass undefined to turn it off.
+   *
+   * @example
+   * ```ts
+   * store.setWaitForServerSnapshot('missing'); // hold a cached "does not exist" answer until the server confirms it
+   * ```
+   */
+  readonly setWaitForServerSnapshot: (observableOrValue: ObservableOrValue<Maybe<WaitForServerSnapshotInput>>) => Subscription;
 
   /**
    * Sets the FirestoreCollection to retrieve documents from.

@@ -18,7 +18,7 @@ import {
   type FirestoreModelIdentity,
   type FirestoreModelTypeModelIdentityRef
 } from './../collection/collection';
-import { type DocumentReference, type CollectionReference, type Transaction, type WriteBatch, type DocumentSnapshot, type SnapshotOptions, type WriteResult, type FirestoreDataConverter } from '../types';
+import { type DocumentReference, type CollectionReference, type Transaction, type WriteBatch, type DocumentSnapshot, type SnapshotOptions, type SnapshotListenOptions, type WriteResult, type FirestoreDataConverter } from '../types';
 import { type FirestoreAccessorIncrementUpdate, dataFromSnapshotStream, type FirestoreDocumentDataAccessor, type FirestoreDocumentUpdateParams, updateWithAccessorUpdateAndConverterFunction, type FirestoreAccessorStreamMode, snapshotStreamForAccessor, type FirestoreAccessorArrayUpdate } from './accessor';
 import { type CollectionReferenceRef, type DocumentReferenceRef, type FirestoreContextReference, type FirestoreDataConverterRef } from '../reference';
 import { type FirestoreDocumentContext } from './context';
@@ -50,7 +50,13 @@ export interface FirestoreDocument<T, I extends FirestoreModelIdentity = Firesto
   readonly accessor: FirestoreDocumentDataAccessor<T>;
   readonly cache: FirestoreCollectionDocumentCache<T>;
   readonly id: FirestoreModelId;
-  snapshotStream(mode: FirestoreAccessorStreamMode): Observable<DocumentSnapshot<T>>;
+  /**
+   * Retrieves a DocumentSnapshot of the document as an Observable. Streams based on the input mode.
+   *
+   * @param mode - The stream mode controlling how the Observable emits snapshot updates.
+   * @param options - Listen options, such as includeMetadataChanges. Only applied in STREAM mode by the client driver.
+   */
+  snapshotStream(mode: FirestoreAccessorStreamMode, options?: Maybe<SnapshotListenOptions>): Observable<DocumentSnapshot<T>>;
   snapshotDataStream(mode: FirestoreAccessorStreamMode, options?: SnapshotOptions): Observable<Maybe<T>>;
   snapshot(): Promise<DocumentSnapshot<T>>;
   snapshotData(options?: SnapshotOptions): Promise<Maybe<T>>;
@@ -143,10 +149,11 @@ export abstract class AbstractFirestoreDocument<T, D extends AbstractFirestoreDo
    * Passively populates the cache with each emitted snapshot.
    *
    * @param mode - The stream mode controlling how the Observable emits snapshot updates.
+   * @param options - Listen options, such as includeMetadataChanges. Only applied in STREAM mode by the client driver.
    * @returns An Observable that emits DocumentSnapshot values based on the given mode.
    */
-  snapshotStream(mode: FirestoreAccessorStreamMode): Observable<DocumentSnapshot<T>> {
-    return snapshotStreamForAccessor(this.accessor, mode).pipe(
+  snapshotStream(mode: FirestoreAccessorStreamMode, options?: Maybe<SnapshotListenOptions>): Observable<DocumentSnapshot<T>> {
+    return snapshotStreamForAccessor(this.accessor, mode, options).pipe(
       tap((snap) => {
         const data = snap.data();
 
