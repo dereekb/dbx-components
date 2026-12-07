@@ -19,8 +19,9 @@ import { DbxListSectionExpansionState } from './list.section.expansion';
  *
  * - `flat`: sections are rows split by a divider (default).
  * - `outlined`: each section header is drawn as an outlined, rounded card with a gap between cards. The expanded content appears below the card, outside its border.
+ * - `card`: like `outlined`, each section header is drawn as an outlined, rounded band with a clear background (it is a button, so it is taller, 48px by default), an all-caps title with the hint beside it, and the detail and chevron at the right. The expanded content appears below the band, outside its border. Matches the header of the `card` appearance of `dbxListTitleGroup`.
  */
-export type DbxListSectionViewAppearance = 'flat' | 'outlined';
+export type DbxListSectionViewAppearance = 'flat' | 'outlined' | 'card';
 
 /**
  * Configuration for a {@link DbxListSectionViewComponent}.
@@ -163,7 +164,8 @@ export class DbxListSectionItemComponent<D = unknown> extends AbstractDbxValueLi
   host: {
     class: 'dbx-list-section-view',
     '[class.dbx-list-sticky-headers]': 'stickyHeaders()',
-    '[class.dbx-list-section-view-outlined]': "appearance() === 'outlined'"
+    '[class.dbx-list-section-view-outlined]': "appearance() === 'outlined'",
+    '[class.dbx-list-section-view-card]': "appearance() === 'card'"
   },
   providers: [DbxListSectionExpansionState],
   imports: [DbxInjectionComponent]

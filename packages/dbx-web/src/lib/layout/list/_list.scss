@@ -309,6 +309,78 @@ $list-item-padded-min-height: 42px;
     }
   }
 
+  // Card group headers (`appearance: 'card'` on a dbxListTitleGroup delegate, which adds `.dbx-list-view-group-card` to each group). Only the header
+  // changes: a tinted band with an all-caps title, the hint beside it and the detail at the right. The rows and the group's own box (such as the
+  // accordion view's outlined panels) are untouched. A standard list view puts the class on the group, an accordion or section list view on the
+  // header itself, so both are matched. The class can also be added to a group by hand, e.g. through the delegate's cssClasses.
+  //
+  // The header is not clickable, so it is a little shorter and has the grey band. The section list's `appearance: 'card'` headers are buttons: they
+  // are taller (a comfortable tap target) and have a clear background.
+  //
+  // Override points (all inherit, so set them on the list, the list wrapper host, or any ancestor):
+  //   --dbx-list-group-card-header-background            → non-clickable header band background (`--mat-sys-surface-container`)
+  //   --dbx-list-group-card-header-min-height            → non-clickable header minimum height (40px)
+  //   --dbx-list-group-card-clickable-header-background  → clickable (section list) header background (transparent)
+  //   --dbx-list-group-card-clickable-header-min-height  → clickable (section list) header minimum height (48px)
+  //   --dbx-list-group-card-outline-color                → section header outline (`--mat-sys-outline-variant`), section list only
+  //   --dbx-list-group-card-radius                       → section header corner radius (`--mat-sys-corner-medium`), section list only
+  //   --dbx-list-group-card-gap                          → space between section headers (`--dbx-padding-4`), section list only
+  /// @dbx-utility list-view-group-card
+  /// @intent draw a list group's header as a tinted band with an all-caps title, the hint beside it and the detail at the right
+  /// @role layout
+  /// @see-also list-sticky-headers
+  .dbx-list-view-group-card.dbx-list-view-group-header,
+  .dbx-list-view-group-card .dbx-list-view-group-header {
+    background: var(--dbx-list-group-card-header-background, var(--mat-sys-surface-container));
+  }
+
+  .dbx-list-view-group-card.dbx-list-view-group-header .dbx-list-title-group-header,
+  .dbx-list-view-group-card .dbx-list-view-group-header .dbx-list-title-group-header {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: var(--dbx-list-group-card-header-min-height, 40px);
+    padding: var(--dbx-padding-2, 8px) var(--dbx-padding-3, 16px);
+
+    // the header supplies its own padding, so drop the padding the padded row adds
+    .dbx-list-item-padded {
+      padding: 0;
+    }
+
+    .dbx-list-two-line-item {
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+
+    // title, then the hint beside it on the same baseline; wraps below the title on narrow screens
+    .item-left {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: baseline;
+      column-gap: var(--dbx-padding-3, 12px);
+    }
+
+    .mat-subtitle-2 {
+      font: var(--mat-sys-label-medium);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .item-details {
+      font: var(--mat-sys-body-small);
+      color: var(--mat-sys-on-surface-variant);
+    }
+
+    .dbx-list-title-group-header-detail {
+      margin-left: auto;
+      padding-left: var(--dbx-padding-3, 12px);
+      font: var(--mat-sys-label-medium);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+  }
+
   /// @dbx-utility list-sticky-headers
   /// @intent pin `.dbx-list-view-group-header` rows to the top of the list while scrolling
   /// @role state
@@ -888,6 +960,56 @@ $list-item-padded-min-height: 42px;
       > .dbx-list-section-header .dbx-list-section-detail {
         font: var(--mat-sys-label-large);
         font-weight: var(--dbx-list-section-outline-detail-weight, 600);
+      }
+    }
+  }
+
+  // Card section list (`appearance: 'card'`). Only the header changes, like `outlined`: each section header is an outlined, rounded
+  // band (all-caps title, the hint beside it, the detail and chevron at the right) with a clear background, and the expanded content shows below it, outside
+  // the band's border. Uses the `--dbx-list-group-card-*` tokens of the card groups of a dbxListTitleGroup (see above for the clickable ones).
+  .dbx-list-section-view.dbx-list-section-view-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--dbx-list-group-card-gap, var(--dbx-padding-4, 16px));
+
+    .dbx-list-section {
+      border: none;
+
+      > .dbx-list-section-header {
+        min-height: var(--dbx-list-group-card-clickable-header-min-height, 48px);
+        padding: var(--dbx-padding-2, 8px) var(--dbx-padding-3, 16px);
+        border: 1px solid var(--dbx-list-group-card-outline-color, var(--mat-sys-outline-variant));
+        border-radius: var(--dbx-list-group-card-radius, var(--mat-sys-corner-medium, 12px));
+        background: var(--dbx-list-group-card-clickable-header-background, transparent);
+      }
+
+      &.dbx-list-section-expanded > .dbx-list-section-header {
+        background-color: var(--dbx-list-group-card-clickable-header-background, transparent);
+      }
+
+      > .dbx-list-section-content {
+        padding-top: var(--dbx-padding-2, 8px);
+      }
+
+      > .dbx-list-section-header .dbx-list-section-header-content {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: baseline;
+        column-gap: var(--dbx-padding-3, 12px);
+      }
+
+      > .dbx-list-section-header .dbx-list-section-title {
+        font: var(--mat-sys-label-medium);
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+
+      > .dbx-list-section-header .dbx-list-section-detail {
+        font: var(--mat-sys-label-medium);
+        font-weight: 700;
+        color: inherit;
+        white-space: nowrap;
       }
     }
   }

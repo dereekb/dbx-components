@@ -541,6 +541,59 @@
       ]
     },
     {
+      "slug": "list-group-card-requirements",
+      "category": "list",
+      "summary": "Requirements in an accordion list grouped by section with card-style headers: dbxListTitleGroup with appearance 'card' draws a tinted all-caps header (title, hint beside it, \"X of Y done\" at the right) over expandable status rows, and the counts update live.",
+      "header": "Requirements in Group Cards",
+      "className": "DocListGroupCardRequirementsExampleComponent",
+      "selector": "doc-list-group-card-requirements-example",
+      "module": "apps/demo",
+      "appRef": "apps/demo",
+      "hint": "An accordion list grouped by section, with a tinted card-style header on each group.",
+      "relatedSlugs": [
+        "list-title-group-header",
+        "list-section-requirements",
+        "list-sticky-headers"
+      ],
+      "info": "<p>\n  Group an accordion list (or a standard list) with\n  <code>[dbxListTitleGroup]</code>\n  and set\n  <code>appearance: 'card'</code>\n  on the delegate. Only the group header changes: a tinted band with the group's\n  <code>title</code>\n  in all caps, the\n  <code>hint</code>\n  beside it, and the\n  <code>detail</code>\n  (\"0 of 6 done\") at the right.\n</p>\n<p>\n  The rows are untouched; here each is an expansion panel, the same as the inner lists of the requirements-by-section example. The band is not clickable, so it is a little shorter (40px by default) than a section list header. Its minimum height and background can be set with the\n  <code>--dbx-list-group-card-header-min-height</code>\n  and\n  <code>--dbx-list-group-card-header-background</code>\n  tokens.\n</p>",
+      "snippet": "<div style=\"max-width: 720px\">\n  <div class=\"dbx-button-wrap-group dbx-mb3\">\n    <button mat-stroked-button (click)=\"completeNext()\">Complete next requirement</button>\n    <button mat-stroked-button (click)=\"reset()\">Reset</button>\n  </div>\n  <doc-requirement-item-list [dbxListTitleGroup]=\"groupDelegate\" [state]=\"state$\"></doc-requirement-item-list>\n</div>",
+      "uses": [
+        {
+          "kind": "component",
+          "className": "DocRequirementItemListComponent",
+          "role": "list",
+          "selector": "doc-requirement-item-list",
+          "classSource": "@Component({\n  selector: 'doc-requirement-item-list',\n  template: DEFAULT_LIST_WRAPPER_COMPONENT_CONFIGURATION_TEMPLATE,\n  imports: [DbxListWrapperComponentImportsModule],\n  host: {\n    class: 'dbx-list-auto-height'\n  }\n})\nexport class DocRequirementItemListComponent extends AbstractDbxListWrapperDirective<RequirementSectionItemValue> {\n  constructor() {\n    super({\n      componentClass: DocRequirementItemListViewComponent,\n      defaultSelectionMode: 'view'\n    });\n  }\n}"
+        },
+        {
+          "kind": "component",
+          "className": "DocRequirementItemListViewComponent",
+          "role": "view",
+          "selector": "doc-requirement-item-list-view",
+          "classSource": "@Component({\n  selector: 'doc-requirement-item-list-view',\n  template: DEFAULT_DBX_LIST_ACCORDION_VIEW_COMPONENT_CONFIGURATION_TEMPLATE,\n  providers: provideDbxListView(DocRequirementItemListViewComponent),\n  imports: [DbxListAccordionViewComponentImportsModule]\n})\nexport class DocRequirementItemListViewComponent extends AbstractDbxListAccordionViewDirective<RequirementSectionItemValue> {\n  readonly config: DbxValueListAccordionViewConfig<RequirementSectionItemValueWithSelection> = {\n    componentClass: DocRequirementItemListItemComponent,\n    mapValuesToItemValues: (x) => of(x.map((y) => ({ ...y, key: y.id, itemValue: y }))),\n    multi: false\n  };\n}"
+        },
+        {
+          "kind": "component",
+          "className": "DocRequirementItemListItemComponent",
+          "role": "item",
+          "selector": "doc-requirement-item-list-item",
+          "classSource": "@Component({\n  selector: 'doc-requirement-item-list-item',\n  template: `\n    <mat-expansion-panel [dbxAccordionHeaderHeight] [heightText]=\"nameSignal()\" [heightTextLineLength]=\"40\">\n      <mat-expansion-panel-header>\n        <mat-panel-title>\n          <div class=\"dbx-flex-bar dbx-flex-fill\">\n            <span class=\"dbx-flex-fill\">{{ nameSignal() }}</span>\n            <dbx-chip [color]=\"statusDataSignal().color\" [small]=\"true\">{{ statusDataSignal().title }}</dbx-chip>\n          </div>\n        </mat-panel-title>\n      </mat-expansion-panel-header>\n      <ng-template matExpansionPanelContent>\n        <p class=\"dbx-mt0\">{{ descriptionSignal() }}</p>\n        <div class=\"dbx-button-wrap-group\">\n          <button mat-flat-button [disabled]=\"doneSignal()\" (click)=\"markComplete()\">Mark complete</button>\n          <button mat-stroked-button [disabled]=\"statusSignal() === 'action_required'\" (click)=\"flagActionRequired()\">Flag action required</button>\n        </div>\n      </ng-template>\n    </mat-expansion-panel>\n  `,\n  imports: [MatExpansionPanel, MatExpansionPanelHeader, MatExpansionPanelTitle, MatExpansionPanelContent, MatButtonModule, DbxAccordionHeaderHeightDirective, DbxChipDirective]\n})\nexport class DocRequirementItemListItemComponent extends AbstractDbxValueListViewItemComponent<RequirementSectionItemValue> {\n  private readonly _state = inject(DocRequirementSectionExampleState);\n\n  readonly nameSignal = computed(() => this.itemValueSignal().name);\n  readonly descriptionSignal = computed(() => this.itemValueSignal().description);\n  readonly statusSignal = computed(() => this.itemValueSignal().status);\n  readonly statusDataSignal = computed(() => REQUIREMENT_STATUS_DATA[this.statusSignal()]);\n  readonly doneSignal = computed(() => isRequirementDone(this.itemValueSignal()));\n\n  markComplete(): void {\n    this._state.setStatus(this.itemValueSignal().id, 'complete');\n  }\n\n  flagActionRequired(): void {\n    this._state.setStatus(this.itemValueSignal().id, 'action_required');\n  }\n}"
+        },
+        {
+          "kind": "service",
+          "className": "DocRequirementSectionExampleState",
+          "role": "state",
+          "classSource": "@Injectable()\nexport class DocRequirementSectionExampleState {\n  private readonly _valuesSignal = signal<RequirementSectionItemValue[]>(makeRequirementSectionItemValues());\n\n  readonly valuesSignal = this._valuesSignal.asReadonly();\n  readonly values$ = toObservable(this.valuesSignal);\n\n  readonly totalSignal = computed(() => this.valuesSignal().length);\n  readonly completedSignal = computed(() => this.valuesSignal().filter(isRequirementDone).length);\n  readonly handledSignal = computed(() => this.valuesSignal().filter((x) => x.status === 'handled').length);\n  readonly progressPercentSignal = computed(() => {\n    const completed = this.completedSignal();\n    const total = this.totalSignal();\n    return total > 0 ? Math.round((completed / total) * 100) : 0;\n  });\n\n  setStatus(id: string, status: RequirementStatus): void {\n    this._valuesSignal.update((values) => values.map((x) => (x.id === id ? { ...x, status } : x)));\n  }\n\n  /**\n   * Completes the first unfinished requirement, in section order.\n   */\n  completeNext(): void {\n    const next = this.valuesSignal()\n      .filter((x) => !isRequirementDone(x))\n      .sort((a, b) => REQUIREMENT_SECTION_DATA[requirementSectionKey(a)].sort - REQUIREMENT_SECTION_DATA[requirementSectionKey(b)].sort)[0];\n\n    if (next) {\n      this.setStatus(next.id, 'complete');\n    }\n  }\n\n  reset(): void {\n    this._valuesSignal.set(makeRequirementSectionItemValues());\n  }\n}"
+        },
+        {
+          "kind": "const",
+          "className": "REQUIREMENT_SECTION_CARD_LIST_GROUP_DELEGATE",
+          "role": "data",
+          "classSource": "export const REQUIREMENT_SECTION_CARD_LIST_GROUP_DELEGATE: DbxListTitleGroupTitleDelegate<RequirementSectionItemValue, RequirementSectionKey, RequirementSectionGroupData> = {\n  appearance: 'card',\n  groupValueForItem: (item) => requirementSectionKey(item.itemValue),\n  dataForGroupValue: (value, items) => {\n    const data = REQUIREMENT_SECTION_DATA[value];\n    const done = items.filter((x) => isRequirementDone(x.itemValue)).length;\n    return { value, title: data.title, hint: data.hint, detail: `${done} of ${items.length} done`, sort: data.sort };\n  },\n  sortGroupsByData: (a, b) => a.sort - b.sort\n};"
+        }
+      ]
+    },
+    {
       "slug": "list-progress-with-button",
       "category": "list",
       "summary": "Two-line list with template-painted icon tile, progress bar, and trailing button.",
@@ -591,21 +644,21 @@
     {
       "slug": "list-section-requirements",
       "category": "list",
-      "summary": "Requirements by section: outlined dbx-list-section-list cards with \"X of Y completed\" counts, the first unfinished section open, an \"Other\" section for untagged values, and a status-grouped accordion list inside each section that updates live without re-creating the section contents.",
+      "summary": "Requirements by section: dbx-list-section-list with card-style headers (appearance 'card', an outlined all-caps header band) and \"X of Y completed\" counts, the first unfinished section open, an \"Other\" section for untagged values, and a status-grouped accordion list inside each section that updates live without re-creating the section contents.",
       "header": "Requirements by Section",
       "className": "DocListSectionRequirementsExampleComponent",
       "selector": "doc-list-section-requirements-example",
       "module": "apps/demo",
       "appRef": "apps/demo",
-      "hint": "Outlined, collapsible sections with live counts, each holding a status-grouped accordion list.",
+      "hint": "Collapsible sections with an outlined card header and live counts, each holding a status-grouped accordion list.",
       "relatedSlugs": [
         "list-section-view",
         "list-section-list",
         "list-accordion-view",
         "dbx-list-title-group-header"
       ],
-      "info": "<p>\n  Three layers.\n  <code>dbxListSectionsFactory</code>\n  groups the requirements into sections and gives each one a title, a hint and an \"X of Y completed\" detail. Requirements without a section go to the\n  <code>otherSectionKey</code>\n  section. Only the first unfinished section starts open.\n</p>\n<p>\n  <code>dbx-list-section-list appearance=\"outlined\"</code>\n  draws each section as an outlined card. Inside each section, a\n  <code>dbx-list-accordion-view</code>\n  lists the section's requirements as expansion panels, grouped by status with\n  <code>[dbxListTitleGroup]</code>\n  .\n</p>\n<p>\n  Each section's content is created up front and stays alive while collapsed. The factory keeps one content config per section and updates its values in place, so marking a requirement complete moves it to \"Complete\" without closing the section or the panels open in other sections. Every list sizes to its\n  content; only the page scrolls.\n</p>",
-      "snippet": "<div style=\"max-width: 720px\">\n  <mat-card appearance=\"filled\" class=\"dbx-mb3\">\n    <mat-card-content class=\"dbx-p4\">\n      <div class=\"dbx-text-label-medium dbx-uppercase dbx-tracked-wide dbx-pb1\">YOUR PROGRESS</div>\n      <h3 class=\"dbx-text-title-large dbx-mb1\">\n        <strong>{{ completedSignal() }} of {{ totalSignal() }}</strong>\n        requirements completed\n      </h3>\n      <div class=\"dbx-flex-bar dbx-mb1\">\n        <mat-progress-bar class=\"dbx-flex-fill\" mode=\"determinate\" [value]=\"progressPercentSignal()\"></mat-progress-bar>\n        <span class=\"dbx-text-title-medium dbx-pl3\">{{ progressPercentSignal() }}%</span>\n      </div>\n      <p class=\"dbx-hint dbx-m0\">{{ handledSignal() }} requirements will be completed for you.</p>\n    </mat-card-content>\n  </mat-card>\n  <div class=\"dbx-button-wrap-group dbx-mb3\">\n    <button mat-stroked-button (click)=\"completeNext()\">Complete next requirement</button>\n    <button mat-stroked-button (click)=\"reset()\">Reset</button>\n    <button mat-stroked-button (click)=\"toggleMulti()\">{{ multiLabelSignal() }}</button>\n  </div>\n  <dbx-list-section-list class=\"dbx-list-auto-height\" [state]=\"sectionsState$\" appearance=\"outlined\" [multi]=\"multiSignal()\"></dbx-list-section-list>\n</div>",
+      "info": "<p>\n  Three layers.\n  <code>dbxListSectionsFactory</code>\n  groups the requirements into sections and gives each one a title, a hint and an \"X of Y completed\" detail. Requirements without a section go to the\n  <code>otherSectionKey</code>\n  section. Only the first unfinished section starts open.\n</p>\n<p>\n  <code>dbx-list-section-list appearance=\"card\"</code>\n  draws each section header as an outlined band with a clear background (it is a button, so it is taller than a group header): the title in all caps, the hint beside it, and the \"X of Y completed\" detail at the right. The section's content shows below the header. Inside each section, a\n  <code>dbx-list-accordion-view</code>\n  lists the section's requirements as expansion panels, grouped by status with\n  <code>[dbxListTitleGroup]</code>\n  .\n</p>\n<p>\n  Each section's content is created up front and stays alive while collapsed. The factory keeps one content config per section and updates its values in place, so marking a requirement complete moves it to \"Complete\" without closing the section or the panels open in other sections. Every list sizes to its\n  content; only the page scrolls.\n</p>",
+      "snippet": "<div style=\"max-width: 720px\">\n  <mat-card appearance=\"filled\" class=\"dbx-mb3\">\n    <mat-card-content class=\"dbx-p4\">\n      <div class=\"dbx-text-label-medium dbx-uppercase dbx-tracked-wide dbx-pb1\">YOUR PROGRESS</div>\n      <h3 class=\"dbx-text-title-large dbx-mb1\">\n        <strong>{{ completedSignal() }} of {{ totalSignal() }}</strong>\n        requirements completed\n      </h3>\n      <div class=\"dbx-flex-bar dbx-mb1\">\n        <mat-progress-bar class=\"dbx-flex-fill\" mode=\"determinate\" [value]=\"progressPercentSignal()\"></mat-progress-bar>\n        <span class=\"dbx-text-title-medium dbx-pl3\">{{ progressPercentSignal() }}%</span>\n      </div>\n      <p class=\"dbx-hint dbx-m0\">{{ handledSignal() }} requirements will be completed for you.</p>\n    </mat-card-content>\n  </mat-card>\n  <div class=\"dbx-button-wrap-group dbx-mb3\">\n    <button mat-stroked-button (click)=\"completeNext()\">Complete next requirement</button>\n    <button mat-stroked-button (click)=\"reset()\">Reset</button>\n    <button mat-stroked-button (click)=\"toggleMulti()\">{{ multiLabelSignal() }}</button>\n  </div>\n  <dbx-list-section-list class=\"dbx-list-auto-height\" [state]=\"sectionsState$\" appearance=\"card\" [multi]=\"multiSignal()\"></dbx-list-section-list>\n</div>",
       "uses": [
         {
           "kind": "component",

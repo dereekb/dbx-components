@@ -3,7 +3,7 @@ import { type DbxValueListItem, type DbxValueListItemConfig } from '../list.view
 import { type DbxValueListItemGroup, type DbxValueListViewGroupDelegate, type DbxValueListViewGroupValuesFunction, provideDbxValueListViewGroupDelegate } from './list.view.value.group';
 import { map } from 'rxjs';
 import { type Building, type Maybe, type PrimativeKey, asArray, compareWithMappedValuesFunction, makeValuesGroupMap } from '@dereekb/util';
-import { type DbxListTitleGroupData, type DbxListTitleGroupTitleDelegate } from './list.view.value.group.title';
+import { DBX_LIST_TITLE_GROUP_CARD_CSS_CLASS, type DbxListTitleGroupData, type DbxListTitleGroupTitleDelegate } from './list.view.value.group.title';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { DbxListTitleGroupHeaderComponent, DBX_LIST_TITLE_GROUP_DATA } from './list.view.value.group.title.header.component';
 
@@ -41,7 +41,7 @@ export class DbxListTitleGroupDirective<T, O extends PrimativeKey = PrimativeKey
         } else {
           const groupsValuesMap = makeValuesGroupMap(items, delegate.groupValueForItem);
           const { sortGroupsByData, cssClasses: inputCssClasses } = delegate;
-          const cssClassesForAllGroups = inputCssClasses ?? [];
+          const cssClassesForAllGroups = delegate.appearance === 'card' ? [...asArray(inputCssClasses ?? []), DBX_LIST_TITLE_GROUP_CARD_CSS_CLASS] : (inputCssClasses ?? []);
 
           const componentClass = delegate.headerComponentClass ?? DbxListTitleGroupHeaderComponent;
           const { dataForGroupValue, footerComponentClass } = delegate;
