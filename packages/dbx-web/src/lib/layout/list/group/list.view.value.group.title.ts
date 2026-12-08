@@ -1,5 +1,5 @@
 import { type Type } from '@angular/core';
-import { type PrimativeKey, type SortCompareFunction, type CssClassesArray } from '@dereekb/util';
+import { type Maybe, type PrimativeKey, type SortCompareFunction, type CssClassesArray } from '@dereekb/util';
 import { type DbxValueListItem, type DbxValueListItemConfig } from '../list.view.value';
 
 /**
@@ -17,10 +17,31 @@ export interface DbxListTitleGroupData<O extends PrimativeKey> {
   readonly title: string;
   readonly hint?: string | undefined;
   /**
+   * Optional short text shown at the right of the header, such as a progress count ("0 of 6 done").
+   *
+   * Shown by {@link DbxListTitleGroupHeaderComponent}.
+   */
+  readonly detail?: string | undefined;
+  /**
    * Custom CSS classes to apply only to this group.
    */
   readonly cssClasses?: CssClassesArray;
 }
+
+/**
+ * How the groups of a {@link DbxListTitleGroupDirective} are drawn.
+ *
+ * - `default`: the header is a plain row above the group's items.
+ * - `card`: the header is drawn as a tinted band with an all-caps title, the hint beside it and the detail at the right. Only the header changes; the group's items are drawn as usual.
+ *
+ * Works with the standard list view and the accordion list view. The header is not clickable, so its minimum height is 40px by default, set with `--dbx-list-group-card-header-min-height`.
+ */
+export type DbxListTitleGroupAppearance = 'default' | 'card';
+
+/**
+ * CSS class added to each group of a list with the `card` {@link DbxListTitleGroupAppearance}.
+ */
+export const DBX_LIST_TITLE_GROUP_CARD_CSS_CLASS = 'dbx-list-view-group-card';
 
 /**
  * Delegate interface for grouping list items by a key value and producing titled group headers. Determines which group
@@ -59,4 +80,8 @@ export interface DbxListTitleGroupTitleDelegate<T, O extends PrimativeKey, D ext
    * (Optional) CSS classes to apply to the group.
    */
   readonly cssClasses?: CssClassesArray;
+  /**
+   * (Optional) How the groups are drawn. Defaults to `default`.
+   */
+  readonly appearance?: Maybe<DbxListTitleGroupAppearance>;
 }

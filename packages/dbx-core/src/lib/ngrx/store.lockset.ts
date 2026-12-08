@@ -30,6 +30,10 @@ export interface LockSetComponentStoreConfig {
  * On destroy, the store waits for all locks to unlock before completing cleanup,
  * preventing premature teardown of in-flight operations.
  *
+ * The deferred cleanup ({@link _destroyNow}) destroys the lock set and then completes the store as a
+ * `ComponentStore`: `state$` completes and `destroy$` emits, which ends effects, updaters and any
+ * `takeUntil(destroy$)` chains.
+ *
  * @typeParam S - The shape of the component store's state object.
  *
  * @example
@@ -98,10 +102,13 @@ export abstract class LockSetComponentStore<S extends object> extends ComponentS
   }
 
   /**
-   * Immediately completes cleanup by destroying the lock set.
-   * Called after all locks are released during the deferred destruction process.
+   * Immediately completes cleanup by destroying the lock set and completing the ComponentStore.
+   *
+   * Called after all locks are released during the deferred destruction process. Completes `state$` and emits
+   * `destroy$`, ending effects, updaters and `takeUntil(destroy$)` chains. Safe to call more than once.
    */
   _destroyNow() {
     this.lockSet.destroy();
+    super.ngOnDestroy();
   }
 }

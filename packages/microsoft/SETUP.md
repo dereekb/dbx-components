@@ -80,6 +80,8 @@ List the scope in the provider policy's `allowedExtraScopes`. The over-grant che
 providerPolicies: [{ providerType: 'microsoft', tokenExport: true, adminOnly: true, unique: true, onOverGrant: 'block', allowedExtraScopes: ['ChannelMessage.Read.All'] }]
 ```
 
+`adminOnly` admits whoever the module's `adminRule` admits (default `AUTH_ADMIN_ROLE`). If your app's admin is another role, set `adminRule` on `appUserExternalConnectionModuleMetadata()` and on `provideDbxFirebaseExternalConnections()`.
+
 Or use `MICROSOFT_GRAPH_CHANNEL_MESSAGE_READ_SCOPE` from `@dereekb/microsoft`. Use your app's provider type (e.g. `ms_graph`). A scope outside `KNOWN_MICROSOFT_GRAPH_SCOPES` keeps its casing when compared, so spell it as Entra does.
 
 **Order matters.**

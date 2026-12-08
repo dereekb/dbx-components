@@ -8,7 +8,8 @@ import {
   DEMO_TRELLO_EXTERNAL_CONNECTION_PROVIDER_TYPE,
   DEMO_USER_EXTERNAL_CONNECTION_DATA_TYPES,
   DEMO_ZOHO_ADMIN_EXTERNAL_CONNECTION_PROVIDER_TYPE,
-  DemoFirestoreCollections
+  DemoFirestoreCollections,
+  demoUserExternalConnectionAdminRule
 } from 'demo-firebase';
 import { type UserExternalConnectionSignInDelegate, appUserExternalConnectionModuleMetadata, autoCreateUserSignInDelegate } from '@dereekb/firebase-server/model';
 import { DemoApiAuthModule, DemoApiAuthService, DemoApiFirestoreModule } from '../../firebase';
@@ -87,6 +88,8 @@ export const DEMO_USER_EXTERNAL_CONNECTION_SIGN_IN_DELEGATE: InjectionToken = 'D
     // the connection data (`uecd`) types: Microsoft mail signatures, read by msgraph-cli as server defaults. The
     // encryption key is derived from USER_EXTERNAL_CONNECTION_ENCRYPTION_SECRET, so no new secret is needed.
     dataTypes: DEMO_USER_EXTERNAL_CONNECTION_DATA_TYPES,
+    // who "admin" means for the adminOnly policies below; the demo app passes the same rule to provideDbxFirebaseExternalConnections()
+    adminRule: demoUserExternalConnectionAdminRule,
     providerPolicies: [
       {
         providerType: DEMO_DISCORD_EXTERNAL_CONNECTION_PROVIDER_TYPE,

@@ -539,7 +539,8 @@ secret in a hint.
 
 On the server, the API mounts `userExternalConnectionTokenApiModuleMetadata` from
 `@dereekb/firebase-server/model` (`GET /api/session/external/:providerType`). Minting then needs
-three things: an app-supplied `USER_EXTERNAL_CONNECTION_TOKEN_PREDICATE` (with none, nobody can mint),
+three things: an app-supplied `USER_EXTERNAL_CONNECTION_TOKEN_PREDICATE` (with none, nobody can mint;
+`userExternalConnectionTokenAuthRolePredicate({ authService, canMint })` builds the standard one),
 `tokenExport: true` in that provider's policy, and an OIDC login that carries the `token.external`
 scope (`EXTERNAL_CONNECTION_TOKEN_OIDC_SCOPE`), made through a client that `allowedClientIds` accepts
 when that option is set. In the demo, an admin-only OIDC provider profile unlocks the scope and caps

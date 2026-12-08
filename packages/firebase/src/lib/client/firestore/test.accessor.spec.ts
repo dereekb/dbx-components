@@ -1,5 +1,5 @@
 import { type DocumentSnapshot } from 'firebase/firestore';
-import { first } from 'rxjs';
+import { filter, first } from 'rxjs';
 import { type MockItem, type MockItemDocument, type MockItemFirestoreCollection, mockItemFirestoreCollection, authorizedTestWithMockItemCollection } from '@dereekb/firebase/test';
 import { type FirestoreDocumentAccessor } from '../../common';
 import { callbackTest } from '@dereekb/util/test';
@@ -39,6 +39,26 @@ describe('FirestoreDocumentDataAccessor', () => {
             .pipe(first())
             .subscribe((snapshot) => {
               expect(snapshot).toBeDefined();
+              expect((snapshot as DocumentSnapshot<MockItem>).exists()).toBe(false);
+              done();
+            });
+        })
+      );
+
+      it(
+        'should emit a server-confirmed snapshot with metadata when listening with includeMetadataChanges.',
+        callbackTest((done) => {
+          const document = documentAccessor.newDocument();
+
+          document.accessor
+            .stream({ includeMetadataChanges: true })
+            .pipe(
+              filter((snapshot) => snapshot.metadata?.fromCache === false),
+              first()
+            )
+            .subscribe((snapshot) => {
+              expect(snapshot.metadata).toBeDefined();
+              expect(snapshot.metadata?.fromCache).toBe(false);
               expect((snapshot as DocumentSnapshot<MockItem>).exists()).toBe(false);
               done();
             });

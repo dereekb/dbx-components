@@ -10,7 +10,7 @@ import { type Maybe } from '@dereekb/util';
 import { FIREBASE_APP_TOKEN, FIREBASE_AUTH_TOKEN, FIREBASE_FIRESTORE_TOKEN, FIREBASE_STORAGE_TOKEN, FIREBASE_FUNCTIONS_TOKEN, FIREBASE_APP_CHECK_TOKEN } from './firebase.tokens';
 import { type DbxFirebaseEmulatorConfig, type DbxFirebaseEmulatorsConfig, DbxFirebaseParsedEmulatorsConfig } from './emulators';
 import { DbxFirebaseEmulatorService } from './firebase.emulator.service';
-import { type DbxFirebaseAppOptions, DBX_FIREBASE_APP_OPTIONS_TOKEN } from './firebase.options';
+import { type DbxFirebaseAppOptions, DBX_FIREBASE_APP_OPTIONS_TOKEN, resolveDbxFirebaseFirestorePersistence } from './firebase.options';
 import { enableAppCheckDebugTokenGeneration } from '../auth/appcheck/appcheck';
 import { DbxFirebaseAppCheckHttpInterceptor } from '../auth/appcheck/appcheck.interceptor';
 
@@ -61,8 +61,9 @@ export interface ProvideDbxFirebaseAppConfig {
  *
  * Initializes the FirebaseApp and each requested service synchronously at call time, so:
  * - App Check is registered before any Firebase request can fire (required for prod enforcement).
- * - Firestore is initialized with custom settings (persistentLocalCache, emulator) before
- *   anything can call `getFirestore(app)` for this app.
+ * - Firestore is initialized with custom settings (the `firestorePersistence` cache mode, emulator) before
+ *   anything can call `getFirestore(app)` for this app. Firestore uses the memory cache unless `firestorePersistence`
+ *   (or the deprecated IndexedDB flags) choose an IndexedDB cache.
  *
  * Also provides the parsed emulator config and {@link DbxFirebaseEmulatorService}, which are
  * derived from `dbxFirebaseAppOptions.emulators`.
@@ -209,6 +210,8 @@ export interface CreateDbxFirebaseFirestoreParams {
 /**
  * Initializes Firestore for the given FirebaseApp with persistence and emulator settings derived from options.
  *
+ * The cache mode comes from {@link resolveDbxFirebaseFirestorePersistence}; `'off'` (the default) uses the SDK's memory cache.
+ *
  * @param params
  * @returns Firestore.
  *
@@ -221,11 +224,13 @@ export interface CreateDbxFirebaseFirestoreParams {
  */
 export function createDbxFirebaseFirestore(params: CreateDbxFirebaseFirestoreParams): Firestore {
   const { app, options, emulators } = params;
-  const { enableMultiTabIndexedDbPersistence, enableIndexedDbPersistence, persistentCacheSettings } = options;
+  const persistence = resolveDbxFirebaseFirestorePersistence(options);
+  const { persistentCacheSettings } = options;
   const firestoreSettings: FirestoreSettings = {};
 
-  if (enableIndexedDbPersistence !== false) {
-    const tabManager = enableMultiTabIndexedDbPersistence === false ? persistentSingleTabManager(undefined) : persistentMultipleTabManager();
+  // 'off' leaves localCache unset, which uses the SDK's memory cache
+  if (persistence !== 'off') {
+    const tabManager = persistence === 'single-tab' ? persistentSingleTabManager(undefined) : persistentMultipleTabManager();
 
     firestoreSettings.localCache = persistentLocalCache({
       tabManager,

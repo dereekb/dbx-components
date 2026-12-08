@@ -12,6 +12,7 @@ import {
   type FirestoreDocumentDataAccessor,
   type FirestoreDocumentDataAccessorFactory,
   type SetOptions,
+  type SnapshotListenOptions,
   streamFromOnSnapshot,
   type WriteResult
 } from '../../common/firestore';
@@ -40,8 +41,8 @@ export class DefaultFirestoreDocumentDataAccessor<T> implements FirestoreDocumen
     return this._documentRef;
   }
 
-  stream(): Observable<DocumentSnapshot<T>> {
-    return streamFromOnSnapshot(({ next, error }) => onSnapshot(this.documentRef, next, error));
+  stream(options?: Maybe<SnapshotListenOptions>): Observable<DocumentSnapshot<T>> {
+    return streamFromOnSnapshot(({ next, error }) => (options ? onSnapshot(this.documentRef, options, next, error) : onSnapshot(this.documentRef, next, error)));
   }
 
   create(data: WithFieldValue<T>): Promise<void> {

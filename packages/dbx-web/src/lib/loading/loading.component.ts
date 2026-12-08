@@ -20,22 +20,26 @@ export interface DbxLoadingComponentState {
  * then reveals projected content on completion, or displays an error state.
  *
  * Accepts a {@link LoadingContext} observable via the `context` input to automatically
- * track loading and error state from reactive streams. Also supports manual `loading`
- * and `error` inputs for simpler use cases.
+ * track loading and error state from reactive streams (for example `loadingStateContext({ obs: state$ })`).
+ * Also supports manual `loading` and `error` inputs for simpler use cases.
+ *
+ * Errors render through `dbx-error`, so an error with `DBX_LOADING_TIMEOUT_ERROR_CODE` shows the default loading-timeout
+ * widget with a Reload button. Project `<dbx-error-reload error>` into the `[error]` slot to give one gate its own retry.
  *
  * @dbxWebComponent
  * @dbxWebSlug loading
  * @dbxWebCategory feedback
- * @dbxWebRelated basic-loading, loading-progress, error
+ * @dbxWebRelated basic-loading, loading-progress, error, error-reload, loading-timeout-error-widget
  * @dbxWebSkillRefs dbx__ref__dbx-component-patterns
  * @dbxWebMinimalExample ```html
- * <dbx-loading [state]="state$ | async">Body</dbx-loading>
+ * <dbx-loading [context]="context">Body</dbx-loading>
  * ```
  *
  * @example
  * ```html
- * <dbx-loading [state]="state$ | async" text="Loading items...">
- *   <dbx-list [state$]="state$" [config]="listConfig"></dbx-list>
+ * <dbx-loading [context]="context" text="Loading items...">
+ *   <app-item-list></app-item-list>
+ *   <dbx-error-reload error message="We couldn't load your items." [reloadHandler]="handleReload"></dbx-error-reload>
  * </dbx-loading>
  * ```
  */

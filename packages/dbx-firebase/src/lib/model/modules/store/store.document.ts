@@ -1,5 +1,5 @@
 import { Inject, Injectable, Optional } from '@angular/core';
-import { type Observable, shareReplay, distinctUntilChanged, map, switchMap, combineLatest, type Subscription, of, catchError } from 'rxjs';
+import { EMPTY, Observable, shareReplay, distinctUntilChanged, map, switchMap, combineLatest, type Subscription, of, catchError, scan, startWith, Subject, takeUntil, timer } from 'rxjs';
 import {
   type DocumentSnapshot,
   type DocumentReference,
@@ -24,7 +24,11 @@ import {
   flatFirestoreModelKey,
   twoWayFlatFirestoreModelKey,
   FIRESTORE_PERMISSION_DENIED_ERROR_CODE,
-  isClientFirebaseError
+  isClientFirebaseError,
+  type WaitForServerSnapshotConfig,
+  type WaitForServerSnapshotInput,
+  waitForServerSnapshot,
+  waitForServerSnapshotConfig
 } from '@dereekb/firebase';
 import { filterMaybe, type LoadingState, beginLoading, successResult, loadingStateFromObs, errorResult, isLoadingStateLoading } from '@dereekb/rxjs';
 import { type Maybe, isMaybeSo } from '@dereekb/util';
@@ -96,16 +100,27 @@ export class AbstractDbxFirebaseDocumentStore<T, D extends FirestoreDocument<T> 
     shareReplay(1)
   );
 
+  readonly waitForServerSnapshot$: Observable<Maybe<WaitForServerSnapshotConfig>> = this.state$.pipe(
+    map((x) => waitForServerSnapshotConfig(x.waitForServerSnapshot)),
+    distinctUntilChanged((a, b) => a?.hold === b?.hold && a?.timeout === b?.timeout),
+    shareReplay(1)
+  );
+
+  /**
+   * The resolved document, or undefined while the store has no input or the collection needed to resolve the input is not available.
+   *
+   * Always emits once the state is initialized, including for a parent-linked store whose parent has no key yet.
+   */
   readonly currentDocument$: Observable<Maybe<D>> = combineLatest([this.currentInputId$, this.currentInputKey$, this.currentInputRef$]).pipe(
     switchMap(([id, key, ref]) => {
       let document: Observable<Maybe<D>>;
 
       if (ref) {
-        document = this.firestoreCollectionLike$.pipe(map((x) => x.documentAccessor().loadDocument(ref)));
+        document = this.currentFirestoreCollectionLike$.pipe(map((x) => x?.documentAccessor().loadDocument(ref)));
       } else if (key) {
-        document = this.firestoreCollectionLike$.pipe(map((x) => x.documentAccessor().loadDocumentForKey(key)));
+        document = this.currentFirestoreCollectionLike$.pipe(map((x) => x?.documentAccessor().loadDocumentForKey(key)));
       } else if (id) {
-        document = this.firestoreCollection$.pipe(map((x) => x.documentAccessor().loadDocumentForId(id)));
+        document = this.currentFirestoreCollection$.pipe(map((x) => x?.documentAccessor().loadDocumentForId(id)));
       } else {
         document = of(undefined);
       }
@@ -117,7 +132,10 @@ export class AbstractDbxFirebaseDocumentStore<T, D extends FirestoreDocument<T> 
   );
 
   /**
-   * Whether or not an id/ref/key has been input and currentDocument is not null.
+   * Whether the store currently resolves to a document.
+   *
+   * Emits `false` while the store has no input, or while the input cannot resolve yet (for example, a parent-linked store whose parent has no key).
+   * Use it to tell "not keyed" apart from "still loading".
    */
   readonly hasRef$: Observable<boolean> = this.currentDocument$.pipe(
     map((x) => x?.documentRef != null),
@@ -127,6 +145,9 @@ export class AbstractDbxFirebaseDocumentStore<T, D extends FirestoreDocument<T> 
 
   readonly document$: Observable<D> = this.currentDocument$.pipe(filterMaybe(), distinctUntilChanged(), shareReplay(1));
 
+  /**
+   * While the store has no document (see hasRef$) this is loading. Combine with hasRef$ to tell "not keyed" from "still loading".
+   */
   readonly documentLoadingState$: Observable<LoadingState<D>> = this.currentDocument$.pipe(
     map((x) => (x ? successResult(x) : beginLoading<D>())),
     shareReplay(1)
@@ -171,16 +192,68 @@ export class AbstractDbxFirebaseDocumentStore<T, D extends FirestoreDocument<T> 
     shareReplay(1)
   );
 
-  readonly snapshot$: Observable<DocumentSnapshot<T>> = combineLatest([this.document$, this.streamMode$]).pipe(
-    switchMap(([x, mode]) => x.snapshotStream(mode)),
+  /**
+   * The current document's snapshot stream, or undefined while the store has no document.
+   *
+   * Each document gets one Firestore listener, shared by snapshot$ and snapshotLoadingState$. The sharing survives loadingStateFromObs()'s 50 ms resubscribe.
+   * The stream completes, releasing the listener, when the document or stream settings change, the store is unkeyed, or the store is destroyed.
+   */
+  private readonly _currentSnapshotStream$: Observable<Maybe<Observable<DocumentSnapshot<T>>>> = combineLatest([this.currentDocument$, this.streamMode$, this.waitForServerSnapshot$]).pipe(
+    switchMap(([document, mode, waitConfig]) => {
+      let result: Observable<Maybe<Observable<DocumentSnapshot<T>>>>;
+
+      if (document) {
+        result = new Observable<Observable<DocumentSnapshot<T>>>((subscriber) => {
+          const release = new Subject<void>();
+          const source = waitConfig ? document.snapshotStream(mode, { includeMetadataChanges: true }).pipe(waitForServerSnapshot<T>(waitConfig)) : document.snapshotStream(mode);
+
+          // takeUntil() must come before shareReplay() so completing the stream releases the listener.
+          subscriber.next(source.pipe(takeUntil(release), shareReplay(1)));
+
+          return () => {
+            release.next();
+            release.complete();
+          };
+        });
+      } else {
+        result = of(undefined);
+      }
+
+      return result;
+    }),
+    takeUntil(this.destroy$),
     shareReplay(1)
   );
 
-  readonly snapshotLoadingState$: Observable<LoadingState<DocumentSnapshot<T>>> = this.currentDocument$.pipe(
-    switchMap(() => loadingStateFromObs(this.snapshot$).pipe(catchError((error) => of(errorResult(error))))),
+  readonly snapshot$: Observable<DocumentSnapshot<T>> = this._currentSnapshotStream$.pipe(switchMap((x) => x ?? EMPTY));
+
+  /**
+   * While the store has no document (see hasRef$) this is loading. Combine with hasRef$ to tell "not keyed" from "still loading".
+   *
+   * Emits loading immediately when the store switches away from a previous document, so the previous document's snapshot never lingers.
+   * A first keying keeps the 50 ms grace period so a fast cache hit does not flash a loading state.
+   */
+  readonly snapshotLoadingState$: Observable<LoadingState<DocumentSnapshot<T>>> = this._currentSnapshotStream$.pipe(
+    scan((acc: DbxFirebaseDocumentStoreSnapshotStreamChange<T>, stream) => ({ stream, replacesPrevious: acc.stream != null }), { stream: undefined, replacesPrevious: false }),
+    switchMap(({ stream, replacesPrevious }) => {
+      let result: Observable<LoadingState<DocumentSnapshot<T>>>;
+
+      if (stream) {
+        const state = loadingStateFromObs(stream);
+        result = replacesPrevious ? state.pipe(startWith(beginLoading<DocumentSnapshot<T>>())) : state;
+      } else {
+        // no document: loading at once when replacing a previous document, otherwise after the same 50 ms loadingStateFromObs() uses
+        result = replacesPrevious ? of(beginLoading<DocumentSnapshot<T>>()) : timer(50).pipe(map(() => beginLoading<DocumentSnapshot<T>>()));
+      }
+
+      return result;
+    }),
     shareReplay(1)
   );
 
+  /**
+   * While the store has no document (see hasRef$) this is loading. Combine with hasRef$ to tell "not keyed" from "still loading".
+   */
   readonly dataLoadingState$: Observable<LoadingState<DocumentDataWithIdAndKey<T>>> = this.snapshotLoadingState$.pipe(
     map((x) => {
       let result: LoadingState<DocumentDataWithIdAndKey<T>>;
@@ -210,10 +283,7 @@ export class AbstractDbxFirebaseDocumentStore<T, D extends FirestoreDocument<T> 
     shareReplay(1)
   );
 
-  readonly data$: Observable<DocumentDataWithIdAndKey<T>> = this.currentDocument$.pipe(
-    switchMap(() => this.currentData$.pipe(filterMaybe())),
-    shareReplay(1)
-  );
+  readonly data$: Observable<DocumentDataWithIdAndKey<T>> = this.currentData$.pipe(filterMaybe());
 
   readonly isLoadingData$ = this.dataLoadingState$.pipe(map(isLoadingStateLoading), distinctUntilChanged(), shareReplay(1));
 
@@ -267,6 +337,8 @@ export class AbstractDbxFirebaseDocumentStore<T, D extends FirestoreDocument<T> 
   readonly setRef = this.updater((state, ref: Maybe<DocumentReference<T>>) => (ref ? { ...state, key: undefined, id: undefined, ref } : { ...state, ref })) as (observableOrValue: Maybe<DocumentReference<T>> | Observable<Maybe<DocumentReference<T>>>) => Subscription;
 
   readonly setStreamMode = this.updater((state, streamMode: FirestoreAccessorStreamMode) => ({ ...state, streamMode }));
+
+  readonly setWaitForServerSnapshot = this.updater((state, waitForServerSnapshot: Maybe<WaitForServerSnapshotInput>) => ({ ...state, waitForServerSnapshot })) as (observableOrValue: Maybe<WaitForServerSnapshotInput> | Observable<Maybe<WaitForServerSnapshotInput>>) => Subscription;
 
   readonly clearRefs = this.updater((state) => ({ ...state, id: undefined, key: undefined, ref: undefined }));
 
@@ -333,11 +405,31 @@ export class AbstractRootSingleItemDbxFirebaseDocument<T, D extends FirestoreDoc
   override readonly clearRefs = this.updater((state) => state);
 }
 
+/**
+ * Internal scan accumulator for AbstractDbxFirebaseDocumentStore's snapshotLoadingState$.
+ */
+interface DbxFirebaseDocumentStoreSnapshotStreamChange<T> {
+  readonly stream: Maybe<Observable<DocumentSnapshot<T>>>;
+  /**
+   * Whether a previous document's stream existed, so its loading state must not linger.
+   */
+  readonly replacesPrevious: boolean;
+}
+
 export interface DbxFirebaseDocumentStoreContextState<T, D extends FirestoreDocument<T> = FirestoreDocument<T>> {
   readonly storeName?: Maybe<string>;
   readonly firestoreCollectionLike?: Maybe<FirestoreCollectionLike<T, D>>;
   readonly firestoreCollection?: Maybe<FirestoreCollection<T, D>>;
   readonly streamMode?: FirestoreAccessorStreamMode;
+  /**
+   * Holds cached snapshots as loading until the server answers, bounded by a timeout. Off by default.
+   *
+   * Only applies to the STREAM stream mode. Enabling it listens with includeMetadataChanges, so the store also emits when only
+   * the snapshot metadata changes (local writes, connectivity).
+   *
+   * Use 'missing' to only hold a cached "does not exist" answer, or 'all' to hold every cached snapshot.
+   */
+  readonly waitForServerSnapshot?: Maybe<WaitForServerSnapshotInput>;
   readonly id?: Maybe<FirestoreModelId>;
   readonly key?: Maybe<FirestoreModelKey>;
   readonly ref?: Maybe<DocumentReference<T>>;

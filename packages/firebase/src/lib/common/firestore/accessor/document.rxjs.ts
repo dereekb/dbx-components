@@ -1,8 +1,8 @@
-import { type Observable, combineLatest, map, type OperatorFunction, of } from 'rxjs';
+import { Observable, combineLatest, map, type MonoTypeOperatorFunction, type OperatorFunction, of } from 'rxjs';
 import { type DocumentDataWithIdAndKey, type DocumentSnapshot } from '../types';
 import { type FirestoreDocument, type FirestoreDocumentData } from './document';
 import { type FirestoreDocumentSnapshotDataPair, type FirestoreDocumentSnapshotDataPairWithData, getDataFromDocumentSnapshots, documentDataWithIdAndKey } from './document.utility';
-import { MAP_IDENTITY } from '@dereekb/util';
+import { MAP_IDENTITY, type Maybe, type Milliseconds, MS_IN_SECOND } from '@dereekb/util';
 
 /**
  * Creates an Observable that emits arrays of document snapshots for multiple documents.
@@ -123,4 +123,152 @@ export function streamDocumentSnapshotDataPairs<D extends FirestoreDocument<any>
  */
 export function streamDocumentSnapshotDataPairsWithData<D extends FirestoreDocument<any>>(documents: D[]): Observable<FirestoreDocumentSnapshotDataPairWithData<D>[]> {
   return streamDocumentSnapshotDataPairs(documents).pipe(map((pairs) => pairs.filter((pair): pair is FirestoreDocumentSnapshotDataPairWithData<D> => pair.data != null)));
+}
+
+// MARK: Wait For Server Snapshot
+/**
+ * Which cached snapshots {@link waitForServerSnapshot} holds back.
+ *
+ * - `'missing'`: a cached snapshot of a document that does not exist.
+ * - `'all'`: every cached snapshot.
+ */
+export type WaitForServerSnapshotHold = 'missing' | 'all';
+
+/**
+ * Configuration for {@link waitForServerSnapshot}.
+ */
+export interface WaitForServerSnapshotConfig {
+  /**
+   * Which cached snapshots to hold back.
+   */
+  readonly hold: WaitForServerSnapshotHold;
+  /**
+   * Longest time to hold a cached snapshot, counted from the first held snapshot.
+   *
+   * When it passes, the latest held snapshot is emitted so an offline client still settles.
+   *
+   * Defaults to {@link DEFAULT_WAIT_FOR_SERVER_SNAPSHOT_TIMEOUT}.
+   */
+  readonly timeout?: Maybe<Milliseconds>;
+}
+
+/**
+ * Input for {@link waitForServerSnapshot}. A {@link WaitForServerSnapshotHold} value uses the default timeout.
+ */
+export type WaitForServerSnapshotInput = WaitForServerSnapshotHold | WaitForServerSnapshotConfig;
+
+/**
+ * Default {@link WaitForServerSnapshotConfig} timeout.
+ *
+ * Matches the Firestore SDK's own 10 second offline fallback.
+ */
+export const DEFAULT_WAIT_FOR_SERVER_SNAPSHOT_TIMEOUT: Milliseconds = 10 * MS_IN_SECOND;
+
+/**
+ * Normalizes a {@link WaitForServerSnapshotInput} to a {@link WaitForServerSnapshotConfig} with its timeout filled in.
+ *
+ * @param input - The hold value or config to normalize.
+ * @returns The normalized config, or undefined if the input is null/undefined.
+ *
+ * @example
+ * ```ts
+ * waitForServerSnapshotConfig('missing'); // { hold: 'missing', timeout: 10000 }
+ * waitForServerSnapshotConfig(undefined); // undefined
+ * ```
+ */
+export function waitForServerSnapshotConfig(input: WaitForServerSnapshotInput): WaitForServerSnapshotConfig;
+export function waitForServerSnapshotConfig(input: Maybe<WaitForServerSnapshotInput>): Maybe<WaitForServerSnapshotConfig>;
+export function waitForServerSnapshotConfig(input: Maybe<WaitForServerSnapshotInput>): Maybe<WaitForServerSnapshotConfig> {
+  let result: Maybe<WaitForServerSnapshotConfig>;
+
+  if (input == null) {
+    result = undefined;
+  } else if (typeof input === 'string') {
+    result = { hold: input, timeout: DEFAULT_WAIT_FOR_SERVER_SNAPSHOT_TIMEOUT };
+  } else {
+    result = { hold: input.hold, timeout: input.timeout ?? DEFAULT_WAIT_FOR_SERVER_SNAPSHOT_TIMEOUT };
+  }
+
+  return result;
+}
+
+/**
+ * RxJS operator that holds back cached document snapshots until the server answers, bounded by a timeout.
+ *
+ * A snapshot is held when its `metadata.fromCache` is `true` and it matches the configured {@link WaitForServerSnapshotHold}.
+ * Snapshots without metadata (server SDK snapshots) are never held.
+ *
+ * - Only the latest held snapshot is kept. The timer starts at the first held snapshot and never restarts.
+ * - The first snapshot that is not held releases the operator and is emitted as-is. When the timer fires first, the latest held snapshot is emitted instead.
+ * - After the release every snapshot passes through as-is, including cached snapshots raised later when the client goes offline. Only the first answer is held.
+ * - When the source completes, a still-held snapshot is emitted first, so a one-shot GET source effectively never holds.
+ *
+ * The source must listen with `includeMetadataChanges: true`. Without it, the server's confirmation of an unchanged document never
+ * arrives as an event, and every hold runs to the timeout.
+ *
+ * @param input - Which snapshots to hold, and optionally how long to hold them.
+ * @returns An operator that holds cached snapshots until a server-confirmed snapshot arrives or the timeout passes.
+ *
+ * @example
+ * ```ts
+ * document.snapshotStream(FirestoreAccessorStreamMode.STREAM, { includeMetadataChanges: true }).pipe(waitForServerSnapshot('missing'));
+ * ```
+ */
+export function waitForServerSnapshot<T>(input: WaitForServerSnapshotInput): MonoTypeOperatorFunction<DocumentSnapshot<T>> {
+  const { hold, timeout } = waitForServerSnapshotConfig(input);
+  const holdTimeout = timeout ?? DEFAULT_WAIT_FOR_SERVER_SNAPSHOT_TIMEOUT;
+  const isHeldSnapshot = (snapshot: DocumentSnapshot<T>) => snapshot.metadata?.fromCache === true && (hold === 'all' || snapshot.data() == null);
+
+  return (source) =>
+    new Observable<DocumentSnapshot<T>>((subscriber) => {
+      let released = false;
+      let heldSnapshot: Maybe<DocumentSnapshot<T>>;
+      let holdTimer: Maybe<ReturnType<typeof setTimeout>>;
+
+      function clearHoldTimer() {
+        if (holdTimer != null) {
+          clearTimeout(holdTimer);
+          holdTimer = undefined;
+        }
+      }
+
+      function releaseHeldSnapshot() {
+        released = true;
+        clearHoldTimer();
+
+        if (heldSnapshot != null) {
+          const snapshot = heldSnapshot;
+          heldSnapshot = undefined;
+          subscriber.next(snapshot);
+        }
+      }
+
+      const subscription = source.subscribe({
+        next: (snapshot) => {
+          if (released) {
+            subscriber.next(snapshot);
+          } else if (isHeldSnapshot(snapshot)) {
+            heldSnapshot = snapshot;
+            holdTimer ??= setTimeout(releaseHeldSnapshot, holdTimeout);
+          } else {
+            heldSnapshot = undefined; // superseded by the server's answer
+            releaseHeldSnapshot();
+            subscriber.next(snapshot);
+          }
+        },
+        error: (e) => {
+          clearHoldTimer();
+          subscriber.error(e);
+        },
+        complete: () => {
+          releaseHeldSnapshot();
+          subscriber.complete();
+        }
+      });
+
+      return () => {
+        clearHoldTimer();
+        subscription.unsubscribe();
+      };
+    });
 }

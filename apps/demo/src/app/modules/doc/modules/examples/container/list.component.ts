@@ -8,6 +8,7 @@ import { DocListAnchorRowModifierExampleComponent } from '../examples/list.ancho
 import { DocListDetailItemExampleComponent } from '../examples/list.detail-item.example.component';
 import { DocListDetailItemGroupedTodoExampleComponent } from '../examples/list.detail-item.grouped-todo.example.component';
 import { DocListSectionRequirementsExampleComponent } from '../examples/list.section.requirements.example.component';
+import { DocListGroupCardRequirementsExampleComponent } from '../examples/list.group-card.requirements.example.component';
 
 @Component({
   templateUrl: './list.component.html',
@@ -20,7 +21,8 @@ import { DocListSectionRequirementsExampleComponent } from '../examples/list.sec
     DocListAnchorRowModifierExampleComponent,
     DocListDetailItemExampleComponent,
     DocListDetailItemGroupedTodoExampleComponent,
-    DocListSectionRequirementsExampleComponent
+    DocListSectionRequirementsExampleComponent,
+    DocListGroupCardRequirementsExampleComponent
   ]
 })
 export class DocExamplesListComponent {}

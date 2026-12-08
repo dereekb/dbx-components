@@ -48,6 +48,9 @@ export abstract class AbstractDbxListTitleGroupHeaderComponent<O extends Primati
           <div class="item-details">{{ hint }}</div>
         }
       </div>
+      @if (detail) {
+        <div class="item-right dbx-list-title-group-header-detail">{{ detail }}</div>
+      }
     </div>
   `,
   imports: [NgClass, MatIconModule],
@@ -59,4 +62,5 @@ export class DbxListTitleGroupHeaderComponent<O extends PrimativeKey, D extends 
   readonly icon = this.data.icon;
   readonly title = this.data.title;
   readonly hint = this.data.hint;
+  readonly detail = this.data.detail;
 }

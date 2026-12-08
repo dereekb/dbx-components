@@ -246,6 +246,20 @@ export class DocLayoutListComponent implements OnInit {
     }
   };
 
+  /**
+   * Same grouping as dbxListTitleGroupDelegate, drawn with the card appearance: a tinted all-caps header band with the hint beside the title and a detail at the right.
+   */
+  readonly dbxListTitleGroupCardDelegate: DbxListTitleGroupTitleDelegate<CustomDocValue, 'click' | 'ref' | 'url' | 'plain' | 'none'> = {
+    ...this.dbxListTitleGroupDelegate,
+    appearance: 'card',
+    dataForGroupValue: (value, items) => ({
+      title: value,
+      value,
+      hint: 'Grouped by anchor type',
+      detail: `${items.length} ${items.length === 1 ? 'item' : 'items'}`
+    })
+  };
+
   ngOnInit(): void {
     this.loadMore();
   }

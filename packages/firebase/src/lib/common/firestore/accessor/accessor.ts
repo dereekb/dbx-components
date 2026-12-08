@@ -1,6 +1,6 @@
 import { filterMaybe } from '@dereekb/rxjs';
 import { filterUndefinedValues, type KeyValueTransformMap, type Maybe, objectHasNoKeys, type PartialWithUndefined } from '@dereekb/util';
-import { type WriteResult, type SnapshotOptions, type DocumentReference, type DocumentSnapshot, type UpdateData, type WithFieldValue, type PartialWithFieldValue, type SetOptions, type Precondition, type DocumentData, type FirestoreDataConverter } from '../types';
+import { type WriteResult, type SnapshotOptions, type SnapshotListenOptions, type DocumentReference, type DocumentSnapshot, type UpdateData, type WithFieldValue, type PartialWithFieldValue, type SetOptions, type Precondition, type DocumentData, type FirestoreDataConverter } from '../types';
 import { from, map, type Observable, type OperatorFunction } from 'rxjs';
 import { type DocumentReferenceRef } from '../reference';
 import { type PickProperties } from 'ts-essentials';
@@ -76,8 +76,10 @@ export type FirestoreAccessorArrayFieldUpdate<T> = Partial<KeyValueTransformMap<
 export interface FirestoreDocumentDataAccessor<T, D = DocumentData> extends DocumentReferenceRef<T> {
   /**
    * Returns a database stream of DocumentSnapshots.
+   *
+   * @param options - Listen options, such as includeMetadataChanges. Only applied by the client driver; server accessors ignore them.
    */
-  stream(): Observable<DocumentSnapshot<T>>;
+  stream(options?: Maybe<SnapshotListenOptions>): Observable<DocumentSnapshot<T>>;
   /**
    * Creates a document if it does not exist.
    */
@@ -209,12 +211,13 @@ export function snapshotStreamDataForAccessor<T>(accessor: FirestoreDocumentData
  *
  * @param accessor - The document accessor to retrieve snapshots from.
  * @param mode - Whether to use a one-time GET or continuous STREAM mode.
+ * @param options - Listen options passed to the accessor's stream() in STREAM mode. Ignored in GET mode.
  * @returns An Observable that emits DocumentSnapshots.
  *
  * @template T - The document data type
  */
-export function snapshotStreamForAccessor<T>(accessor: FirestoreDocumentDataAccessor<T>, mode: FirestoreAccessorStreamMode): Observable<DocumentSnapshot<T>> {
-  return mode === FirestoreAccessorStreamMode.GET ? from(accessor.get()) : accessor.stream();
+export function snapshotStreamForAccessor<T>(accessor: FirestoreDocumentDataAccessor<T>, mode: FirestoreAccessorStreamMode, options?: Maybe<SnapshotListenOptions>): Observable<DocumentSnapshot<T>> {
+  return mode === FirestoreAccessorStreamMode.GET ? from(accessor.get()) : accessor.stream(options);
 }
 
 /**

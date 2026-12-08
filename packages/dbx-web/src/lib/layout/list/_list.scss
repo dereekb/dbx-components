@@ -3,6 +3,21 @@
 // MARK: Variables
 $list-item-padded-min-height: 42px;
 
+// Title and detail text of the `card` group and section headers.
+@mixin _card-header-title {
+  font: var(--mat-sys-label-medium);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+@mixin _card-header-detail {
+  font: var(--mat-sys-label-medium);
+  font-weight: 700;
+  color: inherit;
+  white-space: nowrap;
+}
+
 // MARK: Mixin
 @mixin core() {
   .dbx-list {
@@ -305,6 +320,47 @@ $list-item-padded-min-height: 42px;
     .dbx-list-view-group-header {
       .dbx-list-two-line-item .dbx-list-two-line-item-with-icon {
         padding: var(--dbx-padding-1) 0; // override the padding when there is an icon
+      }
+    }
+  }
+
+  // Card group headers (`appearance: 'card'` on a dbxListTitleGroup delegate adds `.dbx-list-view-group-card` to each group). Only the header
+  // changes: a tinted band with an all-caps title, the hint beside it and the detail at the right. The standard and grid list views put the class
+  // on the group, so only that group's own header is matched (not the headers of lists nested in its rows); the accordion and section list views
+  // put it on the header itself.
+  //   --dbx-list-group-card-header-background  → band background (`--mat-sys-surface-container`)
+  //   --dbx-list-group-card-header-min-height  → band minimum height (40px)
+  /// @dbx-utility list-view-group-card
+  /// @intent draw a list group's header as a tinted band with an all-caps title, the hint beside it and the detail at the right
+  /// @role layout
+  /// @see-also list-sticky-headers
+  .dbx-list-view-group-card > .dbx-list-view-group-content > .dbx-list-view-group-header,
+  .dbx-list-view-group-card.dbx-list-view-group-header {
+    background: var(--dbx-list-group-card-header-background, var(--mat-sys-surface-container));
+
+    .dbx-list-title-group-header > .dbx-list-two-line-item {
+      box-sizing: border-box;
+      min-height: var(--dbx-list-group-card-header-min-height, 40px);
+      padding: var(--dbx-padding-2) var(--dbx-padding-3);
+
+      // the hint beside the title, wrapping below it on narrow screens
+      > .item-left {
+        flex-flow: row wrap;
+        align-items: baseline;
+        column-gap: var(--dbx-padding-3);
+      }
+
+      .mat-subtitle-2 {
+        @include _card-header-title;
+      }
+
+      .item-details {
+        font: var(--mat-sys-body-small);
+        color: var(--mat-sys-on-surface-variant);
+      }
+
+      > .dbx-list-title-group-header-detail {
+        @include _card-header-detail;
       }
     }
   }
@@ -841,14 +897,11 @@ $list-item-padded-min-height: 42px;
     }
   }
 
-  // Outlined section list (`appearance: 'outlined'`). Each section header is an outlined, rounded card with a gap
-  // between cards and roomier spacing. Only the header is outlined: the expanded content appears below the card,
-  // outside its border.
-  .dbx-list-section-view.dbx-list-section-view-outlined {
-    --dbx-list-section-header-min-height: var(--dbx-list-section-outline-header-min-height, 80px);
-    --dbx-list-section-header-padding: var(--dbx-list-section-outline-header-padding, var(--dbx-padding-4, 16px) var(--dbx-padding-5, 24px));
-    --dbx-list-section-header-gap: var(--dbx-list-section-outline-header-gap, var(--dbx-padding-4, 16px));
-
+  // Outlined and card section lists (`appearance: 'outlined'` / `'card'`). Each section header is an outlined, rounded
+  // card with a gap between cards. Only the header is outlined: the expanded content appears below the card, outside
+  // its border.
+  .dbx-list-section-view.dbx-list-section-view-outlined,
+  .dbx-list-section-view.dbx-list-section-view-card {
     // Each section is wrapped in a dbx-injection, so space the cards with a flex gap instead of sibling margins.
     display: flex;
     flex-direction: column;
@@ -860,16 +913,31 @@ $list-item-padded-min-height: 42px;
       > .dbx-list-section-header {
         border: 1px solid var(--dbx-list-section-outline-color, var(--mat-sys-outline-variant));
         border-radius: var(--dbx-list-section-outline-radius, var(--mat-sys-corner-medium, 12px));
-        background: var(--dbx-list-section-header-background, var(--dbx-list-section-outline-background, var(--mat-sys-surface)));
       }
 
       &.dbx-list-section-expanded > .dbx-list-section-header {
         border-color: var(--dbx-list-section-header-expanded-outline-color, var(--dbx-list-section-outline-color, var(--mat-sys-outline-variant)));
-        background-color: var(--dbx-list-section-header-expanded-background, var(--dbx-list-section-header-background, var(--dbx-list-section-outline-background, var(--mat-sys-surface))));
       }
 
       > .dbx-list-section-content {
         padding-top: var(--dbx-list-section-outline-content-gap, var(--dbx-padding-2, 8px));
+      }
+    }
+  }
+
+  // Outlined: roomier cards on the surface color, with a large title.
+  .dbx-list-section-view.dbx-list-section-view-outlined {
+    --dbx-list-section-header-min-height: var(--dbx-list-section-outline-header-min-height, 80px);
+    --dbx-list-section-header-padding: var(--dbx-list-section-outline-header-padding, var(--dbx-padding-4, 16px) var(--dbx-padding-5, 24px));
+    --dbx-list-section-header-gap: var(--dbx-list-section-outline-header-gap, var(--dbx-padding-4, 16px));
+
+    .dbx-list-section {
+      > .dbx-list-section-header {
+        background: var(--dbx-list-section-header-background, var(--dbx-list-section-outline-background, var(--mat-sys-surface)));
+      }
+
+      &.dbx-list-section-expanded > .dbx-list-section-header {
+        background-color: var(--dbx-list-section-header-expanded-background, var(--dbx-list-section-header-background, var(--dbx-list-section-outline-background, var(--mat-sys-surface))));
       }
 
       > .dbx-list-section-header .dbx-list-section-header-content {
@@ -889,6 +957,27 @@ $list-item-padded-min-height: 42px;
         font: var(--mat-sys-label-large);
         font-weight: var(--dbx-list-section-outline-detail-weight, 600);
       }
+    }
+  }
+
+  // Card: the text of the `card` group header (`.dbx-list-view-group-card`) on the regular clear header background. The
+  // header is a button, so it stays taller than the group band (48px by default).
+  .dbx-list-section-view.dbx-list-section-view-card .dbx-list-section > .dbx-list-section-header {
+    min-height: var(--dbx-list-section-header-min-height, 48px);
+
+    // the built-in hint beside the title; a custom header (headerConfig) keeps the full width
+    > .dbx-list-section-header-content:has(> .dbx-list-section-title) {
+      flex-flow: row wrap;
+      align-items: baseline;
+      column-gap: var(--dbx-padding-3);
+    }
+
+    .dbx-list-section-title {
+      @include _card-header-title;
+    }
+
+    > .dbx-list-section-detail {
+      @include _card-header-detail;
     }
   }
 

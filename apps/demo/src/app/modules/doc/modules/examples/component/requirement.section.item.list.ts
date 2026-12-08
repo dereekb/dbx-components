@@ -89,13 +89,33 @@ export interface RequirementStatusGroupData extends DbxListTitleGroupData<Requir
 }
 
 /**
- * Groups requirements by status, titled with the number of requirements in each group.
+ * Groups requirements by status, titled with the number of requirements in each group. The headers use the `card` appearance.
  */
 export const REQUIREMENT_STATUS_LIST_GROUP_DELEGATE: DbxListTitleGroupTitleDelegate<RequirementSectionItemValue, RequirementStatus, RequirementStatusGroupData> = {
+  appearance: 'card',
   groupValueForItem: (item) => item.itemValue.status,
   dataForGroupValue: (value, items) => {
     const data = REQUIREMENT_STATUS_DATA[value];
     return { value, title: `${data.title} (${items.length})`, sort: data.sort };
+  },
+  sortGroupsByData: (a, b) => a.sort - b.sort
+};
+
+export interface RequirementSectionGroupData extends DbxListTitleGroupData<RequirementSectionKey> {
+  readonly sort: number;
+}
+
+/**
+ * Groups requirements by section on a standard list, drawn as outlined cards (`appearance: 'card'`). Each header shows the
+ * section's title and hint, with an "X of Y done" detail at the right.
+ */
+export const REQUIREMENT_SECTION_CARD_LIST_GROUP_DELEGATE: DbxListTitleGroupTitleDelegate<RequirementSectionItemValue, RequirementSectionKey, RequirementSectionGroupData> = {
+  appearance: 'card',
+  groupValueForItem: (item) => requirementSectionKey(item.itemValue),
+  dataForGroupValue: (value, items) => {
+    const data = REQUIREMENT_SECTION_DATA[value];
+    const done = items.filter((x) => isRequirementDone(x.itemValue)).length;
+    return { value, title: data.title, hint: data.hint, detail: `${done} of ${items.length} done`, sort: data.sort };
   },
   sortGroupsByData: (a, b) => a.sort - b.sort
 };

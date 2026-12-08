@@ -134,6 +134,14 @@
         <div class="dbx-pb3" style="height: 200px">
           <doc-complex-item-list selectionMode="view" [dbxListTitleGroup]="dbxListTitleGroupDelegate" [state]="stateWithAnchors$"></doc-complex-item-list>
         </div>
+        <h4>Card Appearance Example</h4>
+        <p>
+          Set appearance: 'card' on the delegate to draw each group header as a tinted band with an all-caps title and the hint beside it. The detail of the group's data is shown at the right of the header, and the band's minimum height (40px, since it is not clickable) can be set with
+          --dbx-list-group-card-header-min-height.
+        </p>
+        <div class="dbx-pb3" style="height: 360px">
+          <doc-complex-item-list selectionMode="view" [dbxListTitleGroup]="dbxListTitleGroupCardDelegate" [state]="stateWithAnchors$"></doc-complex-item-list>
+        </div>
         <h4>Grid Example</h4>
         <div class="dbx-pb3" style="height: 400px">
           <doc-item-list-grid [dbxListTitleGroup]="docValueGroupDelegate" [state]="state$" (loadMore)="loadMore()"></doc-item-list-grid>

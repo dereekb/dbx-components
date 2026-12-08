@@ -1,6 +1,8 @@
 import { Service, type Type } from '@angular/core';
+import { DBX_LOADING_TIMEOUT_ERROR_CODE } from '@dereekb/rxjs';
 import { type Maybe, filterMaybeArrayValues, mapIterable, type StringErrorCode } from '@dereekb/util';
 import { DbxErrorDefaultErrorWidgetComponent } from './default.error.widget.component';
+import { DbxLoadingTimeoutErrorWidgetComponent } from './loading.timeout.error.widget.component';
 
 /**
  * Error code used to identify the default error widget entry in {@link DbxErrorWidgetService}.
@@ -56,17 +58,21 @@ export type DbxErrorWidgetEntryWithPopupComponentClass = Omit<DbxErrorWidgetEntr
  * The service is provided automatically. Register widgets at startup, for example in `provideAppInitializer()`.
  * The `HTTP_NETWORK_ERROR_CODE` code (set by `convertToServerErrorResponse()` when the server could not be reached) can drive an "offline" view.
  *
- * It has two default widgets:
+ * It has two default widget views:
  *
  * - default: used in cases where an error has been registered by its error code
  * - unknown: used in cases where an error has an error code that has not been registered
  *
  * By default the DbxErrorDefaultErrorWidgetComponent is registered to both the default and unknown error entries.
  *
+ * It also registers {@link DbxLoadingTimeoutErrorWidgetComponent} as the default inline view for `DBX_LOADING_TIMEOUT_ERROR_CODE`,
+ * so a `dbx-loading` / `dbx-error` showing that code renders the message with a Reload button. Register another
+ * `errorComponentClass` for the code to replace it, or register `errorComponentClass: null` to fall back to the plain `dbx-error` view.
+ *
  * @dbxWebComponent
  * @dbxWebSlug error-widget-service
  * @dbxWebCategory feedback
- * @dbxWebRelated error, error-snackbar-service
+ * @dbxWebRelated error, error-snackbar-service, loading-timeout-error-widget, error-reload
  * @dbxWebSkillRefs dbx__ref__dbx-component-patterns
  * @dbxWebMinimalExample ```ts
  * inject(DbxErrorWidgetService).register({ code: HTTP_NETWORK_ERROR_CODE, errorComponentClass: AppOfflineErrorComponent });
@@ -78,6 +84,12 @@ export type DbxErrorWidgetEntryWithPopupComponentClass = Omit<DbxErrorWidgetEntr
  *   inject(DbxErrorWidgetService).register({ code: 'NAME_TAKEN', errorComponentClass: NameTakenErrorComponent, widgetComponentClass: NameTakenErrorWidgetComponent });
  * });
  * // NameTakenErrorComponent extends AbstractDbxErrorWidgetComponent to read this.code / this.message / this.data.
+ *
+ * // Replace the default loading-timeout view, or opt out of it:
+ * provideAppInitializer(() => {
+ *   inject(DbxErrorWidgetService).register({ code: DBX_LOADING_TIMEOUT_ERROR_CODE, errorComponentClass: AppLoadingTimeoutErrorComponent });
+ *   // inject(DbxErrorWidgetService).register({ code: DBX_LOADING_TIMEOUT_ERROR_CODE, errorComponentClass: null });
+ * });
  * ```
  */
 @Service()
@@ -88,6 +100,7 @@ export class DbxErrorWidgetService {
     const defaultEntry = { widgetComponentClass: DbxErrorDefaultErrorWidgetComponent };
     this.registerDefaultEntry(defaultEntry);
     this.registerUnknownEntry(defaultEntry);
+    this.register({ code: DBX_LOADING_TIMEOUT_ERROR_CODE, errorComponentClass: DbxLoadingTimeoutErrorWidgetComponent });
   }
 
   /**

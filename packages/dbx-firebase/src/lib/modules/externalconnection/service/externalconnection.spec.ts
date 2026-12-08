@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { USER_EXTERNAL_CONNECTION_OVER_GRANTED_ERROR_CODE, type UserExternalConnectionEntryMap } from '@dereekb/firebase';
+import { USER_EXTERNAL_CONNECTION_OVER_GRANTED_ERROR_CODE, type UserExternalConnectionEntryMap, userExternalConnectionAuthRoleRule } from '@dereekb/firebase';
+import { AUTH_ADMIN_ROLE } from '@dereekb/util';
 import {
   DEFAULT_DBX_FIREBASE_EXTERNAL_CONNECTION_CONNECT_ERROR_MESSAGE,
   DEFAULT_DBX_FIREBASE_EXTERNAL_CONNECTION_CONNECT_ERROR_MESSAGES,
@@ -104,6 +105,53 @@ describe('dbxFirebaseExternalConnectionRows()', () => {
       expect(result.map((x) => x.providerType)).toEqual(['calcom', 'zoho_admin']);
       expect(result[0].adminOnly).toBe(false);
       expect(result[1].adminOnly).toBe(true);
+    });
+  });
+
+  describe('auth role connect rule', () => {
+    const APP_ADMIN = 'app_admin';
+    const OTHER_ROLE = 'other_role';
+    const adminRule = userExternalConnectionAuthRoleRule({ roles: APP_ADMIN });
+    const adminProvider: DbxFirebaseExternalConnectionProvider = { providerType: 'zoho_admin', assets: { providerName: 'Zoho (Admin)' }, adminOnly: true };
+    const ruleProvider: DbxFirebaseExternalConnectionProvider = { providerType: 'own_rule', assets: { providerName: 'Own Rule' }, adminOnly: true, canConnect: userExternalConnectionAuthRoleRule({ roles: OTHER_ROLE }) };
+    const ruleProviders = [calcomProvider, adminProvider, ruleProvider];
+    const enabledProviderTypes = ['calcom', 'zoho_admin', 'own_rule'];
+
+    it('should show an adminOnly row with the chip to an app admin who is not a sys admin', () => {
+      const result = dbxFirebaseExternalConnectionRows({ providers: ruleProviders, enabledProviderTypes, entries: {}, authRoles: new Set([APP_ADMIN]), adminRule });
+
+      expect(result.map((x) => x.providerType)).toEqual(['calcom', 'zoho_admin']);
+      expect(result[1].adminOnly).toBe(true);
+    });
+
+    it('should hide an adminOnly row from a non-admin, even when they hold an entry for it', () => {
+      const result = dbxFirebaseExternalConnectionRows({ providers: ruleProviders, enabledProviderTypes, entries: { zoho_admin: { st: 'connected', uat: now } }, authRoles: new Set(['user']), adminRule });
+      expect(result.map((x) => x.providerType)).toEqual(['calcom']);
+    });
+
+    it('should hide restricted rows and show open rows while the roles are unknown', () => {
+      const result = dbxFirebaseExternalConnectionRows({ providers: ruleProviders, enabledProviderTypes, entries: {}, authRoles: undefined, adminRule });
+      expect(result.map((x) => x.providerType)).toEqual(['calcom']);
+    });
+
+    it('should use AUTH_ADMIN_ROLE when no adminRule is configured', () => {
+      const sysAdmin = dbxFirebaseExternalConnectionRows({ providers: ruleProviders, enabledProviderTypes, entries: {}, authRoles: new Set([AUTH_ADMIN_ROLE]) });
+      const appAdmin = dbxFirebaseExternalConnectionRows({ providers: ruleProviders, enabledProviderTypes, entries: {}, authRoles: new Set([APP_ADMIN]) });
+
+      expect(sysAdmin.map((x) => x.providerType)).toEqual(['calcom', 'zoho_admin']);
+      expect(appAdmin.map((x) => x.providerType)).toEqual(['calcom']);
+    });
+
+    it('should decide a canConnect row by its own rule and keep the adminOnly chip', () => {
+      const other = dbxFirebaseExternalConnectionRows({ providers: ruleProviders, enabledProviderTypes, entries: {}, authRoles: new Set([OTHER_ROLE]), adminRule });
+
+      expect(other.map((x) => x.providerType)).toEqual(['calcom', 'own_rule']);
+      expect(other[1].adminOnly).toBe(true);
+    });
+
+    it('should still show an adminOnly row for the deprecated isAdmin, and drop a canConnect row', () => {
+      const result = dbxFirebaseExternalConnectionRows({ providers: ruleProviders, enabledProviderTypes, entries: {}, isAdmin: true });
+      expect(result.map((x) => x.providerType)).toEqual(['calcom', 'zoho_admin']);
     });
   });
 

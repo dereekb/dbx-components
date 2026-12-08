@@ -19,21 +19,20 @@ export interface DbxErrorViewButtonEvent {
  *
  * Emits a {@link DbxErrorViewButtonEvent} when the button is clicked, which is typically used
  * to open an error detail popover. Used internally by {@link DbxErrorComponent}.
+ * For an error message with a retry button, use `<dbx-error-reload>`.
  *
  * @dbxWebComponent
  * @dbxWebSlug error-view
  * @dbxWebCategory feedback
- * @dbxWebRelated error, error-snackbar
+ * @dbxWebRelated error, error-snackbar, error-reload
  * @dbxWebSkillRefs dbx__ref__dbx-component-patterns
  * @dbxWebMinimalExample ```html
- * <dbx-error-view [error]="error"></dbx-error-view>
+ * <dbx-error-view message="Something went wrong."></dbx-error-view>
  * ```
  *
  * @example
  * ```html
- * <dbx-error-view [error]="error">
- *   <dbx-button text="Retry" [dbxAction]="retryAction"></dbx-button>
- * </dbx-error-view>
+ * <dbx-error-view icon="cloud_off" [message]="message" (buttonClick)="openDetails($event)"></dbx-error-view>
  * ```
  */
 @Component({

@@ -10,10 +10,10 @@ import { DocRequirementSectionContentComponent, DocRequirementSectionExampleStat
 import { requirementSectionsFactory } from '../component/requirement.section.item.list';
 
 /**
- * Onboarding requirements split into collapsible, outlined sections.
+ * Onboarding requirements split into collapsible sections with card-style headers.
  *
  * Three layers: `dbxListSectionsFactory` groups the requirements into sections (with an "Other" section for requirements
- * that have no section), `dbx-list-section-list appearance="outlined"` draws each section as an outlined card, and inside
+ * that have no section), `dbx-list-section-list appearance="card"` draws each section header as an outlined, clear-background band, and inside
  * each section a status-grouped `dbx-list-accordion-view` lists the section's requirements as expansion panels.
  *
  * Each section's content is created up front and stays alive while collapsed. As requirements change status, the factory
@@ -22,7 +22,7 @@ import { requirementSectionsFactory } from '../component/requirement.section.ite
  * @dbxDocsUiExample
  * @dbxDocsUiExampleSlug list-section-requirements
  * @dbxDocsUiExampleCategory list
- * @dbxDocsUiExampleSummary Requirements by section: outlined dbx-list-section-list cards with "X of Y completed" counts, the first unfinished section open, an "Other" section for untagged values, and a status-grouped accordion list inside each section that updates live without re-creating the section contents.
+ * @dbxDocsUiExampleSummary Requirements by section: dbx-list-section-list with card-style headers (appearance 'card', an outlined all-caps header band) and "X of Y completed" counts, the first unfinished section open, an "Other" section for untagged values, and a status-grouped accordion list inside each section that updates live without re-creating the section contents.
  * @dbxDocsUiExampleRelated list-section-view, list-section-list, list-accordion-view, dbx-list-title-group-header
  * @dbxDocsUiExampleUses {@link DocRequirementSectionContentComponent} section
  * @dbxDocsUiExampleUses {@link DocRequirementItemListComponent} list
@@ -36,7 +36,7 @@ import { requirementSectionsFactory } from '../component/requirement.section.ite
   imports: [DbxDocsUiExampleComponent, DbxDocsUiExampleInfoComponent, DbxDocsUiExampleContentComponent, MatButtonModule, MatCardModule, MatProgressBar, DbxListSectionListComponent],
   providers: [DocRequirementSectionExampleState],
   template: `
-    <dbx-docs-ui-example header="Requirements by Section" hint="Outlined, collapsible sections with live counts, each holding a status-grouped accordion list.">
+    <dbx-docs-ui-example header="Requirements by Section" hint="Collapsible sections with an outlined card header and live counts, each holding a status-grouped accordion list.">
       <dbx-docs-ui-example-info>
         <p>
           Three layers.
@@ -46,8 +46,8 @@ import { requirementSectionsFactory } from '../component/requirement.section.ite
           section. Only the first unfinished section starts open.
         </p>
         <p>
-          <code>dbx-list-section-list appearance="outlined"</code>
-          draws each section as an outlined card. Inside each section, a
+          <code>dbx-list-section-list appearance="card"</code>
+          draws each section header as an outlined band with a clear background (it is a button, so it is taller than a group header): the title in all caps, the hint beside it, and the "X of Y completed" detail at the right. The section's content shows below the header. Inside each section, a
           <code>dbx-list-accordion-view</code>
           lists the section's requirements as expansion panels, grouped by status with
           <code>[dbxListTitleGroup]</code>
@@ -79,7 +79,7 @@ import { requirementSectionsFactory } from '../component/requirement.section.ite
             <button mat-stroked-button (click)="reset()">Reset</button>
             <button mat-stroked-button (click)="toggleMulti()">{{ multiLabelSignal() }}</button>
           </div>
-          <dbx-list-section-list class="dbx-list-auto-height" [state]="sectionsState$" appearance="outlined" [multi]="multiSignal()"></dbx-list-section-list>
+          <dbx-list-section-list class="dbx-list-auto-height" [state]="sectionsState$" appearance="card" [multi]="multiSignal()"></dbx-list-section-list>
         </div>
       </dbx-docs-ui-example-content>
     </dbx-docs-ui-example>

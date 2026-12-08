@@ -79,4 +79,30 @@ describe('dbx-web error discoverability (committed manifests)', () => {
     expect(text).toMatch(/\*\*slug:\*\* `error-widget-service`/);
     expect(text).toMatch(/\*\*kind:\*\* `service`/);
   });
+
+  it('ui "loading timeout" ranks loading-timeout-error-widget first', () => {
+    const slugs = hitSlugs(runText(searchUi, { query: 'loading timeout' }));
+    expect(slugs[0]).toBe('loading-timeout-error-widget');
+  });
+
+  it('ui "reload" ranks error-reload first', () => {
+    const slugs = hitSlugs(runText(searchUi, { query: 'reload' }));
+    expect(slugs[0]).toBe('error-reload');
+  });
+
+  it('ui lookup DbxErrorReloadComponent resolves to the error-reload entry', () => {
+    const text = runText(lookupUi, { topic: 'DbxErrorReloadComponent' });
+    expect(text).toMatch(/\*\*slug:\*\* `error-reload`/);
+  });
+
+  it('ui lookup error links to error-reload and loading-timeout-error-widget', () => {
+    const text = runText(lookupUi, { topic: 'error' });
+    expect(text).toContain('error-reload');
+    expect(text).toContain('loading-timeout-error-widget');
+  });
+
+  it('util lookup loading-timeout-error links to the timeout error code', () => {
+    const text = runText(lookupUtil, { topic: 'loading-timeout-error' });
+    expect(text).toContain('dbx-loading-timeout-error-code');
+  });
 });

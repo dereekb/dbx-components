@@ -98,6 +98,9 @@
       <h3>Error Example</h3>
       <p>If the loading context encounters an error, the error will be displayed.</p>
       <dbx-loading [error]="readableError"></dbx-loading>
+      <h3>Loading Timeout Error</h3>
+      <p>A context error with DBX_LOADING_TIMEOUT_ERROR_CODE (for example errorResult(loadingTimeoutError())) renders the default loading-timeout widget with a Reload button. No per-gate markup is needed.</p>
+      <dbx-loading [error]="loadingTimeoutError"></dbx-loading>
       <h3>Custom Loading Content</h3>
       <p>Custom loading content can be used to replace the other loading information by added loading as an attribute.</p>
       <dbx-loading [loading]="true">
@@ -111,6 +114,11 @@
         <dbx-content-pit error>
           <p>This is custom error content in a pit for the error. We encountered an error!</p>
         </dbx-content-pit>
+      </dbx-loading>
+      <h3>Error Reload</h3>
+      <p>Put dbx-error-reload in the error slot to give one gate its own retry. The reloadHandler is a Work function run through a dbxAction.</p>
+      <dbx-loading [error]="readableError">
+        <dbx-error-reload error message="We couldn't load this content." [reloadHandler]="handleReload"></dbx-error-reload>
       </dbx-loading>
       <h3>Custom Error Action</h3>
       <p>An error action view can be added by adding errorAction as an attribute and it will be shown when an error occurs.</p>
