@@ -3102,7 +3102,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/list/_list.scss",
-      "line": 738,
+      "line": 722,
       "declarations": [
         {
           "property": "height",
@@ -3123,7 +3123,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/list/_list.scss",
-      "line": 444,
+      "line": 428,
       "declarations": [
         {
           "property": "--dbx-list-card-items-list-gap",
@@ -3152,7 +3152,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/list/_list.scss",
-      "line": 573,
+      "line": 557,
       "declarations": [
         {
           "property": "--dbx-list-detail-item-padding-resolved",
@@ -3217,7 +3217,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/list/_list.scss",
-      "line": 670,
+      "line": 654,
       "declarations": [
         {
           "property": "display",
@@ -3266,7 +3266,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/list/_list.scss",
-      "line": 692,
+      "line": 676,
       "declarations": [
         {
           "property": "background",
@@ -3296,7 +3296,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/list/_list.scss",
-      "line": 631,
+      "line": 615,
       "declarations": [
         {
           "property": "display",
@@ -3363,7 +3363,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/list/_list.scss",
-      "line": 652,
+      "line": 636,
       "declarations": [
         {
           "property": "align-self",
@@ -3398,7 +3398,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/list/_list.scss",
-      "line": 753,
+      "line": 737,
       "declarations": [
         {
           "property": "padding",
@@ -3418,7 +3418,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/list/_list.scss",
-      "line": 406,
+      "line": 390,
       "declarations": [
         {
           "property": "min-height",
@@ -3447,7 +3447,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/list/_list.scss",
-      "line": 415,
+      "line": 399,
       "declarations": [
         {
           "property": "min-height",
@@ -3473,7 +3473,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/list/_list.scss",
-      "line": 713,
+      "line": 697,
       "declarations": [
         {
           "property": "cursor",
@@ -3490,7 +3490,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/list/_list.scss",
-      "line": 725,
+      "line": 709,
       "declarations": [
         {
           "property": "padding",
@@ -3510,7 +3510,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/list/_list.scss",
-      "line": 498,
+      "line": 482,
       "declarations": [
         {
           "property": "--dbx-list-item-border-radius",
@@ -3537,7 +3537,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/list/_list.scss",
-      "line": 387,
+      "line": 371,
       "declarations": [],
       "role": "state",
       "intent": "pin `.dbx-list-view-group-header` rows to the top of the list while scrolling"
@@ -3548,7 +3548,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/list/_list.scss",
-      "line": 515,
+      "line": 499,
       "declarations": [
         {
           "property": "display",
@@ -3575,7 +3575,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/list/_list.scss",
-      "line": 292,
+      "line": 307,
       "declarations": [],
       "role": "spacing",
       "intent": "strip the leading + trailing padding around `mdc-list-item--with-trailing-meta` rows so meta-only items hug their container"
