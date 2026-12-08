@@ -1,12 +1,12 @@
 {
   "name": "@dereekb/zoho/node",
-  "version": "14.32.0",
+  "version": "14.33.0",
   "sideEffects": false,
   "type": "module",
   "peerDependencies": {
-    "@dereekb/nestjs": "14.32.0",
-    "@dereekb/rxjs": "14.32.0",
-    "@dereekb/util": "14.32.0",
-    "@dereekb/zoho": "14.32.0"
+    "@dereekb/nestjs": "14.33.0",
+    "@dereekb/rxjs": "14.33.0",
+    "@dereekb/util": "14.33.0",
+    "@dereekb/zoho": "14.33.0"
   }
 }

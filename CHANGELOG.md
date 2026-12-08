@@ -1,3 +1,24 @@
+# [14.33.0](https://github.com/dereekb/dbx-components/compare/v14.32.0-dev...v14.33.0) (2026-12-08)
+
+### Bug Fixes
+
+- **demo:** show the group-card requirements example on the list page ([f86eece6](https://github.com/dereekb/dbx-components/commit/f86eece633117356aa574d2c5ce8dc35cc4d3e31))
+
+### Build System
+
+- lint fix + mcp regeneration + firestore indexes + peer dep sync ([fb1dcf3d](https://github.com/dereekb/dbx-components/commit/fb1dcf3d82ec6d5389bfe3c26d44d0bd7fb9909f))
+
+### Code Refactoring
+
+- **dbx-web:** simplify list card group header styles ([6c39ada1](https://github.com/dereekb/dbx-components/commit/6c39ada1b4f5afc218b87417d7cffe681c43364e))
+
+### Features
+
+- **dbx-firebase:** fix store loading gaps and Firestore cache default ([df2f19ff](https://github.com/dereekb/dbx-components/commit/df2f19fffbbf3455d6572ae32f7f88a0c8de930e))
+- **dbx-web:** add card appearance to list groups and sections ([d7e51421](https://github.com/dereekb/dbx-components/commit/d7e514217e9fd287a31e8275cf3b04e5f53df92c))
+- **dbx-web:** add dbx-error-reload and loading timeout widget ([325ee54f](https://github.com/dereekb/dbx-components/commit/325ee54f9a7dc362a0b9bfd7963d943ae92f6b25))
+- **firebase-server,dbx-firebase:** auth-role rule for who may connect ([16d5e2da](https://github.com/dereekb/dbx-components/commit/16d5e2da1d64b4e924f045e0a0233d0af0eb56a6))
+
 # [14.32.0](https://github.com/dereekb/dbx-components/compare/v14.31.0-dev...v14.32.0) (2026-12-02)
 
 ### Bug Fixes
