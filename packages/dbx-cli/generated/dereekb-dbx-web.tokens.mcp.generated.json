@@ -2160,46 +2160,6 @@
       "componentScope": "audiovideo"
     },
     {
-      "cssVariable": "--dbx-list-group-card-clickable-header-background",
-      "source": "dbx-web",
-      "role": "misc",
-      "intents": [
-        "list group card clickable header background"
-      ],
-      "description": "Component-scoped override point (`list`) read in `packages/dbx-web/src/lib/layout/list/_list.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `transparent`.",
-      "defaults": {
-        "light": "transparent"
-      },
-      "componentScope": "list"
-    },
-    {
-      "cssVariable": "--dbx-list-group-card-clickable-header-min-height",
-      "source": "dbx-web",
-      "role": "size",
-      "intents": [
-        "list group card clickable header min height"
-      ],
-      "description": "Component-scoped override point (`list`) read in `packages/dbx-web/src/lib/layout/list/_list.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `48px`.",
-      "defaults": {
-        "light": "48px"
-      },
-      "componentScope": "list"
-    },
-    {
-      "cssVariable": "--dbx-list-group-card-gap",
-      "source": "dbx-web",
-      "role": "spacing",
-      "intents": [
-        "list group card gap",
-        "list group card gap spacing"
-      ],
-      "description": "Component-scoped override point (`list`) read in `packages/dbx-web/src/lib/layout/list/_list.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `var(--dbx-padding-4, 16px)`.",
-      "defaults": {
-        "light": "var(--dbx-padding-4, 16px)"
-      },
-      "componentScope": "list"
-    },
-    {
       "cssVariable": "--dbx-list-group-card-header-background",
       "source": "dbx-web",
       "role": "misc",
@@ -2222,33 +2182,6 @@
       "description": "Component-scoped override point (`list`) read in `packages/dbx-web/src/lib/layout/list/_list.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `40px`.",
       "defaults": {
         "light": "40px"
-      },
-      "componentScope": "list"
-    },
-    {
-      "cssVariable": "--dbx-list-group-card-outline-color",
-      "source": "dbx-web",
-      "role": "color",
-      "intents": [
-        "list group card outline color"
-      ],
-      "description": "Component-scoped override point (`list`) read in `packages/dbx-web/src/lib/layout/list/_list.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `var(--mat-sys-outline-variant)`.",
-      "defaults": {
-        "light": "var(--mat-sys-outline-variant)"
-      },
-      "componentScope": "list"
-    },
-    {
-      "cssVariable": "--dbx-list-group-card-radius",
-      "source": "dbx-web",
-      "role": "radius",
-      "intents": [
-        "list group card radius",
-        "list group card radius radius"
-      ],
-      "description": "Component-scoped override point (`list`) read in `packages/dbx-web/src/lib/layout/list/_list.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `var(--mat-sys-corner-medium, 12px)`.",
-      "defaults": {
-        "light": "var(--mat-sys-corner-medium, 12px)"
       },
       "componentScope": "list"
     },
