@@ -1,5 +1,5 @@
 import { FIREBASE_SERVER_AUTH_CLAIMS_SETUP_PASSWORD_KEY, type UserRelated } from '@dereekb/firebase';
-import { type ArrayOrValue, type AuthRole, containsAllValues, asArray, type ErrorMessageOrPartialServerError, type Maybe } from '@dereekb/util';
+import { type ArrayOrValue, type AuthRole, type AuthRoleSet, containsAllValues, asArray, type ErrorMessageOrPartialServerError, type Maybe } from '@dereekb/util';
 import { forbiddenError } from '../../function/error';
 import { type NestContextCallableRequestWithOptionalAuth } from '../function/nest';
 import { type AbstractFirebaseNestContext } from '../nest.provider';
@@ -127,6 +127,21 @@ export function assertHasRolesInRequest<N extends AbstractFirebaseNestContext<an
  */
 export function hasAuthRolesInRequest<N extends AbstractFirebaseNestContext<any, any> = AbstractFirebaseNestContext<any, any>, I = unknown>(request: NestContextCallableRequestWithOptionalAuth<N, I>, authRoles: ArrayOrValue<AuthRole>) {
   return containsAllValues(request.nest.authService.context(request).authRoles, authRoles);
+}
+
+/**
+ * Returns the caller's auth roles, read from the request's token claims.
+ *
+ * Pass the result as `authRoles` to the external connection gates (`assertUserExternalConnectionProviderConnectable()`,
+ * `isUserExternalConnectionProviderConnectableFunction()`, `assertHasConnectableUserExternalConnectionProvider()`).
+ * For an OIDC model-API caller these are the claims fixed when the token was issued, the same as `isAdminInRequest()`.
+ *
+ * @param request - The callable request to read the auth roles from.
+ * @returns The caller's auth roles.
+ * @throws {HttpsError} Throws unauthenticated (401) when the request has no auth.
+ */
+export function authRolesInRequest<N extends AbstractFirebaseNestContext<any, any> = AbstractFirebaseNestContext<any, any>, I = unknown>(request: NestContextCallableRequestWithOptionalAuth<N, I>): AuthRoleSet {
+  return request.nest.authService.context(request).authRoles;
 }
 
 // MARK: Admin-Only Value

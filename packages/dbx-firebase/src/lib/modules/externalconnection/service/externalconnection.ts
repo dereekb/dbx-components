@@ -1,14 +1,18 @@
 import { type FirebaseLoginMethodType } from '../../../auth/login/login';
-import { type Maybe, type PromiseOrValue, type ReadableError } from '@dereekb/util';
+import { type AuthRoleSet, type Maybe, type PromiseOrValue, type ReadableError } from '@dereekb/util';
 import {
+  isUserExternalConnectionConnectAllowed,
   type KnownUserExternalConnectionProviderType,
   USER_EXTERNAL_CONNECTION_OVER_GRANTED_ERROR_CODE,
+  type UserExternalConnectionAuthRoleRule,
+  type UserExternalConnectionProviderAccess,
   type UserExternalConnectionEntry,
   type UserExternalConnectionEntryMap,
   type UserExternalConnectionProviderType,
   type UserExternalConnectionScopePreset,
   type UserExternalConnectionScopePresetKey,
   userExternalConnectionEntryIsConnected,
+  userExternalConnectionProviderConnectRule,
   userExternalConnectionScopePresetForCapabilities
 } from '@dereekb/firebase';
 import { type WorkUsingContext } from '@dereekb/rxjs';
@@ -181,7 +185,7 @@ export type DbxFirebaseExternalConnectionConnectFunction = (context: DbxFirebase
  * `componentData` are dropped — login needs a component per provider because each calls a different
  * Firebase SDK class, whereas here the only per-provider variation is a URL, which is data.
  */
-export interface DbxFirebaseExternalConnectionProvider {
+export interface DbxFirebaseExternalConnectionProvider extends UserExternalConnectionProviderAccess {
   /**
    * Provider type key. MUST match the string the server writes into the connection entry map.
    */
@@ -231,14 +235,24 @@ export interface DbxFirebaseExternalConnectionProvider {
    */
   readonly signIn?: Maybe<DbxFirebaseExternalConnectionSignInConfig>;
   /**
-   * Only admins may connect this provider. Defaults to false.
+   * Only admins may connect this provider, where "admin" is the app's `adminRule`
+   * ({@link DbxFirebaseExternalConnectionsConfig.adminRule}, default `AUTH_ADMIN_ROLE`). Defaults to false.
    *
-   * Non-admins never see its row — not even when they hold an entry for it — and admins see it with an
-   * "Admin Only" marker. Display only: the server must independently declare the provider `adminOnly`
-   * in its provider policy, which is what actually refuses a non-admin. An admin-only provider must not
-   * declare {@link signIn}.
+   * Users the rule does not admit never see its row — not even when they hold an entry for it — and admitted users
+   * see it with an "Admin Only" chip. The server's provider policy is still what refuses a connect: declare the
+   * provider `adminOnly` there too, and set the same `adminRule` constant on both sides. An admin-only provider must
+   * not declare {@link signIn}.
+   *
+   * Next to {@link canConnect} it only adds the chip.
    */
   readonly adminOnly?: Maybe<boolean>;
+  /**
+   * Who may see and connect this provider's row, by the user's auth roles. Wins over the app's `adminRule` for
+   * {@link adminOnly}; set {@link adminOnly} as well to keep the "Admin Only" chip.
+   *
+   * Mirror the server policy's `canConnect` for the provider, ideally with the same rule constant.
+   */
+  readonly canConnect?: Maybe<UserExternalConnectionAuthRoleRule>;
   /**
    * The scope presets a user picks from when connecting, e.g. "Read" and "Read + Write".
    *
@@ -371,6 +385,14 @@ export abstract class DbxFirebaseExternalConnectionsConfig {
    * contract: settle only once the new page is actually opening.
    */
   readonly navigate?: Maybe<DbxFirebaseExternalConnectionNavigateFunction>;
+  /**
+   * Who "admin" means for `adminOnly` provider rows.
+   *
+   * Defaults to `defaultUserExternalConnectionAdminRule` (`AUTH_ADMIN_ROLE`). The server twin is
+   * `appUserExternalConnectionModuleMetadata({ adminRule })`: declare the rule once in the app's shared `-firebase`
+   * component and pass the same constant to both.
+   */
+  readonly adminRule?: Maybe<UserExternalConnectionAuthRoleRule>;
 }
 
 /**
@@ -528,7 +550,8 @@ export interface DbxFirebaseExternalConnectionRow {
    */
   readonly enabled: boolean;
   /**
-   * Whether only admins may connect this provider.
+   * Whether the provider is declared `adminOnly`. Drives the "Admin Only" chip; whether the row is shown at all is
+   * decided by the provider's connect rule.
    */
   readonly adminOnly: boolean;
   /**
@@ -606,7 +629,20 @@ export interface DbxFirebaseExternalConnectionRowsInput {
    */
   readonly loading?: Maybe<boolean>;
   /**
-   * Whether the current user is an admin. Admin-only providers are dropped unless true.
+   * The current user's auth roles. Undefined means not resolved yet, which hides restricted rows.
+   */
+  readonly authRoles?: Maybe<AuthRoleSet>;
+  /**
+   * Who "admin" means for `adminOnly` providers. Defaults to `defaultUserExternalConnectionAdminRule`.
+   */
+  readonly adminRule?: Maybe<UserExternalConnectionAuthRoleRule>;
+  /**
+   * Whether the current user is an admin.
+   *
+   * Only read when {@link authRoles} is not passed: an `adminOnly` provider without its own `canConnect` is then
+   * shown only when true, and a provider with its own `canConnect` is dropped (its rule cannot run without roles).
+   *
+   * @deprecated Pass {@link authRoles} and {@link adminRule} instead.
    */
   readonly isAdmin?: Maybe<boolean>;
 }
@@ -615,18 +651,34 @@ export interface DbxFirebaseExternalConnectionRowsInput {
  * Builds the rows to render.
  *
  * The row set is the union of the enabled providers and any registered provider the user still has
- * an entry for, so a provider that has since been disabled can still be disconnected. Admin-only
- * providers are dropped for a non-admin, even one holding an entry for them.
+ * an entry for, so a provider that has since been disabled can still be disconnected. A restricted provider
+ * (`canConnect`, or `adminOnly` with the `adminRule`) is dropped for a user its rule does not admit, even one holding
+ * an entry for it, and while the user's roles are still unknown.
  *
  * @param input - The registry state plus the user's entries.
  * @returns The rows, in registration order.
  */
 export function dbxFirebaseExternalConnectionRows(input: DbxFirebaseExternalConnectionRowsInput): DbxFirebaseExternalConnectionRow[] {
-  const { providers, enabledProviderTypes, entries, loading, isAdmin } = input;
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- the deprecated isAdmin is still honored when authRoles is absent
+  const { providers, enabledProviderTypes, entries, loading, authRoles, adminRule, isAdmin } = input;
   const enabled = new Set(enabledProviderTypes);
+  const useDeprecatedIsAdmin = authRoles == null && isAdmin != null;
+
+  function isAllowed(provider: DbxFirebaseExternalConnectionProvider): boolean {
+    const connectRule = userExternalConnectionProviderConnectRule({ access: provider, adminRule });
+    let allowed: boolean;
+
+    if (useDeprecatedIsAdmin) {
+      allowed = connectRule == null || (provider.canConnect == null && isAdmin === true);
+    } else {
+      allowed = isUserExternalConnectionConnectAllowed({ providerType: provider.providerType, connectRule, authRoles });
+    }
+
+    return allowed;
+  }
 
   return providers
-    .filter((x) => (isAdmin || !x.adminOnly) && (enabled.has(x.providerType) || entries?.[x.providerType] != null))
+    .filter((x) => (enabled.has(x.providerType) || entries?.[x.providerType] != null) && isAllowed(x))
     .map((provider) => {
       const entry = entries?.[provider.providerType];
 

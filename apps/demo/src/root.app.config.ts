@@ -81,6 +81,7 @@ import {
   DEMO_TRELLO_EXTERNAL_CONNECTION_PROVIDER_TYPE,
   DEMO_MICROSOFT_EXTERNAL_CONNECTION_PROVIDER_TYPE,
   DEMO_TRELLO_BOT_EXTERNAL_CONNECTION_PROVIDER_TYPE,
+  demoUserExternalConnectionAdminRule,
   DEMO_FORM_SPACE_TYPE_CONFIG_SERVICE,
   ProfileFunctions,
   GUESTBOOK_ENTRY_CREATED_NOTIFICATION_TEMPLATE_TYPE,
@@ -124,9 +125,11 @@ import { META_REDUCERS, ROOT_REDUCER } from './app/state/app.state';
  * `forum` material icon is reused, since the repo carries no Discord asset.
  *
  * `zoho_admin` is a second Zoho connection that exists only to be minted out to `zoho-cli`. It is
- * `adminOnly`: hidden from non-admins entirely and marked "Admin Only" for admins. Display only —
- * demo-api's provider policy is what refuses a non-admin. No `signIn`: an admin-only provider can never
- * be a login method.
+ * `adminOnly`: hidden from users the `adminRule` (`demoUserExternalConnectionAdminRule`, passed to
+ * `provideDbxFirebaseExternalConnections` below) does not admit, and marked "Admin Only" for those it does.
+ * demo-api's provider policy, configured with the same `adminRule`, is what refuses a connect, so the row
+ * and the server never disagree about who "admin" is. No `signIn`: an admin-only provider can never be a
+ * login method.
  *
  * `trello_bot` is a second Trello connection to the account a board bot acts as, minted out to demo-cli.
  * Unlike `zoho_admin` it is open to every user. It reuses the known Trello presentation, whose lack of a
@@ -535,7 +538,9 @@ export const APP_CONFIG: ApplicationConfig = {
       // The connect redirect targets the hosting origin that fronts the API, since the OAuth
       // controller is not served by `ng serve`. Undefined in production, where they share an origin.
       authorizeOrigin: environment.externalConnections.authorizeOrigin,
-      providers: DEMO_EXTERNAL_CONNECTION_PROVIDERS
+      providers: DEMO_EXTERNAL_CONNECTION_PROVIDERS,
+      // the same rule demo-api's UEC module uses, so adminOnly rows show to exactly who the server admits
+      adminRule: demoUserExternalConnectionAdminRule
     }),
     provideDbxFirebaseOidc({
       appCollectionClass: DemoFirestoreCollections,

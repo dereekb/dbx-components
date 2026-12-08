@@ -1,9 +1,16 @@
 import { Module } from '@nestjs/common';
-import { AUTH_ADMIN_ROLE, type Maybe } from '@dereekb/util';
+import { type Maybe } from '@dereekb/util';
 import { MICROSOFT_GRAPH_READ_SCOPES, MICROSOFT_GRAPH_READ_WRITE_SCOPES, type OidcEntryClientId } from '@dereekb/firebase';
 import { FirebaseServerEnvService } from '@dereekb/firebase-server';
-import { USER_EXTERNAL_CONNECTION_TOKEN_PREDICATE, UserExternalConnectionTokenApiModuleConfig, type UserExternalConnectionTokenPredicate, type UserExternalConnectionTokenProviderScopeConfig, userExternalConnectionTokenApiModuleMetadata } from '@dereekb/firebase-server/model';
-import { DEMO_MICROSOFT_EXTERNAL_CONNECTION_PROVIDER_TYPE, MICROSOFT_ADMIN_EXTERNAL_TOKEN_OIDC_SCOPE, MICROSOFT_READ_EXTERNAL_TOKEN_OIDC_SCOPE } from 'demo-firebase';
+import {
+  USER_EXTERNAL_CONNECTION_TOKEN_PREDICATE,
+  UserExternalConnectionTokenApiModuleConfig,
+  type UserExternalConnectionTokenPredicate,
+  type UserExternalConnectionTokenProviderScopeConfig,
+  userExternalConnectionTokenApiModuleMetadata,
+  userExternalConnectionTokenAuthRolePredicate
+} from '@dereekb/firebase-server/model';
+import { DEMO_MICROSOFT_EXTERNAL_CONNECTION_PROVIDER_TYPE, demoUserExternalConnectionAdminRule, MICROSOFT_ADMIN_EXTERNAL_TOKEN_OIDC_SCOPE, MICROSOFT_READ_EXTERNAL_TOKEN_OIDC_SCOPE } from 'demo-firebase';
 import { DemoApiApiModule } from '../../api/api.module';
 import { DemoApiAuthService } from '../../common/firebase';
 import { DemoApiAuthModule } from '../../common/firebase/auth.module';
@@ -40,11 +47,13 @@ export function readDemoExternalConnectionTokenAllowedClientIds(): Maybe<OidcEnt
 
 /**
  * Creates the load-bearing gate on `GET /api/session/external/:providerType` for the demo app: admins
- * only.
+ * only, through the library's `userExternalConnectionTokenAuthRolePredicate()`.
  *
  * A minted token reaches the caller's own third-party account off-platform, so — like the session and
- * CLI-token predicates — it is admin-only, for every provider. (The only exportable demo provider,
- * `zoho_admin`, is also admin-only to connect, so a non-admin could never hold one anyway.) The
+ * CLI-token predicates — minting is admin-only for every provider: `canMint` is
+ * `demoUserExternalConnectionAdminRule`, the same rule the UEC module's `adminRule` uses. The predicate
+ * also requires the provider policy's connect rule, so `zoho_admin` / `microsoft` (`adminOnly`) need the
+ * admin rule twice over, while `trello_bot` is open to connect but still admin-only to mint. The
  * `token.external` scope and the client allowlist enforced alongside it are defence in depth.
  *
  * Unlike those predicates it reads the caller's LIVE roles rather than the access token's claims:
@@ -56,10 +65,7 @@ export function readDemoExternalConnectionTokenAllowedClientIds(): Maybe<OidcEnt
  * @returns The token predicate.
  */
 export function demoExternalConnectionTokenPredicateFactory(authService: DemoApiAuthService): UserExternalConnectionTokenPredicate {
-  return async ({ auth }) => {
-    const roles = await authService.userContext(auth.uid).loadRoles();
-    return roles.has(AUTH_ADMIN_ROLE);
-  };
+  return userExternalConnectionTokenAuthRolePredicate({ authService, canMint: demoUserExternalConnectionAdminRule });
 }
 
 /**

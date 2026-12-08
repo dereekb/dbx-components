@@ -29,7 +29,8 @@ export interface UserExternalConnectionTokenPredicateInput {
    */
   readonly providerType: UserExternalConnectionProviderType;
   /**
-   * That provider's resolved policy, e.g. so a predicate can honor `adminOnly`.
+   * That provider's resolved policy, e.g. so a predicate can require its effective `policy.connectRule` (or use
+   * `userExternalConnectionTokenAuthRolePredicate()`, which does).
    */
   readonly policy: UserExternalConnectionResolvedProviderPolicy;
 }

@@ -6,8 +6,11 @@ import {
   ZOHO_USER_EXTERNAL_CONNECTION_PROVIDER_TYPE,
   ZOOM_USER_EXTERNAL_CONNECTION_PROVIDER_TYPE,
   type KnownUserExternalConnectionProviderType,
-  type UserExternalConnectionProviderType
+  type UserExternalConnectionAuthRoleRule,
+  type UserExternalConnectionProviderType,
+  userExternalConnectionAuthRoleRule
 } from '@dereekb/firebase';
+import { AUTH_ADMIN_ROLE } from '@dereekb/util';
 
 /**
  * Provider type for the demo app's Cal.com integration.
@@ -68,3 +71,12 @@ export const DEMO_TRELLO_BOT_EXTERNAL_CONNECTION_PROVIDER_TYPE: UserExternalConn
  * `token.external.microsoft_admin` OIDC scope ceilings.
  */
 export const DEMO_MICROSOFT_EXTERNAL_CONNECTION_PROVIDER_TYPE: KnownUserExternalConnectionProviderType = MICROSOFT_USER_EXTERNAL_CONNECTION_PROVIDER_TYPE;
+
+/**
+ * Who "admin" means for the demo's `adminOnly` external connection providers: holders of {@link AUTH_ADMIN_ROLE}.
+ *
+ * The ONE definition both sides use: demo-api passes it as the UEC module's `adminRule` and as the token predicate's
+ * `canMint`, and the demo app passes it to `provideDbxFirebaseExternalConnections({ adminRule })`. An app whose admin
+ * is a role of its own (an app-level admin that is not a sys admin) puts that role here instead.
+ */
+export const demoUserExternalConnectionAdminRule: UserExternalConnectionAuthRoleRule = userExternalConnectionAuthRoleRule({ roles: AUTH_ADMIN_ROLE });

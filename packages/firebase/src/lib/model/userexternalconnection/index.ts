@@ -9,3 +9,4 @@ export * from './userexternalconnection.token';
 export * from './userexternalconnection.preset';
 export * from './userexternalconnection.data';
 export * from './userexternalconnection.data.microsoft';
+export * from './userexternalconnection.access';

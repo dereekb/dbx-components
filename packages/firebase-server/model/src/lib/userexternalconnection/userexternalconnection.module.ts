@@ -1,7 +1,7 @@
 import { type InjectionToken, type ModuleMetadata, type Provider } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { type Maybe, type Milliseconds } from '@dereekb/util';
-import { type FirestoreContext, type FirestoreContextReference, type UserExternalConnectionDataTypeConfig, type UserExternalConnectionFirestoreCollections } from '@dereekb/firebase';
+import { type FirestoreContext, type FirestoreContextReference, type UserExternalConnectionAuthRoleRule, type UserExternalConnectionDataTypeConfig, type UserExternalConnectionFirestoreCollections } from '@dereekb/firebase';
 import { FIREBASE_FIRESTORE_CONTEXT_TOKEN, firebaseServerActionsTransformContext, type FirebaseServerAuthService, FirebaseServerEnvService, FirebaseServerFirestoreContextModule } from '@dereekb/firebase-server';
 import { type AES256GCMEncryptionSecret, isValidAES256GCMEncryptionSecret } from '@dereekb/nestjs';
 import { type UserExternalConnectionPrivateConverterConfig, UserExternalConnectionServerFirestoreCollections, userExternalConnectionPrivateFirestoreCollection } from './userexternalconnection.private';
@@ -158,6 +158,15 @@ export interface ProvideAppUserExternalConnectionModuleMetadataConfig extends Pi
    */
   readonly providerPolicies?: Maybe<readonly UserExternalConnectionProviderPolicy[]>;
   /**
+   * Who "admin" means for `adminOnly` providers in {@link providerPolicies}.
+   *
+   * Defaults to `defaultUserExternalConnectionAdminRule` (`AUTH_ADMIN_ROLE`). Declare it once in the app's shared
+   * `-firebase` component (`userExternalConnectionAuthRoleRule({ roles: APP_ADMIN_ROLE })`) and pass the same constant
+   * to `provideDbxFirebaseExternalConnections({ adminRule })` and the token predicate's `canMint`, so the server and
+   * the web app share one definition.
+   */
+  readonly adminRule?: Maybe<UserExternalConnectionAuthRoleRule>;
+  /**
    * Configuration for the sign-in half of the module.
    *
    * Omitted means no {@link UserExternalConnectionSignInService} is provided at all, and every
@@ -231,7 +240,7 @@ export interface ProvideAppUserExternalConnectionSignInConfig {
  * @returns The assembled {@link ModuleMetadata}.
  */
 export function appUserExternalConnectionModuleMetadata(config: ProvideAppUserExternalConnectionModuleMetadataConfig): ModuleMetadata {
-  const { dependencyModule, appCollectionsToken, imports, exports, providers, providerPolicies, signIn, dataTypes, dataLimits } = config;
+  const { dependencyModule, appCollectionsToken, imports, exports, providers, providerPolicies, adminRule, signIn, dataTypes, dataLimits } = config;
   const dependencyModuleImport = dependencyModule ? [dependencyModule] : [];
 
   const signInProviders: Provider[] = signIn
@@ -271,7 +280,7 @@ export function appUserExternalConnectionModuleMetadata(config: ProvideAppUserEx
         // provider-agnostic like the state coder: whether two users may share a Discord account is a
         // property of the app, not of any one provider adapter
         provide: UserExternalConnectionProviderPolicyRegistry,
-        useValue: userExternalConnectionProviderPolicyRegistry(providerPolicies)
+        useValue: userExternalConnectionProviderPolicyRegistry(providerPolicies, { adminRule })
       },
       {
         provide: UserExternalConnectionDataTypeRegistry,

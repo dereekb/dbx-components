@@ -80,8 +80,8 @@ export class DbxFirebaseExternalConnectionsComponent {
   private readonly _entriesStateSignal = toSignal(this.dbxFirebaseUserExternalConnectionsStore.entriesLoadingState$, { initialValue: beginLoading() });
 
   /**
-   * The user's auth roles, or undefined until they resolve. Admin-only rows stay hidden until then, so
-   * they never flash in front of a non-admin.
+   * The user's auth roles, or undefined until they resolve. Restricted rows (`canConnect`, or `adminOnly` with the
+   * config's `adminRule`) stay hidden until then, so they never flash in front of a user the rule refuses.
    */
   private readonly _authRolesSignal = toSignal(this.dbxFirebaseAuthService.authRoles$, { initialValue: undefined });
 
@@ -103,14 +103,14 @@ export class DbxFirebaseExternalConnectionsComponent {
   readonly rowsSignal = computed<DbxFirebaseExternalConnectionRow[]>(() => {
     const state = this._entriesStateSignal();
     const authRoles = this._authRolesSignal();
-    const isAdmin = authRoles != null && this.dbxFirebaseAuthService.isAdminInAuthRoleSet(authRoles);
 
     return dbxFirebaseExternalConnectionRows({
       providers: this.dbxFirebaseExternalConnectionService.getProviders(),
       enabledProviderTypes: this.dbxFirebaseExternalConnectionService.getEnabledTypes(),
       entries: state.value,
       loading: isLoadingStateLoading(state),
-      isAdmin
+      authRoles,
+      adminRule: this.dbxFirebaseExternalConnectionService.config.adminRule
     });
   });
 
