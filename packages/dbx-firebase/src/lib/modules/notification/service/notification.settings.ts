@@ -56,6 +56,12 @@ export const DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_MESSAGE_DISCLOSURE = 'Messag
 export const DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_STOPPED_MESSAGE = 'Your texting number replied STOP, so text messages are off. Reply START to any of our texts to turn them back on, or save a different number.';
 
 /**
+ * Default hint shown under the phone number for texts while it is filled in with a number the user has not saved yet. See
+ * {@link DbxFirebaseNotificationUserSettingsConfig.prefillTextPhoneNumber}.
+ */
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_PHONE_NUMBER_PREFILL_HINT = 'Filled in from your account. Save it to get texts at this number, or change it to use a different one.';
+
+/**
  * Delivery methods that get an account-wide on/off switch by default.
  */
 export const DEFAULT_DBX_FIREBASE_NOTIFICATION_SWITCHABLE_DELIVERY_METHODS: NotificationDeliveryMethod[] = [NotificationDeliveryMethod.TEXT];
@@ -144,6 +150,19 @@ export abstract class DbxFirebaseNotificationUserSettingsConfig {
    * Preferred countries for the phone number field, e.g. `['US', 'CA']`.
    */
   abstract readonly phoneNumberPreferredCountries?: Maybe<string[]>;
+  /**
+   * Whether to fill in the phone number for texts while none is saved. It is filled in with the store config's `textPhoneNumberPrefill`,
+   * otherwise the account phone number (`authPhoneNumber`). False by default, so the account phone number is only the placeholder.
+   *
+   * Texts stay opt-in: filling in the number saves nothing and sends no texts. The user saves it, or changes it first to get texts
+   * at a different number. The field only takes the number while the user has not typed in it.
+   */
+  abstract readonly prefillTextPhoneNumber?: Maybe<boolean>;
+  /**
+   * Hint shown under the phone number for texts while it is filled in by {@link prefillTextPhoneNumber}. Defaults to
+   * {@link DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_PHONE_NUMBER_PREFILL_HINT}.
+   */
+  abstract readonly textPhoneNumberPrefillHint?: Maybe<string>;
   /**
    * Groups to show. When {@link groups} or {@link templateTypes} is set, only the template types in these groups or in
    * {@link templateTypes} are shown.

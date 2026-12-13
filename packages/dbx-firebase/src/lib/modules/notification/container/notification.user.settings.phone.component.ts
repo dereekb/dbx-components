@@ -14,14 +14,21 @@ import { DbxFirebaseNotificationUserSettingsStore } from '../store/notificationu
  * settings' notification types sends texts yet, it also turns texts on for each of them (`textOptInTemplateTypes$`), and the server records
  * the user's text consent.
  *
- * The number is saved on its own, apart from the pending settings changes. The account phone number, when known, is only
- * suggested as the placeholder. Requires an ancestor {@link DbxFirebaseNotificationUserSettingsStore}.
+ * The number is saved on its own, apart from the pending settings changes. The account phone number, when known, is suggested
+ * as the placeholder. With `prefillTextPhoneNumber`, the field starts filled in while no number is saved, with the config's
+ * `textPhoneNumberPrefill` or else the account phone number, and a hint says so. A filled-in number isn't saved: the user still
+ * opts in by saving it, and can change it first to use a different number.
+ *
+ * Requires an ancestor {@link DbxFirebaseNotificationUserSettingsStore}.
  */
 @Component({
   selector: 'dbx-firebase-notification-user-settings-phone',
   template: `
     <div dbxAction dbxActionEnforceModified dbxActionSnackbarError [dbxActionHandler]="handleSavePhoneNumber">
       <dbx-firebase-notification-user-settings-phone-forge-form dbxActionForm [dbxActionFormIsModified]="isPhoneNumberModified" [config]="formConfigSignal()" [dbxFormSource]="formValue$"></dbx-firebase-notification-user-settings-phone-forge-form>
+      @if (prefillHintSignal(); as prefillHint) {
+        <p class="dbx-hint dbx-small">{{ prefillHint }}</p>
+      }
       <dbx-button dbxActionButton [stroked]="true" text="Save Phone Number"></dbx-button>
     </div>
   `,
@@ -36,10 +43,15 @@ export class DbxFirebaseNotificationUserSettingsPhoneComponent {
 
   readonly formConfigSignal = toSignal(combineLatest([this.store.config$, this.store.authPhoneNumber$]).pipe(map(([config, placeholder]): DbxFirebaseNotificationUserSettingsPhoneFormConfig => ({ preferredCountries: config.phoneNumberPreferredCountries, placeholder }))));
 
-  // only the saved phone number feeds the form, so saving other settings doesn't reset a number being typed
-  readonly formValue$ = this.store.textPhoneNumber$.pipe(map((phoneNumber): DbxFirebaseNotificationUserSettingsPhoneFormValue => ({ phoneNumber })));
+  // the saved phone number feeds the form, or while none is saved and prefillTextPhoneNumber is on, the prefill. Neither changes when
+  // other settings are saved, so saving them doesn't reset a number being typed
+  readonly formValue$ = this.store.textPhoneNumberFormStartValue$.pipe(map((phoneNumber): DbxFirebaseNotificationUserSettingsPhoneFormValue => ({ phoneNumber })));
 
-  // saving the number that is already saved does nothing, so it doesn't count as a change
+  // the hint shown while the field is filled in with a number that is not saved yet
+  readonly prefillHintSignal = toSignal(this.store.textPhoneNumberPrefillHint$);
+
+  // saving the number that is already saved does nothing, so it doesn't count as a change. A filled-in number is not saved yet, so it
+  // counts as a change and Save is enabled; pressing Save is how the user opts in
   readonly isPhoneNumberModified: IsModifiedFunction<DbxFirebaseNotificationUserSettingsPhoneFormValue> = (value) =>
     this.store.textPhoneNumber$.pipe(
       first(),

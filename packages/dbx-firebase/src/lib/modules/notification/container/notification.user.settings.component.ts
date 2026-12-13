@@ -75,6 +75,12 @@ export interface DbxFirebaseNotificationUserSettingsComponentConfig extends DbxF
  * ```html
  * <dbx-firebase-notification-user-settings [config]="{ listLayout: 'chips', cellMode: 'onOff' }"></dbx-firebase-notification-user-settings>
  * ```
+ *
+ * @example
+ * ```html
+ * <!-- fill in the phone number for texts with the profile's phone number while none is saved -->
+ * <dbx-firebase-notification-user-settings [config]="{ prefillTextPhoneNumber: true, textPhoneNumberPrefill: profilePhoneNumber$ }"></dbx-firebase-notification-user-settings>
+ * ```
  */
 @Component({
   selector: 'dbx-firebase-notification-user-settings',

@@ -41,10 +41,13 @@ export class DemoNotificationSettingsPageComponent {
   readonly listLayoutSignal = signal<DbxFirebaseNotificationSettingsListLayout>('grid');
   readonly cellModeSignal = signal<DbxFirebaseNotificationSettingsCellMode>('tristate');
 
-  // the footer's delivery check button passes this view's rows to the check, so its counts match what the list shows
+  // the footer's delivery check button passes this view's rows to the check, so its counts match what the list shows. The phone number
+  // for texts is filled in with the signed-in user's own phone number while none is saved; an app with a phone number on its profile
+  // passes it as textPhoneNumberPrefill
   readonly settingsConfigSignal = computed<DbxFirebaseNotificationUserSettingsComponentConfig>(() => ({
     showDeliveryCheckButton: true,
     deliveryCheckRunCheckPlacement: 'both',
+    prefillTextPhoneNumber: true,
     listLayout: this.listLayoutSignal(),
     cellMode: this.cellModeSignal()
   }));
