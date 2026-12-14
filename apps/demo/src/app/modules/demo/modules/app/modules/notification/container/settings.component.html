@@ -3,7 +3,18 @@
   <dbx-section header="Notification Settings" hint="Choose which notifications you receive, and how.">
     <!-- browser push: the permission prompt has to come from this click, so the button is the only thing between the user and enabling -->
     <dbx-firebase-push-notification-enable-button class="d-block dbx-pb3" placement="notification-settings" [optInTemplateTypes]="pushOptInTemplateTypes" text="Get guestbook alerts"></dbx-firebase-push-notification-enable-button>
-    <dbx-firebase-notification-user-settings [config]="settingsConfig"></dbx-firebase-notification-user-settings>
+    <!-- demo only: switch the list between its grid and chips layouts, and between Default/On/Off and On/Off cells -->
+    <div class="dbx-pb3" style="display: flex; flex-wrap: wrap; gap: 12px">
+      <mat-button-toggle-group hideSingleSelectionIndicator [value]="listLayoutSignal()" (change)="onListLayoutChange($event)" aria-label="Settings layout">
+        <mat-button-toggle value="grid">Grid</mat-button-toggle>
+        <mat-button-toggle value="chips">Chips</mat-button-toggle>
+      </mat-button-toggle-group>
+      <mat-button-toggle-group hideSingleSelectionIndicator [value]="cellModeSignal()" (change)="onCellModeChange($event)" aria-label="Setting choices">
+        <mat-button-toggle value="tristate">Default / On / Off</mat-button-toggle>
+        <mat-button-toggle value="onOff">On / Off</mat-button-toggle>
+      </mat-button-toggle-group>
+    </div>
+    <dbx-firebase-notification-user-settings [config]="settingsConfigSignal()"></dbx-firebase-notification-user-settings>
   </dbx-section>
   <dbx-section header="Bot Settings" hint="Turn off the automatic messages your account's bots send you.">
     <dbx-firebase-notification-task-bot-settings [modelKey]="profileKeySignal()"></dbx-firebase-notification-task-bot-settings>

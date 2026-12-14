@@ -34,8 +34,16 @@ import {
   type UpdateNotificationUserParams
 } from '@dereekb/firebase';
 import { type ClickableAnchor } from '@dereekb/dbx-core';
-import { type E164PhoneNumber, type Maybe } from '@dereekb/util';
-import { type DbxFirebaseNotificationSettingsCellStates, type DbxFirebaseNotificationSettingsListItemValue } from '../component/notification.settings.list';
+import { type E164PhoneNumber, joinStrings, type Maybe } from '@dereekb/util';
+import {
+  DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_CELL_MODE,
+  DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_LIST_LAYOUT,
+  type DbxFirebaseNotificationSettingsCellMode,
+  type DbxFirebaseNotificationSettingsCellState,
+  type DbxFirebaseNotificationSettingsCellStates,
+  type DbxFirebaseNotificationSettingsListItemValue,
+  type DbxFirebaseNotificationSettingsListLayout
+} from '../component/notification.settings.list';
 
 /**
  * Default text message disclosure shown beside the text message settings.
@@ -173,6 +181,20 @@ export abstract class DbxFirebaseNotificationUserSettingsConfig {
    * The global settings override the per-box settings, so an app should pick one place for them. See {@link DbxFirebaseNotificationBoxSettingsMode}.
    */
   abstract readonly notificationBoxSettingsMode?: Maybe<DbxFirebaseNotificationBoxSettingsMode>;
+  /**
+   * How the settings list shows each row's cells: `grid` (an icon button per delivery method column) or `chips` (a wrapping row of labelled
+   * buttons under each notification). Defaults to {@link DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_LIST_LAYOUT} (`grid`).
+   *
+   * See {@link DbxFirebaseNotificationSettingsListLayout}.
+   */
+  abstract readonly listLayout?: Maybe<DbxFirebaseNotificationSettingsListLayout>;
+  /**
+   * What each settings cell offers: `tristate` (Default, On and Off) or `onOff` (On and Off only, showing what the cell resolves to and saving
+   * an explicit value on every change). Defaults to {@link DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_CELL_MODE} (`tristate`).
+   *
+   * See {@link DbxFirebaseNotificationSettingsCellMode}.
+   */
+  abstract readonly cellMode?: Maybe<DbxFirebaseNotificationSettingsCellMode>;
 }
 
 // MARK: NotificationBox
@@ -228,29 +250,54 @@ export function dbxFirebaseNotificationUserSettingsNotificationBoxTarget(config:
 
 // MARK: Texts
 /**
+ * Default instruction that starts every settings hint in `tristate` cell mode.
+ */
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_TRISTATE_INSTRUCTION = 'Click a setting to switch it between Default, On and Off.';
+
+/**
+ * Default instruction that starts every settings hint in `onOff` cell mode.
+ */
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_ON_OFF_INSTRUCTION = 'Click a setting to turn it on or off.';
+
+/**
+ * Default legend of the global settings hint in `tristate` cell mode with the `grid` layout.
+ */
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_GRID_LEGEND = 'Colored icons are your own choices; uncolored icons follow the default for that notification.';
+
+/**
+ * Default legend of the global settings hint in `tristate` cell mode with the `chips` layout.
+ */
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_CHIPS_LEGEND = 'Settings marked Default follow the default for that notification.';
+
+const PER_BOX_MODE_GLOBAL_SCOPE_SENTENCE = 'These settings apply everywhere and take priority over the settings you make in one specific place.';
+const BOX_SETTINGS_SCOPE_SENTENCE = 'These settings only apply here. Grayed-out settings are set by your general settings, which take priority.';
+const BOX_GLOBAL_MODE_SCOPE_SENTENCE = 'These settings apply everywhere, not only here.';
+const BOX_SETTINGS_GLOBAL_SCOPE_SENTENCE = 'These settings apply everywhere and take priority over the settings made only here.';
+
+/**
  * Default hint shown above the global settings (`gc`).
  */
-export const DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_HINT = 'Click a setting to switch it between Default, On and Off. Colored icons are your own choices; uncolored icons follow the default for that notification.';
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_HINT = `${DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_TRISTATE_INSTRUCTION} ${DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_GRID_LEGEND}`;
 
 /**
  * Default hint shown above the global settings (`gc`) in `perBox` mode, where they override the settings made for each NotificationBox.
  */
-export const DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_PER_BOX_MODE_HINT = `${DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_HINT} These settings apply everywhere and take priority over the settings you make in one specific place.`;
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_PER_BOX_MODE_HINT = `${DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_HINT} ${PER_BOX_MODE_GLOBAL_SCOPE_SENTENCE}`;
 
 /**
  * Default hint shown above a NotificationBox's settings in `perBox` mode, when the box's model has no name.
  */
-export const DEFAULT_DBX_FIREBASE_NOTIFICATION_BOX_SETTINGS_HINT = 'Click a setting to switch it between Default, On and Off. These settings only apply here. Grayed-out settings are set by your general settings, which take priority.';
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_BOX_SETTINGS_HINT = `${DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_TRISTATE_INSTRUCTION} ${BOX_SETTINGS_SCOPE_SENTENCE}`;
 
 /**
  * Default hint shown above the global settings for a NotificationBox's template types in `global` mode, when the box's model has no name.
  */
-export const DEFAULT_DBX_FIREBASE_NOTIFICATION_BOX_GLOBAL_MODE_SETTINGS_HINT = 'Click a setting to switch it between Default, On and Off. These settings apply everywhere, not only here.';
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_BOX_GLOBAL_MODE_SETTINGS_HINT = `${DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_TRISTATE_INSTRUCTION} ${BOX_GLOBAL_MODE_SCOPE_SENTENCE}`;
 
 /**
  * Default hint shown above the global settings while a NotificationBox context is switched off, when the box's model has no name.
  */
-export const DEFAULT_DBX_FIREBASE_NOTIFICATION_BOX_SETTINGS_GLOBAL_HINT = 'Click a setting to switch it between Default, On and Off. These settings apply everywhere and take priority over the settings made only here.';
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_BOX_SETTINGS_GLOBAL_HINT = `${DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_TRISTATE_INSTRUCTION} ${BOX_SETTINGS_GLOBAL_SCOPE_SENTENCE}`;
 
 /**
  * Default hint shown below the settings when a notification type has a delivery method that is always on.
@@ -355,6 +402,15 @@ export interface DbxFirebaseNotificationUserSettingsTextsInput {
    * Whether the settings are inside a NotificationBox context toggle, so the override tooltip can point at it.
    */
   readonly hasToggle?: Maybe<boolean>;
+  /**
+   * What the settings cells offer, which decides how each hint starts. Defaults to {@link DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_CELL_MODE}.
+   */
+  readonly cellMode?: Maybe<DbxFirebaseNotificationSettingsCellMode>;
+  /**
+   * How the settings list shows its cells, which decides the legend of the global settings hint in `tristate` cell mode. Defaults to
+   * {@link DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_LIST_LAYOUT}.
+   */
+  readonly listLayout?: Maybe<DbxFirebaseNotificationSettingsListLayout>;
 }
 
 /**
@@ -365,12 +421,18 @@ export interface DbxFirebaseNotificationUserSettingsTextsInput {
  * - `perBox` — the box's settings are overridden by the global settings, so its hint and override tooltip say the global settings take priority,
  *   as does the hint of the global settings page.
  *
- * @param input - The targeted NotificationBox, the mode, and whether a toggle is present.
+ * Each hint starts with how to use the cells, which follows the {@link DbxFirebaseNotificationSettingsCellMode}: `tristate` switches between
+ * Default, On and Off, and `onOff` turns a setting on or off. In `tristate` mode the global settings hint also explains the Default state in
+ * the words of the {@link DbxFirebaseNotificationSettingsListLayout}.
+ *
+ * @param input - The targeted NotificationBox, the mode, whether a toggle is present, and the list's cell mode and layout.
  * @returns The texts.
  */
 export function dbxFirebaseNotificationUserSettingsTexts(input: DbxFirebaseNotificationUserSettingsTextsInput): DbxFirebaseNotificationUserSettingsTexts {
   const { notificationBox, hasToggle } = input;
   const isPerBoxMode = (input.mode ?? DEFAULT_DBX_FIREBASE_NOTIFICATION_BOX_SETTINGS_MODE) === 'perBox';
+  const isOnOffMode = (input.cellMode ?? DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_CELL_MODE) === 'onOff';
+  const instruction = isOnOffMode ? DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_ON_OFF_INSTRUCTION : DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_TRISTATE_INSTRUCTION;
   let result: DbxFirebaseNotificationUserSettingsTexts;
 
   if (notificationBox) {
@@ -390,14 +452,14 @@ export function dbxFirebaseNotificationUserSettingsTexts(input: DbxFirebaseNotif
       texts = isPerBoxMode
         ? {
             ...sharedTexts,
-            hint: `Click a setting to switch it between Default, On and Off. These settings only apply to this ${modelName}. Grayed-out settings are set by your settings for all ${plural}, which take priority.`,
-            globalHint: `Click a setting to switch it between Default, On and Off. These settings apply to all ${plural} and take priority over the settings for a single ${modelName}.`,
+            hint: `${instruction} These settings only apply to this ${modelName}. Grayed-out settings are set by your settings for all ${plural}, which take priority.`,
+            globalHint: `${instruction} These settings apply to all ${plural} and take priority over the settings for a single ${modelName}.`,
             overrideDescription: `Your setting for all ${plural} takes priority over this.`,
             boxSwitchOffHint: `You won't get any notifications for this ${modelName}, so the settings below have no effect for now.`
           }
         : {
             ...sharedTexts,
-            hint: `Click a setting to switch it between Default, On and Off. These settings apply to all ${plural}.`,
+            hint: `${instruction} These settings apply to all ${plural}.`,
             boxSwitchOffHint: `You won't get any notifications for this ${modelName}. The settings below still apply to your other ${plural}.`
           };
     } else {
@@ -412,21 +474,50 @@ export function dbxFirebaseNotificationUserSettingsTexts(input: DbxFirebaseNotif
       texts = isPerBoxMode
         ? {
             ...sharedTexts,
-            hint: DEFAULT_DBX_FIREBASE_NOTIFICATION_BOX_SETTINGS_HINT,
-            globalHint: DEFAULT_DBX_FIREBASE_NOTIFICATION_BOX_SETTINGS_GLOBAL_HINT,
+            hint: `${instruction} ${BOX_SETTINGS_SCOPE_SENTENCE}`,
+            globalHint: `${instruction} ${BOX_SETTINGS_GLOBAL_SCOPE_SENTENCE}`,
             overrideDescription: DEFAULT_DBX_FIREBASE_NOTIFICATION_BOX_SETTINGS_OVERRIDE_DESCRIPTION,
             boxSwitchOffHint: DEFAULT_DBX_FIREBASE_NOTIFICATION_BOX_SWITCH_OFF_HINT
           }
         : {
             ...sharedTexts,
-            hint: DEFAULT_DBX_FIREBASE_NOTIFICATION_BOX_GLOBAL_MODE_SETTINGS_HINT,
+            hint: `${instruction} ${BOX_GLOBAL_MODE_SCOPE_SENTENCE}`,
             boxSwitchOffHint: DEFAULT_DBX_FIREBASE_NOTIFICATION_BOX_GLOBAL_MODE_SWITCH_OFF_HINT
           };
     }
 
     result = hasToggle && texts.overrideDescription ? { ...texts, overrideDescription: `${texts.overrideDescription} Switch to ${texts.globalScopeLabel} to change it.` } : texts;
   } else {
-    result = { hint: isPerBoxMode ? DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_PER_BOX_MODE_HINT : DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_HINT };
+    let legend: Maybe<string>;
+
+    if (!isOnOffMode) {
+      legend = (input.listLayout ?? DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_LIST_LAYOUT) === 'chips' ? DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_CHIPS_LEGEND : DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_GRID_LEGEND;
+    }
+
+    result = { hint: joinStrings([instruction, legend, isPerBoxMode ? PER_BOX_MODE_GLOBAL_SCOPE_SENTENCE : undefined], ' ') };
+  }
+
+  return result;
+}
+
+/**
+ * Returns whether a notification settings cell is on, as the list shows it: a forced cell is always on, an overridden cell has its
+ * override's value, and any other cell has its explicit value, falling back to its default.
+ *
+ * Whether the method is turned off account-wide (`disabled`) is not applied, since a disabled cell still shows its own value.
+ *
+ * @param state - The cell state.
+ * @returns True when the cell is on.
+ */
+export function dbxFirebaseNotificationSettingsCellEffectiveValue(state: Pick<DbxFirebaseNotificationSettingsCellState, 'value' | 'defaultValue' | 'forced' | 'override'>): boolean {
+  let result: boolean;
+
+  if (state.forced) {
+    result = true;
+  } else if (state.override) {
+    result = state.override.value;
+  } else {
+    result = state.value ?? state.defaultValue;
   }
 
   return result;

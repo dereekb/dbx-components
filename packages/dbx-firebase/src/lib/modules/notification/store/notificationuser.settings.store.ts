@@ -21,7 +21,14 @@ import { isLoadingStateLoading, type ListLoadingState, successResult } from '@de
 import { type E164PhoneNumber, type Maybe, mergeObjects } from '@dereekb/util';
 import { combineLatest, distinctUntilChanged, finalize, first, map, type Observable, of, shareReplay, skip, tap } from 'rxjs';
 import { DbxFirebaseAuthService } from '../../../auth/service/firebase.auth.service';
-import { DbxFirebaseNotificationSettingsListDelegate, type DbxFirebaseNotificationSettingsListItemValue } from '../component/notification.settings.list';
+import {
+  DbxFirebaseNotificationSettingsListDelegate,
+  type DbxFirebaseNotificationSettingsListItemValue,
+  DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_CELL_MODE,
+  DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_LIST_LAYOUT,
+  type DbxFirebaseNotificationSettingsCellMode,
+  type DbxFirebaseNotificationSettingsListLayout
+} from '../component/notification.settings.list';
 import {
   DEFAULT_DBX_FIREBASE_NOTIFICATION_BOX_SETTINGS_MODE,
   DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_FORCED_HINT,
@@ -269,6 +276,16 @@ export class DbxFirebaseNotificationUserSettingsStore extends ComponentStore<Dbx
    */
   readonly notificationBoxSettingsMode$ = this.select(this.config$, (config) => config.notificationBoxSettingsMode ?? DEFAULT_DBX_FIREBASE_NOTIFICATION_BOX_SETTINGS_MODE);
 
+  /**
+   * How the settings list shows each row's cells. See {@link DbxFirebaseNotificationSettingsListLayout}.
+   */
+  readonly listLayout$: Observable<DbxFirebaseNotificationSettingsListLayout> = this.select(this.config$, (config) => config.listLayout ?? DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_LIST_LAYOUT);
+
+  /**
+   * What each settings cell offers. See {@link DbxFirebaseNotificationSettingsCellMode}.
+   */
+  readonly cellMode$: Observable<DbxFirebaseNotificationSettingsCellMode> = this.select(this.config$, (config) => config.cellMode ?? DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_CELL_MODE);
+
   // MARK: NotificationBox
   /**
    * Whether an ancestor {@link DbxFirebaseNotificationBoxContext} decides the targeted box and whether it is active.
@@ -311,7 +328,9 @@ export class DbxFirebaseNotificationUserSettingsStore extends ComponentStore<Dbx
   /**
    * The texts that describe the settings.
    */
-  readonly texts$ = this.select(this.notificationBox$, this.notificationBoxTarget$, this.notificationBoxSettingsMode$, (notificationBox, target, mode) => dbxFirebaseNotificationUserSettingsTexts({ notificationBox: target ? notificationBox : undefined, mode, hasToggle: this.hasNotificationBoxContext }));
+  readonly texts$ = this.select(this.select({ notificationBox: this.notificationBox$, target: this.notificationBoxTarget$, mode: this.notificationBoxSettingsMode$, cellMode: this.cellMode$, listLayout: this.listLayout$ }), ({ notificationBox, target, mode, cellMode, listLayout }) =>
+    dbxFirebaseNotificationUserSettingsTexts({ notificationBox: target ? notificationBox : undefined, mode, hasToggle: this.hasNotificationBoxContext, cellMode, listLayout })
+  );
 
   /**
    * The hint shown above the settings. Uses the global hint while a targeted box's context is off.
@@ -822,6 +841,8 @@ export class DbxFirebaseNotificationUserSettingsStoreListDelegate extends DbxFir
   readonly columnsSignal = toSignal(this.store.columns$, { initialValue: [] });
   readonly cellStatesSignal = toSignal(this.store.cellStates$, { initialValue: {} });
   readonly disabledSignal = toSignal(this.store.disabled$, { initialValue: true });
+  readonly layoutSignal = toSignal(this.store.listLayout$, { initialValue: DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_LIST_LAYOUT });
+  readonly cellModeSignal = toSignal(this.store.cellMode$, { initialValue: DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_CELL_MODE });
 
   setCellValue(type: NotificationTemplateType, method: NotificationDeliveryMethod, value: Maybe<boolean>): void {
     this.store.setCellValue({ type, method, value });

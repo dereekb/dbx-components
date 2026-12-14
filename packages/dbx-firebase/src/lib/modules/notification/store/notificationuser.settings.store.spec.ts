@@ -16,11 +16,18 @@ import {
 } from '@dereekb/firebase';
 import { beginLoading, type LoadingState, successResult } from '@dereekb/rxjs';
 import { DbxFirebaseAuthService } from '../../../auth/service/firebase.auth.service';
-import { DbxFirebaseNotificationUserSettingsConfig, DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_FORCED_HINT, type DbxFirebaseNotificationUserSettingsNotificationBoxConfig, dbxFirebaseNotificationUserPushOptInTemplateTypes } from '../service/notification.settings';
+import {
+  DbxFirebaseNotificationUserSettingsConfig,
+  DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_FORCED_HINT,
+  DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_HINT,
+  DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_ON_OFF_INSTRUCTION,
+  type DbxFirebaseNotificationUserSettingsNotificationBoxConfig,
+  dbxFirebaseNotificationUserPushOptInTemplateTypes
+} from '../service/notification.settings';
 import { DbxFirebasePushDeviceService } from '../push/push.device.service';
 import { DbxFirebaseNotificationTemplateService } from '../service/notification.template.service';
 import { DbxFirebaseNotificationBoxContext } from './notification.box.context';
-import { DbxFirebaseNotificationUserSettingsStore, type DbxFirebaseNotificationUserSettingsStoreConfig } from './notificationuser.settings.store';
+import { DbxFirebaseNotificationUserSettingsStore, type DbxFirebaseNotificationUserSettingsStoreConfig, DbxFirebaseNotificationUserSettingsStoreListDelegate } from './notificationuser.settings.store';
 import { NotificationUserDocumentStore } from './notificationuser.document.store';
 
 const { EMAIL, TEXT, PUSH } = NotificationDeliveryMethod;
@@ -78,6 +85,7 @@ describe('DbxFirebaseNotificationUserSettingsStore', () => {
       providers: [
         ...extraProviders,
         DbxFirebaseNotificationUserSettingsStore,
+        DbxFirebaseNotificationUserSettingsStoreListDelegate,
         {
           provide: NotificationUserDocumentStore,
           useValue: {
@@ -124,6 +132,51 @@ describe('DbxFirebaseNotificationUserSettingsStore', () => {
 
     config$.next({ deliveryMethods: [TEXT, EMAIL] });
     expect(await firstValueFrom(store.columns$)).toEqual([TEXT, EMAIL]);
+  });
+
+  describe('list layout and cell mode', () => {
+    it('should default to the grid layout and the tristate cell mode', async () => {
+      expect(await firstValueFrom(store.listLayout$)).toBe('grid');
+      expect(await firstValueFrom(store.cellMode$)).toBe('tristate');
+      expect(await firstValueFrom(store.hint$)).toBe(DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_HINT);
+    });
+
+    it('should use the app config and let the instance config override it', async () => {
+      TestBed.resetTestingModule();
+      store = configureStore([{ provide: DbxFirebaseNotificationUserSettingsConfig, useValue: { listLayout: 'chips', cellMode: 'onOff' } }]);
+
+      expect(await firstValueFrom(store.listLayout$)).toBe('chips');
+      expect(await firstValueFrom(store.cellMode$)).toBe('onOff');
+
+      store.setConfig({ listLayout: 'grid' });
+      expect(await firstValueFrom(store.listLayout$)).toBe('grid');
+      expect(await firstValueFrom(store.cellMode$)).toBe('onOff');
+    });
+
+    it('should follow the cell mode in the hint', async () => {
+      store.setConfig({ cellMode: 'onOff' });
+      expect(await firstValueFrom(store.hint$)).toBe(DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_ON_OFF_INSTRUCTION);
+    });
+
+    it('should count an explicit value equal to the default as a change and save it', async () => {
+      setNotificationUser({});
+
+      store.setCellValue({ type: 'E', method: EMAIL, value: true });
+      expect(await firstValueFrom(store.isModified$)).toBe(true);
+      expect(await firstValueFrom(store.updateParams$)).toEqual({ gc: { configs: [{ type: 'E', se: true }] } });
+    });
+
+    it('should pass the layout and cell mode to the list delegate', () => {
+      const delegate = TestBed.inject(DbxFirebaseNotificationUserSettingsStoreListDelegate);
+
+      expect(delegate.layoutSignal()).toBe('grid');
+      expect(delegate.cellModeSignal()).toBe('tristate');
+
+      store.setConfig({ listLayout: 'chips', cellMode: 'onOff' });
+
+      expect(delegate.layoutSignal()).toBe('chips');
+      expect(delegate.cellModeSignal()).toBe('onOff');
+    });
   });
 
   it('should not count a cell set back to its saved value as a change', async () => {

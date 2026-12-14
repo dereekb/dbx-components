@@ -44,9 +44,15 @@ export interface DbxFirebaseNotificationUserSettingsComponentConfig extends DbxF
  * Notification settings for the NotificationUser of the ancestor `NotificationUserDocumentStore`, such as the one provided by
  * `dbxFirebaseNotificationUserDocument`.
  *
- * Shows a grouped list with a default/on/off button per notification type and delivery method, and the account-wide delivery
- * settings. Changes are pending until Save, which sends them in one `updateNotificationUser()` call. Offers to set up
- * notifications when the NotificationUser does not exist yet.
+ * Shows a grouped list with a button per notification type and delivery method, and the account-wide delivery settings. Changes are pending
+ * until Save, which sends them in one `updateNotificationUser()` call. Offers to set up notifications when the NotificationUser does not exist yet.
+ *
+ * Set `listLayout` and `cellMode` in the config, or app-wide through the `userSettings` of `provideDbxFirebaseNotifications()`, to choose how
+ * the list looks. `listLayout` is `grid` (an icon button per delivery method column, the default) or `chips` (an even grid of labelled buttons
+ * under each notification, each showing the method and its state); both draw each group as an outlined card. `cellMode` is `tristate` (each
+ * button switches between Default, On and Off, the default) or `onOff` (each button shows whether the notification is on and saves an explicit
+ * On or Off). See
+ * `DbxFirebaseNotificationSettingsListLayout` and `DbxFirebaseNotificationSettingsCellMode`.
  *
  * Set `notificationBox` in the config to show the settings for one NotificationBox: a switch that turns all of the box's notifications on or
  * off, and the settings for the box's template types. With the default `global` {@link DbxFirebaseNotificationBoxSettingsMode}, those are the
@@ -63,6 +69,11 @@ export interface DbxFirebaseNotificationUserSettingsComponentConfig extends DbxF
  * @example
  * ```html
  * <dbx-firebase-notification-user-settings [config]="{ notificationBox: { modelKey: guestbookKey, modelName: 'guestbook' } }"></dbx-firebase-notification-user-settings>
+ * ```
+ *
+ * @example
+ * ```html
+ * <dbx-firebase-notification-user-settings [config]="{ listLayout: 'chips', cellMode: 'onOff' }"></dbx-firebase-notification-user-settings>
  * ```
  */
 @Component({

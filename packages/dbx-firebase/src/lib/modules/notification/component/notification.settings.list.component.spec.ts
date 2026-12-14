@@ -4,13 +4,13 @@ import { By } from '@angular/platform-browser';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { MatTooltip } from '@angular/material/tooltip';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { DbxListTitleGroupDirective, DbxRouterWebProviderConfig } from '@dereekb/dbx-web';
+import { DbxListTitleGroupDirective, DbxRouterWebProviderConfig, dbxTristateRotatingButtonConfig } from '@dereekb/dbx-web';
 import { firestoreModelIdentity, NotificationDeliveryMethod, type NotificationTemplateType, type NotificationTemplateTypeInfo, type NotificationUserDefaultNotificationBoxRecipientConfig, type NotificationUserNotificationBoxRecipientConfig } from '@dereekb/firebase';
 import { successResult } from '@dereekb/rxjs';
 import { type Maybe } from '@dereekb/util';
 import { type DbxFirebaseNotificationSettingsCellEdits, dbxFirebaseNotificationSettingsCellStates, dbxFirebaseNotificationSettingsListItemValues } from '../service/notification.settings';
-import { DbxFirebaseNotificationSettingsListDelegate, dbxFirebaseNotificationSettingsListGroupDelegate } from './notification.settings.list';
-import { DbxFirebaseNotificationSettingsListComponent } from './notification.settings.list.component';
+import { type DbxFirebaseNotificationSettingsCellMode, DbxFirebaseNotificationSettingsListDelegate, dbxFirebaseNotificationSettingsListGroupDelegate, type DbxFirebaseNotificationSettingsListLayout } from './notification.settings.list';
+import { DBX_FIREBASE_NOTIFICATION_SETTINGS_CHIP_OFF_STYLE, DBX_FIREBASE_NOTIFICATION_SETTINGS_CHIP_ON_STYLE, dbxFirebaseNotificationSettingsCellRotatingButtonConfig, DbxFirebaseNotificationSettingsListComponent } from './notification.settings.list.component';
 import { DbxFirebaseNotificationSettingsListGroupHeaderComponent } from './notification.settings.list.group.component';
 
 const { EMAIL, TEXT, NOTIFICATION_SUMMARY } = NotificationDeliveryMethod;
@@ -40,6 +40,8 @@ class TestNotificationSettingsListDelegate extends DbxFirebaseNotificationSettin
 
   readonly columnsSignal = signal(COLUMNS);
   readonly disabledSignal = signal(false);
+  readonly layoutSignal = signal<DbxFirebaseNotificationSettingsListLayout>('grid');
+  readonly cellModeSignal = signal<DbxFirebaseNotificationSettingsCellMode>('tristate');
   readonly cellStatesSignal = computed(() => dbxFirebaseNotificationSettingsCellStates({ items: ITEMS, deliveryMethods: COLUMNS, gc: this.gc(), boxConfig: this.boxConfig(), edits: this.edits(), disabledDeliveryMethods: this.disabledDeliveryMethods() }));
 
   setCellValue(type: NotificationTemplateType, method: NotificationDeliveryMethod, value: Maybe<boolean>): void {
@@ -59,6 +61,42 @@ class TestDbxFirebaseNotificationSettingsListComponent {
   readonly state = successResult(ITEMS);
   readonly groupDelegate = dbxFirebaseNotificationSettingsListGroupDelegate(DbxFirebaseNotificationSettingsListGroupHeaderComponent);
 }
+
+describe('dbxFirebaseNotificationSettingsCellRotatingButtonConfig()', () => {
+  const label = 'Example Email';
+
+  it('should equal the tristate config in the grid layout with the tristate cell mode', () => {
+    const config = dbxFirebaseNotificationSettingsCellRotatingButtonConfig({ label, method: EMAIL, defaultValue: true, layout: 'grid', cellMode: 'tristate' });
+    expect(config).toEqual(dbxTristateRotatingButtonConfig({ label, defaultValue: true }));
+  });
+
+  it('should only have the on and off states in the onOff cell mode', () => {
+    const config = dbxFirebaseNotificationSettingsCellRotatingButtonConfig({ label, method: EMAIL, defaultValue: true, layout: 'grid', cellMode: 'onOff' });
+
+    expect(config.states.map((x) => x.value)).toEqual([true, false]);
+    expect(config.defaultState).toBeUndefined();
+    expect(config.skipDefaultEquivalentOnFirstClick).toBe(false);
+    expect(config.label).toBe(label);
+  });
+
+  it('should show only the method icon on each state in the chips layout with the tristate cell mode', () => {
+    const config = dbxFirebaseNotificationSettingsCellRotatingButtonConfig({ label, method: EMAIL, defaultValue: true, layout: 'chips', cellMode: 'tristate' });
+
+    expect(config.states.map((x) => x.value)).toEqual([null, true, false]);
+    expect(config.states.map((x) => x.display)).toEqual([{ icon: 'mail' }, { icon: 'mail' }, { icon: 'mail' }]);
+    expect(config.states.map((x) => x.style)).toEqual([DBX_FIREBASE_NOTIFICATION_SETTINGS_CHIP_OFF_STYLE, DBX_FIREBASE_NOTIFICATION_SETTINGS_CHIP_ON_STYLE, DBX_FIREBASE_NOTIFICATION_SETTINGS_CHIP_OFF_STYLE]);
+    expect(config.states.map((x) => x.label)).toEqual(['Default (On)', 'On', 'Off']);
+    expect(config.defaultState).toEqual({ value: null, equivalentValue: true });
+  });
+
+  it('should show only the method icon on the on and off states in the chips layout with the onOff cell mode', () => {
+    const config = dbxFirebaseNotificationSettingsCellRotatingButtonConfig({ label, method: EMAIL, defaultValue: false, layout: 'chips', cellMode: 'onOff' });
+
+    expect(config.states.map((x) => x.display)).toEqual([{ icon: 'mail' }, { icon: 'mail' }]);
+    expect(config.states.map((x) => x.style)).toEqual([DBX_FIREBASE_NOTIFICATION_SETTINGS_CHIP_ON_STYLE, DBX_FIREBASE_NOTIFICATION_SETTINGS_CHIP_OFF_STYLE]);
+    expect(config.defaultState).toBeUndefined();
+  });
+});
 
 describe('DbxFirebaseNotificationSettingsListComponent', () => {
   let fixture: ComponentFixture<TestDbxFirebaseNotificationSettingsListComponent>;
@@ -80,6 +118,15 @@ describe('DbxFirebaseNotificationSettingsListComponent', () => {
 
   function cellButtons(name: string): HTMLButtonElement[] {
     return (rowFor(name)?.queryAll(By.css('button')) ?? []).map((x) => x.nativeElement as HTMLButtonElement);
+  }
+
+  /**
+   * The method and state a chip shows, such as "Email On".
+   */
+  function chipText(element: Maybe<Element>): string {
+    const method = element?.querySelector('.dbx-firebase-notification-settings-chip-method')?.textContent?.trim();
+    const state = element?.querySelector('.dbx-firebase-notification-settings-chip-state')?.textContent?.trim();
+    return `${method} ${state}`;
   }
 
   beforeEach(async () => {
@@ -111,6 +158,13 @@ describe('DbxFirebaseNotificationSettingsListComponent', () => {
   it('should label each column in the group header', () => {
     const header = fixture.debugElement.query(By.css('dbx-firebase-notification-settings-list-group-header'));
     expect(header.queryAll(By.css('.dbx-firebase-notification-settings-column-header')).length).toBe(COLUMNS.length);
+  });
+
+  it('should draw the groups as cards', () => {
+    const groups = fixture.debugElement.queryAll(By.css('.dbx-list-view-group')).map((x) => x.nativeElement as HTMLElement);
+
+    expect(groups.length).toBe(2);
+    expect(groups.every((x) => x.classList.contains('dbx-list-view-group-card'))).toBe(true);
   });
 
   it('should render one row per template type', () => {
@@ -226,5 +280,225 @@ describe('DbxFirebaseNotificationSettingsListComponent', () => {
 
       expect(delegate.edits()['FRC']).toBeUndefined();
     });
+  });
+  describe('onOff cell mode', () => {
+    beforeEach(async () => {
+      delegate.cellModeSignal.set('onOff');
+      await detectChanges();
+    });
+
+    it('should show what each cell resolves to, never Default', () => {
+      const [email, text] = cellButtons('Example');
+
+      expect(email.getAttribute('aria-label')).toBe('Example Email: On');
+      expect(text.getAttribute('aria-label')).toBe('Example Text: Off');
+    });
+
+    it('should save an explicit value on every click, never clearing the cell', async () => {
+      const email = cellButtons('Example')[0];
+
+      email.click();
+      await detectChanges();
+
+      expect(delegate.edits()['E']?.[EMAIL]).toBe(false);
+      expect(email.getAttribute('aria-label')).toBe('Example Email: Off');
+      expect(rowFor('Example')?.queryAll(By.css('.dbx-firebase-notification-settings-cell-modified')).length).toBe(1);
+
+      email.click();
+      await detectChanges();
+
+      expect(delegate.edits()['E']?.[EMAIL]).toBe(true);
+      expect(email.getAttribute('aria-label')).toBe('Example Email: On');
+    });
+
+    it('should show a saved explicit value and switch it on a click', async () => {
+      delegate.gc.set({ c: { E: { se: false } } });
+      await detectChanges();
+
+      const email = cellButtons('Example')[0];
+      expect(email.getAttribute('aria-label')).toBe('Example Email: Off');
+
+      email.click();
+      await detectChanges();
+
+      expect(delegate.edits()['E']?.[EMAIL]).toBe(true);
+    });
+
+    it('should show an overridden cell as disabled with the override value, and ignore clicks', async () => {
+      delegate.gc.set({ c: { E: { st: true } } });
+      delegate.boxConfig.set({ c: { E: { st: false } } });
+      await detectChanges();
+
+      const text = cellButtons('Example')[1];
+      expect(text.disabled).toBe(true);
+      expect(text.getAttribute('aria-label')).toBe('Example Text: On');
+
+      text.click();
+      await detectChanges();
+      expect(delegate.edits()['E']?.[TEXT]).toBeUndefined();
+    });
+
+    it('should keep the forced cell as an always-on icon', () => {
+      const icon = rowFor('Forced Notice')?.query(By.css('.dbx-firebase-notification-settings-cell-forced mat-icon'))?.nativeElement as HTMLElement | undefined;
+
+      expect(icon?.getAttribute('aria-label')).toBe('Forced Notice Email: Always on');
+      expect(cellButtons('Forced Notice').length).toBe(2);
+    });
+  });
+
+  describe('chips layout', () => {
+    function chip(name: string, className: string): HTMLElement | undefined {
+      return rowFor(name)?.query(By.css(`.${className}`))?.nativeElement as HTMLElement | undefined;
+    }
+
+    beforeEach(async () => {
+      delegate.layoutSignal.set('chips');
+      await detectChanges();
+    });
+
+    it('should not label the columns in the group headers', () => {
+      const headers = fixture.debugElement.queryAll(By.css('dbx-firebase-notification-settings-list-group-header'));
+
+      expect(headers.length).toBe(2);
+      expect((headers[0].nativeElement as HTMLElement).textContent).toContain('Your Profile');
+      expect(fixture.debugElement.queryAll(By.css('.dbx-firebase-notification-settings-column-header')).length).toBe(0);
+    });
+
+    it('should render each row as an even grid with a chip per column', () => {
+      expect(rowFor('Example')?.query(By.css('.dbx-firebase-notification-settings-row-chips'))).toBeTruthy();
+      expect(rowFor('Calendar Invite')?.queryAll(By.css('.dbx-firebase-notification-settings-chips .dbx-firebase-notification-settings-chip-cell')).length).toBe(COLUMNS.length);
+    });
+
+    it('should show the method icon and label and the state on each button', () => {
+      const [email, text, summary] = cellButtons('Example');
+
+      expect([email, text, summary].map(chipText)).toEqual(['Email Default', 'Text Default', 'In-App Default']);
+      expect(email.querySelector('mat-icon')?.textContent?.trim()).toBe('mail');
+      expect(email.getAttribute('aria-label')).toBe('Example Email: Default (On)');
+      expect(text.getAttribute('aria-label')).toBe('Example Text: Default (Off)');
+    });
+
+    it('should show On and Off for a cell with its own value', async () => {
+      delegate.gc.set({ c: { E: { se: true, st: false } } });
+      await detectChanges();
+
+      const [email, text] = cellButtons('Example');
+      expect([email, text].map(chipText)).toEqual(['Email On', 'Text Off']);
+    });
+
+    it('should render an unavailable method as a hidden, non-interactive chip with a dash', () => {
+      const unavailable = (rowFor('Calendar Invite')?.queryAll(By.css('.dbx-firebase-notification-settings-chip-unavailable')) ?? []).map((x) => x.nativeElement as HTMLElement);
+
+      expect(cellButtons('Calendar Invite').length).toBe(1);
+      expect(unavailable.length).toBe(2);
+      expect(unavailable.every((x) => x.getAttribute('aria-hidden') === 'true')).toBe(true);
+      expect(unavailable.map(chipText)).toEqual(['Text —', 'In-App —']);
+    });
+
+    it('should render a forced method as an always-on chip with no button', () => {
+      const forced = chip('Forced Notice', 'dbx-firebase-notification-settings-chip-forced');
+      const tooltip = rowFor('Forced Notice')?.query(By.css('.dbx-firebase-notification-settings-chip-forced'))?.injector.get(MatTooltip);
+
+      expect(forced).toBeDefined();
+      expect(forced?.querySelector('button')).toBeNull();
+      expect(chipText(forced)).toBe('Email On');
+      expect(forced?.getAttribute('role')).toBe('img');
+      expect(forced?.getAttribute('aria-label')).toBe('Forced Notice Email: Always on');
+      expect(forced?.classList.contains('dbx-success')).toBe(true);
+      expect(tooltip?.message).toBe('Email is always on for this notification.');
+      expect(cellButtons('Forced Notice').length).toBe(2);
+    });
+
+    it('should use the disabled color for a forced chip when the method is turned off account-wide', async () => {
+      delegate.disabledDeliveryMethods.set([EMAIL]);
+      await detectChanges();
+
+      const forced = chip('Forced Notice', 'dbx-firebase-notification-settings-chip-forced');
+      expect(forced?.classList.contains('dbx-disabled')).toBe(true);
+      expect(forced?.classList.contains('dbx-success')).toBe(false);
+    });
+
+    it('should disable the chips of a disabled method', async () => {
+      delegate.disabledDeliveryMethods.set([TEXT]);
+      await detectChanges();
+
+      const [email, text] = cellButtons('Example');
+      expect(text.disabled).toBe(true);
+      expect(email.disabled).toBe(false);
+    });
+
+    it('should disable every chip while the delegate is disabled', async () => {
+      delegate.disabledSignal.set(true);
+      await detectChanges();
+
+      expect(cellButtons('Example').every((x) => x.disabled)).toBe(true);
+    });
+
+    it('should send a click to the delegate and keep the same row and focus', async () => {
+      const row = rowFor('Example')?.nativeElement;
+      const email = cellButtons('Example')[0];
+
+      email.focus();
+      email.click();
+      await detectChanges();
+
+      expect(delegate.edits()['E']?.[EMAIL]).toBe(false);
+      expect(rowFor('Example')?.nativeElement).toBe(row);
+
+      const emailAfter = cellButtons('Example')[0];
+      expect(emailAfter).toBe(email);
+      expect(document.activeElement).toBe(email);
+      expect(chipText(emailAfter)).toBe('Email Off');
+      expect(rowFor('Example')?.queryAll(By.css('.dbx-firebase-notification-settings-cell-modified')).length).toBe(1);
+    });
+
+    it('should mark only the chips at their Default state as default', async () => {
+      delegate.gc.set({ c: { E: { se: true } } });
+      await detectChanges();
+
+      const cells = (rowFor('Example')?.queryAll(By.css('.dbx-firebase-notification-settings-chip-cell')) ?? []).map((x) => x.nativeElement as HTMLElement);
+      expect(cells.map((x) => x.classList.contains('dbx-firebase-notification-settings-chip-default'))).toEqual([false, true, true]);
+    });
+  });
+
+  describe('chips layout with the onOff cell mode', () => {
+    beforeEach(async () => {
+      delegate.layoutSignal.set('chips');
+      delegate.cellModeSignal.set('onOff');
+      await detectChanges();
+    });
+
+    it('should label each button with its method and what it resolves to', () => {
+      const [email, text] = cellButtons('Example');
+
+      expect(chipText(email)).toBe('Email On');
+      expect(chipText(text)).toBe('Text Off');
+      expect(rowFor('Example')?.queryAll(By.css('.dbx-firebase-notification-settings-chip-default')).length).toBe(0);
+    });
+
+    it('should save an explicit value on every click', async () => {
+      const email = cellButtons('Example')[0];
+
+      email.click();
+      await detectChanges();
+      expect(delegate.edits()['E']?.[EMAIL]).toBe(false);
+      expect(chipText(email)).toBe('Email Off');
+
+      email.click();
+      await detectChanges();
+      expect(delegate.edits()['E']?.[EMAIL]).toBe(true);
+      expect(chipText(email)).toBe('Email On');
+    });
+  });
+
+  it('should switch the same rows between layouts without recreating them', async () => {
+    const row = rowFor('Example')?.nativeElement;
+    expect(rowFor('Example')?.query(By.css('.dbx-firebase-notification-settings-row-chips'))).toBeNull();
+
+    delegate.layoutSignal.set('chips');
+    await detectChanges();
+
+    expect(rowFor('Example')?.nativeElement).toBe(row);
+    expect(rowFor('Example')?.query(By.css('.dbx-firebase-notification-settings-row-chips'))).toBeTruthy();
   });
 });
