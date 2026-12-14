@@ -4,7 +4,7 @@ import { type Maybe } from '@dereekb/util';
 import { DbxButtonComponent } from '@dereekb/dbx-web';
 import { type NotificationTemplateType } from '@dereekb/firebase';
 import { DbxFirebaseNotificationHealthCheckDialogComponent } from './healthcheck.dialog.component';
-import { type DbxFirebaseNotificationHealthCheckRunCheckPlacement } from '../service/healthcheck.presentation';
+import { DEFAULT_NOTIFICATION_HEALTH_CHECK_DIALOG_BUTTON_TEXT, type DbxFirebaseNotificationHealthCheckRunCheckPlacement } from '../service/healthcheck.presentation';
 
 /**
  * Configuration for the {@link DbxFirebaseNotificationHealthCheckDialogButtonComponent}.
@@ -52,7 +52,7 @@ export class DbxFirebaseNotificationHealthCheckDialogButtonComponent {
 
   readonly textSignal = computed(() => {
     const config = this.config();
-    return this.text() ?? config?.text ?? 'Check Notification Delivery';
+    return this.text() ?? config?.text ?? DEFAULT_NOTIFICATION_HEALTH_CHECK_DIALOG_BUTTON_TEXT;
   });
   readonly iconSignal = computed(() => {
     const config = this.config();

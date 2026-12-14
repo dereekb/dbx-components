@@ -9,9 +9,13 @@ import {
   DEFAULT_DBX_FIREBASE_NOTIFICATION_BOX_SETTINGS_OVERRIDE_DESCRIPTION,
   DEFAULT_DBX_FIREBASE_NOTIFICATION_BOX_SWITCH_LABEL,
   DEFAULT_DBX_FIREBASE_NOTIFICATION_BOX_SWITCH_OFF_HINT,
+  DEFAULT_DBX_FIREBASE_NOTIFICATION_BOX_SETTINGS_GLOBAL_HINT,
+  DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_CHIPS_LEGEND,
   DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_GROUP,
   DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_HINT,
+  DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_ON_OFF_INSTRUCTION,
   DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_PER_BOX_MODE_HINT,
+  dbxFirebaseNotificationSettingsCellEffectiveValue,
   dbxFirebaseNotificationSettingsCellStates,
   dbxFirebaseNotificationSettingsDeliveryMethods,
   dbxFirebaseNotificationSettingsListItemValues,
@@ -20,7 +24,8 @@ import {
   dbxFirebaseNotificationUserSettingsNotificationBoxTarget,
   dbxFirebaseNotificationUserSettingsTexts,
   dbxFirebaseNotificationUserSettingsUpdateParams,
-  dbxFirebaseNotificationUserTextPhoneNumberUpdateParams
+  dbxFirebaseNotificationUserTextPhoneNumberUpdateParams,
+  dbxFirebaseNotificationUserSettingsOptionalText
 } from './notification.settings';
 
 const { EMAIL, TEXT, NOTIFICATION_SUMMARY } = NotificationDeliveryMethod;
@@ -39,6 +44,39 @@ const typeInfos: NotificationTemplateTypeInfo[] = [
   { type: 'GBE_L', name: 'Guestbook Entry Liked', description: 'Liked.', notificationModelIdentity: guestbookIdentity, group: guestbookGroup, sortOrder: 0, onlySendToExplicitlyEnabledRecipients: true },
   { type: 'X', name: 'Ungrouped', description: 'Ungrouped.', notificationModelIdentity: guestbookIdentity }
 ];
+
+describe('dbxFirebaseNotificationUserSettingsOptionalText()', () => {
+  const defaultText = 'Default text';
+
+  it('should pass a string through', () => {
+    expect(dbxFirebaseNotificationUserSettingsOptionalText({ value: 'Custom', defaultText })).toBe('Custom');
+  });
+
+  it('should hide the element for an empty string', () => {
+    expect(dbxFirebaseNotificationUserSettingsOptionalText({ value: '', defaultText, showByDefault: true })).toBeUndefined();
+  });
+
+  it('should return the default text for true', () => {
+    expect(dbxFirebaseNotificationUserSettingsOptionalText({ value: true, defaultText })).toBe(defaultText);
+  });
+
+  it('should hide the element for false or an unset value', () => {
+    expect(dbxFirebaseNotificationUserSettingsOptionalText({ value: false, defaultText })).toBeUndefined();
+    expect(dbxFirebaseNotificationUserSettingsOptionalText({ defaultText })).toBeUndefined();
+    expect(dbxFirebaseNotificationUserSettingsOptionalText({ value: null, defaultText })).toBeUndefined();
+  });
+
+  describe('with showByDefault', () => {
+    it('should return the default text for an unset or null value', () => {
+      expect(dbxFirebaseNotificationUserSettingsOptionalText({ defaultText, showByDefault: true })).toBe(defaultText);
+      expect(dbxFirebaseNotificationUserSettingsOptionalText({ value: null, defaultText, showByDefault: true })).toBe(defaultText);
+    });
+
+    it('should hide the element for false', () => {
+      expect(dbxFirebaseNotificationUserSettingsOptionalText({ value: false, defaultText, showByDefault: true })).toBeUndefined();
+    });
+  });
+});
 
 describe('dbxFirebaseNotificationSettingsDeliveryMethods()', () => {
   it('should default to the default settings columns', () => {
@@ -170,6 +208,64 @@ describe('dbxFirebaseNotificationSettingsCellStates()', () => {
   });
 });
 
+describe('dbxFirebaseNotificationSettingsCellEffectiveValue()', () => {
+  const items = dbxFirebaseNotificationSettingsListItemValues({ typeInfos, deliveryMethods: COLUMNS });
+
+  it('should use the explicit value over the default', () => {
+    const states = dbxFirebaseNotificationSettingsCellStates({ items, deliveryMethods: COLUMNS, gc: { c: { E: { se: false, st: true } } } });
+    expect(dbxFirebaseNotificationSettingsCellEffectiveValue(states['E'][EMAIL]!)).toBe(false);
+    expect(dbxFirebaseNotificationSettingsCellEffectiveValue(states['E'][TEXT]!)).toBe(true);
+  });
+
+  it('should fall back to the default when the cell has no value', () => {
+    const states = dbxFirebaseNotificationSettingsCellStates({ items, deliveryMethods: COLUMNS });
+    expect(dbxFirebaseNotificationSettingsCellEffectiveValue(states['E'][EMAIL]!)).toBe(true);
+    expect(dbxFirebaseNotificationSettingsCellEffectiveValue(states['E'][TEXT]!)).toBe(false);
+  });
+
+  it('should use a pending edit', () => {
+    const states = dbxFirebaseNotificationSettingsCellStates({ items, deliveryMethods: COLUMNS, edits: { E: { [EMAIL]: false } } });
+    expect(dbxFirebaseNotificationSettingsCellEffectiveValue(states['E'][EMAIL]!)).toBe(false);
+  });
+
+  it("should use the override's value over the explicit value", () => {
+    const boxItems = dbxFirebaseNotificationSettingsListItemValues({ typeInfos, deliveryMethods: COLUMNS, groups: ['guestbook'] });
+    const states = dbxFirebaseNotificationSettingsCellStates({ items: boxItems, deliveryMethods: COLUMNS, gc: { c: { GBE_C: { st: true } } }, boxConfig: { c: { GBE_C: { st: false } } } });
+    expect(states['GBE_C'][TEXT]?.override?.value).toBe(true);
+    expect(dbxFirebaseNotificationSettingsCellEffectiveValue(states['GBE_C'][TEXT]!)).toBe(true);
+  });
+
+  it('should be on for a forced cell', () => {
+    expect(dbxFirebaseNotificationSettingsCellEffectiveValue({ value: null, defaultValue: true, forced: true })).toBe(true);
+    expect(dbxFirebaseNotificationSettingsCellEffectiveValue({ value: false, defaultValue: false, forced: true })).toBe(true);
+  });
+
+  it('should not apply the account-wide disabled methods', () => {
+    const states = dbxFirebaseNotificationSettingsCellStates({ items, deliveryMethods: COLUMNS, gc: { dm: [EMAIL] } });
+    expect(states['E'][EMAIL]?.disabled).toBe(true);
+    expect(dbxFirebaseNotificationSettingsCellEffectiveValue(states['E'][EMAIL]!)).toBe(true);
+  });
+});
+
+describe('on/off explicit save', () => {
+  it('should save off for a default-on cell', () => {
+    expect(dbxFirebaseNotificationUserGlobalConfigUpdateParams({ gc: {}, edits: { E: { [EMAIL]: false } } })).toEqual({ configs: [{ type: 'E', se: false }] });
+  });
+
+  it('should save on explicitly, not clear the cell, when a default-on cell is switched back on', () => {
+    expect(dbxFirebaseNotificationUserGlobalConfigUpdateParams({ gc: {}, edits: { E: { [EMAIL]: true } } })).toEqual({ configs: [{ type: 'E', se: true }] });
+  });
+
+  it('should save on over a saved off', () => {
+    expect(dbxFirebaseNotificationUserGlobalConfigUpdateParams({ gc: { c: { E: { se: false } } }, edits: { E: { [EMAIL]: true } } })).toEqual({ configs: [{ type: 'E', se: true }] });
+  });
+
+  it('should save explicit values for a box', () => {
+    expect(dbxFirebaseNotificationUserBoxConfigUpdateParams({ notificationBoxId: 'nb', boxConfig: {}, edits: { GBE_C: { [EMAIL]: true } } })).toEqual({ nb: 'nb', configs: [{ type: 'GBE_C', se: true }] });
+    expect(dbxFirebaseNotificationUserBoxConfigUpdateParams({ notificationBoxId: 'nb', boxConfig: { c: { GBE_C: { se: false } } }, edits: { GBE_C: { [EMAIL]: true } } })).toEqual({ nb: 'nb', configs: [{ type: 'GBE_C', se: true }] });
+  });
+});
+
 describe('dbxFirebaseNotificationUserGlobalConfigUpdateParams()', () => {
   it('should return undefined when nothing changed', () => {
     expect(dbxFirebaseNotificationUserGlobalConfigUpdateParams({ gc: { c: { E: { st: true } } } })).toBeUndefined();
@@ -293,6 +389,60 @@ describe('dbxFirebaseNotificationUserSettingsTexts()', () => {
 
   it('should say the global settings take priority on the global settings page in perBox mode', () => {
     expect(dbxFirebaseNotificationUserSettingsTexts({ mode: 'perBox' })).toEqual({ hint: DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_PER_BOX_MODE_HINT });
+  });
+
+  it('should keep the default hint', () => {
+    expect(DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_HINT).toBe('Click a setting to switch it between Default, On and Off. Colored icons are your own choices; uncolored icons follow the default for that notification.');
+    expect(dbxFirebaseNotificationUserSettingsTexts({ cellMode: 'tristate', listLayout: 'grid' })).toEqual({ hint: DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_HINT });
+  });
+
+  it('should keep the default box hints', () => {
+    expect(dbxFirebaseNotificationUserSettingsTexts({ notificationBox: { modelKey: 'gb/gb1' }, mode: 'perBox' }).globalHint).toBe(DEFAULT_DBX_FIREBASE_NOTIFICATION_BOX_SETTINGS_GLOBAL_HINT);
+  });
+
+  describe('onOff cell mode', () => {
+    const notificationBox = { modelKey: 'gb/gb1' };
+    const namedNotificationBox = { modelKey: 'gb/gb1', modelName: 'guestbook' };
+    const cases = [
+      { name: 'no box', input: {} },
+      { name: 'no box in perBox mode', input: { mode: 'perBox' as const } },
+      { name: 'an unnamed box in global mode', input: { notificationBox } },
+      { name: 'an unnamed box in perBox mode', input: { notificationBox, mode: 'perBox' as const } },
+      { name: 'a named box in global mode', input: { notificationBox: namedNotificationBox } },
+      { name: 'a named box in perBox mode', input: { notificationBox: namedNotificationBox, mode: 'perBox' as const } }
+    ];
+
+    cases.forEach(({ name, input }) => {
+      it(`should say to turn a setting on or off, with no Default wording, for ${name}`, () => {
+        const texts = dbxFirebaseNotificationUserSettingsTexts({ ...input, cellMode: 'onOff' });
+        const hints = [texts.hint, texts.globalHint].filter((x): x is string => x != null);
+
+        expect(hints.length).toBeGreaterThan(0);
+        hints.forEach((hint) => {
+          expect(hint.startsWith(DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_ON_OFF_INSTRUCTION)).toBe(true);
+          expect(hint).not.toContain('Default');
+          expect(hint).not.toContain('icons');
+        });
+      });
+    });
+
+    it('should keep the scope sentences', () => {
+      expect(dbxFirebaseNotificationUserSettingsTexts({ mode: 'perBox', cellMode: 'onOff' }).hint).toBe(`${DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_ON_OFF_INSTRUCTION} These settings apply everywhere and take priority over the settings you make in one specific place.`);
+      expect(dbxFirebaseNotificationUserSettingsTexts({ notificationBox: namedNotificationBox, cellMode: 'onOff' }).hint).toBe(`${DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_ON_OFF_INSTRUCTION} These settings apply to all guestbooks.`);
+    });
+  });
+
+  describe('chips layout', () => {
+    it('should explain the Default state without the icon wording', () => {
+      const { hint } = dbxFirebaseNotificationUserSettingsTexts({ listLayout: 'chips' });
+
+      expect(hint).toBe(`Click a setting to switch it between Default, On and Off. ${DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_CHIPS_LEGEND}`);
+      expect(hint).not.toContain('icons');
+    });
+
+    it('should have no legend in the onOff cell mode', () => {
+      expect(dbxFirebaseNotificationUserSettingsTexts({ listLayout: 'chips', cellMode: 'onOff' }).hint).toBe(DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_ON_OFF_INSTRUCTION);
+    });
   });
 
   describe('global mode', () => {

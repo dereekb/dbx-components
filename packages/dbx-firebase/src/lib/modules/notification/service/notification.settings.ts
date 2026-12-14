@@ -34,8 +34,16 @@ import {
   type UpdateNotificationUserParams
 } from '@dereekb/firebase';
 import { type ClickableAnchor } from '@dereekb/dbx-core';
-import { type E164PhoneNumber, type Maybe } from '@dereekb/util';
-import { type DbxFirebaseNotificationSettingsCellStates, type DbxFirebaseNotificationSettingsListItemValue } from '../component/notification.settings.list';
+import { type E164PhoneNumber, joinStrings, type Maybe } from '@dereekb/util';
+import {
+  DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_CELL_MODE,
+  DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_LIST_LAYOUT,
+  type DbxFirebaseNotificationSettingsCellMode,
+  type DbxFirebaseNotificationSettingsCellState,
+  type DbxFirebaseNotificationSettingsCellStates,
+  type DbxFirebaseNotificationSettingsListItemValue,
+  type DbxFirebaseNotificationSettingsListLayout
+} from '../component/notification.settings.list';
 
 /**
  * Default text message disclosure shown beside the text message settings.
@@ -46,6 +54,100 @@ export const DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_MESSAGE_DISCLOSURE = 'Messag
  * Default message shown while texts are locked because the texting number replied STOP.
  */
 export const DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_STOPPED_MESSAGE = 'Your texting number replied STOP, so text messages are off. Reply START to any of our texts to turn them back on, or save a different number.';
+
+/**
+ * Default hint shown under the phone number for texts while it is filled in with a number the user has not saved yet. See
+ * {@link DbxFirebaseNotificationUserSettingsConfig.prefillTextPhoneNumber}.
+ */
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_PHONE_NUMBER_PREFILL_HINT = 'Filled in from your account. Save it to get texts at this number, or change it to use a different one.';
+
+// MARK: Copy
+/**
+ * Text of an element of the notification user settings that an app can show, hide or reword:
+ * - a string is the text to show. An empty string hides the element.
+ * - `true` shows the element with its dbx-firebase default text.
+ * - `false` hides the element.
+ *
+ * Left unset (or `null`), the element gets its own default: the elements an app opts in to, such as the save bar status, are hidden, and
+ * the settings hint is shown. See {@link dbxFirebaseNotificationUserSettingsOptionalText}.
+ */
+export type DbxFirebaseNotificationUserSettingsOptionalText = string | boolean;
+
+/**
+ * Default header shown above the text message settings. See {@link DbxFirebaseNotificationUserSettingsConfig.textMessagesHeader}.
+ */
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_MESSAGES_HEADER = 'Text messages';
+
+/**
+ * Default label of the phone number for texts field.
+ */
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_PHONE_NUMBER_LABEL = 'Phone Number for Texts';
+
+/**
+ * Default text of the button that saves the phone number for texts.
+ */
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_PHONE_NUMBER_SAVE_TEXT = 'Save Phone Number';
+
+/**
+ * Default save bar status shown while there are no unsaved changes. See {@link DbxFirebaseNotificationUserSettingsConfig.noUnsavedChangesStatus}.
+ */
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_NO_UNSAVED_CHANGES_STATUS = 'No unsaved changes';
+
+/**
+ * Default save bar status shown while there are unsaved changes. See {@link DbxFirebaseNotificationUserSettingsConfig.unsavedChangesStatus}.
+ */
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_UNSAVED_CHANGES_STATUS = 'Unsaved changes';
+
+/**
+ * Default text shown beside the delivery check button. See {@link DbxFirebaseNotificationUserSettingsConfig.deliveryCheckDescription}.
+ */
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_DELIVERY_CHECK_DESCRIPTION = 'Not getting notifications? Find out why and send a test.';
+
+/**
+ * Input for {@link dbxFirebaseNotificationUserSettingsOptionalText}.
+ */
+export interface DbxFirebaseNotificationUserSettingsOptionalTextInput {
+  /**
+   * The configured value.
+   */
+  readonly value?: Maybe<DbxFirebaseNotificationUserSettingsOptionalText>;
+  /**
+   * Text shown for `true`, and for an unset value when {@link showByDefault} is true.
+   */
+  readonly defaultText: string;
+  /**
+   * Whether an unset value shows the default text. False by default, for the elements an app opts in to.
+   */
+  readonly showByDefault?: Maybe<boolean>;
+}
+
+/**
+ * Resolves the text of an element an app can show, hide or reword. See {@link DbxFirebaseNotificationUserSettingsOptionalText}.
+ *
+ * @param input - The configured value, the default text and whether an unset value shows it.
+ * @returns The text to show, or undefined when the element is hidden.
+ *
+ * @example
+ * ```ts
+ * dbxFirebaseNotificationUserSettingsOptionalText({ value: true, defaultText: 'Text messages' }); // 'Text messages'
+ * dbxFirebaseNotificationUserSettingsOptionalText({ value: 'Texts', defaultText: 'Text messages' }); // 'Texts'
+ * dbxFirebaseNotificationUserSettingsOptionalText({ defaultText: 'Text messages' }); // undefined
+ * dbxFirebaseNotificationUserSettingsOptionalText({ defaultText: 'Hint', showByDefault: true }); // 'Hint'
+ * dbxFirebaseNotificationUserSettingsOptionalText({ value: false, defaultText: 'Hint', showByDefault: true }); // undefined
+ * ```
+ */
+export function dbxFirebaseNotificationUserSettingsOptionalText(input: DbxFirebaseNotificationUserSettingsOptionalTextInput): Maybe<string> {
+  const { value, defaultText, showByDefault } = input;
+  let result: Maybe<string>;
+
+  if (typeof value === 'string') {
+    result = value || undefined; // an empty string hides the element
+  } else if (value ?? showByDefault) {
+    result = defaultText;
+  }
+
+  return result;
+}
 
 /**
  * Delivery methods that get an account-wide on/off switch by default.
@@ -137,6 +239,19 @@ export abstract class DbxFirebaseNotificationUserSettingsConfig {
    */
   abstract readonly phoneNumberPreferredCountries?: Maybe<string[]>;
   /**
+   * Whether to fill in the phone number for texts while none is saved. It is filled in with the store config's `textPhoneNumberPrefill`,
+   * otherwise the account phone number (`authPhoneNumber`). False by default, so the account phone number is only the placeholder.
+   *
+   * Texts stay opt-in: filling in the number saves nothing and sends no texts. The user saves it, or changes it first to get texts
+   * at a different number. The field only takes the number while the user has not typed in it.
+   */
+  abstract readonly prefillTextPhoneNumber?: Maybe<boolean>;
+  /**
+   * Hint shown under the phone number for texts while it is filled in by {@link prefillTextPhoneNumber}. Defaults to
+   * {@link DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_PHONE_NUMBER_PREFILL_HINT}.
+   */
+  abstract readonly textPhoneNumberPrefillHint?: Maybe<string>;
+  /**
    * Groups to show. When {@link groups} or {@link templateTypes} is set, only the template types in these groups or in
    * {@link templateTypes} are shown.
    *
@@ -173,6 +288,66 @@ export abstract class DbxFirebaseNotificationUserSettingsConfig {
    * The global settings override the per-box settings, so an app should pick one place for them. See {@link DbxFirebaseNotificationBoxSettingsMode}.
    */
   abstract readonly notificationBoxSettingsMode?: Maybe<DbxFirebaseNotificationBoxSettingsMode>;
+  /**
+   * How the settings list shows each row's cells: `grid` (an icon button per delivery method column) or `chips` (a wrapping row of labelled
+   * buttons under each notification). Defaults to {@link DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_LIST_LAYOUT} (`grid`).
+   *
+   * See {@link DbxFirebaseNotificationSettingsListLayout}.
+   */
+  abstract readonly listLayout?: Maybe<DbxFirebaseNotificationSettingsListLayout>;
+  /**
+   * What each settings cell offers: `tristate` (Default, On and Off) or `onOff` (On and Off only, showing what the cell resolves to and saving
+   * an explicit value on every change). Defaults to {@link DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_CELL_MODE} (`tristate`).
+   *
+   * See {@link DbxFirebaseNotificationSettingsCellMode}.
+   */
+  abstract readonly cellMode?: Maybe<DbxFirebaseNotificationSettingsCellMode>;
+  // MARK: Copy
+  /**
+   * Header shown above the text message settings: the text switch, the phone number for texts and the disclosure. Not shown by default.
+   *
+   * Pass true for {@link DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_MESSAGES_HEADER}, or a string for your own header.
+   */
+  abstract readonly textMessagesHeader?: Maybe<DbxFirebaseNotificationUserSettingsOptionalText>;
+  /**
+   * Label of the phone number for texts field. Defaults to {@link DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_PHONE_NUMBER_LABEL}.
+   */
+  abstract readonly textPhoneNumberLabel?: Maybe<string>;
+  /**
+   * Text of the button that saves the phone number for texts. Defaults to {@link DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_PHONE_NUMBER_SAVE_TEXT}.
+   */
+  abstract readonly textPhoneNumberSaveText?: Maybe<string>;
+  /**
+   * Hint shown below the settings list. Defaults to the hint for the settings shown (see {@link dbxFirebaseNotificationUserSettingsTexts}).
+   *
+   * Pass a string to replace every hint variant (global, NotificationBox, context off), or false to hide it, such as when the page already
+   * says how the settings work.
+   */
+  abstract readonly settingsHint?: Maybe<DbxFirebaseNotificationUserSettingsOptionalText>;
+  /**
+   * Status shown in the save bar while there are no unsaved changes. Not shown by default.
+   *
+   * Pass true for {@link DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_NO_UNSAVED_CHANGES_STATUS}, or a string for your own status.
+   */
+  abstract readonly noUnsavedChangesStatus?: Maybe<DbxFirebaseNotificationUserSettingsOptionalText>;
+  /**
+   * Status shown in the save bar while there are unsaved changes. Not shown by default.
+   *
+   * Pass true for {@link DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_UNSAVED_CHANGES_STATUS}, or a string for your own status.
+   */
+  abstract readonly unsavedChangesStatus?: Maybe<DbxFirebaseNotificationUserSettingsOptionalText>;
+  /**
+   * Text of the button that opens the delivery check, shown with `showDeliveryCheckButton`. Defaults to the button's own text,
+   * `DEFAULT_NOTIFICATION_HEALTH_CHECK_DIALOG_BUTTON_TEXT` ("Check Notification Delivery").
+   */
+  abstract readonly deliveryCheckButtonText?: Maybe<string>;
+  /**
+   * Text shown beside the delivery check button, shown with `showDeliveryCheckButton`. Not shown by default. With it, the button and the
+   * text get their own row above the save bar.
+   *
+   * Pass true for {@link DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_DELIVERY_CHECK_DESCRIPTION}, or a string for your own text.
+   */
+  abstract readonly deliveryCheckDescription?: Maybe<DbxFirebaseNotificationUserSettingsOptionalText>;
 }
 
 // MARK: NotificationBox
@@ -228,29 +403,54 @@ export function dbxFirebaseNotificationUserSettingsNotificationBoxTarget(config:
 
 // MARK: Texts
 /**
+ * Default instruction that starts every settings hint in `tristate` cell mode.
+ */
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_TRISTATE_INSTRUCTION = 'Click a setting to switch it between Default, On and Off.';
+
+/**
+ * Default instruction that starts every settings hint in `onOff` cell mode.
+ */
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_ON_OFF_INSTRUCTION = 'Click a setting to turn it on or off.';
+
+/**
+ * Default legend of the global settings hint in `tristate` cell mode with the `grid` layout.
+ */
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_GRID_LEGEND = 'Colored icons are your own choices; uncolored icons follow the default for that notification.';
+
+/**
+ * Default legend of the global settings hint in `tristate` cell mode with the `chips` layout.
+ */
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_CHIPS_LEGEND = 'Settings marked Default follow the default for that notification.';
+
+const PER_BOX_MODE_GLOBAL_SCOPE_SENTENCE = 'These settings apply everywhere and take priority over the settings you make in one specific place.';
+const BOX_SETTINGS_SCOPE_SENTENCE = 'These settings only apply here. Grayed-out settings are set by your general settings, which take priority.';
+const BOX_GLOBAL_MODE_SCOPE_SENTENCE = 'These settings apply everywhere, not only here.';
+const BOX_SETTINGS_GLOBAL_SCOPE_SENTENCE = 'These settings apply everywhere and take priority over the settings made only here.';
+
+/**
  * Default hint shown above the global settings (`gc`).
  */
-export const DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_HINT = 'Click a setting to switch it between Default, On and Off. Colored icons are your own choices; uncolored icons follow the default for that notification.';
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_HINT = `${DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_TRISTATE_INSTRUCTION} ${DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_GRID_LEGEND}`;
 
 /**
  * Default hint shown above the global settings (`gc`) in `perBox` mode, where they override the settings made for each NotificationBox.
  */
-export const DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_PER_BOX_MODE_HINT = `${DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_HINT} These settings apply everywhere and take priority over the settings you make in one specific place.`;
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_PER_BOX_MODE_HINT = `${DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_HINT} ${PER_BOX_MODE_GLOBAL_SCOPE_SENTENCE}`;
 
 /**
  * Default hint shown above a NotificationBox's settings in `perBox` mode, when the box's model has no name.
  */
-export const DEFAULT_DBX_FIREBASE_NOTIFICATION_BOX_SETTINGS_HINT = 'Click a setting to switch it between Default, On and Off. These settings only apply here. Grayed-out settings are set by your general settings, which take priority.';
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_BOX_SETTINGS_HINT = `${DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_TRISTATE_INSTRUCTION} ${BOX_SETTINGS_SCOPE_SENTENCE}`;
 
 /**
  * Default hint shown above the global settings for a NotificationBox's template types in `global` mode, when the box's model has no name.
  */
-export const DEFAULT_DBX_FIREBASE_NOTIFICATION_BOX_GLOBAL_MODE_SETTINGS_HINT = 'Click a setting to switch it between Default, On and Off. These settings apply everywhere, not only here.';
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_BOX_GLOBAL_MODE_SETTINGS_HINT = `${DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_TRISTATE_INSTRUCTION} ${BOX_GLOBAL_MODE_SCOPE_SENTENCE}`;
 
 /**
  * Default hint shown above the global settings while a NotificationBox context is switched off, when the box's model has no name.
  */
-export const DEFAULT_DBX_FIREBASE_NOTIFICATION_BOX_SETTINGS_GLOBAL_HINT = 'Click a setting to switch it between Default, On and Off. These settings apply everywhere and take priority over the settings made only here.';
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_BOX_SETTINGS_GLOBAL_HINT = `${DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_TRISTATE_INSTRUCTION} ${BOX_SETTINGS_GLOBAL_SCOPE_SENTENCE}`;
 
 /**
  * Default hint shown below the settings when a notification type has a delivery method that is always on.
@@ -355,6 +555,15 @@ export interface DbxFirebaseNotificationUserSettingsTextsInput {
    * Whether the settings are inside a NotificationBox context toggle, so the override tooltip can point at it.
    */
   readonly hasToggle?: Maybe<boolean>;
+  /**
+   * What the settings cells offer, which decides how each hint starts. Defaults to {@link DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_CELL_MODE}.
+   */
+  readonly cellMode?: Maybe<DbxFirebaseNotificationSettingsCellMode>;
+  /**
+   * How the settings list shows its cells, which decides the legend of the global settings hint in `tristate` cell mode. Defaults to
+   * {@link DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_LIST_LAYOUT}.
+   */
+  readonly listLayout?: Maybe<DbxFirebaseNotificationSettingsListLayout>;
 }
 
 /**
@@ -365,12 +574,18 @@ export interface DbxFirebaseNotificationUserSettingsTextsInput {
  * - `perBox` — the box's settings are overridden by the global settings, so its hint and override tooltip say the global settings take priority,
  *   as does the hint of the global settings page.
  *
- * @param input - The targeted NotificationBox, the mode, and whether a toggle is present.
+ * Each hint starts with how to use the cells, which follows the {@link DbxFirebaseNotificationSettingsCellMode}: `tristate` switches between
+ * Default, On and Off, and `onOff` turns a setting on or off. In `tristate` mode the global settings hint also explains the Default state in
+ * the words of the {@link DbxFirebaseNotificationSettingsListLayout}.
+ *
+ * @param input - The targeted NotificationBox, the mode, whether a toggle is present, and the list's cell mode and layout.
  * @returns The texts.
  */
 export function dbxFirebaseNotificationUserSettingsTexts(input: DbxFirebaseNotificationUserSettingsTextsInput): DbxFirebaseNotificationUserSettingsTexts {
   const { notificationBox, hasToggle } = input;
   const isPerBoxMode = (input.mode ?? DEFAULT_DBX_FIREBASE_NOTIFICATION_BOX_SETTINGS_MODE) === 'perBox';
+  const isOnOffMode = (input.cellMode ?? DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_CELL_MODE) === 'onOff';
+  const instruction = isOnOffMode ? DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_ON_OFF_INSTRUCTION : DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_TRISTATE_INSTRUCTION;
   let result: DbxFirebaseNotificationUserSettingsTexts;
 
   if (notificationBox) {
@@ -390,14 +605,14 @@ export function dbxFirebaseNotificationUserSettingsTexts(input: DbxFirebaseNotif
       texts = isPerBoxMode
         ? {
             ...sharedTexts,
-            hint: `Click a setting to switch it between Default, On and Off. These settings only apply to this ${modelName}. Grayed-out settings are set by your settings for all ${plural}, which take priority.`,
-            globalHint: `Click a setting to switch it between Default, On and Off. These settings apply to all ${plural} and take priority over the settings for a single ${modelName}.`,
+            hint: `${instruction} These settings only apply to this ${modelName}. Grayed-out settings are set by your settings for all ${plural}, which take priority.`,
+            globalHint: `${instruction} These settings apply to all ${plural} and take priority over the settings for a single ${modelName}.`,
             overrideDescription: `Your setting for all ${plural} takes priority over this.`,
             boxSwitchOffHint: `You won't get any notifications for this ${modelName}, so the settings below have no effect for now.`
           }
         : {
             ...sharedTexts,
-            hint: `Click a setting to switch it between Default, On and Off. These settings apply to all ${plural}.`,
+            hint: `${instruction} These settings apply to all ${plural}.`,
             boxSwitchOffHint: `You won't get any notifications for this ${modelName}. The settings below still apply to your other ${plural}.`
           };
     } else {
@@ -412,21 +627,50 @@ export function dbxFirebaseNotificationUserSettingsTexts(input: DbxFirebaseNotif
       texts = isPerBoxMode
         ? {
             ...sharedTexts,
-            hint: DEFAULT_DBX_FIREBASE_NOTIFICATION_BOX_SETTINGS_HINT,
-            globalHint: DEFAULT_DBX_FIREBASE_NOTIFICATION_BOX_SETTINGS_GLOBAL_HINT,
+            hint: `${instruction} ${BOX_SETTINGS_SCOPE_SENTENCE}`,
+            globalHint: `${instruction} ${BOX_SETTINGS_GLOBAL_SCOPE_SENTENCE}`,
             overrideDescription: DEFAULT_DBX_FIREBASE_NOTIFICATION_BOX_SETTINGS_OVERRIDE_DESCRIPTION,
             boxSwitchOffHint: DEFAULT_DBX_FIREBASE_NOTIFICATION_BOX_SWITCH_OFF_HINT
           }
         : {
             ...sharedTexts,
-            hint: DEFAULT_DBX_FIREBASE_NOTIFICATION_BOX_GLOBAL_MODE_SETTINGS_HINT,
+            hint: `${instruction} ${BOX_GLOBAL_MODE_SCOPE_SENTENCE}`,
             boxSwitchOffHint: DEFAULT_DBX_FIREBASE_NOTIFICATION_BOX_GLOBAL_MODE_SWITCH_OFF_HINT
           };
     }
 
     result = hasToggle && texts.overrideDescription ? { ...texts, overrideDescription: `${texts.overrideDescription} Switch to ${texts.globalScopeLabel} to change it.` } : texts;
   } else {
-    result = { hint: isPerBoxMode ? DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_PER_BOX_MODE_HINT : DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_HINT };
+    let legend: Maybe<string>;
+
+    if (!isOnOffMode) {
+      legend = (input.listLayout ?? DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_LIST_LAYOUT) === 'chips' ? DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_CHIPS_LEGEND : DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_GRID_LEGEND;
+    }
+
+    result = { hint: joinStrings([instruction, legend, isPerBoxMode ? PER_BOX_MODE_GLOBAL_SCOPE_SENTENCE : undefined], ' ') };
+  }
+
+  return result;
+}
+
+/**
+ * Returns whether a notification settings cell is on, as the list shows it: a forced cell is always on, an overridden cell has its
+ * override's value, and any other cell has its explicit value, falling back to its default.
+ *
+ * Whether the method is turned off account-wide (`disabled`) is not applied, since a disabled cell still shows its own value.
+ *
+ * @param state - The cell state.
+ * @returns True when the cell is on.
+ */
+export function dbxFirebaseNotificationSettingsCellEffectiveValue(state: Pick<DbxFirebaseNotificationSettingsCellState, 'value' | 'defaultValue' | 'forced' | 'override'>): boolean {
+  let result: boolean;
+
+  if (state.forced) {
+    result = true;
+  } else if (state.override) {
+    result = state.override.value;
+  } else {
+    result = state.value ?? state.defaultValue;
   }
 
   return result;

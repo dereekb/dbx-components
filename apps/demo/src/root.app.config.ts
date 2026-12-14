@@ -481,6 +481,9 @@ export const APP_CONFIG: ApplicationConfig = {
           // text message switch or phone number for texts without passing [NotificationDeliveryMethod.TEXT] here
           hiddenDeliveryMethods: [],
           textMessageDisclosure: DEMO_NOTIFICATION_TEXT_MESSAGE_DISCLOSURE,
+          // app-level texts apply to every settings view, including the guestbook settings dialog
+          textPhoneNumberLabel: 'Mobile number',
+          textPhoneNumberSaveText: 'Save number',
           phoneNumberPreferredCountries: ['US', 'CA'],
           settingsAnchor: { ref: 'demo.app.notification.settings' },
           // the default: per-type settings are global, and each guestbook only gets an on/off switch

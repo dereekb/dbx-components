@@ -1,7 +1,7 @@
 import { type Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BehaviorSubject, firstValueFrom, of } from 'rxjs';
+import { BehaviorSubject, firstValueFrom, of, Subject, type Subscription } from 'rxjs';
 import {
   AppNotificationTemplateTypeInfoRecordService,
   appNotificationTemplateTypeInfoRecordService,
@@ -15,12 +15,22 @@ import {
   type NotificationUserNotificationBoxRecipientConfig
 } from '@dereekb/firebase';
 import { beginLoading, type LoadingState, successResult } from '@dereekb/rxjs';
+import { type E164PhoneNumber, type Maybe } from '@dereekb/util';
 import { DbxFirebaseAuthService } from '../../../auth/service/firebase.auth.service';
-import { DbxFirebaseNotificationUserSettingsConfig, DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_FORCED_HINT, type DbxFirebaseNotificationUserSettingsNotificationBoxConfig, dbxFirebaseNotificationUserPushOptInTemplateTypes } from '../service/notification.settings';
+import {
+  DbxFirebaseNotificationUserSettingsConfig,
+  DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_FORCED_HINT,
+  DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_HINT,
+  DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_ON_OFF_INSTRUCTION,
+  DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_PHONE_NUMBER_PREFILL_HINT,
+  DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_DELIVERY_CHECK_DESCRIPTION,
+  type DbxFirebaseNotificationUserSettingsNotificationBoxConfig,
+  dbxFirebaseNotificationUserPushOptInTemplateTypes
+} from '../service/notification.settings';
 import { DbxFirebasePushDeviceService } from '../push/push.device.service';
 import { DbxFirebaseNotificationTemplateService } from '../service/notification.template.service';
 import { DbxFirebaseNotificationBoxContext } from './notification.box.context';
-import { DbxFirebaseNotificationUserSettingsStore, type DbxFirebaseNotificationUserSettingsStoreConfig } from './notificationuser.settings.store';
+import { DbxFirebaseNotificationUserSettingsStore, type DbxFirebaseNotificationUserSettingsStoreConfig, DbxFirebaseNotificationUserSettingsStoreListDelegate } from './notificationuser.settings.store';
 import { NotificationUserDocumentStore } from './notificationuser.document.store';
 
 const { EMAIL, TEXT, PUSH } = NotificationDeliveryMethod;
@@ -78,6 +88,7 @@ describe('DbxFirebaseNotificationUserSettingsStore', () => {
       providers: [
         ...extraProviders,
         DbxFirebaseNotificationUserSettingsStore,
+        DbxFirebaseNotificationUserSettingsStoreListDelegate,
         {
           provide: NotificationUserDocumentStore,
           useValue: {
@@ -124,6 +135,125 @@ describe('DbxFirebaseNotificationUserSettingsStore', () => {
 
     config$.next({ deliveryMethods: [TEXT, EMAIL] });
     expect(await firstValueFrom(store.columns$)).toEqual([TEXT, EMAIL]);
+  });
+
+  describe('copy', () => {
+    it('should keep the current wording and hide the opt-in elements by default', async () => {
+      setNotificationUser({});
+
+      expect(await firstValueFrom(store.textMessagesHeader$)).toBeUndefined();
+      expect(await firstValueFrom(store.saveStatus$)).toBeUndefined();
+      expect(await firstValueFrom(store.deliveryCheckDescription$)).toBeUndefined();
+      expect(await firstValueFrom(store.deliveryCheckButtonText$)).toBeUndefined();
+      expect(await firstValueFrom(store.textPhoneNumberLabel$)).toBe('Phone Number for Texts');
+      expect(await firstValueFrom(store.textPhoneNumberSaveText$)).toBe('Save Phone Number');
+      expect(await firstValueFrom(store.hint$)).toBe(DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_HINT);
+
+      store.setCellValue({ type: 'E', method: EMAIL, value: true });
+      expect(await firstValueFrom(store.saveStatus$)).toBeUndefined();
+    });
+
+    it('should show the default wording of an opt-in element set to true', async () => {
+      setNotificationUser({});
+      store.setConfig({ textMessagesHeader: true, noUnsavedChangesStatus: true, deliveryCheckDescription: true });
+
+      expect(await firstValueFrom(store.textMessagesHeader$)).toBe('Text messages');
+      expect(await firstValueFrom(store.saveStatus$)).toBe('No unsaved changes');
+      expect(await firstValueFrom(store.deliveryCheckDescription$)).toBe(DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_DELIVERY_CHECK_DESCRIPTION);
+    });
+
+    it('should use the texts from the config', async () => {
+      store.setConfig({ textMessagesHeader: 'Texts', textPhoneNumberLabel: 'Mobile number', textPhoneNumberSaveText: 'Save number', deliveryCheckButtonText: 'Check delivery', deliveryCheckDescription: 'Missing notifications?' });
+
+      expect(await firstValueFrom(store.textMessagesHeader$)).toBe('Texts');
+      expect(await firstValueFrom(store.textPhoneNumberLabel$)).toBe('Mobile number');
+      expect(await firstValueFrom(store.textPhoneNumberSaveText$)).toBe('Save number');
+      expect(await firstValueFrom(store.deliveryCheckButtonText$)).toBe('Check delivery');
+      expect(await firstValueFrom(store.deliveryCheckDescription$)).toBe('Missing notifications?');
+    });
+
+    it('should hide the settings hint with settingsHint false', async () => {
+      store.setConfig({ settingsHint: false });
+      expect(await firstValueFrom(store.hint$)).toBeUndefined();
+    });
+
+    it('should replace every settings hint variant with a settingsHint string', async () => {
+      store.setConfig({ settingsHint: 'Tap a setting to turn it on or off.' });
+      expect(await firstValueFrom(store.hint$)).toBe('Tap a setting to turn it on or off.');
+
+      store.setConfig({ settingsHint: 'Tap a setting to turn it on or off.', notificationBox: { modelKey: GUESTBOOK_KEY, modelName: 'guestbook' }, notificationBoxSettingsMode: 'perBox' });
+      expect(await firstValueFrom(store.hint$)).toBe('Tap a setting to turn it on or off.');
+    });
+
+    it('should follow pending changes in the save status', async () => {
+      setNotificationUser({});
+      store.setConfig({ noUnsavedChangesStatus: true, unsavedChangesStatus: true });
+      expect(await firstValueFrom(store.saveStatus$)).toBe('No unsaved changes');
+
+      store.setCellValue({ type: 'E', method: EMAIL, value: true });
+      expect(await firstValueFrom(store.saveStatus$)).toBe('Unsaved changes');
+
+      store.reset();
+      expect(await firstValueFrom(store.saveStatus$)).toBe('No unsaved changes');
+    });
+
+    it('should let the view config override the app config and fall back to it for unset values', async () => {
+      TestBed.resetTestingModule();
+      store = configureStore([{ provide: DbxFirebaseNotificationUserSettingsConfig, useValue: { textPhoneNumberLabel: 'App', settingsHint: 'App hint', textMessagesHeader: 'App header' } }]);
+
+      expect(await firstValueFrom(store.textPhoneNumberLabel$)).toBe('App');
+      expect(await firstValueFrom(store.hint$)).toBe('App hint');
+
+      store.setConfig({ textPhoneNumberLabel: 'View', settingsHint: false });
+      expect(await firstValueFrom(store.textPhoneNumberLabel$)).toBe('View');
+      expect(await firstValueFrom(store.hint$)).toBeUndefined();
+      expect(await firstValueFrom(store.textMessagesHeader$)).toBe('App header');
+    });
+  });
+
+  describe('list layout and cell mode', () => {
+    it('should default to the grid layout and the tristate cell mode', async () => {
+      expect(await firstValueFrom(store.listLayout$)).toBe('grid');
+      expect(await firstValueFrom(store.cellMode$)).toBe('tristate');
+      expect(await firstValueFrom(store.hint$)).toBe(DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_HINT);
+    });
+
+    it('should use the app config and let the instance config override it', async () => {
+      TestBed.resetTestingModule();
+      store = configureStore([{ provide: DbxFirebaseNotificationUserSettingsConfig, useValue: { listLayout: 'chips', cellMode: 'onOff' } }]);
+
+      expect(await firstValueFrom(store.listLayout$)).toBe('chips');
+      expect(await firstValueFrom(store.cellMode$)).toBe('onOff');
+
+      store.setConfig({ listLayout: 'grid' });
+      expect(await firstValueFrom(store.listLayout$)).toBe('grid');
+      expect(await firstValueFrom(store.cellMode$)).toBe('onOff');
+    });
+
+    it('should follow the cell mode in the hint', async () => {
+      store.setConfig({ cellMode: 'onOff' });
+      expect(await firstValueFrom(store.hint$)).toBe(DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_ON_OFF_INSTRUCTION);
+    });
+
+    it('should count an explicit value equal to the default as a change and save it', async () => {
+      setNotificationUser({});
+
+      store.setCellValue({ type: 'E', method: EMAIL, value: true });
+      expect(await firstValueFrom(store.isModified$)).toBe(true);
+      expect(await firstValueFrom(store.updateParams$)).toEqual({ gc: { configs: [{ type: 'E', se: true }] } });
+    });
+
+    it('should pass the layout and cell mode to the list delegate', () => {
+      const delegate = TestBed.inject(DbxFirebaseNotificationUserSettingsStoreListDelegate);
+
+      expect(delegate.layoutSignal()).toBe('grid');
+      expect(delegate.cellModeSignal()).toBe('tristate');
+
+      store.setConfig({ listLayout: 'chips', cellMode: 'onOff' });
+
+      expect(delegate.layoutSignal()).toBe('chips');
+      expect(delegate.cellModeSignal()).toBe('onOff');
+    });
   });
 
   it('should not count a cell set back to its saved value as a change', async () => {
@@ -331,6 +461,166 @@ describe('DbxFirebaseNotificationUserSettingsStore', () => {
     it('should only save the phone number for a user who already gets texts for a template type', async () => {
       setNotificationUser({ t: '+15555550100', c: { GBE_C: { st: true } } });
       expect(await firstValueFrom(store.textPhoneNumberUpdateParams(phoneNumber))).toEqual({ t: phoneNumber });
+    });
+  });
+
+  describe('text phone number prefill', () => {
+    const AUTH_PHONE_NUMBER: E164PhoneNumber = '+15555550199';
+    const PREFILL_PHONE_NUMBER: E164PhoneNumber = '+15555550123';
+
+    let startValues: Maybe<E164PhoneNumber>[];
+    let startValueSub: Maybe<Subscription>;
+
+    function collectStartValues() {
+      startValues = [];
+      startValueSub = store.textPhoneNumberFormStartValue$.subscribe((x) => startValues.push(x));
+    }
+
+    afterEach(() => {
+      startValueSub?.unsubscribe();
+      startValueSub = undefined;
+    });
+
+    it('should not fill anything in by default', async () => {
+      setNotificationUser({});
+
+      expect(await firstValueFrom(store.prefillTextPhoneNumber$)).toBe(false);
+      expect(await firstValueFrom(store.textPhoneNumberPrefill$)).toBeUndefined();
+      expect(await firstValueFrom(store.textPhoneNumberFormStartValue$)).toBeUndefined();
+      expect(await firstValueFrom(store.textPhoneNumberPrefillHint$)).toBeUndefined();
+    });
+
+    it('should fill in the account phone number while none is saved', async () => {
+      store.setConfig({ prefillTextPhoneNumber: true });
+      setNotificationUser({});
+
+      expect(await firstValueFrom(store.prefillTextPhoneNumber$)).toBe(true);
+      expect(await firstValueFrom(store.textPhoneNumberPrefill$)).toBe(AUTH_PHONE_NUMBER);
+      expect(await firstValueFrom(store.textPhoneNumberFormStartValue$)).toBe(AUTH_PHONE_NUMBER);
+      expect(await firstValueFrom(store.textPhoneNumberPrefillHint$)).toBe(DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_PHONE_NUMBER_PREFILL_HINT);
+    });
+
+    it('should fill in the config prefill over the account phone number', async () => {
+      store.setConfig({ prefillTextPhoneNumber: true, textPhoneNumberPrefill: PREFILL_PHONE_NUMBER });
+      setNotificationUser({});
+
+      expect(await firstValueFrom(store.textPhoneNumberPrefill$)).toBe(PREFILL_PHONE_NUMBER);
+      expect(await firstValueFrom(store.textPhoneNumberFormStartValue$)).toBe(PREFILL_PHONE_NUMBER);
+    });
+
+    it('should follow an Observable prefill', async () => {
+      const prefill$ = new BehaviorSubject<Maybe<E164PhoneNumber>>(PREFILL_PHONE_NUMBER);
+      store.setConfig({ prefillTextPhoneNumber: true, textPhoneNumberPrefill: prefill$ });
+      setNotificationUser({});
+
+      expect(await firstValueFrom(store.textPhoneNumberPrefill$)).toBe(PREFILL_PHONE_NUMBER);
+
+      prefill$.next('+15555550124');
+      expect(await firstValueFrom(store.textPhoneNumberPrefill$)).toBe('+15555550124');
+    });
+
+    it('should fall back to the account phone number while the prefill is null or not an E.164 phone number', async () => {
+      const prefill$ = new BehaviorSubject<Maybe<E164PhoneNumber>>(null);
+      store.setConfig({ prefillTextPhoneNumber: true, textPhoneNumberPrefill: prefill$ });
+      setNotificationUser({});
+
+      expect(await firstValueFrom(store.textPhoneNumberPrefill$)).toBe(AUTH_PHONE_NUMBER);
+
+      prefill$.next('5555550123' as string as E164PhoneNumber);
+      expect(await firstValueFrom(store.textPhoneNumberPrefill$)).toBe(AUTH_PHONE_NUMBER);
+
+      prefill$.next('+15555550123#123' as string as E164PhoneNumber);
+      expect(await firstValueFrom(store.textPhoneNumberPrefill$)).toBe(AUTH_PHONE_NUMBER);
+
+      prefill$.next(PREFILL_PHONE_NUMBER);
+      expect(await firstValueFrom(store.textPhoneNumberPrefill$)).toBe(PREFILL_PHONE_NUMBER);
+    });
+
+    it('should wait for a prefill that has not emitted yet', () => {
+      const prefill$ = new Subject<Maybe<E164PhoneNumber>>();
+      store.setConfig({ prefillTextPhoneNumber: true, textPhoneNumberPrefill: prefill$ });
+      setNotificationUser({});
+
+      collectStartValues();
+      expect(startValues).toEqual([]);
+
+      prefill$.next(PREFILL_PHONE_NUMBER);
+      expect(startValues).toEqual([PREFILL_PHONE_NUMBER]);
+    });
+
+    it('should not start with an empty value while prefilling', () => {
+      authUser$.next({ uid: UID, phoneNumber: null });
+      store.setConfig({ prefillTextPhoneNumber: true });
+      setNotificationUser({});
+
+      collectStartValues();
+      expect(startValues).toEqual([]);
+
+      store.setConfig({ prefillTextPhoneNumber: true, textPhoneNumberPrefill: PREFILL_PHONE_NUMBER });
+      expect(startValues).toEqual([PREFILL_PHONE_NUMBER]);
+    });
+
+    it('should not fill anything in once a phone number for texts is saved', async () => {
+      store.setConfig({ prefillTextPhoneNumber: true, textPhoneNumberPrefill: PREFILL_PHONE_NUMBER });
+      setNotificationUser({ t: '+15555550100' });
+
+      expect(await firstValueFrom(store.textPhoneNumberPrefill$)).toBeUndefined();
+      expect(await firstValueFrom(store.textPhoneNumberFormStartValue$)).toBe('+15555550100');
+      expect(await firstValueFrom(store.textPhoneNumberPrefillHint$)).toBeUndefined();
+    });
+
+    it('should not change the start value when other settings are saved', () => {
+      store.setConfig({ prefillTextPhoneNumber: true });
+      setNotificationUser({});
+
+      collectStartValues();
+      expect(startValues).toEqual([AUTH_PHONE_NUMBER]);
+
+      setNotificationUser({ dm: [TEXT] });
+      setNotificationUser({ c: { GBE_C: { st: true } } });
+      expect(startValues).toEqual([AUTH_PHONE_NUMBER]);
+
+      // saving the filled-in number keeps the same start value
+      setNotificationUser({ t: AUTH_PHONE_NUMBER });
+      expect(startValues).toEqual([AUTH_PHONE_NUMBER]);
+
+      setNotificationUser({ t: '+15555550111' });
+      expect(startValues).toEqual([AUTH_PHONE_NUMBER, '+15555550111']);
+    });
+
+    it('should not change the start value when other settings are saved while not prefilling', () => {
+      setNotificationUser({});
+
+      collectStartValues();
+      expect(startValues).toEqual([undefined]);
+
+      setNotificationUser({ dm: [TEXT] });
+      setNotificationUser({ c: { GBE_C: { st: true } } });
+      expect(startValues).toEqual([undefined]);
+    });
+
+    it('should use the configured hint', async () => {
+      store.setConfig({ prefillTextPhoneNumber: true, textPhoneNumberPrefillHint: 'From your profile.' });
+      setNotificationUser({});
+
+      expect(await firstValueFrom(store.textPhoneNumberPrefillHint$)).toBe('From your profile.');
+    });
+
+    it('should fill in the config authPhoneNumber over the signed-in user phone number', async () => {
+      store.setConfig({ prefillTextPhoneNumber: true, authPhoneNumber: '+15555550177' });
+      setNotificationUser({});
+
+      expect(await firstValueFrom(store.authPhoneNumber$)).toBe('+15555550177');
+      expect(await firstValueFrom(store.textPhoneNumberPrefill$)).toBe('+15555550177');
+    });
+
+    it('should not fill in the account phone number for another user NotificationUser', async () => {
+      authUser$.next({ uid: 'other', phoneNumber: '+15555550188' });
+      store.setConfig({ prefillTextPhoneNumber: true });
+      setNotificationUser({});
+
+      expect(await firstValueFrom(store.textPhoneNumberPrefill$)).toBeUndefined();
+      expect(await firstValueFrom(store.textPhoneNumberPrefillHint$)).toBeUndefined();
     });
   });
 

@@ -252,6 +252,11 @@ export type DbxFirebaseNotificationHealthCheckRunCheckPlacement = 'header' | 'fo
 export const DEFAULT_NOTIFICATION_HEALTH_CHECK_RUN_CHECK_PLACEMENT: DbxFirebaseNotificationHealthCheckRunCheckPlacement = 'header';
 
 /**
+ * Default text of the button that opens the delivery health check dialog.
+ */
+export const DEFAULT_NOTIFICATION_HEALTH_CHECK_DIALOG_BUTTON_TEXT = 'Check Notification Delivery';
+
+/**
  * App-level tuning for the notification delivery health check UI.
  *
  * These windows are ENFORCED BY THE SERVER; the client only counts down to them so it can disable an

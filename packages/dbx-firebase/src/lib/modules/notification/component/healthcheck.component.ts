@@ -93,6 +93,11 @@ const HIDDEN_NOTIFICATION_DELIVERY_METHODS: ReadonlySet<NotificationDeliveryMeth
             [targetLabel]="targetLabel()"
             [showIssueDetails]="showIssueDetails()"
             [autofixActions]="methodSection.autofixActions"></dbx-firebase-notification-healthcheck-method>
+          @if (methodSection.footerTemplate; as footerTemplate) {
+            <div class="dbx-pt3 dbx-firebase-notification-healthcheck-method-footer">
+              <ng-container *ngTemplateOutlet="footerTemplate"></ng-container>
+            </div>
+          }
         </dbx-content-pit>
       }
     }
@@ -155,6 +160,13 @@ export class DbxFirebaseNotificationHealthCheckComponent {
    */
   readonly headerActionTemplate = input<Maybe<TemplateRef<unknown>>>();
 
+  /**
+   * Rendered at the end of a delivery method's section, inside its pit, keyed by method. Such as the push devices below the push findings.
+   *
+   * A method whose section is not shown does not render its template.
+   */
+  readonly methodFooterTemplates = input<Maybe<NotificationDeliveryMethodMap<TemplateRef<unknown>>>>();
+
   readonly outOfDateMessageSignal = computed(() => {
     const reason = this.outOfDateReason();
     return reason ? DEFAULT_NOTIFICATION_HEALTH_CHECK_OUT_OF_DATE_MESSAGES[reason] : undefined;
@@ -201,6 +213,7 @@ export class DbxFirebaseNotificationHealthCheckComponent {
   readonly methodSectionsSignal = computed(() => {
     const probeActions = this.probeActions();
     const autofixActions = this.autofixActions();
-    return this.methodResultsSignal().map((result) => ({ result, probeAction: probeActions?.[result.me], autofixActions: autofixActions?.[result.me] }));
+    const footerTemplates = this.methodFooterTemplates();
+    return this.methodResultsSignal().map((result) => ({ result, probeAction: probeActions?.[result.me], autofixActions: autofixActions?.[result.me], footerTemplate: footerTemplates?.[result.me] }));
   });
 }
