@@ -1,3 +1,15 @@
+# [14.34.0](https://github.com/dereekb/dbx-components/compare/v14.33.0-dev...v14.34.0) (2026-12-14)
+
+### Build System
+
+- lint fix + mcp regeneration + firestore indexes + peer dep sync ([6bee5f11](https://github.com/dereekb/dbx-components/commit/6bee5f11987ee03012adeb8345ad4c517621a301))
+
+### Features
+
+- **dbx-firebase,demo:** notification settings copy options ([1ca3bf63](https://github.com/dereekb/dbx-components/commit/1ca3bf63b6e5683667b609227bc581f2471e9602))
+- **dbx-firebase,demo:** prefill the texting number in settings ([d8a4e170](https://github.com/dereekb/dbx-components/commit/d8a4e17022290d882df2cef0a1fb57318833ec05))
+- **dbx-firebase,demo:** settings list chips, on/off mode and cards ([f08c34d2](https://github.com/dereekb/dbx-components/commit/f08c34d21a177424cc332feddb276af5900ccdd8))
+
 # [14.33.0](https://github.com/dereekb/dbx-components/compare/v14.32.0-dev...v14.33.0) (2026-12-08)
 
 ### Bug Fixes
