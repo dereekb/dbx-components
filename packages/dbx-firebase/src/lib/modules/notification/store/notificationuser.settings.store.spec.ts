@@ -23,6 +23,7 @@ import {
   DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_HINT,
   DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_ON_OFF_INSTRUCTION,
   DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_PHONE_NUMBER_PREFILL_HINT,
+  DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_DELIVERY_CHECK_DESCRIPTION,
   type DbxFirebaseNotificationUserSettingsNotificationBoxConfig,
   dbxFirebaseNotificationUserPushOptInTemplateTypes
 } from '../service/notification.settings';
@@ -134,6 +135,80 @@ describe('DbxFirebaseNotificationUserSettingsStore', () => {
 
     config$.next({ deliveryMethods: [TEXT, EMAIL] });
     expect(await firstValueFrom(store.columns$)).toEqual([TEXT, EMAIL]);
+  });
+
+  describe('copy', () => {
+    it('should keep the current wording and hide the opt-in elements by default', async () => {
+      setNotificationUser({});
+
+      expect(await firstValueFrom(store.textMessagesHeader$)).toBeUndefined();
+      expect(await firstValueFrom(store.saveStatus$)).toBeUndefined();
+      expect(await firstValueFrom(store.deliveryCheckDescription$)).toBeUndefined();
+      expect(await firstValueFrom(store.deliveryCheckButtonText$)).toBeUndefined();
+      expect(await firstValueFrom(store.textPhoneNumberLabel$)).toBe('Phone Number for Texts');
+      expect(await firstValueFrom(store.textPhoneNumberSaveText$)).toBe('Save Phone Number');
+      expect(await firstValueFrom(store.hint$)).toBe(DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_HINT);
+
+      store.setCellValue({ type: 'E', method: EMAIL, value: true });
+      expect(await firstValueFrom(store.saveStatus$)).toBeUndefined();
+    });
+
+    it('should show the default wording of an opt-in element set to true', async () => {
+      setNotificationUser({});
+      store.setConfig({ textMessagesHeader: true, noUnsavedChangesStatus: true, deliveryCheckDescription: true });
+
+      expect(await firstValueFrom(store.textMessagesHeader$)).toBe('Text messages');
+      expect(await firstValueFrom(store.saveStatus$)).toBe('No unsaved changes');
+      expect(await firstValueFrom(store.deliveryCheckDescription$)).toBe(DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_DELIVERY_CHECK_DESCRIPTION);
+    });
+
+    it('should use the texts from the config', async () => {
+      store.setConfig({ textMessagesHeader: 'Texts', textPhoneNumberLabel: 'Mobile number', textPhoneNumberSaveText: 'Save number', deliveryCheckButtonText: 'Check delivery', deliveryCheckDescription: 'Missing notifications?' });
+
+      expect(await firstValueFrom(store.textMessagesHeader$)).toBe('Texts');
+      expect(await firstValueFrom(store.textPhoneNumberLabel$)).toBe('Mobile number');
+      expect(await firstValueFrom(store.textPhoneNumberSaveText$)).toBe('Save number');
+      expect(await firstValueFrom(store.deliveryCheckButtonText$)).toBe('Check delivery');
+      expect(await firstValueFrom(store.deliveryCheckDescription$)).toBe('Missing notifications?');
+    });
+
+    it('should hide the settings hint with settingsHint false', async () => {
+      store.setConfig({ settingsHint: false });
+      expect(await firstValueFrom(store.hint$)).toBeUndefined();
+    });
+
+    it('should replace every settings hint variant with a settingsHint string', async () => {
+      store.setConfig({ settingsHint: 'Tap a setting to turn it on or off.' });
+      expect(await firstValueFrom(store.hint$)).toBe('Tap a setting to turn it on or off.');
+
+      store.setConfig({ settingsHint: 'Tap a setting to turn it on or off.', notificationBox: { modelKey: GUESTBOOK_KEY, modelName: 'guestbook' }, notificationBoxSettingsMode: 'perBox' });
+      expect(await firstValueFrom(store.hint$)).toBe('Tap a setting to turn it on or off.');
+    });
+
+    it('should follow pending changes in the save status', async () => {
+      setNotificationUser({});
+      store.setConfig({ noUnsavedChangesStatus: true, unsavedChangesStatus: true });
+      expect(await firstValueFrom(store.saveStatus$)).toBe('No unsaved changes');
+
+      store.setCellValue({ type: 'E', method: EMAIL, value: true });
+      expect(await firstValueFrom(store.saveStatus$)).toBe('Unsaved changes');
+
+      store.reset();
+      expect(await firstValueFrom(store.saveStatus$)).toBe('No unsaved changes');
+    });
+
+    it('should let the view config override the app config and fall back to it for unset values', async () => {
+      TestBed.resetTestingModule();
+      store = configureStore([{ provide: DbxFirebaseNotificationUserSettingsConfig, useValue: { textPhoneNumberLabel: 'App', settingsHint: 'App hint', textMessagesHeader: 'App header' } }]);
+
+      expect(await firstValueFrom(store.textPhoneNumberLabel$)).toBe('App');
+      expect(await firstValueFrom(store.hint$)).toBe('App hint');
+
+      store.setConfig({ textPhoneNumberLabel: 'View', settingsHint: false });
+      expect(await firstValueFrom(store.textPhoneNumberLabel$)).toBe('View');
+      expect(await firstValueFrom(store.hint$)).toBeUndefined();
+      expect(await firstValueFrom(store.textMessagesHeader$)).toBe('App header');
+    });
   });
 
   describe('list layout and cell mode', () => {

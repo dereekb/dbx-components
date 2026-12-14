@@ -81,6 +81,19 @@ export interface DbxFirebaseNotificationUserSettingsComponentConfig extends DbxF
  * <!-- fill in the phone number for texts with the profile's phone number while none is saved -->
  * <dbx-firebase-notification-user-settings [config]="{ prefillTextPhoneNumber: true, textPhoneNumberPrefill: profilePhoneNumber$ }"></dbx-firebase-notification-user-settings>
  * ```
+ *
+ * The page's wording can be changed with the copy fields of `DbxFirebaseNotificationUserSettingsConfig`: `textMessagesHeader`,
+ * `textPhoneNumberLabel`, `textPhoneNumberSaveText`, `settingsHint`, `noUnsavedChangesStatus`, `unsavedChangesStatus`,
+ * `deliveryCheckButtonText` and `deliveryCheckDescription`. Every field keeps today's wording when unset; the header, the save bar status
+ * and the delivery check description are only shown when turned on. Pass true to use the dbx-firebase default wording.
+ *
+ * @example
+ * ```html
+ * <!-- a "Text messages" header, "Mobile number" / "Save number", no settings hint, a save bar status and the delivery check text -->
+ * <dbx-firebase-notification-user-settings
+ *   [config]="{ showDeliveryCheckButton: true, textMessagesHeader: true, textPhoneNumberLabel: 'Mobile number', textPhoneNumberSaveText: 'Save number', settingsHint: false, noUnsavedChangesStatus: true, deliveryCheckDescription: true }"
+ * ></dbx-firebase-notification-user-settings>
+ * ```
  */
 @Component({
   selector: 'dbx-firebase-notification-user-settings',
@@ -123,14 +136,27 @@ export interface DbxFirebaseNotificationUserSettingsComponentConfig extends DbxF
           <dbx-firebase-notification-user-settings-delivery></dbx-firebase-notification-user-settings-delivery>
         }
         <dbx-firebase-notification-settings-list [state]="store.listState$" [dbxListTitleGroup]="groupDelegate"></dbx-firebase-notification-settings-list>
-        <p class="dbx-hint dbx-small">{{ hintSignal() }}</p>
+        @if (hintSignal(); as hint) {
+          <p class="dbx-hint dbx-small">{{ hint }}</p>
+        }
         @if (forcedHintSignal()) {
           <p class="dbx-hint dbx-small">{{ forcedHintSignal() }}</p>
         }
-        <div class="dbx-flex-bar" dbxAction [dbxActionValueStream]="updateParams$" [dbxActionValueStreamIsModifiedValue]="isUpdateParamsModified" dbxActionEnforceModified dbxActionTransitionSafety="dialog" dbxActionSnackbarError [dbxActionHandler]="handleSave">
-          @if (showDeliveryCheckButtonSignal()) {
+        @if (deliveryCheckRowDescriptionSignal(); as deliveryCheckDescription) {
+          <!-- with a description, the check gets its own row above the save bar; the description wraps beside the button on narrow screens. The check counts each delivery method over the rows this view shows -->
+          <div class="dbx-flex-bar dbx-firebase-notification-user-settings-delivery-check">
+            <dbx-firebase-notification-healthcheck-dialog-button [text]="deliveryCheckButtonTextSignal()" [templateTypes]="deliveryCheckTemplateTypesSignal()" [runCheckPlacement]="deliveryCheckRunCheckPlacementSignal()"></dbx-firebase-notification-healthcheck-dialog-button>
+            <dbx-button-spacer></dbx-button-spacer>
+            <span class="dbx-hint dbx-small dbx-firebase-notification-user-settings-delivery-check-description">{{ deliveryCheckDescription }}</span>
+          </div>
+        }
+        <div class="dbx-flex-bar dbx-firebase-notification-user-settings-save-bar" dbxAction [dbxActionValueStream]="updateParams$" [dbxActionValueStreamIsModifiedValue]="isUpdateParamsModified" dbxActionEnforceModified dbxActionTransitionSafety="dialog" dbxActionSnackbarError [dbxActionHandler]="handleSave">
+          @if (showDeliveryCheckButtonSignal() && !deliveryCheckRowDescriptionSignal()) {
             <!-- the check counts each delivery method over the rows this view shows -->
-            <dbx-firebase-notification-healthcheck-dialog-button [templateTypes]="deliveryCheckTemplateTypesSignal()" [runCheckPlacement]="deliveryCheckRunCheckPlacementSignal()"></dbx-firebase-notification-healthcheck-dialog-button>
+            <dbx-firebase-notification-healthcheck-dialog-button [text]="deliveryCheckButtonTextSignal()" [templateTypes]="deliveryCheckTemplateTypesSignal()" [runCheckPlacement]="deliveryCheckRunCheckPlacementSignal()"></dbx-firebase-notification-healthcheck-dialog-button>
+          }
+          @if (saveStatusSignal(); as saveStatus) {
+            <span class="dbx-hint dbx-firebase-notification-user-settings-save-status" role="status">{{ saveStatus }}</span>
           }
           <span class="dbx-spacer"></span>
           <dbx-button text="Discard" [disabled]="!isModifiedSignal()" (buttonClick)="store.reset()"></dbx-button>
@@ -180,6 +206,17 @@ export class DbxFirebaseNotificationUserSettingsComponent {
   readonly showDeliveryCheckButtonSignal = computed(() => this.config()?.showDeliveryCheckButton === true);
   readonly deliveryCheckRunCheckPlacementSignal = computed(() => this.config()?.deliveryCheckRunCheckPlacement);
   readonly deliveryCheckTemplateTypesSignal = toSignal(this.store.deliveryCheckTemplateTypes$);
+  readonly deliveryCheckButtonTextSignal = toSignal(this.store.deliveryCheckButtonText$);
+  readonly deliveryCheckDescriptionSignal = toSignal(this.store.deliveryCheckDescription$);
+
+  /**
+   * The text beside the delivery check button while the button is shown, which moves the button to its own row above the save bar.
+   */
+  readonly deliveryCheckRowDescriptionSignal = computed(() => {
+    const deliveryCheckDescription = this.deliveryCheckDescriptionSignal();
+    return this.showDeliveryCheckButtonSignal() ? deliveryCheckDescription : undefined;
+  });
+  readonly saveStatusSignal = toSignal(this.store.saveStatus$);
 
   readonly pageStateSignal = toSignal(this.store.pageState$, { initialValue: 'loading' });
   readonly isModifiedSignal = toSignal(this.store.isModified$, { initialValue: false });

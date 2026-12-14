@@ -6,6 +6,7 @@ import { DbxActionSnackbarErrorDirective, DbxButtonComponent } from '@dereekb/db
 import { type IsModifiedFunction, type WorkUsingContext } from '@dereekb/rxjs';
 import { combineLatest, first, map, switchMap } from 'rxjs';
 import { type DbxFirebaseNotificationUserSettingsPhoneFormConfig, type DbxFirebaseNotificationUserSettingsPhoneFormValue, DbxFirebaseNotificationUserSettingsPhoneForgeFormComponent } from '../component/notification.user.settings.phone.forge.form.component';
+import { DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_PHONE_NUMBER_SAVE_TEXT } from '../service/notification.settings';
 import { NotificationUserDocumentStore } from '../store/notificationuser.document.store';
 import { DbxFirebaseNotificationUserSettingsStore } from '../store/notificationuser.settings.store';
 
@@ -29,7 +30,7 @@ import { DbxFirebaseNotificationUserSettingsStore } from '../store/notificationu
       @if (prefillHintSignal(); as prefillHint) {
         <p class="dbx-hint dbx-small">{{ prefillHint }}</p>
       }
-      <dbx-button dbxActionButton [stroked]="true" text="Save Phone Number"></dbx-button>
+      <dbx-button dbxActionButton [stroked]="true" [text]="saveTextSignal()"></dbx-button>
     </div>
   `,
   host: {
@@ -41,7 +42,9 @@ export class DbxFirebaseNotificationUserSettingsPhoneComponent {
   readonly store = inject(DbxFirebaseNotificationUserSettingsStore);
   readonly notificationUserDocumentStore = inject(NotificationUserDocumentStore);
 
-  readonly formConfigSignal = toSignal(combineLatest([this.store.config$, this.store.authPhoneNumber$]).pipe(map(([config, placeholder]): DbxFirebaseNotificationUserSettingsPhoneFormConfig => ({ preferredCountries: config.phoneNumberPreferredCountries, placeholder }))));
+  readonly formConfigSignal = toSignal(combineLatest([this.store.config$, this.store.authPhoneNumber$, this.store.textPhoneNumberLabel$]).pipe(map(([config, placeholder, label]): DbxFirebaseNotificationUserSettingsPhoneFormConfig => ({ preferredCountries: config.phoneNumberPreferredCountries, placeholder, label }))));
+
+  readonly saveTextSignal = toSignal(this.store.textPhoneNumberSaveText$, { initialValue: DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_PHONE_NUMBER_SAVE_TEXT });
 
   // the saved phone number feeds the form, or while none is saved and prefillTextPhoneNumber is on, the prefill. Neither changes when
   // other settings are saved, so saving them doesn't reset a number being typed

@@ -38,6 +38,10 @@ export interface DbxFirebaseNotificationUserSettingsDeliveryMethodSwitchView ext
 export interface DbxFirebaseNotificationUserSettingsDeliverySection {
   readonly method: NotificationDeliveryMethod;
   /**
+   * Header shown at the top of the section, such as the text messages header from the config's `textMessagesHeader`.
+   */
+  readonly header?: Maybe<string>;
+  /**
    * The method's switch. Unset when the method has no switch but its panel is open, such as the phone number for texts when texts are not
    * switchable.
    */
@@ -59,6 +63,9 @@ export interface DbxFirebaseNotificationUserSettingsDeliverySection {
  * Each delivery method is a content pit that holds its switch and, right below it, the panel the switch opens: the phone number for texts, or
  * the devices for push. A panel whose method has no switch gets a pit of its own after the switches.
  *
+ * The text messages pit starts with the config's `textMessagesHeader` when it is turned on, such as "Text messages" above the text switch,
+ * the phone number for texts and the disclosure.
+ *
  * Switch changes are pending until the settings are saved. Requires an ancestor {@link DbxFirebaseNotificationUserSettingsStore}.
  */
 @Component({
@@ -66,6 +73,9 @@ export interface DbxFirebaseNotificationUserSettingsDeliverySection {
   template: `
     @for (section of sectionsSignal(); track section.method) {
       <dbx-content-pit class="dbx-mb3 dbx-firebase-notification-user-settings-delivery-method">
+        @if (section.header; as header) {
+          <div class="dbx-text-label-medium dbx-uppercase dbx-tracked-wide dbx-hint dbx-pb2 dbx-firebase-notification-user-settings-text-header">{{ header }}</div>
+        }
         @if (section.deliveryMethodSwitch; as deliveryMethodSwitch) {
           <mat-slide-toggle [checked]="deliveryMethodSwitch.enabled" [disabled]="disabledSignal() || deliveryMethodSwitch.locked" (change)="store.setMethodEnabled({ method: deliveryMethodSwitch.method, enabled: $event.checked })">{{ deliveryMethodSwitch.label }}</mat-slide-toggle>
           @if (deliveryMethodSwitch.locked) {
@@ -127,6 +137,7 @@ export class DbxFirebaseNotificationUserSettingsDeliveryComponent {
   readonly textPhoneNumberFormOpenSignal = toSignal(this.store.textPhoneNumberFormOpen$, { initialValue: false });
   readonly pushPanelOpenSignal = toSignal(this.store.pushPanelOpen$, { initialValue: false });
   readonly pushOptInTemplateTypesSignal = toSignal(this.store.pushPanelOptInTemplateTypes$, { initialValue: [] });
+  readonly textMessagesHeaderSignal = toSignal(this.store.textMessagesHeader$);
 
   /**
    * Whether the NotificationUser is the signed-in user's own, so this browser's push status applies to it.
@@ -139,16 +150,18 @@ export class DbxFirebaseNotificationUserSettingsDeliveryComponent {
     const switches = this.switchesSignal();
     const textPanelOpen = this.textPhoneNumberFormOpenSignal();
     const pushPanelOpen = this.pushPanelOpenSignal();
+    const textMessagesHeader = this.textMessagesHeaderSignal();
 
     const sections: DbxFirebaseNotificationUserSettingsDeliverySection[] = switches.map((deliveryMethodSwitch) => ({
       method: deliveryMethodSwitch.method,
+      header: deliveryMethodSwitch.method === NotificationDeliveryMethod.TEXT ? textMessagesHeader : undefined,
       deliveryMethodSwitch,
       showTextPanel: textPanelOpen && deliveryMethodSwitch.method === NotificationDeliveryMethod.TEXT,
       showPushPanel: pushPanelOpen && deliveryMethodSwitch.method === NotificationDeliveryMethod.PUSH
     }));
 
     if (textPanelOpen && !switches.some((x) => x.method === NotificationDeliveryMethod.TEXT)) {
-      sections.push({ method: NotificationDeliveryMethod.TEXT, showTextPanel: true, showPushPanel: false });
+      sections.push({ method: NotificationDeliveryMethod.TEXT, header: textMessagesHeader, showTextPanel: true, showPushPanel: false });
     }
 
     if (pushPanelOpen && !switches.some((x) => x.method === NotificationDeliveryMethod.PUSH)) {

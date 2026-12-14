@@ -61,6 +61,94 @@ export const DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_STOPPED_MESSAGE = 'Your text
  */
 export const DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_PHONE_NUMBER_PREFILL_HINT = 'Filled in from your account. Save it to get texts at this number, or change it to use a different one.';
 
+// MARK: Copy
+/**
+ * Text of an element of the notification user settings that an app can show, hide or reword:
+ * - a string is the text to show. An empty string hides the element.
+ * - `true` shows the element with its dbx-firebase default text.
+ * - `false` hides the element.
+ *
+ * Left unset (or `null`), the element gets its own default: the elements an app opts in to, such as the save bar status, are hidden, and
+ * the settings hint is shown. See {@link dbxFirebaseNotificationUserSettingsOptionalText}.
+ */
+export type DbxFirebaseNotificationUserSettingsOptionalText = string | boolean;
+
+/**
+ * Default header shown above the text message settings. See {@link DbxFirebaseNotificationUserSettingsConfig.textMessagesHeader}.
+ */
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_MESSAGES_HEADER = 'Text messages';
+
+/**
+ * Default label of the phone number for texts field.
+ */
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_PHONE_NUMBER_LABEL = 'Phone Number for Texts';
+
+/**
+ * Default text of the button that saves the phone number for texts.
+ */
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_PHONE_NUMBER_SAVE_TEXT = 'Save Phone Number';
+
+/**
+ * Default save bar status shown while there are no unsaved changes. See {@link DbxFirebaseNotificationUserSettingsConfig.noUnsavedChangesStatus}.
+ */
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_NO_UNSAVED_CHANGES_STATUS = 'No unsaved changes';
+
+/**
+ * Default save bar status shown while there are unsaved changes. See {@link DbxFirebaseNotificationUserSettingsConfig.unsavedChangesStatus}.
+ */
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_UNSAVED_CHANGES_STATUS = 'Unsaved changes';
+
+/**
+ * Default text shown beside the delivery check button. See {@link DbxFirebaseNotificationUserSettingsConfig.deliveryCheckDescription}.
+ */
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_DELIVERY_CHECK_DESCRIPTION = 'Not getting notifications? Find out why and send a test.';
+
+/**
+ * Input for {@link dbxFirebaseNotificationUserSettingsOptionalText}.
+ */
+export interface DbxFirebaseNotificationUserSettingsOptionalTextInput {
+  /**
+   * The configured value.
+   */
+  readonly value?: Maybe<DbxFirebaseNotificationUserSettingsOptionalText>;
+  /**
+   * Text shown for `true`, and for an unset value when {@link showByDefault} is true.
+   */
+  readonly defaultText: string;
+  /**
+   * Whether an unset value shows the default text. False by default, for the elements an app opts in to.
+   */
+  readonly showByDefault?: Maybe<boolean>;
+}
+
+/**
+ * Resolves the text of an element an app can show, hide or reword. See {@link DbxFirebaseNotificationUserSettingsOptionalText}.
+ *
+ * @param input - The configured value, the default text and whether an unset value shows it.
+ * @returns The text to show, or undefined when the element is hidden.
+ *
+ * @example
+ * ```ts
+ * dbxFirebaseNotificationUserSettingsOptionalText({ value: true, defaultText: 'Text messages' }); // 'Text messages'
+ * dbxFirebaseNotificationUserSettingsOptionalText({ value: 'Texts', defaultText: 'Text messages' }); // 'Texts'
+ * dbxFirebaseNotificationUserSettingsOptionalText({ defaultText: 'Text messages' }); // undefined
+ * dbxFirebaseNotificationUserSettingsOptionalText({ defaultText: 'Hint', showByDefault: true }); // 'Hint'
+ * dbxFirebaseNotificationUserSettingsOptionalText({ value: false, defaultText: 'Hint', showByDefault: true }); // undefined
+ * ```
+ */
+export function dbxFirebaseNotificationUserSettingsOptionalText(input: DbxFirebaseNotificationUserSettingsOptionalTextInput): Maybe<string> {
+  const { value, defaultText, showByDefault } = input;
+  let result: Maybe<string>;
+
+  if (typeof value === 'string') {
+    result = value || undefined; // an empty string hides the element
+  } else if (value ?? showByDefault) {
+    result = defaultText;
+  }
+
+  return result;
+}
+
 /**
  * Delivery methods that get an account-wide on/off switch by default.
  */
@@ -214,6 +302,52 @@ export abstract class DbxFirebaseNotificationUserSettingsConfig {
    * See {@link DbxFirebaseNotificationSettingsCellMode}.
    */
   abstract readonly cellMode?: Maybe<DbxFirebaseNotificationSettingsCellMode>;
+  // MARK: Copy
+  /**
+   * Header shown above the text message settings: the text switch, the phone number for texts and the disclosure. Not shown by default.
+   *
+   * Pass true for {@link DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_MESSAGES_HEADER}, or a string for your own header.
+   */
+  abstract readonly textMessagesHeader?: Maybe<DbxFirebaseNotificationUserSettingsOptionalText>;
+  /**
+   * Label of the phone number for texts field. Defaults to {@link DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_PHONE_NUMBER_LABEL}.
+   */
+  abstract readonly textPhoneNumberLabel?: Maybe<string>;
+  /**
+   * Text of the button that saves the phone number for texts. Defaults to {@link DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_PHONE_NUMBER_SAVE_TEXT}.
+   */
+  abstract readonly textPhoneNumberSaveText?: Maybe<string>;
+  /**
+   * Hint shown below the settings list. Defaults to the hint for the settings shown (see {@link dbxFirebaseNotificationUserSettingsTexts}).
+   *
+   * Pass a string to replace every hint variant (global, NotificationBox, context off), or false to hide it, such as when the page already
+   * says how the settings work.
+   */
+  abstract readonly settingsHint?: Maybe<DbxFirebaseNotificationUserSettingsOptionalText>;
+  /**
+   * Status shown in the save bar while there are no unsaved changes. Not shown by default.
+   *
+   * Pass true for {@link DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_NO_UNSAVED_CHANGES_STATUS}, or a string for your own status.
+   */
+  abstract readonly noUnsavedChangesStatus?: Maybe<DbxFirebaseNotificationUserSettingsOptionalText>;
+  /**
+   * Status shown in the save bar while there are unsaved changes. Not shown by default.
+   *
+   * Pass true for {@link DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_UNSAVED_CHANGES_STATUS}, or a string for your own status.
+   */
+  abstract readonly unsavedChangesStatus?: Maybe<DbxFirebaseNotificationUserSettingsOptionalText>;
+  /**
+   * Text of the button that opens the delivery check, shown with `showDeliveryCheckButton`. Defaults to the button's own text,
+   * `DEFAULT_NOTIFICATION_HEALTH_CHECK_DIALOG_BUTTON_TEXT` ("Check Notification Delivery").
+   */
+  abstract readonly deliveryCheckButtonText?: Maybe<string>;
+  /**
+   * Text shown beside the delivery check button, shown with `showDeliveryCheckButton`. Not shown by default. With it, the button and the
+   * text get their own row above the save bar.
+   *
+   * Pass true for {@link DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_DELIVERY_CHECK_DESCRIPTION}, or a string for your own text.
+   */
+  abstract readonly deliveryCheckDescription?: Maybe<DbxFirebaseNotificationUserSettingsOptionalText>;
 }
 
 // MARK: NotificationBox

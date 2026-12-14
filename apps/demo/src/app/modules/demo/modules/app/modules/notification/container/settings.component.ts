@@ -49,7 +49,13 @@ export class DemoNotificationSettingsPageComponent {
     deliveryCheckRunCheckPlacement: 'both',
     prefillTextPhoneNumber: true,
     listLayout: this.listLayoutSignal(),
-    cellMode: this.cellModeSignal()
+    cellMode: this.cellModeSignal(),
+    // copy options: true uses dbx-firebase's default wording ("Text messages", "No unsaved changes" / "Unsaved changes", and
+    // "Not getting notifications? Find out why and send a test." beside the delivery check button, which moves it to its own row)
+    textMessagesHeader: true,
+    noUnsavedChangesStatus: true,
+    unsavedChangesStatus: true,
+    deliveryCheckDescription: true
   }));
 
   // the guestbook notifications this page's push button turns on for the browser

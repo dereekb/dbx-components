@@ -24,7 +24,8 @@ import {
   dbxFirebaseNotificationUserSettingsNotificationBoxTarget,
   dbxFirebaseNotificationUserSettingsTexts,
   dbxFirebaseNotificationUserSettingsUpdateParams,
-  dbxFirebaseNotificationUserTextPhoneNumberUpdateParams
+  dbxFirebaseNotificationUserTextPhoneNumberUpdateParams,
+  dbxFirebaseNotificationUserSettingsOptionalText
 } from './notification.settings';
 
 const { EMAIL, TEXT, NOTIFICATION_SUMMARY } = NotificationDeliveryMethod;
@@ -43,6 +44,39 @@ const typeInfos: NotificationTemplateTypeInfo[] = [
   { type: 'GBE_L', name: 'Guestbook Entry Liked', description: 'Liked.', notificationModelIdentity: guestbookIdentity, group: guestbookGroup, sortOrder: 0, onlySendToExplicitlyEnabledRecipients: true },
   { type: 'X', name: 'Ungrouped', description: 'Ungrouped.', notificationModelIdentity: guestbookIdentity }
 ];
+
+describe('dbxFirebaseNotificationUserSettingsOptionalText()', () => {
+  const defaultText = 'Default text';
+
+  it('should pass a string through', () => {
+    expect(dbxFirebaseNotificationUserSettingsOptionalText({ value: 'Custom', defaultText })).toBe('Custom');
+  });
+
+  it('should hide the element for an empty string', () => {
+    expect(dbxFirebaseNotificationUserSettingsOptionalText({ value: '', defaultText, showByDefault: true })).toBeUndefined();
+  });
+
+  it('should return the default text for true', () => {
+    expect(dbxFirebaseNotificationUserSettingsOptionalText({ value: true, defaultText })).toBe(defaultText);
+  });
+
+  it('should hide the element for false or an unset value', () => {
+    expect(dbxFirebaseNotificationUserSettingsOptionalText({ value: false, defaultText })).toBeUndefined();
+    expect(dbxFirebaseNotificationUserSettingsOptionalText({ defaultText })).toBeUndefined();
+    expect(dbxFirebaseNotificationUserSettingsOptionalText({ value: null, defaultText })).toBeUndefined();
+  });
+
+  describe('with showByDefault', () => {
+    it('should return the default text for an unset or null value', () => {
+      expect(dbxFirebaseNotificationUserSettingsOptionalText({ defaultText, showByDefault: true })).toBe(defaultText);
+      expect(dbxFirebaseNotificationUserSettingsOptionalText({ value: null, defaultText, showByDefault: true })).toBe(defaultText);
+    });
+
+    it('should hide the element for false', () => {
+      expect(dbxFirebaseNotificationUserSettingsOptionalText({ value: false, defaultText, showByDefault: true })).toBeUndefined();
+    });
+  });
+});
 
 describe('dbxFirebaseNotificationSettingsDeliveryMethods()', () => {
   it('should default to the default settings columns', () => {

@@ -136,6 +136,24 @@ describe('DbxFirebaseNotificationUserSettingsPhoneComponent', () => {
     return (x.nativeElement as HTMLElement).querySelector('p.dbx-hint')?.textContent?.trim();
   }
 
+  it('should use the default label and save button text', async () => {
+    const x = await render({}, {});
+    const text = (x.nativeElement as HTMLElement).textContent ?? '';
+
+    expect(text).toContain('Phone Number for Texts');
+    expect(text).toContain('Save Phone Number');
+  });
+
+  it('should use the configured label and save button text', async () => {
+    const x = await render({ textPhoneNumberLabel: 'Mobile number', textPhoneNumberSaveText: 'Save number' }, {});
+    const text = (x.nativeElement as HTMLElement).textContent ?? '';
+
+    expect(text).toContain('Mobile number');
+    expect(text).toContain('Save number');
+    expect(text).not.toContain('Phone Number for Texts');
+    expect(text).not.toContain('Save Phone Number');
+  });
+
   it('should start empty without a hint when prefilling is off', async () => {
     const x = await render({}, {});
 

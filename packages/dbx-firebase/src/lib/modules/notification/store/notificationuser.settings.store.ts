@@ -39,6 +39,13 @@ import {
   DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_MESSAGE_DISCLOSURE,
   DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_STOPPED_MESSAGE,
   DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_PHONE_NUMBER_PREFILL_HINT,
+  DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_MESSAGES_HEADER,
+  DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_PHONE_NUMBER_LABEL,
+  DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_PHONE_NUMBER_SAVE_TEXT,
+  DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_NO_UNSAVED_CHANGES_STATUS,
+  DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_UNSAVED_CHANGES_STATUS,
+  DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_DELIVERY_CHECK_DESCRIPTION,
+  dbxFirebaseNotificationUserSettingsOptionalText,
   type DbxFirebaseNotificationBoxSettingsMode,
   type DbxFirebaseNotificationSettingsCellEdits,
   dbxFirebaseNotificationSettingsCellStates,
@@ -286,6 +293,32 @@ export class DbxFirebaseNotificationUserSettingsStore extends ComponentStore<Dbx
   readonly textMessageDisclosure$ = this.select(this.config$, (config) => config.textMessageDisclosure ?? DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_MESSAGE_DISCLOSURE);
   readonly textStoppedMessage$ = this.select(this.config$, (config) => config.textStoppedMessage ?? DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_STOPPED_MESSAGE);
 
+  // MARK: Copy
+  /**
+   * Header shown above the text message settings. Undefined unless the config's `textMessagesHeader` turns it on.
+   */
+  readonly textMessagesHeader$: Observable<Maybe<string>> = this.select(this.config$, (config) => dbxFirebaseNotificationUserSettingsOptionalText({ value: config.textMessagesHeader, defaultText: DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_MESSAGES_HEADER }));
+
+  /**
+   * Label of the phone number for texts field.
+   */
+  readonly textPhoneNumberLabel$: Observable<string> = this.select(this.config$, (config) => config.textPhoneNumberLabel ?? DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_PHONE_NUMBER_LABEL);
+
+  /**
+   * Text of the button that saves the phone number for texts.
+   */
+  readonly textPhoneNumberSaveText$: Observable<string> = this.select(this.config$, (config) => config.textPhoneNumberSaveText ?? DEFAULT_DBX_FIREBASE_NOTIFICATION_TEXT_PHONE_NUMBER_SAVE_TEXT);
+
+  /**
+   * Text of the button that opens the delivery check. Undefined lets the button use its own default text.
+   */
+  readonly deliveryCheckButtonText$: Observable<Maybe<string>> = this.select(this.config$, (config) => config.deliveryCheckButtonText);
+
+  /**
+   * Text shown beside the delivery check button. Undefined unless the config's `deliveryCheckDescription` turns it on.
+   */
+  readonly deliveryCheckDescription$: Observable<Maybe<string>> = this.select(this.config$, (config) => dbxFirebaseNotificationUserSettingsOptionalText({ value: config.deliveryCheckDescription, defaultText: DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_DELIVERY_CHECK_DESCRIPTION }));
+
   /**
    * Where the per-type settings live. See {@link DbxFirebaseNotificationBoxSettingsMode}.
    */
@@ -348,9 +381,13 @@ export class DbxFirebaseNotificationUserSettingsStore extends ComponentStore<Dbx
   );
 
   /**
-   * The hint shown above the settings. Uses the global hint while a targeted box's context is off.
+   * The hint shown below the settings list. Uses the global hint while a targeted box's context is off.
+   *
+   * The config's `settingsHint` replaces every variant (global, NotificationBox, context off) with its string, or hides the hint with false.
    */
-  readonly hint$ = this.select(this.texts$, this.notificationBoxTarget$, this.notificationBoxId$, (texts, target, notificationBoxId) => (target != null && notificationBoxId == null ? (texts.globalHint ?? texts.hint) : texts.hint));
+  readonly hint$: Observable<Maybe<string>> = this.select(this.select({ config: this.config$, texts: this.texts$, target: this.notificationBoxTarget$, notificationBoxId: this.notificationBoxId$ }), ({ config, texts, target, notificationBoxId }) =>
+    dbxFirebaseNotificationUserSettingsOptionalText({ value: config.settingsHint, defaultText: target != null && notificationBoxId == null ? (texts.globalHint ?? texts.hint) : texts.hint, showByDefault: true })
+  );
 
   // MARK: Document
   /**
@@ -781,6 +818,14 @@ export class DbxFirebaseNotificationUserSettingsStore extends ComponentStore<Dbx
   );
 
   readonly isModified$ = this.select(this.updateParams$, (params) => params != null);
+
+  /**
+   * Status shown in the save bar: the config's `unsavedChangesStatus` while there are unsaved changes, otherwise its `noUnsavedChangesStatus`.
+   * Undefined while the matching status is not turned on.
+   */
+  readonly saveStatus$: Observable<Maybe<string>> = this.select(this.config$, this.isModified$, (config, isModified) =>
+    dbxFirebaseNotificationUserSettingsOptionalText(isModified ? { value: config.unsavedChangesStatus, defaultText: DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_UNSAVED_CHANGES_STATUS } : { value: config.noUnsavedChangesStatus, defaultText: DEFAULT_DBX_FIREBASE_NOTIFICATION_SETTINGS_NO_UNSAVED_CHANGES_STATUS })
+  );
 
   /**
    * Whether there are pending cell changes. The cells are keyed by type only, so they can't carry over to another box or to `gc`.

@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal, type TemplateRef, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { type WorkInstance, type WorkUsingContext } from '@dereekb/rxjs';
@@ -100,13 +100,13 @@ interface DbxFirebaseNotificationHealthCheckProbeNoticeInput {
             [currentTargets]="currentDeliveryTargetByMethodSignal()"
             [targetLabel]="targetLabelSignal()"
             [showIssueDetails]="showIssueDetails()"
-            [autofixActions]="autofixActionsSignal()"></dbx-firebase-notification-healthcheck>
-          @if (showPushDeviceListSignal()) {
-            <div class="dbx-pt3">
-              <div class="dbx-text-title-small dbx-pb2">Push notification devices</div>
-              <dbx-firebase-push-notification-device-list></dbx-firebase-push-notification-device-list>
-            </div>
-          }
+            [autofixActions]="autofixActionsSignal()"
+            [methodFooterTemplates]="methodFooterTemplatesSignal()"></dbx-firebase-notification-healthcheck>
+          <!-- the registered devices, rendered inside the report's push section -->
+          <ng-template #pushDevicesTemplate>
+            <div class="dbx-text-label-medium dbx-uppercase dbx-tracked-wide dbx-hint dbx-pb2">Devices</div>
+            <dbx-firebase-push-notification-device-list></dbx-firebase-push-notification-device-list>
+          </ng-template>
           @if (showRunCheckInFooterSignal()) {
             <ng-container *ngTemplateOutlet="runCheckTemplate"></ng-container>
           }
@@ -213,9 +213,19 @@ export class DbxFirebaseNotificationHealthCheckViewComponent {
   readonly targetLabelSignal = computed(() => dbxFirebaseNotificationHealthCheckPushTargetLabelFunction({ devices: this.pushDevicesSignal(), currentDeviceId: this.thisBrowserPushDeviceIdSignal() }));
 
   /**
-   * Whether the stored check covers PUSH, in which case each registered device is listed below the report.
+   * Whether the stored check covers PUSH, in which case each registered device is listed in the report's push section.
    */
   readonly showPushDeviceListSignal = computed(() => (this.healthCheckSignal()?.m ?? []).some((x) => x.me === NotificationDeliveryMethod.PUSH));
+
+  readonly pushDevicesTemplate = viewChild<TemplateRef<unknown>>('pushDevicesTemplate');
+
+  /**
+   * The templates rendered at the end of the report's method sections: the registered devices in the push section, when the check covers PUSH.
+   */
+  readonly methodFooterTemplatesSignal = computed<Maybe<NotificationDeliveryMethodMap<TemplateRef<unknown>>>>(() => {
+    const pushDevicesTemplate = this.pushDevicesTemplate();
+    return this.showPushDeviceListSignal() && pushDevicesTemplate ? { [NotificationDeliveryMethod.PUSH]: pushDevicesTemplate } : undefined;
+  });
 
   private readonly _lastRequestedProbeMethod = signal<Maybe<NotificationDeliveryMethod>>(undefined);
 
