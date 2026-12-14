@@ -4,7 +4,8 @@ import { itShouldLoadWithoutEvaluating } from '@dereekb/util/test';
 import * as entry from './template';
 
 /**
- * The SDK boundary module (see decision.spec.ts).
+ * The SDK / agent boundary module (see decision.spec.ts): it staying unevaluated means neither `@openrouter/sdk`
+ * nor `@openrouter/agent` was loaded.
  */
 const SDK_BOUNDARY_MODULE = join(import.meta.dirname, 'lib', 'openrouter.sdk.ts');
 

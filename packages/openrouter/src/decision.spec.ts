@@ -6,8 +6,8 @@ import { itShouldLoadWithoutEvaluating } from '@dereekb/util/test';
 import * as entry from './decision';
 
 /**
- * The SDK boundary module. `openrouter.sdk.ts` is the only non-test module that imports `@openrouter/sdk` (pinned
- * below), so it staying unevaluated means the SDK was never loaded.
+ * The SDK boundary module. `openrouter.sdk.ts` is the only non-test module that imports `@openrouter/sdk` or
+ * `@openrouter/agent` (pinned below), so it staying unevaluated means neither package was ever loaded.
  */
 const SDK_BOUNDARY_MODULE = join(import.meta.dirname, 'lib', 'openrouter.sdk.ts');
 
@@ -39,13 +39,13 @@ describe('@dereekb/openrouter/decision', () => {
     expect(exported['LlmDecisionAnswerFaultError']).toBeUndefined();
   });
 
-  it('should keep openrouter.sdk.ts the only module importing @openrouter/sdk', () => {
-    // The load probe above guards the boundary module, so it only proves "no SDK" while every SDK import
-    // goes through that boundary.
+  it('should keep openrouter.sdk.ts the only module importing @openrouter/sdk or @openrouter/agent', () => {
+    // The load probe above guards the boundary module, so it only proves "no SDK / agent" while every import
+    // of either package goes through that boundary.
     const libDir = join(import.meta.dirname, 'lib');
     const importers = readdirSync(libDir)
       .filter((file) => file.endsWith('.ts') && !file.endsWith('.spec.ts'))
-      .filter((file) => /from '@openrouter\/sdk|import\('@openrouter\/sdk/.test(readFileSync(join(libDir, file), 'utf8')));
+      .filter((file) => /from '@openrouter\/(sdk|agent)|import\('@openrouter\/(sdk|agent)/.test(readFileSync(join(libDir, file), 'utf8')));
 
     expect(importers).toEqual(['openrouter.sdk.ts']);
   });

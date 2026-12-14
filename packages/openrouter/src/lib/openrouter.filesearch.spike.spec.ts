@@ -28,12 +28,13 @@ import { openRouterFileSearchTool, openRouterProviderPinnedTo } from './openrout
  *
  * ## Our side
  *
- * Also done, and probed the same way. `@openrouter/sdk`'s `callModel` destructures `tools` off the
- * request and runs every entry through its client-function converter, so a hosted entry never survives
- * it — which is why a hosted-tool run goes out through `sendOpenRouterResponsesRequest` (a direct,
- * non-streaming `POST /responses`) instead, or through a `ModelResult` carrying the hosted entries
- * appended after client-tool conversion when the run also needs the client-side tool loop. See
- * `openrouter.call.ts`. The probe below sends one through `callModelForOpenRouterRequest` and sees the
+ * Also done, and probed the same way. A hosted-tool-only run goes out through
+ * `sendOpenRouterResponsesRequest` (a direct, non-streaming `POST /responses`): there is nothing for the
+ * agent loop to do when every tool runs upstream. A run that also needs the client-side tool loop carries
+ * the hosted entries through `@openrouter/agent`'s `callModel` as `serverTool()`s after the client tools,
+ * which pass their config through untouched. See `openrouter.call.ts`. (Before `@openrouter/agent` 1.x,
+ * the SDK's `callModel` ran every tool entry through its client-function converter, which mangled a hosted
+ * entry.) The probe below sends one through `callModelForOpenRouterRequest` and sees the
  * same upstream vector-store error, so the delivery is verified at the package's own entry point rather
  * than only at the wire.
  *
@@ -153,8 +154,8 @@ describeIfEnvFlag('OPENROUTER_LIVE_SPECS')('OpenRouter live probes', () => {
 
   it('should deliver a hosted file_search tool through this package own dispatch path', async () => {
     // The probes above prove the WIRE shape works. This one proves our layer delivers it: a config
-    // carrying a hosted tool routes off `callModel` (which would mangle it) onto the direct `/responses`
-    // path, and the tool still reaches OpenAI.
+    // carrying only a hosted tool routes off the agent loop onto the direct `/responses` path, and the tool
+    // still reaches OpenAI.
     const client = new OpenRouterCore({ apiKey: OPENROUTER_API_KEY as string });
 
     const result = await callModelForOpenRouterRequest({

@@ -3,7 +3,7 @@
  * `systemOneCreate`.
  *
  * Kept apart from `openrouter.decision.ts` (declaring, validating, the wire mapping, reading a reply) so
- * that everything a decision is built from can be loaded without evaluating `@openrouter/sdk` — see the
+ * that everything a decision is built from can be loaded without evaluating `@openrouter/sdk` or `@openrouter/agent` — see the
  * `@dereekb/openrouter/decision` entry. A caller that owns its own transport (its own timeout, retry
  * policy or error shape) builds the body with `openRouterDecisionRequestBody` and reads the reply with
  * `requireLlmDecisionAnswers` (as this file does; `readLlmDecisionAnswers` hands the faults back instead of throwing),

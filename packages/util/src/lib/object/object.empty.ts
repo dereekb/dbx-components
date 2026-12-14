@@ -17,17 +17,13 @@ export function objectIsEmpty<T extends object>(obj: Maybe<T>): boolean {
   let empty = true;
 
   if (obj != null && typeof obj === 'object') {
-    const keys = Object.keys(obj);
+    for (const key of Object.keys(obj)) {
+      const value = obj[key as keyof T];
+      const isEmpty = typeof value === 'object' ? objectIsEmpty<object>(value) : !hasValueOrNotEmpty(value);
 
-    if (keys.length > 0) {
-      for (const key of keys) {
-        const value = obj[key as keyof T];
-        const isEmpty = typeof value === 'object' ? objectIsEmpty<object>(value) : !hasValueOrNotEmpty(value);
-
-        if (!isEmpty) {
-          empty = false;
-          break;
-        }
+      if (!isEmpty) {
+        empty = false;
+        break;
       }
     }
   }

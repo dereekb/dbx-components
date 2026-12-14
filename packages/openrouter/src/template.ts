@@ -1,5 +1,6 @@
 /**
- * `@dereekb/openrouter/template` — the message template core, loadable WITHOUT evaluating `@openrouter/sdk`.
+ * `@dereekb/openrouter/template` — the message template core, loadable WITHOUT evaluating `@openrouter/sdk` or
+ * `@openrouter/agent`.
  *
  * A message template renders a message string from a typed context. Its type is registered in code, and its body is either
  * a code render function or an uploaded script. This entry carries everything a template is DECLARED, VALIDATED and RUN

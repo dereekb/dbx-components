@@ -1,7 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { openRouterCallModelInput, openRouterCallResultFromResponse, openRouterHostedTools, openRouterResponsesRequestBody, openRouterRunErrorFromResponseError, parseOpenRouterJsonOutput, splitOpenRouterModelConfig } from './openrouter.call';
+import { DEFAULT_OPENROUTER_MAX_STEPS, openRouterCallModelInput, openRouterCallResultFromResponse, openRouterHostedTools, openRouterResponsesRequestBody, openRouterRunErrorFromResponseError, parseOpenRouterJsonOutput, splitOpenRouterModelConfig } from './openrouter.call';
 import { openRouterFileSearchTool } from './openrouter.config';
-import { type OpenResponsesResult } from './openrouter.sdk';
+import { type OpenResponsesResult, type Tool, ToolType } from './openrouter.sdk';
+
+/**
+ * A server tool as the agent's `serverTool()` builds it.
+ */
+interface ServerToolShape {
+  readonly _brand?: string;
+  readonly config?: unknown;
+}
+
+/**
+ * Evaluates a `stopWhen` condition against a given number of completed steps.
+ *
+ * @param stopWhen - The `stopWhen` value from the callModel input.
+ * @param stepCount - The number of steps completed.
+ * @returns Whether the condition stops the loop.
+ */
+function stopsAfter(stopWhen: unknown, stepCount: number): boolean {
+  return (stopWhen as (x: { steps: unknown[] }) => boolean)({ steps: Array.from({ length: stepCount }) });
+}
 
 describe('splitOpenRouterModelConfig()', () => {
   it('should keep execution controls off the request body', () => {
@@ -45,11 +64,39 @@ describe('openRouterCallModelInput()', () => {
     expect(input.trace.additionalProperties['runTaskKey']).toBe('rt_1');
   });
 
-  it('should strip hosted tools, which callModel would convert as client function tools', () => {
-    // Hosted entries are re-attached after conversion by openRouterModelResultForRequest. Leaving one
-    // here is what throws `Cannot read properties of undefined` from inside the SDK at dispatch.
+  it('should apply the default step ceiling when maxSteps is unset', () => {
+    // @openrouter/agent 1.x has no default cap; @openrouter/sdk <=1.5.56 stopped after 5 steps.
+    const input = openRouterCallModelInput({ request: { config: { model: 'm' }, input: [] } }) as Record<string, unknown>;
+    expect(DEFAULT_OPENROUTER_MAX_STEPS).toBe(5);
+    expect(stopsAfter(input['stopWhen'], 4)).toBe(false);
+    expect(stopsAfter(input['stopWhen'], 5)).toBe(true);
+  });
+
+  it('should pin the SDK <=1.5.56 loop semantics', () => {
+    const input = openRouterCallModelInput({ request: { config: { model: 'm' }, input: [] } }) as Record<string, unknown>;
+    expect(input['allowFinalResponse']).toBe(false);
+    expect(input['strictFinalResponse']).toBe(true);
+  });
+
+  it('should carry hosted tools as agent server tools after the client tools', () => {
+    // callModel converts only the client tools and passes a server tool's config through untouched, in order.
+    const clientTool = { type: ToolType.Function, function: { name: 'client_tool' } } as unknown as Tool;
+    const input = openRouterCallModelInput({ request: { config: { model: 'm', tools: [openRouterFileSearchTool(['vs_1'])] }, input: [] }, tools: [clientTool] }) as Record<string, unknown>;
+    const tools = input['tools'] as ServerToolShape[];
+
+    expect(tools).toHaveLength(2);
+    expect(tools[0]).toBe(clientTool);
+    expect(tools[1]._brand).toBe('server-tool');
+    expect(tools[1].config).toEqual({ type: 'file_search', vectorStoreIds: ['vs_1'] });
+  });
+
+  it('should carry a hosted tool alone as one server tool', () => {
     const input = openRouterCallModelInput({ request: { config: { model: 'm', tools: [openRouterFileSearchTool(['vs_1'])] }, input: [] } }) as Record<string, unknown>;
-    expect('tools' in input).toBe(false);
+    const tools = input['tools'] as ServerToolShape[];
+
+    expect(tools).toHaveLength(1);
+    expect(tools[0]._brand).toBe('server-tool');
+    expect(tools[0].config).toEqual({ type: 'file_search', vectorStoreIds: ['vs_1'] });
   });
 
   it('should omit tools and state when none are given', () => {

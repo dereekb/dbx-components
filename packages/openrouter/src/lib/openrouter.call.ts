@@ -1,6 +1,6 @@
 import { isLlmDecisionModelId } from '@dereekb/llm/decision';
 import { type Maybe, filterUndefinedValues, parseJsonObjectOrUndefined, toMaybeString } from '@dereekb/util';
-import { type CallModelInput, type OpenResponsesResult, type OpenRouterCore, type RequestOptions, type ResponsesRequest, type StateAccessor, type Tool, ModelResult, callModel, convertToolsToAPIFormat, responsesSend, stepCountIs } from './openrouter.sdk';
+import { type CallModelInput, type ModelResult, type OpenResponsesResult, type OpenRouterCore, type RequestOptions, type ResponsesRequest, type ServerToolConfig, type StateAccessor, type Tool, callModel, responsesSend, serverTool, stepCountIs } from './openrouter.sdk';
 import { type OpenRouterHostedToolConfig, type OpenRouterModelConfig } from './openrouter.config';
 import { type OpenRouterPromptRequest } from './openrouter.request';
 import { openRouterRequestOptionsWithTimeout } from './openrouter.timeout';
@@ -42,14 +42,18 @@ export function splitOpenRouterModelConfig(config: Maybe<OpenRouterModelConfig>)
 }
 
 /**
+ * Tool-round ceiling applied when a config sets no `maxSteps` — the cap `@openrouter/sdk` ≤1.5.56 applied implicitly.
+ *
+ * Pinned here because `@openrouter/agent` 1.x has no default and runs until the model stops calling tools.
+ */
+export const DEFAULT_OPENROUTER_MAX_STEPS = 5;
+
+/**
  * The hosted (server-executed) tool entries a config carries, e.g. `file_search`, `web_search`, `mcp`.
  *
- * These are NOT client tools and must never be handed to `callModel`: it destructures `tools` off the
- * request and runs every entry through `convertToolsToAPIFormat`, which reads `tool.function.name` — so
- * a hosted entry is dropped outright when no client tools are present and throws a
- * `Cannot read properties of undefined` from inside the SDK when they are. They are dispatched instead
- * by {@link sendOpenRouterResponsesRequest} or merged in after conversion by
- * {@link openRouterModelResultForRequest}.
+ * These are NOT client tools. {@link openRouterCallModelInput} wraps each one in the agent's `serverTool()` so
+ * `callModel` passes its config through untouched rather than converting it as a client function tool, and
+ * {@link sendOpenRouterResponsesRequest} sends them raw.
  *
  * @param config - The merged model config.
  * @returns The hosted tool entries, or an empty array.
@@ -159,12 +163,12 @@ function assertOpenRouterCompletionModel(config: Maybe<OpenRouterModelConfig>): 
 /**
  * Converts a built request into the `/responses` request body.
  *
- * This is the whole wire body minus the SDK-only keys (`tools`/`state`/`stopWhen` on the `callModel`
+ * This is the whole wire body minus the agent-loop keys (`tools`/`state`/`stopWhen` on the `callModel`
  * path), so both dispatch paths assemble the request the same way and cannot drift.
  *
  * It is also where a System One model is refused, because it is the ONE point every dispatch path
- * converges on — `openRouterCallModelInput`, `sendOpenRouterResponsesRequest` and
- * `openRouterModelResultForRequest` all build their body here — so no route to the completion arm can
+ * converges on — `openRouterCallModelInput` (and so `openRouterModelResultForRequest`) and
+ * `sendOpenRouterResponsesRequest` both build their body here — so no route to the completion arm can
  * be added later that quietly skips the check.
  *
  * @param request - The built request.
@@ -187,9 +191,17 @@ export function openRouterResponsesRequestBody(request: OpenRouterPromptRequest)
 /**
  * Converts a built request into the `callModel` input.
  *
- * Any hosted tools on the config are STRIPPED here rather than passed through: `callModel` owns the
- * `tools` key and converts every entry as a client function tool. Hosted entries are re-attached after
- * that conversion by {@link openRouterModelResultForRequest}.
+ * Hosted tools on the config are carried as agent server tools (`serverTool()`), after the client tools:
+ * `callModel` converts only the client tools and passes each server tool's config through untouched and in
+ * order, so one run can search a vector store AND drive the client-side tool loop.
+ *
+ * Three loop options are pinned to the `@openrouter/sdk` ≤1.5.56 semantics, because `@openrouter/agent` 1.x
+ * changed their defaults silently:
+ * - `stopWhen` is always set, to `maxSteps` or {@link DEFAULT_OPENROUTER_MAX_STEPS} — 1.x has no default cap.
+ * - `allowFinalResponse: false` — `maxSteps` stays a hard cap of `1 + maxSteps` requests, with no extra
+ *   `toolChoice: 'none'` final turn when the cap is hit.
+ * - `strictFinalResponse: true` — an empty final output after a tool round fails the call (the run task
+ *   retries it) rather than being accepted after one silent retry.
  *
  * @param params - The request, tools, and state accessor.
  * @returns The `callModel` input.
@@ -199,14 +211,20 @@ export function openRouterCallModelInput<TTools extends readonly Tool[] = readon
   const { maxSteps } = splitOpenRouterModelConfig(request.config);
 
   // dropped by name rather than by mutation, so TypeScript sees which keys leave the body: the hosted
-  // tools `callModel` cannot carry, and a config-set `stream` the non-streaming path must not inherit.
+  // entries come back below as agent server tools, and a config-set `stream` must not reach the agent
+  // loop, which streams on its own terms.
   const { tools: _hostedTools, stream: _stream, ...body } = openRouterResponsesRequestBody(request);
+  // stored hosted configs are passthrough JSON, so they are cast once here rather than typed strictly upstream
+  const hostedTools = openRouterHostedTools(request.config).map((x) => serverTool(x as unknown as ServerToolConfig));
+  const allTools: Tool[] = [...(tools ?? []), ...hostedTools];
 
   const input: Record<string, unknown> = filterUndefinedValues<Record<string, unknown>>({
     ...body,
-    tools: tools ?? undefined,
+    tools: allTools.length > 0 ? allTools : undefined,
     state: state ?? undefined,
-    stopWhen: maxSteps == null ? undefined : stepCountIs(maxSteps)
+    stopWhen: stepCountIs(maxSteps ?? DEFAULT_OPENROUTER_MAX_STEPS),
+    allowFinalResponse: false, // SDK ≤1.5.56 parity: maxSteps is a hard cap, no extra `toolChoice: 'none'` turn
+    strictFinalResponse: true // SDK ≤1.5.56 parity: an empty final output fails the call (the run task retries)
   });
 
   return input as CallModelInput<TTools>;
@@ -229,29 +247,11 @@ export interface CallModelForOpenRouterRequestParams<TTools extends readonly Too
 }
 
 /**
- * Header `callModel` stamps on every request it dispatches, so OpenRouter can tell an agent-loop request
- * apart from a plain one. Replicated on the merged hosted-tool path, which is a `callModel` request in
- * everything but the entry point.
+ * Header the agent's `callModel` stamps on every agent-loop request it dispatches — hosted-tool runs included —
+ * so OpenRouter can tell an agent-loop request apart from a plain one. The direct `/responses` path
+ * ({@link sendOpenRouterResponsesRequest}) does not send it.
  */
 export const OPENROUTER_CALL_MODEL_HEADER = 'x-openrouter-callmodel';
-
-/**
- * Copies request options and stamps the `x-openrouter-callmodel` header onto them.
- *
- * Both header sources are read for the same reason `callModel` reads both: the SDK resolves
- * `options.headers ?? options.fetchOptions.headers`, so setting `headers` alone would SHADOW a caller
- * who passed theirs through the (deprecated) `fetchOptions` instead of losing nothing.
- *
- * @param options - The request options.
- * @returns Options carrying the caller's headers plus the callModel marker.
- */
-function openRouterCallModelRequestOptions(options: RequestOptions): RequestOptions {
-  // eslint-disable-next-line @typescript-eslint/no-deprecated
-  const headers = new Headers(options.headers ?? options.fetchOptions?.headers ?? undefined);
-  headers.set(OPENROUTER_CALL_MODEL_HEADER, 'true');
-
-  return { ...options, headers };
-}
 
 /**
  * Params for {@link sendOpenRouterResponsesRequest}.
@@ -276,12 +276,13 @@ export interface SendOpenRouterResponsesRequestParams {
 /**
  * Sends a built request straight to `/responses`, bypassing `callModel` entirely.
  *
- * This is the path hosted (server-executed) tools take. `callModel` cannot carry them — it converts
- * every `tools` entry as a client function tool — and there is nothing for its loop to do on a run whose
- * tools are executed upstream anyway. Going direct also keeps the response VERBATIM: the request is
- * non-streaming, so the returned `OpenResponsesResult` is the body OpenRouter sent rather than one
- * reassembled from stream events, which is what preserves hosted-tool output items such as a
- * `file_search_call` and the chunks `include: ['file_search_call.results']` asked for.
+ * This is the path a hosted-tool-only run takes: there is nothing for the agent loop to do on a run whose
+ * tools are all executed upstream, so it is one non-streaming request rather than a loop. The returned
+ * `OpenResponsesResult` is the body OpenRouter sent, parsed by the SDK, rather than one reassembled from
+ * stream events, so hosted-tool output items such as a `file_search_call` arrive as sent.
+ *
+ * The SDK's inbound `file_search_call` schema is `{ id, queries, status, type }`, so the chunks
+ * `include: ['file_search_call.results']` asks for are stripped on this path too; only a raw fetch sees them.
  *
  * @param params - The client, request, and options.
  * @returns The response.
@@ -309,59 +310,31 @@ export async function sendOpenRouterResponsesRequest(params: SendOpenRouterRespo
 }
 
 /**
- * Starts a call for a built request and returns the SDK's `ModelResult` without consuming it.
+ * Starts a call for a built request and returns the agent's `ModelResult` without consuming it.
  *
  * Use this when the caller needs the streaming / tool-event surface. Most callers want
  * {@link callModelForOpenRouterRequest}, which consumes the result into a normalized value.
  *
- * Hosted tools and client tools are NOT mutually exclusive here. When a config carries hosted tools this
- * assembles the `ModelResult` itself — client tools converted to API format exactly as `callModel` would,
- * with the hosted entries appended after that conversion — so a run can search a vector store AND drive
- * the client-side tool loop. `callModel` cannot express that: it owns the `tools` key and there is no
- * seam between its conversion and dispatch. Everything else about the run is unchanged, including the
- * `x-openrouter-callmodel` header and the `stopWhen` step ceiling.
+ * Hosted tools and client tools are NOT mutually exclusive here: both travel together through the agent's
+ * `callModel`, the hosted entries as server tools after the client tools (see {@link openRouterCallModelInput}),
+ * so a run can search a vector store AND drive the client-side tool loop.
  *
  * @param params - The client, request, tools, state, and options.
  * @returns The in-flight model result.
  */
 export function openRouterModelResultForRequest<TTools extends readonly Tool[] = readonly Tool[]>(params: CallModelForOpenRouterRequestParams<TTools>): ModelResult<TTools> {
-  const { client, request, tools, state, options } = params;
-  const { maxSteps, requestTimeoutMs } = splitOpenRouterModelConfig(request.config);
-  const requestOptions = openRouterRequestOptionsWithTimeout(options, requestTimeoutMs);
-  const hostedTools = openRouterHostedTools(request.config);
-  let result: ModelResult<TTools>;
-
-  if (hostedTools.length === 0) {
-    result = callModel(client, openRouterCallModelInput(params), requestOptions);
-  } else {
-    // `stream` is dropped by name, exactly as the `callModel` path drops it, so neither path can inherit
-    // a config-set value.
-    const { stream: _stream, ...body } = openRouterResponsesRequestBody(request);
-
-    const apiRequest: Record<string, unknown> = {
-      ...body,
-      tools: [...(tools == null ? [] : convertToolsToAPIFormat(tools)), ...hostedTools]
-    };
-
-    result = new ModelResult<TTools>({
-      client,
-      request: apiRequest as unknown as CallModelInput<TTools>,
-      options: openRouterCallModelRequestOptions(requestOptions),
-      ...(tools == null ? undefined : { tools }),
-      ...(state == null ? undefined : { state }),
-      ...(maxSteps == null ? undefined : { stopWhen: stepCountIs(maxSteps) })
-    });
-  }
-
-  return result;
+  const { client, request, options } = params;
+  const { requestTimeoutMs } = splitOpenRouterModelConfig(request.config);
+  return callModel(client, openRouterCallModelInput(params), openRouterRequestOptionsWithTimeout(options, requestTimeoutMs));
 }
 
 /**
  * Runs a built request to completion and normalizes the response.
  *
  * Routes to the direct `/responses` path for a hosted-tool run that needs no client-side tool loop, and
- * to `ModelResult` otherwise. The caller does not choose: which transport a request needs is a property
- * of the request, and making it a parameter would only create a way to get it wrong.
+ * to the agent loop ({@link openRouterModelResultForRequest}) otherwise. The caller does not choose: which
+ * transport a request needs is a property of the request, and making it a parameter would only create a way
+ * to get it wrong.
  *
  * @param params - The client, request, tools, state, and options.
  * @returns The normalized call result.

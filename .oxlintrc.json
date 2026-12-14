@@ -10,6 +10,7 @@
   "ignorePatterns": ["/dist", "/coverage", "/.angular", "/.nx", "/.tmp", "/.cache", "/.firebase", "/packages/dbx-components-cli/templates/**", "/setup/upgrades/**", "**/*.generated.*", "/packages/dbx-firebase/src/assets/dbx-firebase-messaging-sw.js"],
   "rules": {
     "no-unused-vars": "off",
+    "no-unused-private-class-members": "off",
     "unicorn/no-empty-file": "off",
     "unicorn/consistent-function-scoping": "off",
     "unicorn/prefer-array-some": "off",

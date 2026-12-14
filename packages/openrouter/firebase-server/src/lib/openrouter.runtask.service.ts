@@ -737,10 +737,10 @@ export function openRouterRunTaskService(config: OpenRouterRunTaskServiceConfig)
    * Folds resolved deferred-tool results into the persisted conversation, so the resumed call sends the
    * model the answers it was waiting on.
    *
-   * Done here rather than through the SDK because `@openrouter/sdk@1.2.x` has no route back in for a
-   * result produced by another process: its only resume path re-runs the tool locally (a manual tool has
-   * no `execute`) or rejects it. Appending the `function_call_output` items to the conversation and
-   * re-sending it is the same thing the SDK would have put on the wire, minus the API it does not have.
+   * Done here rather than through the agent because the agent's resume APIs (`approveToolCalls`,
+   * `resumeToolResults`) resume from state the agent itself tracks, while this service persists the pending
+   * calls and recorded results (`ptc` / `utr`) itself. Appending the `function_call_output` items the loop
+   * would have produced to the conversation and re-sending it puts the same thing on the wire.
    *
    * A no-op unless every pending call has a recorded result — a partially-resolved run has nothing new
    * to say and must stay parked.
