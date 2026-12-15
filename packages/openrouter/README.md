@@ -406,6 +406,10 @@ Two details settled by the same probes:
 - `provider.requireParameters: true` made no difference on a single-provider model, which is the one
   case where it cannot. Keep it for any model with more than one provider — validation warns when a
   hosted tool is configured without it.
+- Pin `openai` **and** pick a model whose OpenRouter endpoints include `openai` (check
+  `GET /api/v1/models/<id>/endpoints`). Some older OpenAI models are now served only by Azure; with
+  `provider.only: ['openai']` that is a `404 No allowed providers are available`. Allowing `azure` is not
+  a fix, because Azure cannot resolve an OpenAI-org vector store.
 
 **OpenRouter can never create or populate a vector store** — ingestion always goes direct to OpenAI.
 

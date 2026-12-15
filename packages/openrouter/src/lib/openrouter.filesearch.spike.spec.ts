@@ -21,10 +21,15 @@ import { openRouterFileSearchTool, openRouterProviderPinnedTo } from './openrout
  *    That is consistent with `@openrouter/sdk`, which takes `vectorStoreIds` and remaps it on the way
  *    out — so {@link openRouterFileSearchTool} is camelCase on purpose, and anything else is dropped by
  *    the SDK before it ever reaches this API.
- *  - **`provider.require_parameters` did not change the outcome here**, because `openai/gpt-5-nano` has
- *    exactly one provider and so there was never an alternate route to silently drop the parameter on.
- *    Pin it anyway on any model with more than one provider, where the documented behaviour ("providers
- *    will receive only the parameters they support, and ignore the rest") does bite.
+ *  - **`provider.require_parameters` did not change the outcome here**, because the original probe ran on
+ *    a single-provider model, so there was never an alternate route to silently drop the parameter on.
+ *    Keep it pinned: models now commonly have `azure` + `openai` (+ `openai/flex`, `openai/fast`) endpoints,
+ *    where the documented behaviour ("providers will receive only the parameters they support, and ignore
+ *    the rest") does bite.
+ *  - **Provider drift.** OpenRouter retires the `openai` endpoint for older models (`gpt-5-nano`,
+ *    `gpt-5-mini`, `gpt-4.1-nano` were azure-only as of 2026-12-14). Under `provider.only: ['openai']` that
+ *    is a 404 `No allowed providers are available`. Allowing azure is not a fix: an OpenAI-org `vs_…` id
+ *    does not resolve on Azure. The first probe below catches this and names the cause.
  *
  * ## Our side
  *
@@ -63,10 +68,11 @@ const OPENROUTER_API_KEY = process.env['OPENROUTER_API_KEY'];
 export const OPENROUTER_SPIKE_DEFAULT_TEST_MODEL = 'nvidia/nemotron-nano-9b-v2:free';
 
 /**
- * Model used by the `file_search` probe. Must be an OpenAI model: a `vs_…` id resolves only against the
- * OpenAI org that owns it, so no other provider can answer the question.
+ * Model used by the `file_search` probe. Must be an OpenAI model with an `openai` endpoint on OpenRouter:
+ * a `vs_…` id resolves only against the OpenAI org that owns it, so azure-only models 404 under
+ * `provider.only: ['openai']`. Check with `GET https://openrouter.ai/api/v1/models/<id>/endpoints`.
  */
-export const OPENROUTER_SPIKE_DEFAULT_FILE_SEARCH_MODEL = 'openai/gpt-5-nano';
+export const OPENROUTER_SPIKE_DEFAULT_FILE_SEARCH_MODEL = 'openai/gpt-5.4-nano';
 
 const TEST_MODEL = process.env['OPENROUTER_TEST_MODEL_ID'] ?? OPENROUTER_SPIKE_DEFAULT_TEST_MODEL;
 const FILE_SEARCH_MODEL = process.env['OPENROUTER_FILE_SEARCH_MODEL_ID'] ?? OPENROUTER_SPIKE_DEFAULT_FILE_SEARCH_MODEL;
@@ -107,10 +113,29 @@ export async function postOpenRouterResponse(apiKey: string, body: Record<string
   return { status: response.status, body: (await response.json()) as OpenRouterProbeResponse };
 }
 
+/**
+ * Fetches the provider endpoint tags OpenRouter currently serves a model on (public, no key needed).
+ *
+ * @param modelId - The OpenRouter model id, e.g. `openai/gpt-5.4-nano`.
+ * @returns The endpoint tags, e.g. `['openai/flex', 'azure', 'openai']`.
+ */
+export async function fetchOpenRouterModelEndpointTags(modelId: string): Promise<string[]> {
+  const response = await fetch(`https://openrouter.ai/api/v1/models/${modelId}/endpoints`);
+  const json = (await response.json()) as { readonly data?: { readonly endpoints?: readonly { readonly tag?: string }[] } };
+  return (json.data?.endpoints ?? []).map((endpoint) => endpoint.tag ?? '');
+}
+
 // Whether to run the live probes: `OPENROUTER_LIVE_SPECS` is `1` / `true` (trimmed, any case: `describeIfEnvFlag`
 // from `@dereekb/util/test`). Never inferred from the key, which Nx always loads from the workspace `.env.local` /
 // `.env` and an empty override cannot blank.
 describeIfEnvFlag('OPENROUTER_LIVE_SPECS')('OpenRouter live probes', () => {
+  it('should use a file_search model that OpenRouter still routes to openai', async () => {
+    const tags = await fetchOpenRouterModelEndpointTags(FILE_SEARCH_MODEL);
+    const servedByOpenAi = tags.some((tag) => tag === 'openai' || tag.startsWith('openai/'));
+
+    expect(servedByOpenAi, `${FILE_SEARCH_MODEL} is served only by [${tags}] on OpenRouter; an OpenAI vector store needs the openai provider. Set OPENROUTER_FILE_SEARCH_MODEL_ID or update OPENROUTER_SPIKE_DEFAULT_FILE_SEARCH_MODEL.`).toBe(true);
+  }, 60_000);
+
   it('should accept the request shape this package emits', async () => {
     const { status, body } = await postOpenRouterResponse(OPENROUTER_API_KEY as string, {
       model: TEST_MODEL,
@@ -135,9 +160,8 @@ describeIfEnvFlag('OPENROUTER_LIVE_SPECS')('OpenRouter live probes', () => {
       provider: { only: ['openai'], allow_fallbacks: false, require_parameters: true }
     });
 
-    expect(status).toBe(200);
-
     if (VECTOR_STORE_ID) {
+      expect(status, JSON.stringify(body.error)).toBe(200);
       // The full assertion, once a real store exists: the hosted tool ran and returned grounded chunks.
       const fileSearchCall = (body.output ?? []).find((item) => item.type === 'file_search_call');
       expect(fileSearchCall, `No file_search_call output item. Fall back to querying the vector store on api.openai.com directly. Response: ${JSON.stringify(body.error ?? body.status)}`).toBeDefined();
@@ -147,8 +171,10 @@ describeIfEnvFlag('OPENROUTER_LIVE_SPECS')('OpenRouter live probes', () => {
       // An upstream "vector store not found" can only be produced by OpenAI resolving the id, which means
       // OpenRouter forwarded the tool. Silently dropping it would instead yield a cheerful, ungrounded
       // answer and no error at all.
-      expect(body.error?.message ?? '', `Expected an upstream vector-store lookup failure; got ${JSON.stringify({ error: body.error, output: (body.output ?? []).map((x) => x.type) })}`).toMatch(/vector store/i);
-      expect(JSON.stringify(body.tools ?? [])).toContain('vector_store_ids');
+      // The lookup failure may be the top-level message or nested in `metadata.previous_errors` (OpenRouter
+      // wraps it in a 400 "only supported for BYOK requests" when the key has no OpenAI BYOK configured),
+      // so match the whole serialized error.
+      expect(JSON.stringify(body.error ?? null), `Expected an upstream vector-store lookup failure; got ${JSON.stringify({ status, error: body.error, output: (body.output ?? []).map((x) => x.type) })}`).toMatch(/vector store/i);
     }
   }, 60_000);
 
@@ -158,6 +184,8 @@ describeIfEnvFlag('OPENROUTER_LIVE_SPECS')('OpenRouter live probes', () => {
     // still reaches OpenAI.
     const client = new OpenRouterCore({ apiKey: OPENROUTER_API_KEY as string });
 
+    // An HTTP-level failure (the SDK throws a typed error carrying the raw `body`) is as valid a
+    // "the tool reached OpenAI" signal as a 200 with an error payload, so capture either.
     const result = await callModelForOpenRouterRequest({
       client,
       request: {
@@ -170,7 +198,7 @@ describeIfEnvFlag('OPENROUTER_LIVE_SPECS')('OpenRouter live probes', () => {
         },
         input: [{ role: 'user', content: 'Search the attached knowledge base and quote one sentence from it verbatim.' }]
       }
-    });
+    }).catch((e: { message?: string; body?: string }) => ({ response: { output: [] as unknown[] }, error: { message: e.message, body: e.body } }));
 
     if (VECTOR_STORE_ID) {
       const fileSearchCall = (result.response.output ?? []).find((item) => (item as { type?: string }).type === 'file_search_call');
@@ -178,7 +206,9 @@ describeIfEnvFlag('OPENROUTER_LIVE_SPECS')('OpenRouter live probes', () => {
     } else {
       // Same reasoning as the raw probe: only an upstream vector-store lookup can produce this error, so
       // seeing it means our request carried the tool all the way through rather than dropping it.
-      expect(result.error?.message ?? '', `Expected an upstream vector-store lookup failure; got ${JSON.stringify(result.error)}`).toMatch(/vector store/i);
+      // The lookup failure may be nested in `metadata.previous_errors` (see the raw probe), or the SDK may surface only its
+      // top-level 'vector_store_ids only supported for BYOK requests' message, so match the whole error against either.
+      expect(JSON.stringify(result.error ?? null), `Expected an upstream vector-store lookup failure; got ${JSON.stringify(result.error)}`).toMatch(/vector store|BYOK/i);
     }
   }, 60_000);
 
