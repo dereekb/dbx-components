@@ -5,6 +5,11 @@
 // prompts for which Zoho products to wire up, and renders templates from
 // ./templates/ into apps/<api>/src/app/api/zoho/.
 //
+// Adds the Zoho keys the generated code reads to the project's .env template, one key at a time (never twice). It
+// never writes the committed .env.staging / .env.prod overlays: the deploy copies .env.<env> beside the generated
+// .env and the Firebase CLI loads it last, so a Zoho key there would replace the CI credential in the deployed
+// functions.
+//
 // Usage:
 //   node scripts/zoho/setup-zoho.mjs                       (interactive)
 //   node scripts/zoho/setup-zoho.mjs --products=recruit,sign --yes
@@ -186,20 +191,78 @@ async function patchApiModule(apiModulePath, classNames) {
 }
 
 // MARK: env file patching
-async function appendEnvVars(envPath, envBlock) {
+// The only env file this script writes. .env.staging / .env.prod are committed overlays the deploy loads last; a
+// Zoho key there replaces the CI credential in the deployed functions, so they are never touched.
+const ENV_FILE = '.env';
+
+// A line that declares a key: KEY=value, or the commented-out "# KEY=value" form env.tmpl uses for an optional key.
+const ENV_KEY_LINE_REGEX = /^\s*(?:#\s*)?(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/;
+
+function envLineKey(line) {
+  const match = ENV_KEY_LINE_REGEX.exec(line);
+  return match ? match[1] : null;
+}
+
+function isEnvCommentLine(line) {
+  return line.trim().startsWith('#') && envLineKey(line) == null;
+}
+
+// Returns the part of the rendered env block that existingText does not declare yet: { text, addedKeys }.
+//
+// Keys are compared one at a time, active or commented out, so a key is never declared twice, and a key the user
+// commented out is never re-added. The block is read as blank-line-separated paragraphs. A paragraph keeps its
+// missing key lines plus the comment lines existingText does not already hold, and drops out when none of its keys
+// is missing. A comment-only paragraph (the header) is kept only alongside one that adds a key. text is null when
+// every key is already declared.
+function missingEnvBlock(existingText, envBlock) {
+  const existingLines = existingText.split(/\r?\n/);
+  const existingKeys = new Set(existingLines.map(envLineKey).filter((key) => key != null));
+  const existingComments = new Set(existingLines.filter(isEnvCommentLine).map((line) => line.trim()));
+  const paragraphs = envBlock
+    .split(/\r?\n[ \t]*\r?\n/)
+    .map((paragraph) => paragraph.split(/\r?\n/).filter((line) => line.trim().length > 0))
+    .filter((lines) => lines.length > 0);
+
+  const keptParagraphs = [];
+  const addedKeys = [];
+
+  for (const lines of paragraphs) {
+    const declaresKeys = lines.some((line) => envLineKey(line) != null);
+    const kept = lines.filter((line) => {
+      const key = envLineKey(line);
+      return key == null ? !existingComments.has(line.trim()) : !existingKeys.has(key);
+    });
+    const keptKeyLines = kept.filter((line) => envLineKey(line) != null);
+
+    if (kept.length > 0 && (!declaresKeys || keptKeyLines.length > 0)) {
+      keptParagraphs.push(kept);
+      keptKeyLines.forEach((line) => addedKeys.push({ key: envLineKey(line), commentedOut: line.trim().startsWith('#') }));
+    }
+  }
+
+  const text = addedKeys.length === 0 ? null : keptParagraphs.map((lines) => lines.join('\n')).join('\n\n');
+  return { text, addedKeys };
+}
+
+async function appendMissingEnvKeys(envPath, envBlock) {
+  let result;
+
   if (!existsSync(envPath)) {
-    return { changed: false, reason: 'file does not exist' };
+    result = { changed: false, addedKeys: [], reason: 'file does not exist; copy the keys from scripts/zoho/templates/env.tmpl by hand' };
+  } else {
+    const original = await readFile(envPath, 'utf8');
+    const { text, addedKeys } = missingEnvBlock(original, envBlock);
+
+    if (text == null) {
+      result = { changed: false, addedKeys, reason: 'it already declares every Zoho key' };
+    } else {
+      const separator = original.length === 0 || original.endsWith('\n') ? '' : '\n';
+      await writeFile(envPath, `${original}${separator}\n${text}\n`, 'utf8');
+      result = { changed: true, addedKeys };
+    }
   }
 
-  const original = await readFile(envPath, 'utf8');
-
-  if (original.includes('ZOHO_ACCOUNTS_URL=')) {
-    return { changed: false, reason: 'already contains ZOHO_ACCOUNTS_URL' };
-  }
-
-  const separator = original.endsWith('\n') ? '' : '\n';
-  await writeFile(envPath, original + separator + envBlock, 'utf8');
-  return { changed: true };
+  return result;
 }
 
 // MARK: Main
@@ -242,8 +305,7 @@ async function main() {
   console.log('\nWill write:');
   filesToWrite.forEach((f) => console.log(`  + ${join(zohoDir, f.out)}`));
   console.log(`\nWill patch:\n  ~ ${apiModulePath}`);
-  console.log('\nWill append ZOHO_* env vars to (if present):');
-  ['.env', '.env.staging', '.env.prod'].forEach((e) => console.log(`  ~ ${join(config.projectRoot, e)}`));
+  console.log(`\nWill add any missing Zoho keys to:\n  ~ ${join(config.projectRoot, ENV_FILE)}  (never .env.staging / .env.prod)`);
 
   const confirmed = args.yes || (await promptConfirm('\nProceed?'));
 
@@ -284,19 +346,26 @@ async function main() {
   const apiResult = await patchApiModule(apiModulePath, moduleClasses);
   console.log(apiResult.changed ? `  patched api.module.ts` : `  api.module.ts unchanged (${apiResult.reason})`);
 
-  // Append env vars
+  // Add the missing Zoho keys to the .env template only
   const envBlock = await renderTemplate('env.tmpl', products, tokens);
+  const envResult = await appendMissingEnvKeys(join(config.projectRoot, ENV_FILE), envBlock);
 
-  for (const envFile of ['.env', '.env.staging', '.env.prod']) {
-    const path = join(config.projectRoot, envFile);
-    const result = await appendEnvVars(path, envBlock);
-    console.log(result.changed ? `  appended to ${envFile}` : `  ${envFile} unchanged (${result.reason})`);
+  if (envResult.changed) {
+    console.log(`  added to ${ENV_FILE}: ${envResult.addedKeys.map(({ key, commentedOut }) => (commentedOut ? `${key} (commented out)` : key)).join(', ')}`);
+  } else {
+    console.log(`  ${ENV_FILE} unchanged (${envResult.reason})`);
   }
 
+  console.log('  .env.staging / .env.prod untouched (committed overlays never hold Zoho credentials)');
+
   console.log('\nDone. Next steps:');
-  console.log('  1. Fill in the ZOHO_* placeholders in your .env files with real OAuth credentials.');
-  console.log(`  2. Run \`pnpm nx build ${apiAppName}\` to verify the generated code compiles.`);
-  console.log('  3. If you selected Sign, configure the webhook URL in your Zoho Sign console.');
+  console.log('  1. Set a real value for every Zoho key in .env that holds `placeholder`: in .env.local (gitignored) for local');
+  console.log('     dev and tests, and in your CI environment for deploys (KEY, or KEY_PROD / KEY_STAGING). Never in .env,');
+  console.log('     .env.staging or .env.prod: they are committed.');
+  console.log('  2. To give one product its own OAuth client, uncomment its ZOHO_<PRODUCT>_ACCOUNTS_* lines in .env and set');
+  console.log('     their real values in .env.local and CI at the same time.');
+  console.log(`  3. Run \`npx nx build ${apiAppName}\` to verify the generated code compiles.`);
+  console.log('  4. If you selected Sign, configure the webhook URL in your Zoho Sign console.');
 }
 
 try {

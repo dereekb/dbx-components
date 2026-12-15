@@ -2,7 +2,6 @@
   "version": 1,
   "summary": "The dbx-components demo apps (demo-api: NestJS on Firebase Functions; demo: Angular; demo-cli) and the packages whose live specs read keys. Package definitions ship in packages/*/services; this file says who uses what, adds the demo-only services, and records the keys no code reads.",
   "environments": ["dev", "test", "prod"],
-  "layout": { "env": { "mirrors": ["packages/dbx-components-cli/templates/root/.env"] } },
   "consumers": {
     "demo-api": {
       "type": "api",
@@ -308,5 +307,37 @@
     "llm": { "extends": true, "refs": ["llm"] },
     "firebase-server-app": { "extends": true, "refs": ["demo-api-mcp"] }
   },
-  "acknowledged": []
+  "acknowledged": [
+    { "code": "overlay-only", "key": "ZOHO_CRM_ACCOUNTS_CLIENT_ID", "path": ".env.local", "reason": "Env triage: Zoho live-spec credential or id, dev/test only. The zoho-nestjs specs read it and CircleCI holds the test value; in .env, make-env would demand a prod value." },
+    { "code": "overlay-only", "key": "ZOHO_CRM_ACCOUNTS_CLIENT_SECRET", "path": ".env.local", "reason": "Env triage: Zoho live-spec credential or id, dev/test only. The zoho-nestjs specs read it and CircleCI holds the test value; in .env, make-env would demand a prod value." },
+    { "code": "overlay-only", "key": "ZOHO_CRM_ACCOUNTS_REFRESH_TOKEN", "path": ".env.local", "reason": "Env triage: Zoho live-spec credential or id, dev/test only. The zoho-nestjs specs read it and CircleCI holds the test value; in .env, make-env would demand a prod value." },
+    { "code": "overlay-only", "key": "ZOHO_SIGN_ACCOUNTS_CLIENT_ID", "path": ".env.local", "reason": "Env triage: Zoho live-spec credential or id, dev/test only. The zoho-nestjs specs read it and CircleCI holds the test value; in .env, make-env would demand a prod value." },
+    { "code": "overlay-only", "key": "ZOHO_SIGN_ACCOUNTS_CLIENT_SECRET", "path": ".env.local", "reason": "Env triage: Zoho live-spec credential or id, dev/test only. The zoho-nestjs specs read it and CircleCI holds the test value; in .env, make-env would demand a prod value." },
+    { "code": "overlay-only", "key": "ZOHO_SIGN_ACCOUNTS_REFRESH_TOKEN", "path": ".env.local", "reason": "Env triage: Zoho live-spec credential or id, dev/test only. The zoho-nestjs specs read it and CircleCI holds the test value; in .env, make-env would demand a prod value." },
+    { "code": "overlay-only", "key": "ZOHO_DESK_ACCOUNTS_CLIENT_ID", "path": ".env.local", "reason": "Env triage: Zoho live-spec credential or id, dev/test only. The zoho-nestjs specs read it and CircleCI holds the test value; in .env, make-env would demand a prod value." },
+    { "code": "overlay-only", "key": "ZOHO_DESK_ACCOUNTS_CLIENT_SECRET", "path": ".env.local", "reason": "Env triage: Zoho live-spec credential or id, dev/test only. The zoho-nestjs specs read it and CircleCI holds the test value; in .env, make-env would demand a prod value." },
+    { "code": "overlay-only", "key": "ZOHO_DESK_ACCOUNTS_REFRESH_TOKEN", "path": ".env.local", "reason": "Env triage: Zoho live-spec credential or id, dev/test only. The zoho-nestjs specs read it and CircleCI holds the test value; in .env, make-env would demand a prod value." },
+    { "code": "overlay-only", "key": "ZOHO_ANALYTICS_ACCOUNTS_CLIENT_ID", "path": ".env.local", "reason": "Env triage: Zoho live-spec credential or id, dev/test only. The zoho-nestjs specs read it and CircleCI holds the test value; in .env, make-env would demand a prod value." },
+    { "code": "overlay-only", "key": "ZOHO_ANALYTICS_ACCOUNTS_CLIENT_SECRET", "path": ".env.local", "reason": "Env triage: Zoho live-spec credential or id, dev/test only. The zoho-nestjs specs read it and CircleCI holds the test value; in .env, make-env would demand a prod value." },
+    { "code": "overlay-only", "key": "ZOHO_ANALYTICS_ACCOUNTS_REFRESH_TOKEN", "path": ".env.local", "reason": "Env triage: Zoho live-spec credential or id, dev/test only. The zoho-nestjs specs read it and CircleCI holds the test value; in .env, make-env would demand a prod value." },
+    { "code": "overlay-only", "key": "ZOHO_DESK_ORG_ID", "path": ".env.local", "reason": "Env triage: Zoho live-spec credential or id, dev/test only. The zoho-nestjs specs read it and CircleCI holds the test value; in .env, make-env would demand a prod value." },
+    { "code": "overlay-only", "key": "ZOHO_ANALYTICS_ORG_ID", "path": ".env.local", "reason": "Env triage: Zoho live-spec credential or id, dev/test only. The zoho-nestjs specs read it and CircleCI holds the test value; in .env, make-env would demand a prod value." },
+    { "code": "overlay-only", "key": "ZOHO_ANALYTICS_TEST_WORKSPACE_ID", "path": ".env.local", "reason": "Env triage: Zoho live-spec credential or id, dev/test only. The zoho-nestjs specs read it and CircleCI holds the test value; in .env, make-env would demand a prod value." },
+    { "code": "overlay-only", "key": "MAILGUN_SANDBOX_API_KEY", "path": ".env.local", "reason": "Env triage: Mailgun sandbox, dev/test only. NODE_ENV=test forces the sandbox and CircleCI holds the test values; in .env, make-env would demand a prod value." },
+    { "code": "overlay-only", "key": "MAILGUN_SANDBOX_DOMAIN", "path": ".env.local", "reason": "Env triage: Mailgun sandbox, dev/test only. NODE_ENV=test forces the sandbox and CircleCI holds the test values; in .env, make-env would demand a prod value." },
+    { "code": "overlay-only", "key": "USE_MAILGUN_SANDBOX", "path": ".env.local", "reason": "Env triage: Mailgun sandbox, dev/test only. NODE_ENV=test forces the sandbox and CircleCI holds the test values; in .env, make-env would demand a prod value." },
+    { "code": "overlay-only", "key": "TWILIO_AUTH_TOKEN", "path": ".env.local", "reason": "Env triage: optional dev/test value. .env carries the alternatives: TWILIO_API_KEY_SID / _SECRET for the API, TWILIO_WEBHOOK_AUTH_TOKEN for webhooks." },
+    { "code": "overlay-only", "key": "OPENROUTER_API_KEY_DBX_C", "path": ".env.local", "reason": "Env triage: a personal key the owner keeps in .env.local. No code in this repo reads it." },
+    { "code": "unread-key", "key": "OPENROUTER_API_KEY_DBX_C", "reason": "Env triage: a personal key the owner keeps in .env.local. No code in this repo reads it." },
+    { "code": "not-in-template", "key": "OPENROUTER_TEST_DECISION_MODEL_ID", "reason": "Env triage: optional, with a code default or a defined unset behavior. Kept out of .env, where make-env would make it a required deploy value." },
+    { "code": "not-in-template", "key": "DEMO_CLI_OIDC_CLIENT_ID", "reason": "Env triage: optional, with a code default or a defined unset behavior. Kept out of .env, where make-env would make it a required deploy value." },
+    { "code": "not-in-template", "key": "DEMO_EXTERNAL_CONNECTION_TOKEN_OIDC_CLIENT_IDS", "reason": "Env triage: optional, with a code default or a defined unset behavior. Kept out of .env, where make-env would make it a required deploy value." },
+    { "code": "not-in-template", "key": "TWILIO_AUTH_TOKEN", "reason": "Env triage: optional dev/test value. .env carries the alternatives: TWILIO_API_KEY_SID / _SECRET for the API, TWILIO_WEBHOOK_AUTH_TOKEN for webhooks." },
+    { "code": "make-env-overreach", "key": "ZOHO_API_URL", "reason": "Env triage: kept in the demo .env to document the integration and back the Zoho live-spec fallbacks. A registry-aware make-env would drop the prod demand." },
+    { "code": "make-env-overreach", "key": "ZOHO_ACCOUNTS_REFRESH_TOKEN", "reason": "Env triage: kept in the demo .env to document the integration and back the Zoho live-spec fallbacks. A registry-aware make-env would drop the prod demand." },
+    { "code": "make-env-overreach", "key": "ZOHO_SIGN_WEBHOOK_SECRET_TOKEN", "reason": "Env triage: kept in the demo .env to document the integration and back the Zoho live-spec fallbacks. A registry-aware make-env would drop the prod demand." },
+    { "code": "no-consumer", "key": "ZOHO_ACCESS_TOKEN_ENCRYPTION_SECRET", "reason": "Env triage: kept in the demo .env to document the integration and back the Zoho live-spec fallbacks. A registry-aware make-env would drop the prod demand." },
+    { "code": "make-env-overreach", "key": "ZOHO_ACCESS_TOKEN_ENCRYPTION_SECRET", "reason": "Env triage: kept in the demo .env to document the integration and back the Zoho live-spec fallbacks. A registry-aware make-env would drop the prod demand." },
+    { "code": "make-env-overreach", "key": "TWILIO_VERIFY_SERVICE_SID", "reason": "Env triage: kept in the demo .env to document Twilio Verify, which demo-api does not wire. A registry-aware make-env would drop the prod demand." }
+  ]
 }
