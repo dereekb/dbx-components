@@ -5,7 +5,11 @@
 # skipped so the hook does not resurrect them. Files oxfmt does not handle are
 # filtered out by extension, and anything matched by .oxfmtrc.json's
 # ignorePatterns is skipped by oxfmt itself.
-staged=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '\.(m|c)?[jt]sx?$|\.(json|jsonc|html|css|scss|md|ya?ml)$')
+#
+# Husky runs this with `sh -e`, and grep exits 1 when no staged path matches, which would fail a
+# commit that stages only unformattable files (a lone .sh). `|| true` lets the empty check below
+# decide instead.
+staged=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '\.(m|c)?[jt]sx?$|\.(json|jsonc|html|css|scss|md|ya?ml)$' || true)
 
 [ -z "$staged" ] && exit 0
 
