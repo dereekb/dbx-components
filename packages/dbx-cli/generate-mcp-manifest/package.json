@@ -8,7 +8,7 @@
     "@dereekb/dbx-cli": "14.34.0",
     "@dereekb/model": "14.34.0",
     "@dereekb/util": "14.34.0",
-    "arktype": "^2.2.0",
+    "arktype": "^2.2.10",
     "jiti": "2.7.0"
   }
 }

@@ -14,12 +14,12 @@
     "@dereekb/rxjs": "14.34.0",
     "@dereekb/util": "14.34.0",
     "@dereekb/zoho": "14.34.0",
-    "@nestjs/common": "^12.0.1",
-    "@nestjs/config": "^12.0.0",
-    "express": "^5.2.1",
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/config": "^12.1.1",
+    "express": "^5.3.0",
     "firebase-admin": "^13.10.0",
-    "jose": "^6.2.12",
-    "nanoid": "^6.0.1",
-    "oidc-provider": "^9.8.2"
+    "jose": "^6.3.1",
+    "nanoid": "^6.0.2",
+    "oidc-provider": "^9.16.1"
   }
 }

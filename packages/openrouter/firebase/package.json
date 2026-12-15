@@ -11,6 +11,6 @@
     "@dereekb/openrouter": "14.34.0",
     "@dereekb/rxjs": "14.34.0",
     "@dereekb/util": "14.34.0",
-    "arktype": "^2.2.0"
+    "arktype": "^2.2.10"
   }
 }

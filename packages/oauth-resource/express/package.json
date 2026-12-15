@@ -7,12 +7,12 @@
     "@dereekb/oauth-resource": "14.34.0",
     "@dereekb/util": "14.34.0",
     "cors": "^2.8.6",
-    "express": "^5.2.1",
-    "jose": "^6.2.12",
+    "express": "^5.3.0",
+    "jose": "^6.3.1",
     "make-error": "^1.3.6"
   },
   "devDependencies": {
-    "jose": "^6.2.12",
-    "supertest": "^7.2.2"
+    "jose": "^6.3.1",
+    "supertest": "^7.3.2"
   }
 }

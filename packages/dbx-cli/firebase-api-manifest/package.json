@@ -7,7 +7,7 @@
   "peerDependencies": {
     "@dereekb/dbx-cli": "14.34.0",
     "@dereekb/util": "14.34.0",
-    "oxfmt": "^0.66.0",
+    "oxfmt": "^0.83.0",
     "ts-morph": "^28.0.0"
   }
 }

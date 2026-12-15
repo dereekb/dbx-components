@@ -11,7 +11,7 @@
     "@dereekb/firebase": "14.34.0",
     "@dereekb/microsoft": "14.34.0",
     "@dereekb/util": "14.34.0",
-    "yargs": "^18.0.0"
+    "yargs": "^18.2.1"
   },
   "devDependencies": {
     "@types/yargs": "^17.0.35"

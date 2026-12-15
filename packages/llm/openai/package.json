@@ -8,6 +8,6 @@
     "@dereekb/model": "14.34.0",
     "@dereekb/util": "14.34.0",
     "@dereekb/util/fetch": "14.34.0",
-    "openai": "^7.8.0"
+    "openai": "^7.74.0"
   }
 }
