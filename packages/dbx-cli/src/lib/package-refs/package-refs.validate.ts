@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { join, resolve } from 'node:path';
 import { parseDocsFrontmatter } from '../docs/docs-frontmatter';
+import { findPackageAssetEntry, isPlainObject, PACKAGE_ROLLUP_CONFIG_FILENAME, readPackageJsonFile } from './package-files';
 import { DBX_CLAUDE_PACKAGE_JSON_KEY, type EmbeddedPackageRefs, PACKAGE_REF_NAME_REGEX, PACKAGE_REF_REJECTED_KEYS, PACKAGE_REF_ROOT_FILENAME, PACKAGE_REF_SUBDOC_DIR, PACKAGE_REFS_DIR } from './package-refs';
 
 /**
@@ -9,9 +10,9 @@ import { DBX_CLAUDE_PACKAGE_JSON_KEY, type EmbeddedPackageRefs, PACKAGE_REF_NAME
 const PACKAGE_REF_ALLOWED_KEYS = new Set(['name', 'triggers']);
 
 /**
- * The rollup config file the refs asset entry is looked for in.
+ * The rollup config file the refs asset entry is looked for in, unless the package has an `ng-package.json`.
  */
-export const PACKAGE_REFS_ROLLUP_CONFIG_FILENAME = 'rollup.config.cjs';
+export const PACKAGE_REFS_ROLLUP_CONFIG_FILENAME = PACKAGE_ROLLUP_CONFIG_FILENAME;
 
 /**
  * Codes of the findings {@link validatePackageRefs} reports.
@@ -76,7 +77,8 @@ interface PackageRefsFiles {
  * 2. Each `refs/<name>/REF.md` exists, and its frontmatter `name` equals `<name>` and `description` is set.
  * 3. Every folder under `refs/` is declared, and each `references/` folder holds only flat `<doc>.md` files.
  * 4. REF.md mentions every sub-doc key.
- * 5. `rollup.config.cjs` copies `packages/<pkg>/refs` to `refs`.
+ * 5. `rollup.config.cjs` copies `packages/<pkg>/refs` to `refs` (or, for an ng-packagr package, `ng-package.json` `assets`
+ *    copies `refs` to `refs`).
  * 6. When `embedded` is given, its package name, refs, sub-doc keys and contents equal the files on disk.
  *
  * Trigger contents are not checked here: dbx-claude owns that schema and its doctor reports on it.
@@ -102,7 +104,7 @@ export function validatePackageRefs(config: ValidatePackageRefsConfig): PackageR
   findUndeclaredRefDirs(packageRoot, new Set(names), findings);
 
   if (names.length > 0) {
-    checkRollupAsset(packageRoot, findings);
+    checkRefsAsset(packageRoot, findings);
   }
 
   if (config.embedded != null && packageJson != null) {
@@ -113,21 +115,13 @@ export function validatePackageRefs(config: ValidatePackageRefsConfig): PackageR
 }
 
 function readPackageJson(packageRoot: string, findings: PackageRefsFinding[]): Record<string, unknown> | undefined {
-  let result: Record<string, unknown> | undefined;
+  const { value, error } = readPackageJsonFile(packageRoot);
 
-  try {
-    const parsed: unknown = JSON.parse(readFileSync(join(packageRoot, 'package.json'), 'utf8'));
-
-    if (isPlainObject(parsed)) {
-      result = parsed;
-    } else {
-      findings.push({ code: 'PACKAGE_JSON_UNREADABLE', message: 'package.json is not a JSON object.', path: 'package.json' });
-    }
-  } catch (e) {
-    findings.push({ code: 'PACKAGE_JSON_UNREADABLE', message: `package.json could not be read: ${(e as Error).message}`, path: 'package.json' });
+  if (error != null) {
+    findings.push({ code: 'PACKAGE_JSON_UNREADABLE', message: error, path: 'package.json' });
   }
 
-  return result;
+  return value;
 }
 
 function readDeclaredRefNames(packageJson: Record<string, unknown>, findings: PackageRefsFinding[]): string[] {
@@ -260,24 +254,11 @@ function findUndeclaredRefDirs(packageRoot: string, declared: ReadonlySet<string
   }
 }
 
-function checkRollupAsset(packageRoot: string, findings: PackageRefsFinding[]): void {
-  const rollupFile = join(packageRoot, PACKAGE_REFS_ROLLUP_CONFIG_FILENAME);
-  const workspaceRoot = findWorkspaceRoot(packageRoot);
-  const packagePath = workspaceRoot == null ? undefined : relative(workspaceRoot, packageRoot).split(sep).join('/');
-  const expectedInput = `${packagePath ?? '<pkg>'}/${PACKAGE_REFS_DIR}`;
-  const expectedEntry = `{ glob: '**/*.md', input: '${expectedInput}', output: '${PACKAGE_REFS_DIR}' }`;
-  let found = false;
-
-  if (packagePath != null && existsSync(rollupFile)) {
-    const text = readFileSync(rollupFile, 'utf8');
-    const objects = text.match(/\{[^{}]*\}/g) ?? [];
-    const inputRegex = new RegExp(String.raw`input\s*:\s*['"\x60]${escapeRegex(expectedInput)}/?['"\x60]`);
-    const outputRegex = new RegExp(String.raw`output\s*:\s*['"\x60]\.?/?${PACKAGE_REFS_DIR}/?['"\x60]`);
-    found = objects.some((x) => inputRegex.test(x) && outputRegex.test(x));
-  }
+function checkRefsAsset(packageRoot: string, findings: PackageRefsFinding[]): void {
+  const { found, configFile, expectedEntry } = findPackageAssetEntry({ packageRoot, dir: PACKAGE_REFS_DIR, glob: '**/*.md' });
 
   if (!found) {
-    findings.push({ code: 'ROLLUP_ASSET_MISSING', message: `${PACKAGE_REFS_ROLLUP_CONFIG_FILENAME} does not copy the refs into the published package. Add to its assets: ${expectedEntry}`, path: PACKAGE_REFS_ROLLUP_CONFIG_FILENAME });
+    findings.push({ code: 'ROLLUP_ASSET_MISSING', message: `${configFile} does not copy the refs into the published package. Add to its assets: ${expectedEntry}`, path: configFile });
   }
 }
 
@@ -323,33 +304,4 @@ function checkEmbedded(input: CheckEmbeddedInput, findings: PackageRefsFinding[]
       embeddedKeys.filter((x) => refFiles.docs.has(x) && refFiles.docs.get(x) !== embeddedDocs[x]).forEach((doc) => findings.push({ code: 'EMBEDDED_CONTENT_MISMATCH', message: `The embedded sub-doc "${ref.name}/${doc}" differs from the file.`, path: `${refDirPath}/${PACKAGE_REF_SUBDOC_DIR}/${doc}.md` }));
     }
   });
-}
-
-function findWorkspaceRoot(from: string): string | undefined {
-  let current = from;
-  let result: string | undefined;
-
-  while (result == null) {
-    if (existsSync(join(current, 'nx.json'))) {
-      result = current;
-    } else {
-      const parent = dirname(current);
-
-      if (parent === current) {
-        break;
-      }
-
-      current = parent;
-    }
-  }
-
-  return result;
-}
-
-function escapeRegex(text: string): string {
-  return text.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return value != null && typeof value === 'object' && !Array.isArray(value);
 }

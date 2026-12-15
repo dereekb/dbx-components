@@ -99,6 +99,27 @@
         "lintFilePatterns": ["packages/dbx-cli/src/**/*.{ts,tsx}"]
       }
     },
+    "test": {
+      "inputs": [
+        "default",
+        "^production",
+        "{workspaceRoot}/vitest.preset.config.mts",
+        "{workspaceRoot}/vitest.setup.*.ts",
+        "liveSpecFlags",
+        "{workspaceRoot}/packages/dbx-analytics/services/**/*",
+        "{workspaceRoot}/packages/dbx-analytics/package.json",
+        "{workspaceRoot}/packages/dbx-analytics/ng-package.json",
+        "{workspaceRoot}/packages/dbx-web/services/**/*",
+        "{workspaceRoot}/packages/dbx-web/package.json",
+        "{workspaceRoot}/packages/dbx-web/ng-package.json",
+        "{workspaceRoot}/packages/dbx-firebase/services/**/*",
+        "{workspaceRoot}/packages/dbx-firebase/package.json",
+        "{workspaceRoot}/packages/dbx-firebase/ng-package.json"
+      ],
+      "metadata": {
+        "description": "Inputs are the workspace test defaults plus the services/, package.json and ng-package.json of the three Angular packages that angular.package-services.spec.ts validates by path (dbx-analytics, dbx-web, dbx-firebase). Their own specs cannot import @dereekb/dbx-cli under the Angular test preset (dotenv's shebang via @dereekb/nestjs), and a path string adds no graph edge, so without these globs an edit to their service definitions would not re-run the check."
+      }
+    },
     "run-tests": {
       "executor": "nx:run-commands",
       "options": {

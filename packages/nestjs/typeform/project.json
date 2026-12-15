@@ -4,7 +4,7 @@
   "sourceRoot": "packages/nestjs/typeform/src",
   "projectType": "library",
   "tags": [],
-  "implicitDependencies": ["!util-test"],
+  "implicitDependencies": ["!util-test", "!dbx-cli"],
   "targets": {
     "build-base": {
       "dependsOn": [

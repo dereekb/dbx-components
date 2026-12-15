@@ -1,6 +1,6 @@
 ---
 name: package-refs
-description: "How a package ships its own agent docs (dbx-claude refs) inside its npm package, so the doc an agent reads matches the installed version. Covers the layout (`refs/<name>/REF.md` plus flat `references/<doc>.md` sub-docs), the `package.json` `dbxClaude.refs` declaration (only `name` + `triggers`; packages can only suggest), the rollup asset line, embedding the same files in a CLI bundle with `?raw` imports and an esbuild `.md` text loader, the shared `<cli> docs [topic]` command (`createPackageRefsDocsCommand`, renamable with `commandName` because `runCli` app CLIs reserve `docs` for the app API's docs), the `validatePackageRefs` spec, how dbx-claude discovers and resolves package refs (`references.packages`, precedence, ids, shadowing), and moving a bundled dbx-claude ref into its package. Also package services: the names-only service definitions (`services/<id>.json` + `dbxClaude.services`) of the external services and config a package's code reads, their field reference, the rollup / `ng-package.json` asset lines, and verifying them with `dbx-claude services check`. Ships with `@dereekb/dbx-cli`."
+description: "How a package ships its own agent docs (dbx-claude refs) inside its npm package, so the doc an agent reads matches the installed version. Covers the layout (`refs/<name>/REF.md` plus flat `references/<doc>.md` sub-docs), the `package.json` `dbxClaude.refs` declaration (only `name` + `triggers`; packages can only suggest), the rollup asset line, embedding the same files in a CLI bundle with `?raw` imports and an esbuild `.md` text loader, the shared `<cli> docs [topic]` command (`createPackageRefsDocsCommand`, renamable with `commandName` because `runCli` app CLIs reserve `docs` for the app API's docs), the `validatePackageRefs` spec (rollup or `ng-package.json` asset form), how dbx-claude discovers and resolves package refs (`references.packages`, precedence, ids, shadowing), and moving a bundled dbx-claude ref into its package. Also package services: the names-only service definitions (`services/<id>.json` + `dbxClaude.services`) of the external services and config a package's code reads, their field reference, the rollup / `ng-package.json` asset lines, the `validatePackageServices` spec (declaration, files, shape, asset line, and every exported `*_ENV_VAR` / `*_CONFIG_KEY` / `*_ENV_KEY` constant declared; `ignoreConstants`; the `!dbx-cli` implicit-dependency negation), and verifying them with `dbx-claude services check`. Ships with `@dereekb/dbx-cli`."
 ---
 
 # Package-shipped refs
@@ -248,6 +248,59 @@ ng-packagr resolves `input` from the `ng-package.json` folder, so Angular packag
 `dbx-claude services show <id>` reads right. After a build, `dist/packages/<pkg>/services/<id>.json`
 exists and the dist `package.json` keeps `dbxClaude.services`.
 
+### Validate services in a spec
+
+`validatePackageServices` (the twin of `validatePackageRefs`) fails a project's own test run when the
+shipped definitions drift from the package or its code. Checks, in report order: `package.json`
+reads; `dbxClaude.services` is an array of valid, unique ids; each `services/<id>.json` exists,
+parses and has the matching `id`; the load-bearing shape dbx-claude rejects a file over (`title`,
+`purpose`, `kind`, `items[].surface` / `key` / `description` / `required`, the two names-only
+refusals, `alsoReads`); no item key twice in a file or across the package's files; every entry
+under `services/` is a flat, declared `<id>.json`; the asset line is in `rollup.config.cjs` or
+`ng-package.json` (glob `*.json` / `**/*.json`); and, given `modules`, every exported string
+constant named `*_ENV_VAR` / `*_CONFIG_KEY` / `*_ENV_KEY` is an `env` item key or an `alsoReads`
+entry of one of the package's services.
+
+```ts
+import { validatePackageServices } from '@dereekb/dbx-cli';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import * as entry from '../index';
+
+describe('@dereekb/nestjs/twilio package services', () => {
+  it('should declare every env-key constant it exports', () => {
+    expect(validatePackageServices({ packageRoot: resolve(import.meta.dirname, '../../..'), modules: [entry] })).toEqual([]);
+  });
+});
+```
+
+- **Placement.** One spec per Nx project that exports env-key constants, at
+  `src/lib/<project>.package-services.spec.ts`. A declaring package with no such project gets one
+  root spec without `modules` (`'should ship every declared service'`). `packageRoot` is always the
+  npm package root (`packages/<pkg>`), never a sub-entry folder.
+- **`modules`.** The entry barrel, plus any module holding constants the barrel omits (nestjs-vapiai
+  passes `./webhook/webhook.vapi.config`). A CLI whose `src/index.ts` is the bin (it runs `main()`
+  on import) passes `./cli.config` from a spec in `src/lib/config/`.
+- **`ignoreConstants`.** `{ NAME: 'reason' }` for a constant whose value is not a whole env-var name:
+  zoho's `ZOHO_API_URL_CONFIG_KEY` / `ZOHO_ORG_ID_CONFIG_KEY` / `ZOHO_ANALYTICS_ORG_ID_CONFIG_KEY`
+  suffix fragments, the zenmux management-key label. An entry without a reason, or naming no matched
+  constant, is reported. `constantNameRegex` overrides the name pattern.
+- **Negate the spec-only edge.** Add `"!dbx-cli"` to the project's `implicitDependencies` unless its
+  production code imports `@dereekb/dbx-cli` (the CLIs). `nestjs` must: dbx-cli depends on it, so the
+  edge is a project-graph and `^build` cycle; on any root project the edge makes its build wait on
+  dbx-cli's closure. Like `!util-test`, a helper-only change then does not re-run consumers' cached
+  specs; the helper's own fixture spec covers it. Never add `@dereekb/dbx-cli` to `package.json`.
+- **Angular packages are checked from dbx-cli.** The `@dereekb/dbx-cli` barrel does not load under
+  the Angular preset (it reaches `@dereekb/nestjs` → `@nestjs/config` → `dotenv`, whose shebanged
+  `index.cjs` the vm module executor rejects with `SyntaxError: Invalid or unexpected token`). So an
+  Angular package gets no spec of its own: add it to `ANGULAR_PACKAGES_WITH_SERVICES` in
+  `packages/dbx-cli/src/lib/package-refs/angular.package-services.spec.ts` and add its
+  `services/**/*`, `package.json` and `ng-package.json` to the `inputs` of dbx-cli's `test` target in
+  `project.json` (a path adds no graph edge, so without them its edits would not re-run the check).
+  No `!dbx-cli` negation is needed there.
+- **dbx-claude owns the rest** (links, refs, requirements, format, readBy, the secret-literal scan):
+  run `dbx-claude services check`.
+
 ## Moving a bundled dbx-claude ref into its package
 
 1. Copy `capability/hint/refs/<name>/REF.md` (and `references/`) to `packages/<pkg>/refs/<name>/`,
@@ -268,4 +321,5 @@ exists and the dist `package.json` keeps `dbxClaude.services`.
 - [ ] After a build: `dist/packages/<pkg>/refs/<name>/REF.md` exists and `<cli> docs` lists it
 - [ ] Services: `services/<id>.json` per service the code reads, ids in `dbxClaude.services`
 - [ ] Services: the rollup asset `{ glob: '*.json', input: 'packages/<pkg>/services', output: 'services' }` (ng-packagr: `input: "services"` in `ng-package.json`)
+- [ ] Services: a spec per constant-exporting project asserting `validatePackageServices(...)` returns `[]`, with `"!dbx-cli"` in its `implicitDependencies`
 - [ ] Services: a clean `dbx-claude services check`, and after a build `dist/packages/<pkg>/services/<id>.json` exists

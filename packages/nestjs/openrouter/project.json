@@ -4,7 +4,7 @@
   "sourceRoot": "packages/nestjs/openrouter/src",
   "projectType": "library",
   "tags": [],
-  "implicitDependencies": ["util", "!util-test"],
+  "implicitDependencies": ["util", "!util-test", "!dbx-cli"],
   "targets": {
     "build-base": {
       "dependsOn": [

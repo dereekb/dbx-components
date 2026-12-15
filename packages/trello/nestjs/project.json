@@ -4,6 +4,7 @@
   "sourceRoot": "packages/trello/nestjs/src",
   "projectType": "library",
   "tags": [],
+  "implicitDependencies": ["!dbx-cli"],
   "targets": {
     "build-base": {
       "dependsOn": [

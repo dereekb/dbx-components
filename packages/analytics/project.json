@@ -4,7 +4,7 @@
   "sourceRoot": "packages/analytics/src",
   "projectType": "library",
   "tags": ["publishable"],
-  "implicitDependencies": ["!util-test"],
+  "implicitDependencies": ["!util-test", "!dbx-cli"],
   "targets": {
     "build": {
       "executor": "nx:run-commands",
