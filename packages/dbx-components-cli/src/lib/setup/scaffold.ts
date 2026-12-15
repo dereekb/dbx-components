@@ -180,13 +180,13 @@ export function buildScaffoldPlan(input: BuildScaffoldPlanInput): readonly Scaff
 /**
  * Builds a single archive-sourced plan entry, resolving its mode + tokens the
  * same way {@link buildScaffoldPlan} does. Used for the files modules scaffold
- * individually (renames, cross-subtree files, the `.env` fan-out).
+ * individually (renames, cross-subtree files).
  *
  * @param input - The archive entry inputs.
  * @param input.archivePath - Source archive-relative path.
  * @param input.destPath - Absolute destination path.
  * @param input.tokens - The two-layer token table.
- * @param input.tokensOverride - Optional token list overriding the resolved one (for the `.env` fan-out).
+ * @param input.tokensOverride - Optional token list overriding the resolved one (e.g. `[]` for a no-tokens file).
  * @returns A scaffold plan entry.
  */
 export function archiveScaffoldEntry(input: { readonly archivePath: string; readonly destPath: string; readonly tokens: SetupTokenTable; readonly tokensOverride?: Maybe<readonly SetupToken[]> }): ScaffoldPlanEntry {

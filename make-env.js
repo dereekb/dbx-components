@@ -17,6 +17,10 @@
  * The suffixed keys (MAILGUN_DOMAIN_staging) belong in the environment (CircleCI, .env.local), NEVER in the .env template or
  * the .env.<specifier> files. Every template key is written to the generated .env, and the Firebase CLI rejects any key
  * that is not uppercase. A non-secret per-environment value goes in .env.<specifier> under its plain key instead.
+ *
+ * Never put a secret in .env.<specifier>: the deploy copies it beside the generated .env and the Firebase CLI loads
+ * it last, so its value would replace the environment's. This tool refuses a key there that contradicts a
+ * KEY_<SPECIFIER> value from the environment.
  */
 const fs = require('fs');
 const { parse, stringify } = require('envfile');
@@ -64,6 +68,24 @@ function assertHasOnlyValidKeys(source, values) {
   }
 }
 
+// A committed .env.<specifier> must never contradict a value the deploy environment sets for this specifier
+// (KEY_PROD / KEY_prod). The deploy copies .env.<specifier> beside the generated .env and the Firebase CLI loads
+// it last, so the committed value would silently replace the environment's in the deployed functions. Plain KEY
+// values are not compared: CI shares them with test runs, and .env.<specifier> may override them on purpose.
+function assertHasNoShadowedEnvironmentValues(source, overrides) {
+  const shadowedKeys = Object.keys(overrides).filter((key) => {
+    const environmentValue = process.env[`${key}${envSpecifierSeparator}${envSpecifierType}`] || process.env[`${key}${envSpecifierSeparator}${envSpecifierTypeLower}`];
+    return !isEmptyEnvValue(environmentValue) && environmentValue !== overrides[key];
+  });
+
+  // throw error with all failed keys. Never print a value.
+  if (shadowedKeys.length) {
+    throw new Error(
+      `The ${shadowedKeys.length} key(s) ${shadowedKeys.map((x) => `"${x}"`).join(', ')} in ${source} contradict the ${envSpecifierTypeLower} value the environment sets for each (KEY_${envSpecifierType} / KEY_${envSpecifierTypeLower}). The deploy copies ${source} beside the generated .env and the Firebase CLI loads it last, so the committed value would replace the environment's. Remove each key from ${source} (secrets never belong there) or make the two values agree.`
+    );
+  }
+}
+
 // NOTE: If run within nx, remember that nx adds all variables within .env to the environment and, thus, process.env.
 // Variables that are within bash take prority.
 const templateFilePath = '.env';
@@ -85,6 +107,7 @@ if (fs.existsSync(specifierTemplateOverridesFilePath)) {
 
   assertHasOnlyValidKeys(specifierTemplateOverridesFilePath, specifierTemplateOverrides);
   assertHasNoEmptyValues(specifierTemplateOverridesFilePath, specifierTemplateOverrides, keysToIgnore);
+  assertHasNoShadowedEnvironmentValues(specifierTemplateOverridesFilePath, specifierTemplateOverrides);
 }
 
 const env = {}; // this is the object that is exported

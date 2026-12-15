@@ -224,13 +224,7 @@ Some tests run in just the node context, while others are run with the firebase 
 
 ### CI Testing Output
 
-A couple things are configured for the CI to enable reports to be output to `.reports/jest`:
-
-- All our project configurations for `nx test` and `nx run-tests` have an added `outputs` values that communicates to nx that they have output that belongs in the nx cloud cache. This is important, because it lets nx avoid having to re-run tests. The problem would be that without this output, the test's CLI output is cached and played back, but the jest-junit output would not be reported. This configuration resolves that issue.
-- `jest-junit` is configured partially in `jest.preset.js` to output to the `.reports/jest` folder. It also only adds the jest-junit reporter in CI environments.
-- All projects have a `.env` file that adds environment variables to tell jest-junit what to export the file as.
-
-These three items come together and enable jest-junit to do it's job, and circleci to capture our testing output.
+CircleCI collects JUnit reports from `.reports/junit` at the workspace root (`store_test_results` in `.circleci/config.yml`). The shared Vitest config (`packages/vitest/src/config.ts`) adds a `junit` reporter that writes `.reports/junit/<prefix><projectName>.junit.xml` for every project. Before v13 this used jest-junit and a per-project `.env` file per project; both are gone.
 
 # Other General Notes
 
@@ -252,7 +246,7 @@ Currently the emulators do not [shut down gracefully](https://github.com/firebas
 
 #### .env
 
-The CI is responsible for deployments. It will generate a .env file directly into demo-api, but also copy .env.prod over from the root. This .env.prod contains all of our public environment variables, while the generated one contains the private variables.
+The CI is responsible for deployments. `nx make-env demo-api` writes `dist/apps/demo-api/.env` from the `.env` template. Every template key is resolved from the environment (`KEY_PROD`, `KEY_prod`, then `KEY`). Nx has already loaded the template into the environment, so a key CircleCI does not set keeps its template value, and a `placeholder` makes the build throw. It then copies `.env.prod` beside it. The Firebase CLI loads `.env` and then `.env.prod`, so a key in `.env.prod` wins over the CircleCI value. Keep only public values there (`CLIENT_APP_URL`, the Mailgun sender), never a secret.
 
 These are deployed to cloud functions. Note that anyone with access to your Google Cloud Console can read the runtime variables.
 

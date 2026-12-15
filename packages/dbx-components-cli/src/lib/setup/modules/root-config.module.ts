@@ -2,8 +2,8 @@
  * `root` module — everything at the workspace root: firebase config, docker,
  * utility `.sh` scripts, circleci, husky/commitlint/oxfmt, the vitest preset +
  * setups, the big `@dereekb`/npm dependency install, and the project.json /
- * tsconfig / firebase.json edits (script lines 311-613, plus the per-project
- * `.env` fan-out at 483-491).
+ * tsconfig / firebase.json edits (script lines 311-613). The script's per-project
+ * `.env` fan-out (483-491) is gone: those files were empty and nothing read them.
  */
 
 import { join } from 'node:path';
@@ -33,22 +33,19 @@ const ROOT_LEVEL_FILES: readonly { readonly archivePath: string; readonly dest: 
 ];
 
 /**
- * Builds the per-project `.env` fan-out entries (source `apps/.env`, `APP_ID`
- * substituted per destination).
+ * Builds the comment-only starting content of a scaffolded `.env.<specifier>` file.
  *
- * @param context - The shared setup context.
- * @returns One `.env` entry per app + component project.
+ * The Firebase CLI parses this file strictly at deploy (a bare word aborts the deploy), so the
+ * scaffold writes only comments — and they say why a secret must never go there.
+ *
+ * @param specifier - The deploy environment, e.g. `prod` or `staging`.
+ * @returns The file content.
  */
-function buildEnvFanout(context: SetupContext): readonly ScaffoldPlanEntry[] {
-  const { workspaceRoot, naming, tokens } = context;
-  const targets: readonly { readonly folder: string; readonly appId: string }[] = [
-    { folder: naming.angularAppFolder, appId: naming.angularAppName },
-    { folder: naming.apiAppFolder, appId: naming.apiAppName },
-    { folder: naming.e2eAppFolder, appId: naming.e2eAppName },
-    { folder: naming.angularComponentsFolder, appId: naming.angularComponentsName },
-    { folder: naming.firebaseComponentsFolder, appId: naming.firebaseComponentsName }
-  ];
-  return targets.map((target) => archiveScaffoldEntry({ archivePath: 'apps/.env', destPath: join(workspaceRoot, target.folder, '.env'), tokens, tokensOverride: [{ search: 'APP_ID', replace: target.appId }] }));
+function specifierEnvFileHeader(specifier: string): string {
+  const upperSpecifier = specifier.toUpperCase();
+  return [`# Public, non-secret ${specifier} values only (KEY=value). This file is committed, and the deploy copies it beside the`, `# generated .env, where the Firebase CLI loads it last: a key here replaces the CI value. Secrets go in your CI`, `# environment as KEY_${upperSpecifier} (or KEY), never here.`, ''].join(
+    '\n'
+  );
 }
 
 /**
@@ -68,11 +65,11 @@ function buildPlan(context: SetupContext): readonly ScaffoldPlanEntry[] {
 
   const literals: readonly ScaffoldPlanEntry[] = [
     literalScaffoldEntry({ destPath: join(workspaceRoot, '.env.local'), content: 'SECRETS=\n' }),
-    literalScaffoldEntry({ destPath: join(workspaceRoot, '.env.prod'), content: 'PUBLIC_PROD_VARIABLES_HERE\n' }),
-    literalScaffoldEntry({ destPath: join(workspaceRoot, '.env.staging'), content: 'PUBLIC_STAGING_VARIABLES_HERE\n' })
+    literalScaffoldEntry({ destPath: join(workspaceRoot, '.env.prod'), content: specifierEnvFileHeader('prod') }),
+    literalScaffoldEntry({ destPath: join(workspaceRoot, '.env.staging'), content: specifierEnvFileHeader('staging') })
   ];
 
-  return [...rootSubtree, ...topLevel, ...literals, ...buildEnvFanout(context)];
+  return [...rootSubtree, ...topLevel, ...literals];
 }
 
 /**

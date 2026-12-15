@@ -156,7 +156,7 @@ MAILGUN_DOMAIN=placeholder
 MAILGUN_API_KEY=placeholder
 ```
 
-Leave these like this. The `placeholder` value is used by `make-env.js` to throw errors if the values are not set when building production
+Leave these like this. `make-env.js` treats every key in `.env` as a deploy variable: a staging or prod build throws while any key still holds `placeholder` (or an empty value), so set each one in your CI environment before deploying.
 
 You'll then update the `.env.local` file with the following:
 
@@ -166,9 +166,9 @@ MAILGUN_SANDBOX_DOMAIN=<sandbox domain>
 USE_MAILGUN_SANDBOX=true
 ```
 
-Mailgun should be ready to go for tests now. While you're at it you could add your actual Mailgun info to `.env.prod` so that it is handy for when you configure the CircleCI private environment variables (or any other CI pipeline).
+Mailgun should be ready to go for tests now. For deploys, set the real `MAILGUN_API_KEY` and `MAILGUN_DOMAIN` in your CircleCI project environment variables (or another CI secret store). Use `MAILGUN_API_KEY_PROD` / `MAILGUN_API_KEY_STAGING` for a value that belongs to one environment only. Never put them in `.env.prod`.
 
-`.env.prod` is pre-configured to not be committed to the git repository.
+`.env.prod` and `.env.staging` **are committed**. Put only public, non-secret per-environment values in them, such as `CLIENT_APP_URL` or `MAILGUN_SENDER_EMAIL`. The deploy copies `.env.<env>` beside the generated `.env`, and the Firebase CLI loads it last, so a key there replaces the CI value in the deployed functions. `make-env.js` refuses to build when a key in `.env.<env>` contradicts a `KEY_PROD` / `KEY_STAGING` value from the environment.
 
 # Firebase
 ## Firestore
