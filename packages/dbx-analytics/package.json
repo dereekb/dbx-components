@@ -3,7 +3,7 @@
   "version": "14.34.0",
   "sideEffects": false,
   "peerDependencies": {
-    "@angular/core": "22.1.4",
+    "@angular/core": "22.3.3",
     "@dereekb/analytics": "14.34.0",
     "@dereekb/browser": "14.34.0",
     "@dereekb/dbx-core": "14.34.0",
