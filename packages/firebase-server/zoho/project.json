@@ -4,7 +4,6 @@
   "sourceRoot": "packages/firebase-server/zoho/src",
   "projectType": "library",
   "tags": [],
-  "implicitDependencies": ["!dbx-cli"],
   "targets": {
     "build-base": {
       "dependsOn": [

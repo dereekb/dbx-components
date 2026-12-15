@@ -4,7 +4,6 @@
   "sourceRoot": "packages/openrouter/firebase-server/src",
   "projectType": "library",
   "tags": [],
-  "implicitDependencies": ["!dbx-cli"],
   "targets": {
     "build-base": {
       "dependsOn": [

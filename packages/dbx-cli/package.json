@@ -80,7 +80,6 @@
               "dbxClaude",
               "createPackageRefsDocsCommand",
               "validatePackageRefs",
-              "validatePackageServices",
               "dbxClaude.services",
               "package services",
               "dbx-claude services"

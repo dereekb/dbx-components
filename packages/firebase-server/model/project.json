@@ -4,7 +4,7 @@
   "sourceRoot": "packages/firebase-server/model/src",
   "projectType": "library",
   "tags": [],
-  "implicitDependencies": ["!firebase-server-test", "!dbx-cli"],
+  "implicitDependencies": ["!firebase-server-test"],
   "targets": {
     "build-base": {
       "dependsOn": [

@@ -58,10 +58,6 @@ export interface DbxClaudePackageRefDeclaration {
  */
 export interface DbxClaudePackageJsonConfig {
   readonly refs?: readonly DbxClaudePackageRefDeclaration[];
-  /**
-   * Ids of the service definitions the package ships, each at `services/<id>.json`. See `validatePackageServices`.
-   */
-  readonly services?: readonly string[];
 }
 
 /**

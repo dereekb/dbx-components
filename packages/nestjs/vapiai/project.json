@@ -4,7 +4,7 @@
   "sourceRoot": "packages/nestjs/vapiai/src",
   "projectType": "library",
   "tags": [],
-  "implicitDependencies": ["!util-test", "!dbx-cli"],
+  "implicitDependencies": ["!util-test"],
   "targets": {
     "build-base": {
       "dependsOn": [
