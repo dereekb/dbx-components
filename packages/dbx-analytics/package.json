@@ -12,5 +12,10 @@
     "@dereekb/vitest": "14.34.0",
     "rxjs": "^7.8.2"
   },
-  "dependencies": {}
+  "dependencies": {},
+  "dbxClaude": {
+    "services": [
+      "segment-browser"
+    ]
+  }
 }

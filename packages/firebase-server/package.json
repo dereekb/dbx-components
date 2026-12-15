@@ -134,6 +134,14 @@
           }
         ]
       }
+    ],
+    "services": [
+      "firebase-server-app",
+      "oidc-provider",
+      "external-connections",
+      "zoho-token-cache",
+      "firebase-platform",
+      "firebase-server-live-specs"
     ]
   }
 }

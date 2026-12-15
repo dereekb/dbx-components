@@ -1,0 +1,115 @@
+{
+  "id": "trello-cli",
+  "title": "trello-cli",
+  "kind": "internal",
+  "purpose": "The trello-cli binary: its config folder, default board, token source and extensions.",
+  "configure": "The trello-cli binary reads TRELLO_API_KEY / TRELLO_API_TOKEN (auth.middleware.ts). Its token-source and extension env names derive from the binary name through @dereekb/dbx-cli.",
+  "refs": ["trello-cli"],
+  "tags": ["cli"],
+  "keywords": ["trello-cli", "trello cli"],
+  "alsoReads": ["TRELLO_API_KEY", "TRELLO_API_TOKEN"],
+  "items": [
+    {
+      "key": "TRELLO_CLI_CONFIG_DIR",
+      "description": "Overrides the trello-cli config folder.",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "prod": "unused"
+      },
+      "tags": ["cli"],
+      "readBy": [
+        {
+          "entry": "@dereekb/trello/cli",
+          "file": "cli/src/lib/config/cli.config.ts"
+        }
+      ],
+      "notes": "Default ~/.trello-cli."
+    },
+    {
+      "key": "TRELLO_CLI_BOARD",
+      "description": "Default board of trello-cli commands.",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "prod": "unused"
+      },
+      "tags": ["cli"],
+      "readBy": [
+        {
+          "entry": "@dereekb/trello/cli",
+          "file": "cli/src/lib/middleware/auth.middleware.ts"
+        }
+      ],
+      "notes": "Used after --board and the config's default board."
+    },
+    {
+      "key": "TRELLO_CLI_TOKEN_SOURCE",
+      "description": "The saved token source trello-cli uses.",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "prod": "unused"
+      },
+      "tags": ["cli"],
+      "readBy": [
+        {
+          "entry": "@dereekb/trello/cli",
+          "file": "cli/src/lib/config/cli.config.ts"
+        }
+      ],
+      "notes": "The name derives from the binary, via @dereekb/dbx-cli token sources."
+    },
+    {
+      "key": "TRELLO_CLI_TOKEN_COMMAND",
+      "description": "A command that prints a Trello token (never the token itself).",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "prod": "unused"
+      },
+      "tags": ["cli"],
+      "readBy": [
+        {
+          "entry": "@dereekb/trello/cli",
+          "file": "cli/src/lib/config/cli.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "TRELLO_CLI_EXTENSIONS",
+      "description": "Extra trello-cli extension modules to load.",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "prod": "unused"
+      },
+      "tags": ["cli"],
+      "readBy": [
+        {
+          "entry": "@dereekb/trello/cli",
+          "file": "cli/src/lib/cli.ts"
+        }
+      ],
+      "notes": "Read by the @dereekb/dbx-cli plugin loader (prefix TRELLO_CLI)."
+    },
+    {
+      "key": "TRELLO_CLI_NO_EXTENSIONS",
+      "description": "Turns extension loading off.",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "prod": "unused"
+      },
+      "tags": ["cli"],
+      "readBy": [
+        {
+          "entry": "@dereekb/trello/cli",
+          "file": "cli/src/lib/cli.ts"
+        }
+      ],
+      "format": "boolean",
+      "notes": "--no-extensions writes it."
+    }
+  ]
+}

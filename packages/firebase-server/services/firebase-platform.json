@@ -1,0 +1,129 @@
+{
+  "id": "firebase-platform",
+  "title": "Firebase / GCP runtime",
+  "kind": "platform",
+  "purpose": "Values the Firebase / GCP runtime and the emulator runner set for the server code.",
+  "keywords": ["firebase", "gcp", "emulators"],
+  "items": [
+    {
+      "key": "GCLOUD_PROJECT",
+      "description": "The GCP project id.",
+      "secret": false,
+      "required": "optional",
+      "providedBy": "platform",
+      "readBy": [
+        {
+          "entry": "@dereekb/firebase-server",
+          "symbol": "fcmHttpV1SenderForFirebaseAdminApp",
+          "file": "src/lib/messaging/fcm.http.ts"
+        },
+        {
+          "entry": "@dereekb/firebase-server/test",
+          "file": "test/src/lib/firebase/firebase.ts"
+        }
+      ],
+      "notes": "Set by Firebase / GCP."
+    },
+    {
+      "key": "GOOGLE_CLOUD_PROJECT",
+      "description": "The GCP project id (alternate name).",
+      "secret": false,
+      "required": "optional",
+      "providedBy": "platform",
+      "fallback": "GCLOUD_PROJECT",
+      "readBy": [
+        {
+          "entry": "@dereekb/firebase-server",
+          "symbol": "fcmHttpV1SenderForFirebaseAdminApp",
+          "file": "src/lib/messaging/fcm.http.ts"
+        }
+      ],
+      "notes": "Read after the config and app project ids; FCM throws when none resolves."
+    },
+    {
+      "key": "FIREBASE_CONFIG",
+      "description": "The Firebase config JSON.",
+      "secret": false,
+      "required": "optional",
+      "providedBy": "platform",
+      "format": "json",
+      "readBy": [
+        {
+          "entry": "@dereekb/firebase-server/test",
+          "file": "test/src/lib/firebase/firebase.ts"
+        }
+      ],
+      "notes": "Set by Firebase; the test harness writes it."
+    },
+    {
+      "key": "GCLOUD_TEST_PROJECT",
+      "description": "The test project id.",
+      "secret": false,
+      "required": {
+        "test": "optional"
+      },
+      "providedBy": "platform",
+      "readBy": [
+        {
+          "entry": "@dereekb/firebase-server/test",
+          "file": "test/src/lib/firebase/firebase.ts"
+        }
+      ],
+      "notes": "Written and read by the test harness."
+    },
+    {
+      "key": "FIRESTORE_EMULATOR_HOST",
+      "description": "Host of the Firestore emulator.",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "test": "required",
+        "prod": "unused"
+      },
+      "providedBy": "platform",
+      "readBy": [
+        {
+          "entry": "@dereekb/firebase-server/test",
+          "file": "test/src/lib/firebase/firebase.ts"
+        }
+      ],
+      "notes": "Set by firebase emulators:exec; read by the Admin SDK."
+    },
+    {
+      "key": "FIREBASE_AUTH_EMULATOR_HOST",
+      "description": "Host of the Auth emulator.",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "test": "required",
+        "prod": "unused"
+      },
+      "providedBy": "platform",
+      "readBy": [
+        {
+          "entry": "@dereekb/firebase-server/test",
+          "file": "test/src/lib/firebase/firebase.ts"
+        }
+      ],
+      "notes": "Set by firebase emulators:exec; read by the Admin SDK."
+    },
+    {
+      "key": "FIREBASE_STORAGE_EMULATOR_HOST",
+      "description": "Host of the Storage emulator.",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "test": "required",
+        "prod": "unused"
+      },
+      "providedBy": "platform",
+      "readBy": [
+        {
+          "entry": "@dereekb/firebase-server",
+          "file": "src/lib/storage/driver.accessor.ts"
+        }
+      ],
+      "notes": "When set (or under test), signed-URL failures fall back to the public URL."
+    }
+  ]
+}

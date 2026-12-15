@@ -1,0 +1,44 @@
+{
+  "id": "segment",
+  "title": "Segment (server)",
+  "kind": "external",
+  "purpose": "Server-side analytics events sent to Segment.",
+  "configure": "SegmentServiceModule from @dereekb/analytics/nestjs (segmentServiceConfigFactory). @dereekb/firebase-server wraps it for the API app (src/lib/nest/analytics/providers/segment.analytics.module.ts).",
+  "refs": ["dbx-api-backend"],
+  "keywords": ["segment", "analytics", "server analytics"],
+  "items": [
+    {
+      "key": "SEGMENT_WRITE_KEY",
+      "description": "Write key of the Segment server source.",
+      "secret": true,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "readBy": [
+        {
+          "entry": "@dereekb/analytics/nestjs",
+          "symbol": "segmentServiceConfigFactory",
+          "file": "nestjs/src/lib/segment/segment.module.ts"
+        }
+      ],
+      "notes": "Asserted at boot even in log-only mode and under test (segment.config.ts); the template placeholder satisfies dev and test."
+    },
+    {
+      "key": "SEGMENT_LOG_ONLY",
+      "description": "Logs events instead of sending them.",
+      "secret": false,
+      "required": "optional",
+      "format": "boolean",
+      "default": false,
+      "readBy": [
+        {
+          "entry": "@dereekb/analytics/nestjs",
+          "symbol": "segmentServiceConfigFactory",
+          "file": "nestjs/src/lib/segment/segment.module.ts"
+        }
+      ],
+      "notes": "Forced on under test."
+    }
+  ]
+}

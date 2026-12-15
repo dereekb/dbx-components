@@ -1,0 +1,120 @@
+{
+  "id": "zoho-sign",
+  "title": "Zoho Sign",
+  "kind": "external",
+  "purpose": "The Zoho Sign API (signature requests and templates), and the Zoho Sign webhook receiver.",
+  "configure": "appZohoSignModuleMetadata from @dereekb/zoho/nestjs. Each key reads ZOHO_SIGN_<KEY>, else the shared ZOHO_<KEY> (zohoConfigServiceReaderFunction). It also needs a module that provides ZohoAccountsAccessTokenCacheService.",
+  "refs": ["zoho-cli"],
+  "keywords": ["zoho sign", "e-signature"],
+  "dependsOn": ["zoho-accounts"],
+  "items": [
+    {
+      "key": "ZOHO_SIGN_API_URL",
+      "description": "Zoho Sign API URL.",
+      "secret": false,
+      "required": "optional",
+      "fallback": "ZOHO_API_URL",
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoSignServiceConfigFactory",
+          "file": "nestjs/src/lib/sign/sign.module.ts"
+        }
+      ],
+      "notes": "Accepts sandbox, production or a URL."
+    },
+    {
+      "key": "ZOHO_SIGN_ACCOUNTS_URL",
+      "description": "Zoho Accounts region or URL for Zoho Sign.",
+      "secret": false,
+      "required": "optional",
+      "fallback": "ZOHO_ACCOUNTS_URL",
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoSignAccountServiceConfigFactory",
+          "file": "nestjs/src/lib/sign/sign.module.ts"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoAccountsServiceConfigFromConfigService",
+          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "ZOHO_SIGN_ACCOUNTS_REFRESH_TOKEN",
+      "description": "Zoho OAuth refresh token for Zoho Sign.",
+      "secret": true,
+      "required": "optional",
+      "fallback": "ZOHO_ACCOUNTS_REFRESH_TOKEN",
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoSignAccountServiceConfigFactory",
+          "file": "nestjs/src/lib/sign/sign.module.ts"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoAccountsServiceConfigFromConfigService",
+          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "ZOHO_SIGN_ACCOUNTS_CLIENT_ID",
+      "description": "Zoho OAuth client id for Zoho Sign.",
+      "secret": false,
+      "required": "optional",
+      "fallback": "ZOHO_ACCOUNTS_CLIENT_ID",
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoSignAccountServiceConfigFactory",
+          "file": "nestjs/src/lib/sign/sign.module.ts"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoAccountsServiceConfigFromConfigService",
+          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "ZOHO_SIGN_ACCOUNTS_CLIENT_SECRET",
+      "description": "Zoho OAuth client secret for Zoho Sign.",
+      "secret": true,
+      "required": "optional",
+      "fallback": "ZOHO_ACCOUNTS_CLIENT_SECRET",
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoSignAccountServiceConfigFactory",
+          "file": "nestjs/src/lib/sign/sign.module.ts"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoAccountsServiceConfigFromConfigService",
+          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "ZOHO_SIGN_WEBHOOK_SECRET_TOKEN",
+      "description": "Secret the Zoho Sign webhook receiver verifies requests with.",
+      "secret": true,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "tags": ["webhook"],
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoSignWebhookServiceConfigFactory",
+          "file": "nestjs/src/lib/sign/webhook/webhook.zoho.sign.module.ts"
+        }
+      ]
+    }
+  ]
+}

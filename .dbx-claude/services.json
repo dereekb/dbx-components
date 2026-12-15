@@ -1,0 +1,312 @@
+{
+  "version": 1,
+  "summary": "The dbx-components demo apps (demo-api: NestJS on Firebase Functions; demo: Angular; demo-cli) and the packages whose live specs read keys. Package definitions ship in packages/*/services; this file says who uses what, adds the demo-only services, and records the keys no code reads.",
+  "environments": ["dev", "test", "prod"],
+  "layout": { "env": { "mirrors": ["packages/dbx-components-cli/templates/root/.env"] } },
+  "consumers": {
+    "demo-api": {
+      "type": "api",
+      "root": "apps/demo-api",
+      "summary": "The demo NestJS API on Firebase Functions.",
+      "wiredAt": "apps/demo-api/src/app/api/api.module.ts",
+      "layout": { "environment": { "files": { "dev": ["environment.ts"], "test": ["environment.ts"], "prod": ["environment.prod.ts"] } } },
+      "uses": [
+        { "service": "stripe", "wiredAt": "apps/demo-api/src/app/api/stripe/stripe.module.ts", "note": "StripeWebhookModule, which imports StripeModule." },
+        { "service": "zoom", "wiredAt": "apps/demo-api/src/app/api/zoom/zoom.module.ts", "note": "appZoomOAuthModuleMetadata, appZoomModuleMetadata and ZoomWebhookModule." },
+        { "service": "vapiai", "wiredAt": "apps/demo-api/src/app/api/vapiai/vapiai.module.ts" },
+        { "service": "openai", "wiredAt": "apps/demo-api/src/app/api/openai/openai.module.ts" },
+        { "service": "typeform", "wiredAt": "apps/demo-api/src/app/api/typeform/typeform.module.ts" },
+        {
+          "service": "openrouter",
+          "items": ["OPENROUTER_API_KEY", "OPENROUTER_SERVER_URL", "OPENROUTER_BASE_URL"],
+          "wiredAt": "apps/demo-api/src/app/api/openrouter/openrouter.module.ts",
+          "note": "OpenRouterModule only; OpenRouterWebhookModule is not wired."
+        },
+        { "service": "openrouter-templates", "wiredAt": "apps/demo-api/src/app/api/openrouter/openrouter.module.ts" },
+        {
+          "service": "openrouter-live-specs",
+          "items": ["OPENROUTER_LIVE_SPECS", "OPENROUTER_TEST_MODEL_ID", "OPENROUTER_TEST_DECISION_MODEL_ID"],
+          "required": { "OPENROUTER_TEST_MODEL_ID": "optional", "OPENROUTER_TEST_DECISION_MODEL_ID": "optional" },
+          "wiredAt": "apps/demo-api/src/app/common/model/openrouter/openrouter.definitions.ts",
+          "note": "The two model ids are the demo templates' runtime defaults (openrouter.definitions.ts); OPENROUTER_LIVE_SPECS unlocks openrouter.scenario.mcp.spec.ts and storagefile.resume.scenario.spec.ts."
+        },
+        {
+          "service": "twilio",
+          "items": ["TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_API_KEY_SID", "TWILIO_API_KEY_SECRET", "TWILIO_PHONE_NUMBER", "TWILIO_MESSAGING_SERVICE_SID", "TWILIO_SANDBOX", "TWILIO_WEBHOOK_AUTH_TOKEN", "TWILIO_WEBHOOK_SKIP_VERIFY"],
+          "wiredAt": "apps/demo-api/src/app/api/twilio/twilio.webhook.module.ts",
+          "note": "Webhook here; send through DemoApiTwilioModule (api/twilio/twilio.module.ts), imported by common/model/notification/notification.module.ts. Verify and Lookup are not wired."
+        },
+        {
+          "service": "discord",
+          "items": ["DISCORD_CLIENT_ID", "DISCORD_CLIENT_SECRET", "DISCORD_BOT_TOKEN", "DISCORD_PUBLIC_KEY"],
+          "wiredAt": "apps/demo-api/src/app/api/discord/discord.module.ts",
+          "note": "DiscordModule (bot) and DiscordWebhookModule here; OAuth in discord.oauth.module.ts (appDiscordOAuthModuleMetadata)."
+        },
+        {
+          "service": "calcom",
+          "items": ["CALCOM_API_KEY", "CALCOM_CLIENT_ID", "CALCOM_CLIENT_SECRET", "CALCOM_REFRESH_TOKEN"],
+          "required": { "CALCOM_CLIENT_ID": { "dev": "optional", "prod": "required" }, "CALCOM_CLIENT_SECRET": { "dev": "optional", "prod": "required" } },
+          "wiredAt": "apps/demo-api/src/app/api/calcom/calcom.module.ts",
+          "note": "OAuth plus the per-user connect flow, which needs the client pair; CalcomWebhookModule is not wired."
+        },
+        {
+          "service": "zoho-accounts",
+          "items": ["ZOHO_ACCOUNTS_URL", "ZOHO_ACCOUNTS_CLIENT_ID", "ZOHO_ACCOUNTS_CLIENT_SECRET"],
+          "required": { "ZOHO_ACCOUNTS_URL": "optional" },
+          "wiredAt": "apps/demo-api/src/app/api/zoho/zoho.module.ts",
+          "note": "appZohoAccountsOAuthModuleMetadata: per-user OAuth only (the URL defaults to us); no Zoho product module is wired."
+        },
+        {
+          "service": "trello",
+          "items": ["TRELLO_OAUTH_CLIENT_ID", "TRELLO_OAUTH_CLIENT_SECRET"],
+          "wiredAt": "apps/demo-api/src/app/api/trello/trello.oauth.module.ts",
+          "note": "appTrelloOAuthModuleMetadata only; TrelloModule and TrelloWebhookModule are not wired."
+        },
+        { "service": "microsoft", "wiredAt": "apps/demo-api/src/app/api/microsoft/microsoft.oauth.module.ts" },
+        { "service": "mailgun", "wiredAt": "apps/demo-api/src/app/common/firebase/auth.module.ts", "note": "MailgunServiceModule, imported by auth.module.ts and action.module.ts." },
+        { "service": "segment", "wiredAt": "apps/demo-api/src/app/app.module.ts" },
+        { "service": "oidc-provider", "wiredAt": "apps/demo-api/src/app/api/oidc/oidc.module.ts" },
+        { "service": "external-connections", "wiredAt": "apps/demo-api/src/app/common/model/userexternalconnection/userexternalconnection.module.ts" },
+        { "service": "firebase-server-app", "wiredAt": "apps/demo-api/src/main.ts", "note": "initNestServer(app, { environment })." },
+        "firebase-platform",
+        "node-env",
+        { "service": "demo-push-delivery", "wiredAt": "apps/demo-api/src/app/common/model/notification/notification.send.service.ts" },
+        { "service": "demo-oidc-clients", "wiredAt": "apps/demo-api/src/app/api/oidc/oidc.module.ts" }
+      ]
+    },
+    "demo": {
+      "type": "app",
+      "root": "apps/demo",
+      "summary": "The demo Angular web app.",
+      "wiredAt": "apps/demo/src/root.app.config.ts",
+      "uses": [
+        {
+          "service": "firebase-web",
+          "locations": {
+            "firebase.apiKey": "components/demo-firebase/src/lib/firebase.ts",
+            "firebase.authDomain": "components/demo-firebase/src/lib/firebase.ts",
+            "firebase.projectId": "components/demo-firebase/src/lib/firebase.ts",
+            "firebase.appId": "components/demo-firebase/src/lib/firebase.ts"
+          },
+          "note": "DEMO_FIREBASE_CLIENT_CONFIG is spread into base.ts firebase; the same constant feeds demo-api App Check and demo-cli."
+        },
+        "segment-browser",
+        "mapbox",
+        "demo-web-app"
+      ]
+    },
+    "demo-cli": {
+      "type": "cli",
+      "root": "apps/demo-cli",
+      "summary": "The demo CLI.",
+      "uses": [{ "service": "firebase-platform", "items": ["FIREBASE_AUTH_EMULATOR_HOST", "FIRESTORE_EMULATOR_HOST"], "environments": ["test"], "wiredAt": "apps/demo-cli/src/test/fixture.ts" }]
+    },
+    "zoho-nestjs": {
+      "type": "lib",
+      "root": "packages/zoho/nestjs",
+      "uses": [
+        { "service": "zoho-crm", "environments": ["test"], "note": "The crm, recruit, desk and sign API and module specs are not gated: they start the module from env." },
+        { "service": "zoho-recruit", "environments": ["test"] },
+        { "service": "zoho-sign", "environments": ["test"] },
+        { "service": "zoho-desk", "environments": ["test"] },
+        { "service": "zoho-analytics", "environments": ["test"], "note": "analytics.api.live.spec.ts runs only when the test workspace id, the org id and a refresh token are set (placeholder counts as unset)." }
+      ]
+    },
+    "zoom-nestjs": {
+      "type": "lib",
+      "root": "packages/zoom/nestjs",
+      "uses": [
+        {
+          "service": "zoom",
+          "items": ["ZOOM_ACCOUNT_ID", "ZOOM_CLIENT_ID", "ZOOM_CLIENT_SECRET"],
+          "environments": ["test"],
+          "required": { "ZOOM_ACCOUNT_ID": "required", "ZOOM_CLIENT_ID": "required", "ZOOM_CLIENT_SECRET": "required" },
+          "note": "All four zoom-nestjs specs are ungated and call live Zoom."
+        }
+      ]
+    },
+    "calcom": {
+      "type": "lib",
+      "root": "packages/calcom",
+      "uses": [{ "service": "calcom", "items": ["CALCOM_API_KEY"], "environments": ["test"], "note": "calcom.api.live.spec.ts runs only when CALCOM_API_KEY is set (placeholder counts as unset)." }]
+    },
+    "calcom-nestjs": {
+      "type": "lib",
+      "root": "packages/calcom/nestjs",
+      "uses": [{ "service": "calcom", "environments": ["test"], "note": "calcom.api.spec.ts is gated on the API key or client id; the limit, module and OAuth specs need the key or the client pair at module start." }]
+    },
+    "discord-nestjs": {
+      "type": "lib",
+      "root": "packages/discord/nestjs",
+      "uses": [{ "service": "discord", "items": ["DISCORD_BOT_TOKEN", "DISCORD_RUN_INTEGRATION_TESTS", "DISCORD_TEST_CHANNEL_ID"], "environments": ["test"] }]
+    },
+    "trello-nestjs": {
+      "type": "lib",
+      "root": "packages/trello/nestjs",
+      "uses": [
+        {
+          "service": "trello",
+          "items": ["TRELLO_API_KEY", "TRELLO_API_TOKEN", "TRELLO_TEST_BOARD_ID"],
+          "environments": ["test"],
+          "required": { "TRELLO_API_KEY": "required", "TRELLO_API_TOKEN": "required" },
+          "note": "trello.api.spec.ts calls live Trello ungated; only its boards block waits on TRELLO_TEST_BOARD_ID."
+        }
+      ]
+    },
+    "nestjs-twilio": {
+      "type": "lib",
+      "root": "packages/nestjs/twilio",
+      "uses": [
+        {
+          "service": "twilio",
+          "items": ["TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_API_KEY_SID", "TWILIO_API_KEY_SECRET", "TWILIO_PHONE_NUMBER", "TWILIO_MESSAGING_SERVICE_SID"],
+          "environments": ["test"],
+          "required": { "TWILIO_ACCOUNT_SID": "required" },
+          "note": "twilio.api.identity.spec.ts fails in beforeAll (no skip) without a real Account SID and an auth token or API-key pair."
+        }
+      ]
+    },
+    "nestjs-mailgun": {
+      "type": "lib",
+      "root": "packages/nestjs/mailgun",
+      "uses": [{ "service": "mailgun", "items": ["MAILGUN_SANDBOX_API_KEY", "MAILGUN_SANDBOX_DOMAIN"], "environments": ["test"], "note": "mailgun.service.spec.ts builds MailgunApi from the sandbox pair in beforeEach." }]
+    },
+    "openrouter": {
+      "type": "lib",
+      "root": "packages/openrouter",
+      "uses": [
+        { "service": "openrouter-live-specs", "environments": ["test"] },
+        { "service": "openrouter", "items": ["OPENROUTER_API_KEY"], "environments": ["test"] }
+      ]
+    },
+    "openrouter-firebase-server": {
+      "type": "lib",
+      "root": "packages/openrouter/firebase-server",
+      "uses": [
+        { "service": "openrouter-live-specs", "items": ["OPENROUTER_LIVE_SPECS", "OPENROUTER_TEST_MODEL_ID"], "environments": ["test"] },
+        { "service": "openrouter", "items": ["OPENROUTER_API_KEY"], "environments": ["test"] }
+      ]
+    },
+    "firebase-server": {
+      "type": "lib",
+      "root": "packages/firebase-server",
+      "uses": [{ "service": "firebase-server-live-specs", "items": ["FCM_SMOKE_PROJECT_ID"], "environments": ["test"] }]
+    },
+    "firebase-server-model": {
+      "type": "lib",
+      "root": "packages/firebase-server/model",
+      "uses": [{ "service": "firebase-server-live-specs", "items": ["COMPRESS_PDF_TEST_FILE", "COMPRESS_PDF_TEST_TARGET_BYTES"], "environments": ["test"] }]
+    },
+    "microsoft-cli": {
+      "type": "lib",
+      "root": "packages/microsoft/cli",
+      "uses": [{ "service": "msgraph-cli", "items": ["MSGRAPH_CLI_LIVE_TOKEN_SOURCE", "MSGRAPH_CLI_LIVE_MAILBOX"], "environments": ["test"] }]
+    }
+  },
+  "services": {
+    "demo-push-delivery": {
+      "title": "Demo push delivery switches",
+      "kind": "internal",
+      "purpose": "Turn demo-api's FCM web-push delivery off, or into a dry run, without a code change.",
+      "refs": ["dbx-push-notifications"],
+      "keywords": ["push", "fcm", "dry run"],
+      "items": [
+        {
+          "key": "NOTIFICATION_PUSH_DISABLED",
+          "description": "Turns demo-api's web-push delivery off.",
+          "secret": false,
+          "required": { "dev": "optional", "test": "unused", "prod": "optional" },
+          "format": "boolean",
+          "default": false,
+          "readBy": [{ "file": "apps/demo-api/src/app/common/model/notification/notification.send.service.ts" }],
+          "notes": "Skipped under NODE_ENV=test."
+        },
+        {
+          "key": "NOTIFICATION_PUSH_DRY_RUN",
+          "description": "Sends web pushes as FCM dry runs (validated, not delivered).",
+          "secret": false,
+          "required": { "dev": "optional", "test": "unused", "prod": "optional" },
+          "format": "boolean",
+          "default": false,
+          "readBy": [{ "file": "apps/demo-api/src/app/common/model/notification/notification.send.service.ts" }],
+          "notes": "Skipped under NODE_ENV=test."
+        }
+      ]
+    },
+    "demo-oidc-clients": {
+      "title": "Demo OIDC client ids",
+      "kind": "internal",
+      "purpose": "The OIDC clients demo-api trusts for the demo CLI and for external-connection token mints.",
+      "refs": ["dbx__guide__add-oidc", "external-connection-token", "cli-handoff"],
+      "keywords": ["oidc client", "demo-cli", "external connection token"],
+      "items": [
+        {
+          "key": "DEMO_CLI_OIDC_CLIENT_ID",
+          "description": "Id of the OIDC client the demo CLI signs in with.",
+          "secret": false,
+          "required": { "dev": "optional", "test": "unused", "prod": "optional" },
+          "readBy": [{ "file": "apps/demo-api/src/app/api/oidc/oidc.module.ts" }],
+          "notes": "Dev provisions a client automatically; unset in prod disables the CLI client."
+        },
+        {
+          "key": "DEMO_EXTERNAL_CONNECTION_TOKEN_OIDC_CLIENT_IDS",
+          "description": "Ids of the OIDC clients allowed to mint external-connection tokens.",
+          "secret": false,
+          "required": { "dev": "optional", "test": "unused", "prod": "optional" },
+          "format": "list",
+          "readBy": [{ "file": "apps/demo-api/src/app/server/externaltoken/externaltoken.module.ts" }],
+          "notes": "Unset in prod denies the token mint."
+        }
+      ]
+    },
+    "demo-web-app": {
+      "title": "Demo web app environment",
+      "kind": "internal",
+      "purpose": "The demo Angular app's own environment fields: where its API and MCP live.",
+      "refs": ["demo-api-mcp", "dbx__guide__add-oidc"],
+      "keywords": ["api origin", "mcp url"],
+      "items": [
+        {
+          "key": "oidc.apiOrigin",
+          "surface": "environment",
+          "description": "Origin of the demo API the web app calls.",
+          "secret": false,
+          "required": { "dev": "optional", "prod": "required" },
+          "notes": "Undefined means same-origin; prod sets the API host (environment.prod.ts)."
+        },
+        {
+          "key": "oidc.mcpUrl",
+          "surface": "environment",
+          "description": "URL of the demo-api MCP endpoint the web app shows and authorizes.",
+          "secret": false,
+          "required": "optional",
+          "notes": "Dev points cross-origin at the demo-api MCP on port 9901; must match demo-api appMcpUrl."
+        },
+        {
+          "key": "externalConnections.authorizeOrigin",
+          "surface": "environment",
+          "description": "Origin the external-connection authorize flow opens on.",
+          "secret": false,
+          "required": "optional"
+        }
+      ]
+    },
+    "openrouter": {
+      "extends": true,
+      "refs": ["llm"],
+      "items": [
+        {
+          "key": "OPENROUTER_API_KEY_DBX_C",
+          "description": "A second OpenRouter key kept in a developer's .env.local.",
+          "secret": true,
+          "required": "unused",
+          "status": "unread",
+          "notes": "Only in .env.local; nothing reads it."
+        }
+      ]
+    },
+    "llm": { "extends": true, "refs": ["llm"] },
+    "firebase-server-app": { "extends": true, "refs": ["demo-api-mcp"] }
+  },
+  "acknowledged": []
+}

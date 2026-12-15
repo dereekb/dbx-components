@@ -1,0 +1,58 @@
+{
+  "id": "typeform",
+  "title": "Typeform",
+  "kind": "external",
+  "purpose": "The Typeform API client and the Typeform webhook receiver.",
+  "configure": "TypeformModule (typeFormServiceConfigFactory; note the capital F) and TypeformWebhookModule (typeFormWebhookServiceConfigFactory) from @dereekb/nestjs/typeform.",
+  "refs": ["dbx__guide__add-integration", "dbx-api-backend"],
+  "keywords": ["typeform", "forms", "typeform webhook"],
+  "items": [
+    {
+      "key": "TYPEFORM_SECRET_TOKEN",
+      "description": "Typeform personal access token.",
+      "secret": true,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/typeform",
+          "symbol": "typeFormServiceConfigFactory",
+          "file": "typeform/src/lib/typeform.module.ts"
+        }
+      ]
+    },
+    {
+      "key": "TYPEFORM_BASE_URL",
+      "description": "Overrides the Typeform API base URL (for example the EU data center).",
+      "secret": false,
+      "required": "optional",
+      "format": "url",
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/typeform",
+          "symbol": "typeFormServiceConfigFactory",
+          "file": "typeform/src/lib/typeform.module.ts"
+        }
+      ]
+    },
+    {
+      "key": "TYPEFORM_WEBHOOK_SECRET_TOKEN",
+      "description": "Signing secret of the Typeform webhook.",
+      "secret": true,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "tags": ["webhook"],
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/typeform",
+          "symbol": "typeFormWebhookServiceConfigFactory",
+          "file": "typeform/src/lib/webhook/webhook.typeform.module.ts"
+        }
+      ]
+    }
+  ]
+}

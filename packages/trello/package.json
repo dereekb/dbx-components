@@ -54,6 +54,10 @@
           }
         ]
       }
+    ],
+    "services": [
+      "trello",
+      "trello-cli"
     ]
   },
   "peerDependencies": {

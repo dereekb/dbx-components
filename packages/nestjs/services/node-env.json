@@ -1,0 +1,24 @@
+{
+  "id": "node-env",
+  "title": "NODE_ENV",
+  "kind": "platform",
+  "purpose": "The Node environment name; test switches the @dereekb server modules onto their test fallbacks.",
+  "keywords": ["node_env", "test mode"],
+  "items": [
+    {
+      "key": "NODE_ENV",
+      "description": "The Node environment name.",
+      "secret": false,
+      "required": "optional",
+      "providedBy": "platform",
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs",
+          "symbol": "isTestNodeEnv",
+          "file": "src/lib/module/env/env.ts"
+        }
+      ],
+      "notes": "test switches on the test fallbacks (isTestingEnv); Vitest sets it."
+    }
+  ]
+}

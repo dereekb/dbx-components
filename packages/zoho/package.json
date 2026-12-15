@@ -21,6 +21,17 @@
       "default": "./node/index.esm.js"
     }
   },
+  "dbxClaude": {
+    "services": [
+      "zoho-accounts",
+      "zoho-crm",
+      "zoho-recruit",
+      "zoho-sign",
+      "zoho-desk",
+      "zoho-analytics",
+      "zoho-cli"
+    ]
+  },
   "peerDependencies": {
     "@dereekb/date": "14.34.0",
     "@dereekb/dbx-cli": "14.34.0",

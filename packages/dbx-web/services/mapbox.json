@@ -1,0 +1,71 @@
+{
+  "id": "mapbox",
+  "title": "Mapbox",
+  "kind": "external",
+  "purpose": "Maps in the web app through Mapbox GL.",
+  "configure": "The app passes environment.mapbox as the Mapbox config and environment.mapbox.token as the access token; the type is DbxMapboxEnvironmentOptions.",
+  "keywords": ["mapbox", "maps"],
+  "items": [
+    {
+      "key": "mapbox.token",
+      "surface": "environment",
+      "description": "Mapbox public access token.",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "readBy": [
+        {
+          "entry": "@dereekb/dbx-web/mapbox",
+          "symbol": "DbxMapboxEnvironmentOptions",
+          "file": "mapbox/src/lib/mapbox.options.ts"
+        }
+      ],
+      "notes": "A public token; restrict it by URL in the Mapbox console."
+    },
+    {
+      "key": "mapbox.defaultStyle",
+      "surface": "environment",
+      "description": "Default map style URL.",
+      "secret": false,
+      "required": "optional",
+      "default": "mapbox://styles/mapbox/streets-v12",
+      "readBy": [
+        {
+          "entry": "@dereekb/dbx-web/mapbox",
+          "file": "mapbox/src/lib/mapbox.service.ts"
+        }
+      ]
+    },
+    {
+      "key": "mapbox.defaultZoom",
+      "surface": "environment",
+      "description": "Default map zoom.",
+      "secret": false,
+      "required": "optional",
+      "format": "number",
+      "default": 8,
+      "readBy": [
+        {
+          "entry": "@dereekb/dbx-web/mapbox",
+          "file": "mapbox/src/lib/mapbox.service.ts"
+        }
+      ]
+    },
+    {
+      "key": "mapbox.defaultCenter",
+      "surface": "environment",
+      "description": "Default map center as [lat, lng].",
+      "secret": false,
+      "required": "optional",
+      "readBy": [
+        {
+          "entry": "@dereekb/dbx-web/mapbox",
+          "file": "mapbox/src/lib/mapbox.service.ts"
+        }
+      ],
+      "notes": "Defaults to a fixed point in mapbox.service.ts."
+    }
+  ]
+}

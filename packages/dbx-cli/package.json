@@ -79,7 +79,10 @@
               "package-shipped ref",
               "dbxClaude",
               "createPackageRefsDocsCommand",
-              "validatePackageRefs"
+              "validatePackageRefs",
+              "dbxClaude.services",
+              "package services",
+              "dbx-claude services"
             ]
           },
           {

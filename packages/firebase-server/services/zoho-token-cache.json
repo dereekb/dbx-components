@@ -1,0 +1,31 @@
+{
+  "id": "zoho-token-cache",
+  "title": "Zoho access token cache",
+  "kind": "internal",
+  "purpose": "Caches Zoho access tokens in Firestore, encrypted.",
+  "configure": "The Zoho accounts Firebase module from @dereekb/firebase-server/zoho (zohoAccessTokenEncryptionSecretFactory).",
+  "refs": ["zoho-cli"],
+  "keywords": ["zoho", "token cache"],
+  "dependsOn": ["zoho-accounts"],
+  "items": [
+    {
+      "key": "ZOHO_ACCESS_TOKEN_ENCRYPTION_SECRET",
+      "description": "Encrypts the cached Zoho access tokens (64 hex characters).",
+      "secret": true,
+      "required": {
+        "dev": "required",
+        "test": "optional",
+        "prod": "required"
+      },
+      "format": "hex64",
+      "readBy": [
+        {
+          "entry": "@dereekb/firebase-server/zoho",
+          "symbol": "zohoAccessTokenEncryptionSecretFactory",
+          "file": "zoho/src/lib/zoho.accounts.firebase.module.ts"
+        }
+      ],
+      "notes": "Rejects the template placeholder outside tests."
+    }
+  ]
+}

@@ -1,0 +1,312 @@
+{
+  "id": "llm",
+  "title": "LLM provider selection",
+  "kind": "internal",
+  "purpose": "Which LLM provider and models @dereekb/llm uses, and the switches of its live test lane.",
+  "configure": "@dereekb/llm/node reads DEFAULT_LLM_ENV_NAMES through firstLlmEnvValue; blank counts as unset, and a host may rename every name. It never reads OPENAI_ORG_ID / OPENAI_PROJECT_ID. @dereekb/llm/test's makeLlmLiveLane reads DEFAULT_LLM_LIVE_LANE_ENV_NAMES.",
+  "keywords": ["llm", "llm provider", "model tiers"],
+  "alsoReads": ["OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENROUTER_API_KEY", "OPENROUTER_SERVER_URL", "OPENROUTER_BASE_URL"],
+  "notes": "ZENMUX_MANAGEMENT_API_KEY is not declared: it is a label nothing reads.",
+  "items": [
+    {
+      "key": "LLM_PROVIDER",
+      "description": "The LLM provider id.",
+      "secret": false,
+      "required": "optional",
+      "readBy": [
+        {
+          "entry": "@dereekb/llm/node",
+          "file": "node/src/lib/llm.node.provider.ts"
+        }
+      ],
+      "notes": "An unknown id throws."
+    },
+    {
+      "key": "LLM_MODELS_FILE",
+      "description": "Path of a model config file.",
+      "secret": false,
+      "required": "optional",
+      "readBy": [
+        {
+          "entry": "@dereekb/llm/node",
+          "file": "node/src/lib/llm.node.model.config.file.ts"
+        }
+      ],
+      "notes": "An explicit missing path fails."
+    },
+    {
+      "key": "LLM_MODEL_PROFILE",
+      "description": "The named model profile.",
+      "secret": false,
+      "required": "optional",
+      "readBy": [
+        {
+          "entry": "@dereekb/llm/node",
+          "file": "node/src/lib/llm.node.model.profile.ts"
+        }
+      ]
+    },
+    {
+      "key": "LLM_MODEL_TIERS",
+      "description": "Model tiers as JSON.",
+      "secret": false,
+      "required": "optional",
+      "readBy": [
+        {
+          "entry": "@dereekb/llm/node",
+          "file": "node/src/lib/llm.node.model.profile.ts"
+        }
+      ],
+      "format": "json"
+    },
+    {
+      "key": "LLM_MODEL",
+      "description": "The fast-tier model.",
+      "secret": false,
+      "required": "optional",
+      "readBy": [
+        {
+          "entry": "@dereekb/llm/node",
+          "file": "node/src/lib/llm.node.model.profile.ts"
+        }
+      ]
+    },
+    {
+      "key": "LLM_MODEL_STRONG",
+      "description": "The strong-tier model.",
+      "secret": false,
+      "required": "optional",
+      "readBy": [
+        {
+          "entry": "@dereekb/llm/node",
+          "file": "node/src/lib/llm.node.model.profile.ts"
+        }
+      ]
+    },
+    {
+      "key": "LLM_DEFAULT_TIER",
+      "description": "The tier used when a call names none.",
+      "secret": false,
+      "required": "optional",
+      "readBy": [
+        {
+          "entry": "@dereekb/llm/node",
+          "file": "node/src/lib/llm.node.model.profile.ts"
+        }
+      ]
+    },
+    {
+      "key": "LLM_DECODE_RETRY_TIER",
+      "description": "The tier a decode retry escalates to.",
+      "secret": false,
+      "required": "optional",
+      "readBy": [
+        {
+          "entry": "@dereekb/llm/node",
+          "file": "node/src/lib/llm.node.model.profile.ts"
+        }
+      ]
+    },
+    {
+      "key": "LLM_CRAFT_NOTES_DIR",
+      "description": "Folder of craft notes.",
+      "secret": false,
+      "required": "optional",
+      "readBy": [
+        {
+          "entry": "@dereekb/llm/node",
+          "file": "node/src/lib/llm.node.craft.notes.ts"
+        }
+      ]
+    },
+    {
+      "key": "LLM_OPENAI_TOKEN_LIMIT_PARAM",
+      "description": "Which token-limit parameter OpenAI-compatible calls send.",
+      "secret": false,
+      "required": "optional",
+      "readBy": [
+        {
+          "entry": "@dereekb/llm/node",
+          "file": "node/src/lib/llm.node.provider.ts"
+        }
+      ],
+      "notes": "A bad value is ignored."
+    },
+    {
+      "key": "LLM_OPENAI_REASONING_OFF",
+      "description": "Turns reasoning off on OpenAI-compatible calls.",
+      "secret": false,
+      "required": "optional",
+      "readBy": [
+        {
+          "entry": "@dereekb/llm/node",
+          "file": "node/src/lib/llm.node.provider.ts"
+        }
+      ],
+      "notes": "A bad value is ignored."
+    },
+    {
+      "key": "LLM_OPENAI_USAGE_ACCOUNTING",
+      "description": "Asks OpenAI-compatible providers for usage accounting.",
+      "secret": false,
+      "required": "optional",
+      "readBy": [
+        {
+          "entry": "@dereekb/llm/node",
+          "file": "node/src/lib/llm.node.provider.ts"
+        }
+      ],
+      "format": "boolean"
+    },
+    {
+      "key": "LLM_DECISION_PROVIDER",
+      "description": "Provider of the live lane decision calls.",
+      "secret": false,
+      "required": {
+        "test": "optional"
+      },
+      "readBy": [
+        {
+          "entry": "@dereekb/llm/test",
+          "symbol": "makeLlmLiveLane",
+          "file": "test/src/lib/llm.test.lane.ts"
+        }
+      ],
+      "notes": "Only the live lane reads it."
+    },
+    {
+      "key": "LLM_LIVE_SPECS",
+      "description": "Runs the live LLM specs.",
+      "secret": false,
+      "required": {
+        "test": "optional"
+      },
+      "readBy": [
+        {
+          "entry": "@dereekb/llm/test",
+          "symbol": "makeLlmLiveLane",
+          "file": "test/src/lib/llm.test.lane.ts"
+        }
+      ],
+      "format": "boolean",
+      "tags": ["test-gate"],
+      "notes": "When off, live specs skip and global setup clears the provider keys."
+    },
+    {
+      "key": "LLM_LIVE_SPECS_SKIP_CREDENTIAL_PROBE",
+      "description": "Skips the live lane credential probe.",
+      "secret": false,
+      "required": {
+        "test": "optional"
+      },
+      "readBy": [
+        {
+          "entry": "@dereekb/llm/test",
+          "symbol": "makeLlmLiveLane",
+          "file": "test/src/lib/llm.test.lane.ts"
+        }
+      ],
+      "format": "boolean",
+      "tags": ["test-gate"],
+      "notes": "Also deletes stale verdicts."
+    },
+    {
+      "key": "LLM_LIVE_SPECS_SKIP_QUOTA_PROBE",
+      "description": "Skips the live lane quota probe.",
+      "secret": false,
+      "required": {
+        "test": "optional"
+      },
+      "readBy": [
+        {
+          "entry": "@dereekb/llm/test",
+          "symbol": "makeLlmLiveLane",
+          "file": "test/src/lib/llm.test.lane.ts"
+        }
+      ],
+      "format": "boolean",
+      "tags": ["test-gate"]
+    },
+    {
+      "key": "LLM_CREDENTIAL_VERDICT",
+      "description": "Credential probe verdict for test workers.",
+      "secret": false,
+      "required": {
+        "test": "optional"
+      },
+      "readBy": [
+        {
+          "entry": "@dereekb/llm/test",
+          "file": "test/src/lib/llm.test.verdict.ts"
+        }
+      ],
+      "providedBy": "platform",
+      "notes": "The lane's global setup writes it for workers."
+    },
+    {
+      "key": "LLM_CREDENTIAL_DETAIL",
+      "description": "Credential probe detail for test workers.",
+      "secret": false,
+      "required": {
+        "test": "optional"
+      },
+      "readBy": [
+        {
+          "entry": "@dereekb/llm/test",
+          "file": "test/src/lib/llm.test.verdict.ts"
+        }
+      ],
+      "providedBy": "platform",
+      "notes": "The lane's global setup writes it for workers."
+    },
+    {
+      "key": "LLM_QUOTA_VERDICT",
+      "description": "Quota probe verdict for test workers.",
+      "secret": false,
+      "required": {
+        "test": "optional"
+      },
+      "readBy": [
+        {
+          "entry": "@dereekb/llm/test",
+          "file": "test/src/lib/llm.test.verdict.ts"
+        }
+      ],
+      "providedBy": "platform",
+      "notes": "The lane's global setup writes it for workers."
+    },
+    {
+      "key": "LLM_QUOTA_DETAIL",
+      "description": "Quota probe detail for test workers.",
+      "secret": false,
+      "required": {
+        "test": "optional"
+      },
+      "readBy": [
+        {
+          "entry": "@dereekb/llm/test",
+          "file": "test/src/lib/llm.test.verdict.ts"
+        }
+      ],
+      "providedBy": "platform",
+      "notes": "The lane's global setup writes it for workers."
+    },
+    {
+      "key": "LLM_QUOTA_MAX_USED",
+      "description": "Quota fraction above which the live lane skips.",
+      "secret": false,
+      "required": {
+        "test": "optional"
+      },
+      "readBy": [
+        {
+          "entry": "@dereekb/llm/test",
+          "symbol": "makeLlmLiveLane",
+          "file": "test/src/lib/llm.test.lane.ts"
+        }
+      ],
+      "format": "number",
+      "default": 0.9
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "id": "firebase-server-live-specs",
+  "title": "@dereekb/firebase-server live specs",
+  "kind": "internal",
+  "purpose": "Switches for the @dereekb/firebase-server specs that need real infrastructure or a real file.",
+  "tags": ["test-gate"],
+  "keywords": ["live specs", "fcm smoke", "pdf compress"],
+  "items": [
+    {
+      "key": "FCM_SMOKE_PROJECT_ID",
+      "description": "Project to send the FCM smoke message through.",
+      "secret": false,
+      "required": {
+        "test": "optional"
+      },
+      "tags": ["test-gate"],
+      "refs": ["dbx-push-notifications"],
+      "readBy": [
+        {
+          "entry": "@dereekb/firebase-server",
+          "file": "src/lib/messaging/fcm.http.smoke.spec.ts"
+        }
+      ],
+      "notes": "The spec skips when it is unset."
+    },
+    {
+      "key": "COMPRESS_PDF_TEST_FILE",
+      "description": "Path of a PDF for the compression spec.",
+      "secret": false,
+      "required": {
+        "test": "optional"
+      },
+      "tags": ["test-gate"],
+      "readBy": [
+        {
+          "entry": "@dereekb/firebase-server/model",
+          "file": "model/src/lib/storagefile/extension/compress.pdf.spec.ts"
+        }
+      ],
+      "notes": "The spec skips when it is unset."
+    },
+    {
+      "key": "COMPRESS_PDF_TEST_TARGET_BYTES",
+      "description": "Target size of the compression spec.",
+      "secret": false,
+      "required": {
+        "test": "optional"
+      },
+      "format": "number",
+      "readBy": [
+        {
+          "entry": "@dereekb/firebase-server/model",
+          "file": "model/src/lib/storagefile/extension/compress.pdf.spec.ts"
+        }
+      ],
+      "notes": "Defaults to 1.2 MiB."
+    }
+  ]
+}

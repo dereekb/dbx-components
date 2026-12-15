@@ -19,6 +19,8 @@ const options = {
   extractLicenses: true,
   assets: [
     { glob: 'packages/zoom/README.md', input: '.', output: '.' },
+    // the service definitions (dbx-claude services) this package ships
+    { glob: '*.json', input: 'packages/zoom/services', output: 'services' },
     { glob: 'LICENSE', input: '.', output: '.' }
   ]
 };

@@ -1,0 +1,30 @@
+{
+  "id": "oidc-provider",
+  "title": "OIDC provider",
+  "kind": "internal",
+  "purpose": "The OpenID Connect provider the API hosts (OAuth for the MCP endpoint, CLIs and external clients).",
+  "configure": "Import the OIDC module from @dereekb/firebase-server/oidc (oidcModuleConfigFactory).",
+  "refs": ["dbx__guide__add-oidc", "oauth-resource"],
+  "keywords": ["oidc", "oauth", "jwks"],
+  "items": [
+    {
+      "key": "OIDC_JWKS_ENCRYPTION_SECRET",
+      "description": "Encrypts the stored JWKS signing keys (64 hex characters).",
+      "secret": true,
+      "required": {
+        "dev": "required",
+        "test": "optional",
+        "prod": "required"
+      },
+      "format": "hex64",
+      "readBy": [
+        {
+          "entry": "@dereekb/firebase-server/oidc",
+          "symbol": "oidcModuleConfigFactory",
+          "file": "oidc/src/lib/oidc.module.ts"
+        }
+      ],
+      "notes": "Rejects the template placeholder outside tests; tests fall back to a fixed built-in secret."
+    }
+  ]
+}

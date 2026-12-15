@@ -1,0 +1,211 @@
+{
+  "id": "mailgun",
+  "title": "Mailgun",
+  "kind": "external",
+  "purpose": "Transactional email through the Mailgun API.",
+  "configure": "Import MailgunServiceModule from @dereekb/nestjs/mailgun (mailgunServiceConfigFactory). NODE_ENV=test forces the sandbox pair and suppresses sends; USE_MAILGUN_SANDBOX=true forces the sandbox pair elsewhere.",
+  "refs": ["dbx__guide__add-integration", "dbx-api-backend"],
+  "keywords": ["mailgun", "email", "transactional email"],
+  "notes": "There is no \"this or that\" group: the module picks one pair (live or sandbox) by USE_MAILGUN_SANDBOX / NODE_ENV=test and never accepts either.",
+  "items": [
+    {
+      "key": "MAILGUN_API_KEY",
+      "description": "Mailgun API key of the live sending domain.",
+      "secret": true,
+      "required": {
+        "dev": "optional",
+        "test": "unused",
+        "prod": "required"
+      },
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/mailgun",
+          "symbol": "mailgunServiceConfigFactory",
+          "file": "mailgun/src/lib/mailgun.service.module.ts"
+        }
+      ],
+      "notes": "The sandbox pair replaces it under test. Dev sends for real, so a placeholder only breaks a send."
+    },
+    {
+      "key": "MAILGUN_DOMAIN",
+      "description": "The live Mailgun sending domain.",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "test": "unused",
+        "prod": "required"
+      },
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/mailgun",
+          "symbol": "mailgunServiceConfigFactory",
+          "file": "mailgun/src/lib/mailgun.service.module.ts"
+        }
+      ]
+    },
+    {
+      "key": "MAILGUN_SANDBOX_API_KEY",
+      "description": "Mailgun API key of the sandbox domain.",
+      "secret": true,
+      "required": {
+        "dev": "optional",
+        "test": "required",
+        "prod": "unused"
+      },
+      "tags": ["sandbox"],
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/mailgun",
+          "symbol": "mailgunServiceConfigFactory",
+          "file": "mailgun/src/lib/mailgun.service.module.ts"
+        }
+      ],
+      "notes": "Read when NODE_ENV=test or USE_MAILGUN_SANDBOX=true; boot throws when it is unset or empty. Any non-empty value boots (tests never send). The .env template lacks it, so CI test runs need it from a CI variable."
+    },
+    {
+      "key": "MAILGUN_SANDBOX_DOMAIN",
+      "description": "The Mailgun sandbox domain.",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "test": "required",
+        "prod": "unused"
+      },
+      "tags": ["sandbox"],
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/mailgun",
+          "symbol": "mailgunServiceConfigFactory",
+          "file": "mailgun/src/lib/mailgun.service.module.ts"
+        }
+      ],
+      "notes": "Same rules as MAILGUN_SANDBOX_API_KEY."
+    },
+    {
+      "key": "USE_MAILGUN_SANDBOX",
+      "description": "Forces the sandbox pair outside tests.",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "prod": "unused"
+      },
+      "format": "boolean",
+      "default": false,
+      "tags": ["sandbox"],
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/mailgun",
+          "symbol": "mailgunServiceConfigFactory",
+          "file": "mailgun/src/lib/mailgun.service.module.ts"
+        }
+      ]
+    },
+    {
+      "key": "MAILGUN_SENDER_EMAIL",
+      "description": "The From address of outgoing email.",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/mailgun",
+          "symbol": "mailgunServiceConfigFactory",
+          "file": "mailgun/src/lib/mailgun.service.module.ts"
+        }
+      ],
+      "notes": "Asserted at boot in every environment."
+    },
+    {
+      "key": "MAILGUN_SENDER_NAME",
+      "description": "The From display name of outgoing email.",
+      "secret": false,
+      "required": "optional",
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/mailgun",
+          "symbol": "mailgunServiceConfigFactory",
+          "file": "mailgun/src/lib/mailgun.service.module.ts"
+        }
+      ]
+    },
+    {
+      "key": "CLIENT_APP_URL",
+      "description": "The client app URL that email templates link to.",
+      "secret": false,
+      "required": "optional",
+      "format": "url",
+      "fallback": "MAILGUN_DOMAIN",
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/mailgun",
+          "symbol": "mailgunServiceConfigFactory",
+          "file": "mailgun/src/lib/mailgun.service.module.ts"
+        }
+      ],
+      "notes": "Falls back to the resolved Mailgun domain (the sandbox domain under the sandbox)."
+    },
+    {
+      "key": "MAILGUN_SEND_TEST_EMAILS",
+      "description": "Lets a test run send real email.",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "prod": "unused"
+      },
+      "format": "boolean",
+      "default": false,
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/mailgun",
+          "symbol": "mailgunServiceConfigFactory",
+          "file": "mailgun/src/lib/mailgun.service.module.ts"
+        }
+      ],
+      "notes": "Only matters under test."
+    },
+    {
+      "key": "MAILGUN_API_URL",
+      "description": "Overrides the Mailgun API base URL (for example the EU region).",
+      "secret": false,
+      "required": "optional",
+      "format": "url",
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/mailgun",
+          "symbol": "mailgunServiceConfigFactory",
+          "file": "mailgun/src/lib/mailgun.service.module.ts"
+        }
+      ],
+      "notes": "Mailgun's default when unset."
+    },
+    {
+      "key": "MAILGUN_MESSAGES_RECIPIENT_VARIABLE_PREFIX",
+      "description": "Prefix of the per-recipient template variables.",
+      "secret": false,
+      "required": "optional",
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/mailgun",
+          "symbol": "mailgunServiceConfigFactory",
+          "file": "mailgun/src/lib/mailgun.service.module.ts"
+        }
+      ]
+    },
+    {
+      "key": "MAILGUN_USERNAME",
+      "description": "The Mailgun API username.",
+      "secret": false,
+      "required": "optional",
+      "default": "api",
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/mailgun",
+          "symbol": "mailgunServiceConfigFactory",
+          "file": "mailgun/src/lib/mailgun.service.module.ts"
+        }
+      ]
+    }
+  ]
+}

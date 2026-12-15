@@ -1,13 +1,15 @@
 ---
 name: package-refs
-description: "How a package ships its own agent docs (dbx-claude refs) inside its npm package, so the doc an agent reads matches the installed version. Covers the layout (`refs/<name>/REF.md` plus flat `references/<doc>.md` sub-docs), the `package.json` `dbxClaude.refs` declaration (only `name` + `triggers`; packages can only suggest), the rollup asset line, embedding the same files in a CLI bundle with `?raw` imports and an esbuild `.md` text loader, the shared `<cli> docs [topic]` command (`createPackageRefsDocsCommand`, renamable with `commandName` because `runCli` app CLIs reserve `docs` for the app API's docs), the `validatePackageRefs` spec, how dbx-claude discovers and resolves package refs (`references.packages`, precedence, ids, shadowing), and moving a bundled dbx-claude ref into its package. Ships with `@dereekb/dbx-cli`."
+description: "How a package ships its own agent docs (dbx-claude refs) inside its npm package, so the doc an agent reads matches the installed version. Covers the layout (`refs/<name>/REF.md` plus flat `references/<doc>.md` sub-docs), the `package.json` `dbxClaude.refs` declaration (only `name` + `triggers`; packages can only suggest), the rollup asset line, embedding the same files in a CLI bundle with `?raw` imports and an esbuild `.md` text loader, the shared `<cli> docs [topic]` command (`createPackageRefsDocsCommand`, renamable with `commandName` because `runCli` app CLIs reserve `docs` for the app API's docs), the `validatePackageRefs` spec, how dbx-claude discovers and resolves package refs (`references.packages`, precedence, ids, shadowing), and moving a bundled dbx-claude ref into its package. Also package services: the names-only service definitions (`services/<id>.json` + `dbxClaude.services`) of the external services and config a package's code reads, their field reference, the rollup / `ng-package.json` asset lines, and verifying them with `dbx-claude services check`. Ships with `@dereekb/dbx-cli`."
 ---
 
 # Package-shipped refs
 
 A package can ship its own agent docs ("refs") inside its npm package. dbx-claude reads them from the
 project's installed dependencies, so the doc an agent reads always matches the installed version. A
-package with a CLI also embeds the same files in its bundle and prints them with `<cli> docs`.
+package with a CLI also embeds the same files in its bundle and prints them with `<cli> docs`. The
+same mechanism ships *service definitions*: names-only descriptions of the external services and env
+config the package's code reads (see "Package services").
 
 This is for authors of `@dereekb/*` packages, and of any package a dbx-claude project consumes. The
 first adopters are `@dereekb/microsoft` (`msgraph-cli`) and `@dereekb/dbx-cli` (this doc).
@@ -19,8 +21,10 @@ and dbx-claude all read them. Never hand-maintain a second copy.
 
 ```
 packages/<pkg>/
-  package.json              # "dbxClaude": { "refs": [ ... ] }
-  rollup.config.cjs         # copies refs/ into the published package
+  package.json              # "dbxClaude": { "refs": [ ... ], "services": [ ... ] }
+  rollup.config.cjs         # copies refs/ and services/ into the published package
+  services/                 # optional: dbx-claude service definitions
+    <id>.json               # one service; "id" = <id>
   refs/
     <name>/
       REF.md                # frontmatter: name (= <name>), description
@@ -139,7 +143,7 @@ import { MSGRAPH_CLI_PACKAGE_REFS } from './msgraph.docs';
 
 describe('msgraph-cli package refs', () => {
   it('should ship and embed every declared ref', () => {
-    expect(validatePackageRefs({ packageRoot: resolve(import.meta.dirname, '../../../../..'), embedded: MSGRAPH_CLI_PACKAGE_REFS })).toEqual([]);
+    expect(validatePackageRefs({ packageRoot: resolve(import.meta.dirname, '../../../..'), embedded: MSGRAPH_CLI_PACKAGE_REFS })).toEqual([]);
   });
 });
 ```
@@ -167,6 +171,83 @@ owns the trigger schema.
 - **Config.** `references.packages` takes `enabled`, `allow`, `exclude` and `workspace`; see the
   `dbx-claude-config` ref (id 17). `dbx-claude doctor` lists the discovered refs as `name ← pkg@version`.
 
+## Package services
+
+A package also ships **service definitions**: names-only descriptions of the external services and
+config its code reads (env vars, and fields of an app's `environment*.ts`). dbx-claude merges them
+with the project's `.dbx-claude/services.json` (consumers, project services, `extends: true`
+extensions) and answers `dbx-claude services key <KEY>` / the `dbx-claude-services` tool: who reads
+the key, its level per environment, where the value lives, and which refs to read. A definition
+never holds a value.
+
+**Layout and declaration.** `packages/<pkg>/services/<id>.json`, plus `"services": ["<id>"]` beside
+`refs` in `dbxClaude`. Ids match `^[a-z0-9][a-z0-9-]*$` and the file's `id` equals its name. The npm
+package root declares for all its subpath entry points (`@dereekb/nestjs/stripe` ships from
+`packages/nestjs/services/`); a sub-entry `package.json` is never read.
+
+```json
+{
+  "id": "stripe", "title": "Stripe", "kind": "external",
+  "purpose": "Payments: the Stripe API client and the Stripe webhook receiver.",
+  "configure": "Import StripeWebhookModule from @dereekb/nestjs/stripe ...",
+  "refs": ["dbx-api-backend"], "keywords": ["stripe", "payments"],
+  "items": [{ "key": "STRIPE_SECRET", "description": "Stripe secret API key.", "secret": true,
+    "required": { "dev": "optional", "prod": "required" },
+    "readBy": [{ "entry": "@dereekb/nestjs/stripe", "symbol": "stripeServiceConfigFactory", "file": "stripe/src/lib/stripe.module.ts" }] }]
+}
+```
+
+**Definition fields.** Required: `id`, `title`, `kind` (`external | internal | platform`), `purpose`,
+`items`. Optional: `links` (`docs | console | status`, https only), `configure`, `refs`, `keywords`,
+`tags`, `dependsOn` (service ids implied when this one is used), `requirements`, `alsoReads`, `notes`.
+An unknown field is dropped with an `unknown-field` finding.
+
+**Item fields.** Required: `key`, `description`, `required`. `key` is `^[A-Z_][A-Z0-9_]*$` on the
+`env` surface (default), or a dot path with no `*` on `surface: "environment"` (`mapbox.token`).
+Optional: `secret`, `default`, `fallback` (a key of the same surface), `format` (`string | url |
+boolean | number | hex64 | enum | list | json`; `values` only with `enum`), `providedBy`
+(`developer | platform`), `status` (`active | unread | deprecated`; `replacedBy` only with
+`deprecated`), `readBy` (`[{ entry?, symbol?, file? }]`, `file` package-relative, no line number),
+`tags`, `refs`, `notes`.
+
+- **`required`** is `required | optional | unused`, or a map of `dev | test | staging | prod | *`.
+  A map falls back `test → dev`, `staging → prod`, then `*`, then `unused`; write `test` only when it
+  differs from dev.
+- **`secret`**: set it explicitly on every env item (the name heuristic mislabels SIDs and write
+  keys). Never on an `environment` item; never with a `default`.
+- **`requirements`**: `[{ id, oneOf: [[keys], [keys]], in?, description }]`, only where the code
+  accepts either alternative (an auth token or an API key pair). `oneOf` needs at least two
+  alternatives of this service's own keys; the members are individually `optional`.
+- **`alsoReads`**: every key has exactly one owning service. Another service whose code reads it
+  lists it in `alsoReads`; declaring it twice raises `key-collision`, across surfaces too.
+
+**Conventions.**
+- `required` means the consumer fails unless a real value is set; the `.env` template placeholder
+  does not count. A key boot checks only for presence is `{ "dev": "optional", "prod": "required" }`;
+  a key the code rejects as a placeholder outside tests is `{ "dev": "required", "test": "optional",
+  "prod": "required" }`; a spec-only switch is `{ "test": "optional" }`.
+- `refs` must resolve in every downstream project: bundled dbx-claude refs or `@dereekb` package
+  refs. A project-only ref goes in that project's `extends: true` entry.
+- `links` only where the package's own docs already cite the URL. `default` only for stable code
+  literals.
+
+**Names only.** Never a value: no example key, token or id. A key-shaped literal in any text field
+rejects the whole file (`secret-literal`).
+
+**Build wiring.** Rollup packages add, next to the refs line:
+
+```js
+{ glob: '*.json', input: 'packages/<pkg>/services', output: 'services' }
+```
+
+ng-packagr resolves `input` from the `ng-package.json` folder, so Angular packages add
+`{ "glob": "*.json", "input": "services", "output": "services" }` to `ng-package.json` `assets`.
+
+**Verify.** `dbx-claude services check` shows no `undeclared-key` for the package's keys and no
+`invalid-definition`, `id-mismatch`, `missing-service-file` or `key-collision`;
+`dbx-claude services show <id>` reads right. After a build, `dist/packages/<pkg>/services/<id>.json`
+exists and the dist `package.json` keeps `dbxClaude.services`.
+
 ## Moving a bundled dbx-claude ref into its package
 
 1. Copy `capability/hint/refs/<name>/REF.md` (and `references/`) to `packages/<pkg>/refs/<name>/`,
@@ -185,3 +266,6 @@ owns the trigger schema.
 - [ ] CLI only: `?raw` imports, esbuild `.md` text loader, `markdown-raw.d.ts`, `createPackageRefsDocsCommand` in the config commands
 - [ ] A spec asserting `validatePackageRefs(...)` returns `[]`
 - [ ] After a build: `dist/packages/<pkg>/refs/<name>/REF.md` exists and `<cli> docs` lists it
+- [ ] Services: `services/<id>.json` per service the code reads, ids in `dbxClaude.services`
+- [ ] Services: the rollup asset `{ glob: '*.json', input: 'packages/<pkg>/services', output: 'services' }` (ng-packagr: `input: "services"` in `ng-package.json`)
+- [ ] Services: a clean `dbx-claude services check`, and after a build `dist/packages/<pkg>/services/<id>.json` exists

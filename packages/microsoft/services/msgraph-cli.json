@@ -1,0 +1,96 @@
+{
+  "id": "msgraph-cli",
+  "title": "msgraph-cli",
+  "kind": "internal",
+  "purpose": "The msgraph-cli binary: its config folder and token source, and the switches of its live specs.",
+  "refs": ["msgraph-cli"],
+  "tags": ["cli"],
+  "keywords": ["msgraph-cli", "msgraph cli"],
+  "items": [
+    {
+      "key": "MSGRAPH_CLI_CONFIG_DIR",
+      "description": "Overrides the msgraph-cli config folder.",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "prod": "unused"
+      },
+      "tags": ["cli"],
+      "readBy": [
+        {
+          "entry": "@dereekb/microsoft/cli",
+          "file": "cli/src/lib/config/cli.config.ts"
+        }
+      ],
+      "notes": "Default ~/.msgraph-cli."
+    },
+    {
+      "key": "MSGRAPH_CLI_TOKEN_SOURCE",
+      "description": "The saved token source msgraph-cli uses.",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "prod": "unused"
+      },
+      "tags": ["cli"],
+      "readBy": [
+        {
+          "entry": "@dereekb/microsoft/cli",
+          "file": "cli/src/lib/config/cli.config.ts"
+        }
+      ],
+      "notes": "The name derives from the binary, via @dereekb/dbx-cli."
+    },
+    {
+      "key": "MSGRAPH_CLI_TOKEN_COMMAND",
+      "description": "A command that prints a Microsoft Graph token (never the token itself).",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "prod": "unused"
+      },
+      "tags": ["cli"],
+      "readBy": [
+        {
+          "entry": "@dereekb/microsoft/cli",
+          "file": "cli/src/lib/config/cli.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "MSGRAPH_CLI_LIVE_TOKEN_SOURCE",
+      "description": "Token source the msgraph-cli live specs use.",
+      "secret": false,
+      "required": {
+        "test": "optional"
+      },
+      "tags": ["test-gate"],
+      "readBy": [
+        {
+          "entry": "@dereekb/microsoft/cli",
+          "file": "cli/src/lib/commands/files.sheet.live.spec.ts"
+        },
+        {
+          "entry": "@dereekb/microsoft/cli",
+          "file": "cli/src/lib/commands/mail.select.live.spec.ts"
+        }
+      ],
+      "notes": "The live specs skip when it is unset."
+    },
+    {
+      "key": "MSGRAPH_CLI_LIVE_MAILBOX",
+      "description": "Mailbox the mail live spec reads.",
+      "secret": false,
+      "required": {
+        "test": "optional"
+      },
+      "readBy": [
+        {
+          "entry": "@dereekb/microsoft/cli",
+          "file": "cli/src/lib/commands/mail.select.live.spec.ts"
+        }
+      ],
+      "notes": "Defaults to the token's own mailbox."
+    }
+  ]
+}

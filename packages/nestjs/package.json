@@ -45,6 +45,19 @@
       "default": "./eslint/index.esm.js"
     }
   },
+  "dbxClaude": {
+    "services": [
+      "stripe",
+      "mailgun",
+      "twilio",
+      "vapiai",
+      "openai",
+      "typeform",
+      "openrouter",
+      "client-web-app",
+      "node-env"
+    ]
+  },
   "peerDependencies": {
     "@dereekb/rxjs": "14.34.0",
     "@dereekb/util": "14.34.0",

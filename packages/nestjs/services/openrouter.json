@@ -1,0 +1,105 @@
+{
+  "id": "openrouter",
+  "title": "OpenRouter",
+  "kind": "external",
+  "purpose": "LLM calls through the OpenRouter API, and the OpenRouter webhook receiver.",
+  "configure": "OpenRouterModule (openRouterServiceConfigFactory) and OpenRouterWebhookModule (openRouterWebhookServiceConfigFactory) from @dereekb/nestjs/openrouter.",
+  "refs": ["dbx-openrouter-template"],
+  "keywords": ["openrouter", "llm", "openrouter webhook"],
+  "items": [
+    {
+      "key": "OPENROUTER_API_KEY",
+      "description": "OpenRouter API key.",
+      "secret": true,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/openrouter",
+          "symbol": "openRouterServiceConfigFactory",
+          "file": "openrouter/src/lib/openrouter.module.ts"
+        }
+      ],
+      "notes": "Boot throws without it (openrouter.config.ts). @dereekb/llm and the @dereekb/openrouter live specs also read it."
+    },
+    {
+      "key": "OPENROUTER_SERVER_URL",
+      "description": "Overrides the OpenRouter server URL.",
+      "secret": false,
+      "required": "optional",
+      "format": "url",
+      "fallback": "OPENROUTER_BASE_URL",
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/openrouter",
+          "symbol": "openRouterServiceConfigFactory",
+          "file": "openrouter/src/lib/openrouter.module.ts"
+        }
+      ]
+    },
+    {
+      "key": "OPENROUTER_BASE_URL",
+      "description": "Alternate name for the OpenRouter server URL.",
+      "secret": false,
+      "required": "optional",
+      "format": "url",
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/openrouter",
+          "symbol": "openRouterServiceConfigFactory",
+          "file": "openrouter/src/lib/openrouter.module.ts"
+        }
+      ],
+      "notes": "The SDK default applies when both URL keys are unset."
+    },
+    {
+      "key": "OPENROUTER_WEBHOOK_SECRET_TOKEN",
+      "description": "Secret the OpenRouter webhook receiver checks.",
+      "secret": true,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "tags": ["webhook"],
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/openrouter",
+          "symbol": "openRouterWebhookServiceConfigFactory",
+          "file": "openrouter/src/lib/webhook/webhook.openrouter.module.ts"
+        }
+      ]
+    },
+    {
+      "key": "OPENROUTER_WEBHOOK_HEADER",
+      "description": "Header that carries the webhook secret.",
+      "secret": false,
+      "required": "optional",
+      "default": "authorization",
+      "tags": ["webhook"],
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/openrouter",
+          "symbol": "openRouterWebhookServiceConfigFactory",
+          "file": "openrouter/src/lib/webhook/webhook.openrouter.module.ts"
+        }
+      ]
+    },
+    {
+      "key": "OPENROUTER_WEBHOOK_SCHEME",
+      "description": "Scheme in front of the webhook secret in that header.",
+      "secret": false,
+      "required": "optional",
+      "default": "Bearer",
+      "tags": ["webhook"],
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/openrouter",
+          "symbol": "openRouterWebhookServiceConfigFactory",
+          "file": "openrouter/src/lib/webhook/webhook.openrouter.module.ts"
+        }
+      ]
+    }
+  ]
+}

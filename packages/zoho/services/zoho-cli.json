@@ -1,0 +1,79 @@
+{
+  "id": "zoho-cli",
+  "title": "zoho-cli",
+  "kind": "internal",
+  "purpose": "The zoho-cli binary: which token source it uses and which Zoho keys it reads.",
+  "configure": "The zoho-cli binary's token-source env names derive from the binary name. Product API URLs come only from ZOHO_<P>_API_URL, and ZOHO_API_URL sets the API mode. Sign and Analytics never borrow the shared client. The config folder is fixed at ~/.zoho-cli.",
+  "refs": ["zoho-cli"],
+  "tags": ["cli"],
+  "keywords": ["zoho-cli", "zoho cli", "token source"],
+  "alsoReads": [
+    "ZOHO_ACCOUNTS_URL",
+    "ZOHO_ACCOUNTS_CLIENT_ID",
+    "ZOHO_ACCOUNTS_CLIENT_SECRET",
+    "ZOHO_ACCOUNTS_REFRESH_TOKEN",
+    "ZOHO_API_URL",
+    "ZOHO_ORG_ID",
+    "ZOHO_CRM_ACCOUNTS_URL",
+    "ZOHO_CRM_ACCOUNTS_CLIENT_ID",
+    "ZOHO_CRM_ACCOUNTS_CLIENT_SECRET",
+    "ZOHO_CRM_ACCOUNTS_REFRESH_TOKEN",
+    "ZOHO_CRM_API_URL",
+    "ZOHO_RECRUIT_ACCOUNTS_URL",
+    "ZOHO_RECRUIT_ACCOUNTS_CLIENT_ID",
+    "ZOHO_RECRUIT_ACCOUNTS_CLIENT_SECRET",
+    "ZOHO_RECRUIT_ACCOUNTS_REFRESH_TOKEN",
+    "ZOHO_RECRUIT_API_URL",
+    "ZOHO_SIGN_ACCOUNTS_URL",
+    "ZOHO_SIGN_ACCOUNTS_CLIENT_ID",
+    "ZOHO_SIGN_ACCOUNTS_CLIENT_SECRET",
+    "ZOHO_SIGN_ACCOUNTS_REFRESH_TOKEN",
+    "ZOHO_SIGN_API_URL",
+    "ZOHO_DESK_ACCOUNTS_URL",
+    "ZOHO_DESK_ACCOUNTS_CLIENT_ID",
+    "ZOHO_DESK_ACCOUNTS_CLIENT_SECRET",
+    "ZOHO_DESK_ACCOUNTS_REFRESH_TOKEN",
+    "ZOHO_DESK_API_URL",
+    "ZOHO_ANALYTICS_ACCOUNTS_URL",
+    "ZOHO_ANALYTICS_ACCOUNTS_CLIENT_ID",
+    "ZOHO_ANALYTICS_ACCOUNTS_CLIENT_SECRET",
+    "ZOHO_ANALYTICS_ACCOUNTS_REFRESH_TOKEN",
+    "ZOHO_ANALYTICS_API_URL",
+    "ZOHO_DESK_ORG_ID",
+    "ZOHO_ANALYTICS_ORG_ID"
+  ],
+  "items": [
+    {
+      "key": "ZOHO_CLI_TOKEN_COMMAND",
+      "description": "A command that prints a Zoho access token (never the token itself).",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "prod": "unused"
+      },
+      "tags": ["cli"],
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/cli",
+          "file": "cli/src/lib/config/cli.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "ZOHO_CLI_TOKEN_SOURCE",
+      "description": "The saved token source zoho-cli uses.",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "prod": "unused"
+      },
+      "tags": ["cli"],
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/cli",
+          "file": "cli/src/lib/config/cli.config.ts"
+        }
+      ]
+    }
+  ]
+}

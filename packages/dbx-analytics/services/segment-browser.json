@@ -1,0 +1,27 @@
+{
+  "id": "segment-browser",
+  "title": "Segment (browser)",
+  "kind": "external",
+  "purpose": "Browser analytics through Segment; Mixpanel loads through Segment.",
+  "configure": "provideDbxAnalyticsSegmentApiService with a dbxAnalyticsSegmentApiServiceConfigFactory that builds new DbxAnalyticsSegmentApiServiceConfig(environment.analytics.segment). Nothing reads analytics.hotjar*, so it is not declared.",
+  "keywords": ["segment", "browser analytics", "mixpanel"],
+  "items": [
+    {
+      "key": "analytics.segment",
+      "surface": "environment",
+      "description": "Write key of the Segment browser source (public).",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "readBy": [
+        {
+          "entry": "@dereekb/dbx-analytics",
+          "symbol": "DbxAnalyticsSegmentApiServiceConfig",
+          "file": "src/lib/providers/segment/segment.service.ts"
+        }
+      ]
+    }
+  ]
+}

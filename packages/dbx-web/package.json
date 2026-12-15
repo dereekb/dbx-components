@@ -52,6 +52,11 @@
       "default": "./eslint/index.esm.js"
     }
   },
+  "dbxClaude": {
+    "services": [
+      "mapbox"
+    ]
+  },
   "devDependencies": {
     "@angular-eslint/template-parser": "22.2.0",
     "@typescript-eslint/parser": "8.69.0",

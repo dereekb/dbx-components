@@ -1,0 +1,45 @@
+{
+  "id": "stripe",
+  "title": "Stripe",
+  "kind": "external",
+  "purpose": "Payments: the Stripe API client and the Stripe webhook receiver.",
+  "configure": "Import StripeWebhookModule (it imports StripeModule) from @dereekb/nestjs/stripe in the API app module. Both read process.env through Nest's ConfigService (stripeServiceConfigFactory), which asserts both keys at boot.",
+  "refs": ["dbx__guide__add-integration", "dbx-api-backend"],
+  "keywords": ["stripe", "payments", "stripe webhook"],
+  "items": [
+    {
+      "key": "STRIPE_SECRET",
+      "description": "Stripe secret API key.",
+      "secret": true,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/stripe",
+          "symbol": "stripeServiceConfigFactory",
+          "file": "stripe/src/lib/stripe.module.ts"
+        }
+      ],
+      "notes": "Boot checks presence only (stripe.config.ts), so the .env template placeholder boots dev and test."
+    },
+    {
+      "key": "STRIPE_WEBHOOK_SECRET",
+      "description": "Signing secret of the Stripe webhook endpoint.",
+      "secret": true,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "tags": ["webhook"],
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/stripe",
+          "symbol": "stripeServiceConfigFactory",
+          "file": "stripe/src/lib/stripe.module.ts"
+        }
+      ]
+    }
+  ]
+}

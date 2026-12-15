@@ -1,0 +1,84 @@
+{
+  "id": "zoom",
+  "title": "Zoom",
+  "kind": "external",
+  "purpose": "The Zoom API through a Server-to-Server OAuth app, and the Zoom webhook receiver.",
+  "links": {
+    "console": "https://marketplace.zoom.us/"
+  },
+  "configure": "appZoomOAuthModuleMetadata (zoomOAuthServiceConfigFactory → readZoomOAuthServiceConfigFromConfigService; an optional prefix reads <PREFIX>_ZOOM_*, which is not declared), appZoomModuleMetadata and ZoomWebhookModule from @dereekb/zoom/nestjs. Setup is in packages/zoom/OAUTH.md.",
+  "refs": ["dbx__guide__add-integration"],
+  "keywords": ["zoom", "meetings", "zoom webhook"],
+  "items": [
+    {
+      "key": "ZOOM_ACCOUNT_ID",
+      "description": "Zoom account id of the Server-to-Server OAuth app.",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "tags": ["oauth"],
+      "readBy": [
+        {
+          "entry": "@dereekb/zoom/nestjs",
+          "symbol": "readZoomOAuthServiceConfigFromConfigService",
+          "file": "nestjs/src/lib/oauth/oauth.config.ts"
+        }
+      ],
+      "notes": "getOrThrow at boot."
+    },
+    {
+      "key": "ZOOM_CLIENT_ID",
+      "description": "Client id of the Zoom OAuth app.",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "tags": ["oauth"],
+      "readBy": [
+        {
+          "entry": "@dereekb/zoom/nestjs",
+          "symbol": "readZoomOAuthServiceConfigFromConfigService",
+          "file": "nestjs/src/lib/oauth/oauth.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "ZOOM_CLIENT_SECRET",
+      "description": "Client secret of the Zoom OAuth app.",
+      "secret": true,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "tags": ["oauth"],
+      "readBy": [
+        {
+          "entry": "@dereekb/zoom/nestjs",
+          "symbol": "readZoomOAuthServiceConfigFromConfigService",
+          "file": "nestjs/src/lib/oauth/oauth.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "ZOOM_SECRET_TOKEN",
+      "description": "Secret token the Zoom webhook receiver verifies requests with.",
+      "secret": true,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "tags": ["webhook"],
+      "readBy": [
+        {
+          "entry": "@dereekb/zoom/nestjs",
+          "symbol": "zoomWebhookServiceConfigFactory",
+          "file": "nestjs/src/lib/webhook/webhook.zoom.module.ts"
+        }
+      ],
+      "notes": "No prefix support."
+    }
+  ]
+}

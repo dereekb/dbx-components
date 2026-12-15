@@ -1,0 +1,202 @@
+{
+  "id": "firebase-web",
+  "title": "Firebase (web app)",
+  "kind": "external",
+  "purpose": "The web app's Firebase config: project, auth, App Check, push and the emulators.",
+  "configure": "provideDbxFirebase({ app: { dbxFirebaseAppOptions: environment.firebase } }), plus enabledLoginMethods.",
+  "refs": ["dbx-components-setup", "dbx__guide__post-setup"],
+  "keywords": ["firebase", "firebase web config", "app check"],
+  "items": [
+    {
+      "key": "firebase.apiKey",
+      "surface": "environment",
+      "description": "Firebase web API key.",
+      "secret": false,
+      "required": "required",
+      "readBy": [
+        {
+          "entry": "@dereekb/dbx-firebase",
+          "symbol": "DbxFirebaseEnvironmentOptions",
+          "file": "src/lib/firebase/firebase.options.environment.ts"
+        }
+      ],
+      "notes": "Public by design."
+    },
+    {
+      "key": "firebase.authDomain",
+      "surface": "environment",
+      "description": "Firebase Auth domain.",
+      "secret": false,
+      "required": "required",
+      "readBy": [
+        {
+          "entry": "@dereekb/dbx-firebase",
+          "symbol": "DbxFirebaseEnvironmentOptions",
+          "file": "src/lib/firebase/firebase.options.environment.ts"
+        }
+      ]
+    },
+    {
+      "key": "firebase.projectId",
+      "surface": "environment",
+      "description": "Firebase project id.",
+      "secret": false,
+      "required": "required",
+      "readBy": [
+        {
+          "entry": "@dereekb/dbx-firebase",
+          "symbol": "DbxFirebaseEnvironmentOptions",
+          "file": "src/lib/firebase/firebase.options.environment.ts"
+        }
+      ]
+    },
+    {
+      "key": "firebase.appId",
+      "surface": "environment",
+      "description": "Firebase web app id.",
+      "secret": false,
+      "required": "required",
+      "readBy": [
+        {
+          "entry": "@dereekb/dbx-firebase",
+          "symbol": "DbxFirebaseEnvironmentOptions",
+          "file": "src/lib/firebase/firebase.options.environment.ts"
+        }
+      ]
+    },
+    {
+      "key": "firebase.storageBucket",
+      "surface": "environment",
+      "description": "Cloud Storage bucket.",
+      "secret": false,
+      "required": "required",
+      "readBy": [
+        {
+          "entry": "@dereekb/dbx-firebase",
+          "symbol": "DbxFirebaseEnvironmentOptions",
+          "file": "src/lib/firebase/firebase.options.environment.ts"
+        }
+      ]
+    },
+    {
+      "key": "firebase.messagingSenderId",
+      "surface": "environment",
+      "description": "Cloud Messaging sender id.",
+      "secret": false,
+      "required": "required",
+      "readBy": [
+        {
+          "entry": "@dereekb/dbx-firebase",
+          "symbol": "DbxFirebaseEnvironmentOptions",
+          "file": "src/lib/firebase/firebase.options.environment.ts"
+        }
+      ]
+    },
+    {
+      "key": "firebase.measurementId",
+      "surface": "environment",
+      "description": "Google Analytics measurement id.",
+      "secret": false,
+      "required": "optional",
+      "readBy": [
+        {
+          "entry": "@dereekb/dbx-firebase",
+          "symbol": "DbxFirebaseEnvironmentOptions",
+          "file": "src/lib/firebase/firebase.options.environment.ts"
+        }
+      ]
+    },
+    {
+      "key": "firebase.databaseURL",
+      "surface": "environment",
+      "description": "Realtime Database URL.",
+      "secret": false,
+      "required": "optional",
+      "format": "url",
+      "readBy": [
+        {
+          "entry": "@dereekb/dbx-firebase",
+          "symbol": "DbxFirebaseEnvironmentOptions",
+          "file": "src/lib/firebase/firebase.options.environment.ts"
+        }
+      ]
+    },
+    {
+      "key": "firebase.vapidKey",
+      "surface": "environment",
+      "description": "Web Push (VAPID) public key.",
+      "secret": false,
+      "required": "optional",
+      "readBy": [
+        {
+          "entry": "@dereekb/dbx-firebase",
+          "symbol": "DbxFirebaseEnvironmentOptions",
+          "file": "src/lib/firebase/firebase.options.environment.ts"
+        }
+      ],
+      "refs": ["dbx-push-notifications"],
+      "notes": "Needed when push is on."
+    },
+    {
+      "key": "firebase.appCheck.reCaptchaV3",
+      "surface": "environment",
+      "description": "reCAPTCHA v3 site key for App Check.",
+      "secret": false,
+      "required": "optional",
+      "readBy": [
+        {
+          "entry": "@dereekb/dbx-firebase",
+          "symbol": "DbxFirebaseEnvironmentOptions",
+          "file": "src/lib/firebase/firebase.options.environment.ts"
+        }
+      ],
+      "notes": "Needed when App Check is enforced."
+    },
+    {
+      "key": "firebase.emulators",
+      "surface": "environment",
+      "description": "Emulator settings.",
+      "secret": false,
+      "required": "required",
+      "readBy": [
+        {
+          "entry": "@dereekb/dbx-firebase",
+          "symbol": "DbxFirebaseEnvironmentOptions",
+          "file": "src/lib/firebase/firebase.options.environment.ts"
+        }
+      ],
+      "notes": "From firebase.json in dev; prod sets useEmulators to false."
+    },
+    {
+      "key": "firebase.enabledLoginMethods",
+      "surface": "environment",
+      "description": "The login methods the app offers (a list, or true for all).",
+      "secret": false,
+      "required": "required",
+      "readBy": [
+        {
+          "entry": "@dereekb/dbx-firebase",
+          "symbol": "DbxFirebaseEnvironmentOptions",
+          "file": "src/lib/firebase/firebase.options.environment.ts"
+        }
+      ]
+    },
+    {
+      "key": "firebase.firestorePersistence",
+      "surface": "environment",
+      "description": "Firestore offline persistence mode.",
+      "secret": false,
+      "required": "optional",
+      "format": "enum",
+      "values": ["off", "single-tab", "multi-tab"],
+      "default": "off",
+      "readBy": [
+        {
+          "entry": "@dereekb/dbx-firebase",
+          "symbol": "DbxFirebaseEnvironmentOptions",
+          "file": "src/lib/firebase/firebase.options.environment.ts"
+        }
+      ]
+    }
+  ]
+}
