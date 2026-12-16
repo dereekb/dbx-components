@@ -6,6 +6,9 @@ import { map, type Observable } from 'rxjs';
  *
  * Can be a URL string, a single route configuration object, or an array of route segments.
  *
+ * A string that starts with `/` is an in-app URL (path + query + hash, relative to the base href). {@link DbxRouterService.go} navigates
+ * it with either router. Other strings are state names (UIRouter) or router commands (Angular Router).
+ *
  * @example
  * ```ts
  * const stringLink: SegueRefRouterLink = '/app/dashboard';

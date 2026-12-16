@@ -111,7 +111,8 @@ export function enableHasAuthRoleHook(transitionService: TransitionService, conf
       const data: HasAuthRoleStateData = targetState.state().data;
       const mapFn: OperatorFunction<AuthRoleSet, boolean> = hasAuthRoleDecisionPipe(data);
       return authService.authRoles$.pipe(mapFn);
-    }
+    },
+    shouldCaptureReturnUrl: () => true
   });
 
   // Register the "requires auth" hook with the TransitionsService

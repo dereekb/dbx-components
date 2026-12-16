@@ -50,9 +50,9 @@ export interface ProvideDbxAppAuthConfig extends ProvideDbxAppAuthRouterConfig, 
  * ```
  */
 export function provideDbxAppAuth(config: ProvideDbxAppAuthConfig): EnvironmentProviders {
-  const { dbxAppAuthRoutes, activeRoutesToApplyEffects } = config;
+  const { dbxAppAuthRoutes, returnUrl, activeRoutesToApplyEffects } = config;
 
-  const providers: (Provider | EnvironmentProviders)[] = [provideDbxAppAuthState(), provideDbxAppAuthRouter({ dbxAppAuthRoutes }), provideDbxAppAuthRouterState({ activeRoutesToApplyEffects })];
+  const providers: (Provider | EnvironmentProviders)[] = [provideDbxAppAuthState(), provideDbxAppAuthRouter({ dbxAppAuthRoutes, returnUrl }), provideDbxAppAuthRouterState({ activeRoutesToApplyEffects })];
 
   return makeEnvironmentProviders(providers);
 }

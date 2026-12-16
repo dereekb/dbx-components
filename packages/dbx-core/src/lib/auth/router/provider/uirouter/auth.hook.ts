@@ -65,7 +65,8 @@ export function enableIsLoggedInHook(transitionService: TransitionService, confi
     ...config.options,
     makeDecisionsObs(transition: Transition, authService: DbxAuthService): Observable<AuthTransitionDecision> {
       return authService.isLoggedIn$;
-    }
+    },
+    shouldCaptureReturnUrl: () => true
   });
 
   // Register the "requires auth" hook with the TransitionsService

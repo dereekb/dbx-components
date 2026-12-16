@@ -14,7 +14,8 @@ import { type ObservableOrValue, asObservable } from '@dereekb/rxjs';
  * Bridges UIRouter's `TransitionService` events to {@link DbxRouterTransitionEvent} values and provides
  * navigation via UIRouter's `StateService.go()`. Supports state activity checks and route precision comparison.
  *
- * `go()` maps `{ replace: true }` to `location: 'replace'`.
+ * `go()` maps `{ replace: true }` to `location: 'replace'`. A ref that starts with `/` is an in-app URL (path + query + hash, relative to the
+ * base href): `go()` hands it to `urlService.url()` and resolves `true` once it is handed off, without waiting for the transition to finish.
  *
  * @example
  * ```ts
@@ -74,13 +75,24 @@ export class DbxUIRouterService implements DbxRouterService, DbxRouterTransition
     const inputObs = asObservable(input);
     return firstValueFrom(inputObs).then((inputSegueRef) => {
       const segueRef = asSegueRef(inputSegueRef);
-      const params = { ...this.uiRouterGlobals.current.params, ...segueRef.refParams };
-      const transitionOptions = options?.replace ? { ...segueRef.refOptions, location: 'replace' as const } : segueRef.refOptions;
+      let result: Promise<boolean>;
 
-      return this.state
-        .go(segueRef.ref as string, params, transitionOptions)
-        .then(() => true)
-        .catch(() => false);
+      if (typeof segueRef.ref === 'string' && segueRef.ref.startsWith('/')) {
+        // In-app URL (path + query + hash, relative to the base href). UIRouter's URL sync matches it like a pasted link, lazy states included.
+        // refParams and refOptions do not apply to URL refs. Always pass replace, since the location services default it to true.
+        this.uiRouter.urlService.url(segueRef.ref, options?.replace ?? false);
+        result = Promise.resolve(true);
+      } else {
+        const params = { ...this.uiRouterGlobals.current.params, ...segueRef.refParams };
+        const transitionOptions = options?.replace ? { ...segueRef.refOptions, location: 'replace' as const } : segueRef.refOptions;
+
+        result = this.state
+          .go(segueRef.ref as string, params, transitionOptions)
+          .then(() => true)
+          .catch(() => false);
+      }
+
+      return result;
     });
   }
 

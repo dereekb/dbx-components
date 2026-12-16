@@ -59,6 +59,9 @@ export abstract class DbxRouterService extends DbxRouterTransitionService {
    * `location: 'replace'` and Angular Router to `replaceUrl: true`, on top of any `refOptions` on the segue ref.
    * Anchors do not use these options; they only read `refOptions`.
    *
+   * A string ref that starts with `/` is an in-app URL (path + query + hash, relative to the base href), for both routers. Its
+   * `refParams` and `refOptions` do not apply. The UIRouter implementation resolves once the URL is handed off, before the transition finishes.
+   *
    * @param segueRef - The page to open, or an observable of it. Only its first value is used.
    * @param options - Router-neutral navigation options.
    * @returns Whether the navigation succeeded.
