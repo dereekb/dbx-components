@@ -468,6 +468,20 @@ export enum NotificationMValidateAppCode {
   NOTIF_TASK_BOT_FIRESTORE_RULE_MISSING = 'NOTIF_TASK_BOT_FIRESTORE_RULE_MISSING',
 
   /**
+   * The `match /nre/{...}` block in `firestore.rules` grants reads of NotificationRedirectEntry short links, but never lets a signed-in user read
+   * a missing entry (no `resource == null`). The short link page (`DbxFirebaseNotificationRedirectComponent`) then gets permission-denied for
+   * every expired or deleted link, and shows its "belongs to a different account" message instead of the expired message and fallback page.
+   *
+   * @dbxRuleSeverity warning
+   * @dbxRuleApplies Apps whose rules file (given, or the workspace's `firestore.rules` by default) has a `match /nre/{...}` block with an `allow get` or `allow read` that is not literally `false`. The check is a text heuristic on the comment-stripped block.
+   * @dbxRuleNotApplies A block that deliberately denies reads of missing entries (allow the warning with `--allow-warning`), a `resource == null` grant made through a helper function defined outside the block (allow the warning), and a missing block (the ESLint rule `require-firestore-rule-for-service-model` reports that).
+   * @dbxRuleFix Grant missing entries to signed-in users: `allow get: if request.auth != null && (resource == null || resource.data.get('o', null) == null || <owner check>); allow list: if false;`. Check it with `describeNotificationRedirectEntryFirestoreRulesTests()` from `@dereekb/firebase/test`.
+   * @dbxRuleSeeAlso tool:dbx_firestore_rules_scan
+   * @dbxRuleSeeAlso tool:dbx_ui_lookup
+   */
+  NOTIF_REDIRECT_ENTRY_RULE_DENIES_MISSING_ENTRY = 'NOTIF_REDIRECT_ENTRY_RULE_DENIES_MISSING_ENTRY',
+
+  /**
    * `firestore.indexes.json` has a `fieldOverrides` entry for `ntb.nat` that drops its COLLECTION / ASCENDING single-field index. The repair sweep's `notificationTaskBotsDueForRepairQuery` then fails with FAILED_PRECONDITION.
    *
    * @dbxRuleSeverity error

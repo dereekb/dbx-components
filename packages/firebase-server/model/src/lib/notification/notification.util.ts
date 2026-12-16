@@ -142,6 +142,13 @@ export interface ExpandedNotificationRecipientConfig {
  * and their source (box recipient, other user, or explicit/global recipient).
  */
 export interface ExpandedNotificationRecipientBase {
+  /**
+   * The recipient's uid. Set when the entry came from a user (an active box recipient or a listed recipient with a uid); unset for
+   * contact-only recipients.
+   *
+   * The send action passes it to message functions as `inputContext.recipient.uid` on every delivery method.
+   */
+  readonly uid?: Maybe<FirebaseAuthUserId>;
   readonly name?: Maybe<string>;
   readonly emailAddress?: Maybe<EmailAddress>;
   readonly phoneNumber?: Maybe<E164PhoneNumber>;
@@ -181,7 +188,7 @@ export type ExpandedNotificationRecipientText = ExpandedNotificationRecipientPho
 /**
  * An expanded recipient that has a resolved {@link NotificationSummaryId} for in-app notification summary delivery.
  */
-export interface ExpandedNotificationNotificationSummaryRecipient extends Pick<ExpandedNotificationRecipientBase, 'name' | 'boxRecipient' | 'otherRecipient'> {
+export interface ExpandedNotificationNotificationSummaryRecipient extends Pick<ExpandedNotificationRecipientBase, 'uid' | 'name' | 'boxRecipient' | 'otherRecipient'> {
   readonly notificationSummaryId: NotificationSummaryId;
 }
 
@@ -546,7 +553,7 @@ export async function expandNotificationRecipients(input: ExpandNotificationReci
 
   resolvedUidRecipients.forEach((x) => {
     if (x.delivery.decisions[NotificationDeliveryMethod.EMAIL].send) {
-      addEmail({ name: x.name, boxRecipient: x.boxRecipient, otherRecipient: x.otherRecipient }, x.emailAddress);
+      addEmail({ uid: x.uid, name: x.name, boxRecipient: x.boxRecipient, otherRecipient: x.otherRecipient }, x.emailAddress);
     }
   });
 
@@ -575,7 +582,7 @@ export async function expandNotificationRecipients(input: ExpandNotificationReci
 
   resolvedUidRecipients.forEach((x) => {
     if (x.delivery.decisions[NotificationDeliveryMethod.TEXT].send) {
-      addText({ name: x.name, boxRecipient: x.boxRecipient, otherRecipient: x.otherRecipient }, x.phoneNumber);
+      addText({ uid: x.uid, name: x.name, boxRecipient: x.boxRecipient, otherRecipient: x.otherRecipient }, x.phoneNumber);
     }
   });
 
@@ -616,7 +623,7 @@ export async function expandNotificationRecipients(input: ExpandNotificationReci
   resolvedUidRecipients.forEach((x) => {
     if (x.delivery.decisions[NotificationDeliveryMethod.NOTIFICATION_SUMMARY].send) {
       // only the uid's summary is used, ignoring any summary id configured on the recipient
-      addNotificationSummary({ name: x.name, boxRecipient: x.boxRecipient, otherRecipient: x.otherRecipient }, notificationSummaryIdForUid(x.uid));
+      addNotificationSummary({ uid: x.uid, name: x.name, boxRecipient: x.boxRecipient, otherRecipient: x.otherRecipient }, notificationSummaryIdForUid(x.uid));
     }
   });
 

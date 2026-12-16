@@ -30,6 +30,8 @@ describe('scanFirestoreRules()', () => {
       orrt: ['allowed', 'allowed'],
       // gettable by id, deliberately NOT listable
       uec: ['allowed', 'denied'],
+      // notification short links: opened by id only, never listed
+      nre: ['allowed', 'denied'],
       sf: ['allowed', 'unmatched'],
       sfg: ['allowed', 'unmatched'],
       nbn: ['allowed', 'allowed'],

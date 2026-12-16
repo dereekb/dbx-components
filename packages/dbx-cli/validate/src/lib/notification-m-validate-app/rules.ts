@@ -10,6 +10,7 @@ import { type AppNotificationsInspection, type ExtractedAppNotifications, type E
 import { pushViolation } from './violation.js';
 import { checkTaskBots } from './rules.taskbot.js';
 import { checkUpstreamTaskHandlers } from './rules.upstream.js';
+import { checkNotificationRedirectEntryFirestoreRule } from './rules.redirect.js';
 
 const IO_VIOLATION_CODES: IoViolationCodes<ViolationCode> = {
   componentDirNotFound: 'NOTIF_COMPONENT_DIR_NOT_FOUND',
@@ -55,6 +56,7 @@ export function runRules(inspection: AppNotificationsInspection, extracted: Extr
   checkTasks(extracted, violations);
   checkUpstreamTaskHandlers(extracted, violations);
   checkTaskBots(extracted, violations);
+  checkNotificationRedirectEntryFirestoreRule(inspection, violations);
   checkDuplicates(extracted, violations);
 
   return violations;

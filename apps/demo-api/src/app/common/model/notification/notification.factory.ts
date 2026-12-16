@@ -1,6 +1,7 @@
 import {
   CALENDAR_EVENT_INVITE_NOTIFICATION_TEMPLATE_TYPE,
   DEMO_NOTIFICATION_SHORT_LINK_PATH,
+  DEMO_TEST_NOTIFICATION_REDIRECT_ENTRY_PREFIX,
   type CalendarEventInviteNotificationData,
   EXAMPLE_NOTIFICATION_TEMPLATE_ON_SEND_ATTEMPTED_RESULT,
   EXAMPLE_NOTIFICATION_TEMPLATE_ON_SEND_SUCCESS_RESULT,
@@ -29,7 +30,7 @@ import {
 } from '@dereekb/firebase';
 import { type Maybe } from '@dereekb/util';
 import { type DemoFirebaseServerActionsContext } from '../../firebase/action.context';
-import { type NotificationShortLinkFactory, type NotificationTemplateServiceTypeConfig, notificationShortLinkFactory } from '@dereekb/firebase-server/model';
+import { NOTIFICATION_SHORT_LINK_URL_ENV_KEY, type NotificationShortLinkFactory, type NotificationTemplateServiceTypeConfig, notificationShortLinkBaseUrl, notificationShortLinkFactory } from '@dereekb/firebase-server/model';
 import { OPENROUTER_TEMPLATE_TEXT_NOTIFICATION_TEMPLATE_TYPE } from '@dereekb/openrouter/firebase';
 import { type OpenRouterTemplateService, openRouterTemplateTextNotificationMessageFunctionFactory } from '@dereekb/openrouter/firebase-server';
 import { DEMO_CALENDAR_ICS_DOMAIN, DEMO_CALENDAR_INVITE_ORGANIZER } from '../calendar/calendar.module';
@@ -60,7 +61,8 @@ export function demoNotificationTextContent(message: string, actionUrl: string):
 // MARK: Short Links
 /**
  * Creates the demo's {@link NotificationShortLinkFactory}. Short links open the demo app's short link page
- * (`<clientUrl>/demo/app/s/<id>`), and are owned by the recipient's profile (`pr/<uid>`), the key firestore.rules checks.
+ * (`<clientUrl>/demo/app/s/<id>`), or the custom short domain in the `NOTIFICATION_SHORT_LINK_URL` env setting when one is set
+ * (see {@link notificationShortLinkBaseUrl}). They are owned by the recipient's profile (`pr/<uid>`), the key firestore.rules checks.
  *
  * @param context - Server actions context with the client url and the redirect entry collection.
  * @returns The short link factory.
@@ -68,7 +70,7 @@ export function demoNotificationTextContent(message: string, actionUrl: string):
 export function demoNotificationShortLinkFactory(context: DemoFirebaseServerActionsContext): NotificationShortLinkFactory {
   return notificationShortLinkFactory({
     notificationRedirectEntryCollection: context.notificationRedirectEntryCollection,
-    baseUrl: `${context.mailgunService.mailgunApi.clientUrl}${DEMO_NOTIFICATION_SHORT_LINK_PATH}`,
+    baseUrl: notificationShortLinkBaseUrl({ shortLinkUrl: process.env[NOTIFICATION_SHORT_LINK_URL_ENV_KEY], clientUrl: context.mailgunService.mailgunApi.clientUrl, path: DEMO_NOTIFICATION_SHORT_LINK_PATH }),
     ownershipKeyForUid: (uid) => firestoreModelKey(profileIdentity, uid)
   });
 }
@@ -78,15 +80,23 @@ export function demoNotificationShortLinkFactory(context: DemoFirebaseServerActi
  * Creates a notification template config for test notifications with static content.
  * Used in integration tests to verify the notification pipeline.
  *
- * @param context - Server actions context used to resolve the client URL for the text deep link.
+ * Each text carries a short link owned by its recipient (`uid: inputContext.recipient.uid`), which is the demo's example of a
+ * per-recipient owned link. The guestbook entry created notification ({@link demoGuestbookEntryCreatedNotificationFactory}) is the
+ * example of a shared link. If the short link cannot be created, the text keeps the long link so the send does not fail.
+ *
+ * @param context - Server actions context used to resolve the client URL for the text deep link and to create short links.
  * @returns A notification template service config for the test notification type.
  */
 export function demoNotificationTestFactory(context: DemoFirebaseServerActionsContext): NotificationTemplateServiceTypeConfig {
+  const shortLinks = demoNotificationShortLinkFactory(context);
+
   return {
     type: TEST_NOTIFICATIONS_TEMPLATE_TYPE,
     factory: async (config: NotificationMessageFunctionFactoryConfig<{}>) => {
       const { item } = config;
-      const textContent = demoNotificationTextContent('This is a test notification.', `${context.mailgunService.mailgunApi.clientUrl}/demo/app/notification`);
+      const longLink = `${context.mailgunService.mailgunApi.clientUrl}/demo/app/notification`;
+      const textMessage = 'This is a test notification.';
+      const defaultTextContent = demoNotificationTextContent(textMessage, longLink);
 
       return notificationMessageFunction(async (inputContext: NotificationMessageInputContext) => {
         const content: NotificationMessageContent = {
@@ -94,6 +104,17 @@ export function demoNotificationTestFactory(context: DemoFirebaseServerActionsCo
           action: 'View test',
           actionUrl: ``
         };
+
+        let textContent = defaultTextContent;
+
+        if (inputContext.recipient.t) {
+          try {
+            const shortLink = await shortLinks({ prefix: DEMO_TEST_NOTIFICATION_REDIRECT_ENTRY_PREFIX, uid: inputContext.recipient.uid });
+            textContent = demoNotificationTextContent(textMessage, shortLink.url);
+          } catch (e) {
+            console.warn('demoNotificationTestFactory: failed creating the short link for a test notification text. Using the long link instead.', e);
+          }
+        }
 
         const result: NotificationMessage = {
           inputContext,

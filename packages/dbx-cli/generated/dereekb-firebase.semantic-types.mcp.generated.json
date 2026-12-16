@@ -499,7 +499,7 @@
       "guards": [
         "isNotificationRedirectEntryId"
       ],
-      "notes": "Id of a {@link NotificationRedirectEntry}, and the last path segment of its short link: `<prefix>-<code>`."
+      "notes": "Id of a {@link NotificationRedirectEntry}, and the last path segment of its short link: `<prefix>-<code>`.\n\nContains only URL-unreserved characters (lowercase letters and digits, a `-`, then letters and digits), so it never needs encoding and is\nalways exactly one path segment. It works as a bare path segment on a custom short domain (`https://hsub.co/j-a8Kd02Lm`) and inside a\nFirebase Hosting `/:key` redirect capture."
     },
     {
       "name": "NotificationTaskSubtaskTarget",

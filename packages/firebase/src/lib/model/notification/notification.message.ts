@@ -8,13 +8,14 @@
  * The server's notification send pipeline calls these factories to expand each notification into concrete messages
  * before dispatching them through the configured delivery channels.
  */
-import { type PromiseOrValue, type Building, type Maybe, type WebsiteUrl, type NameEmailPair, type ArrayOrValue, type Seconds } from '@dereekb/util';
+import { type PromiseOrValue, type Building, type Maybe, type WebsiteUrl, type NameEmailPair, type ArrayOrValue, type Seconds, type EmailAddress, type E164PhoneNumber } from '@dereekb/util';
 import { type ICalendarIcsString, type ICalendarMethod } from '@dereekb/date';
 import { NotificationDeliveryMethod, type NotificationRecipient, type NotificationRecipientWithConfig } from './notification.config';
 import { type NotificationTemplateTypeInfo, notificationTemplateTypeInfoDeliveryMethods } from './notification.details';
 import { type NotificationSendFlags, type Notification, type NotificationBox } from './notification';
 import { type NotificationItem, type NotificationItemMetadata } from './notification.item';
-import { type DocumentDataWithIdAndKey } from '../../common';
+import { type DocumentDataWithIdAndKey, type FirebaseAuthUserId } from '../../common';
+import { type NotificationSummaryId } from './notification.id';
 import { type NotificationSendEmailMessagesResult, type NotificationSendTextMessagesResult, type NotificationSendNotificationSummaryMessagesResult, type NotificationSendPushMessagesResult } from './notification.send';
 import { NOTIFICATION_PUSH_DATA_NOTIFICATION_ID_KEY, NOTIFICATION_PUSH_DATA_TEMPLATE_TYPE_KEY } from './notification.push';
 
@@ -24,8 +25,85 @@ import { NOTIFICATION_PUSH_DATA_NOTIFICATION_ID_KEY, NOTIFICATION_PUSH_DATA_TEMP
 export interface NotificationMessageInputContext {
   /**
    * Recipient of the notification.
+   *
+   * The send action sets these fields, per delivery method:
+   * - `uid`: on every method, when the recipient is a user (an active box recipient or a listed recipient with a uid). Contact-only recipients have none.
+   * - `n`: the recipient's name, when known.
+   * - `e`: email messages only.
+   * - `t`: text messages only.
+   * - `s`: notification summary messages only.
+   *
+   * Push messages carry only `uid` and `n`; the devices come from the uid. {@link notificationMessageInputContextForDeliveryMethod} builds exactly this.
    */
   readonly recipient: NotificationRecipient;
+}
+
+/**
+ * Input for {@link notificationMessageInputContextForDeliveryMethod}.
+ */
+export interface NotificationMessageInputContextForDeliveryMethodInput {
+  /**
+   * Delivery method the message is built for. Only that method's address is kept.
+   */
+  readonly method: NotificationDeliveryMethod;
+  /**
+   * The recipient's uid, when the recipient is a user.
+   */
+  readonly uid?: Maybe<FirebaseAuthUserId>;
+  /**
+   * The recipient's name.
+   */
+  readonly name?: Maybe<string>;
+  /**
+   * The recipient's email address. Kept only for {@link NotificationDeliveryMethod.EMAIL}.
+   */
+  readonly emailAddress?: Maybe<EmailAddress>;
+  /**
+   * The recipient's phone number. Kept only for {@link NotificationDeliveryMethod.TEXT}.
+   */
+  readonly phoneNumber?: Maybe<E164PhoneNumber>;
+  /**
+   * The recipient's notification summary id. Kept only for {@link NotificationDeliveryMethod.NOTIFICATION_SUMMARY}.
+   */
+  readonly notificationSummaryId?: Maybe<NotificationSummaryId>;
+}
+
+/**
+ * Builds the {@link NotificationMessageInputContext} the send action passes to a {@link NotificationMessageFunction} for one recipient and delivery method.
+ *
+ * The context carries `uid` (when the recipient is a user), `n`, and only the address of the given method: `e` for email, `t` for text, `s` for
+ * notification summary, and none for push. The send action uses this function for every method, so message-function specs should use it too
+ * instead of hand-written contexts that can drift from what the sender passes.
+ *
+ * @param input - The recipient's details and the delivery method.
+ * @returns The input context for the message function.
+ *
+ * @example
+ * ```ts
+ * const inputContext = notificationMessageInputContextForDeliveryMethod({ method: NotificationDeliveryMethod.TEXT, uid: 'u1', phoneNumber: '+12345678910' });
+ * // { recipient: { uid: 'u1', n: undefined, t: '+12345678910' } }
+ * ```
+ */
+export function notificationMessageInputContextForDeliveryMethod(input: NotificationMessageInputContextForDeliveryMethodInput): NotificationMessageInputContext {
+  let address: Partial<NotificationRecipient>;
+
+  switch (input.method) {
+    case NotificationDeliveryMethod.EMAIL:
+      address = { e: input.emailAddress };
+      break;
+    case NotificationDeliveryMethod.TEXT:
+      address = { t: input.phoneNumber };
+      break;
+    case NotificationDeliveryMethod.NOTIFICATION_SUMMARY:
+      address = { s: input.notificationSummaryId };
+      break;
+    default:
+      // push: the devices come from the uid
+      address = {};
+      break;
+  }
+
+  return { recipient: { uid: input.uid, n: input.name, ...address } };
 }
 
 /**

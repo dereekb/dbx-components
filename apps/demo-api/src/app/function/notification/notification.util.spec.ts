@@ -406,6 +406,74 @@ demoApiFunctionContextFactory((f) => {
             });
           });
 
+          describe('expanded entry uid', () => {
+            demoNotificationUserContext({ f, u, init: true }, (nu) => {
+              const textingPhone = '+12025550188';
+
+              beforeEach(async () => {
+                await nu.updateNotificationUser({ gc: { t: textingPhone } });
+              });
+
+              async function expandWith(input: { readonly r?: Notification['r']; readonly boxRecipients?: NotificationBoxRecipient[] }) {
+                const notification: Notification = { ...baseNotification, r: input.r ?? [] };
+                const notificationBox: DocumentDataWithIdAndKey<NotificationBox> | undefined = input.boxRecipients
+                  ? {
+                      cat: new Date(),
+                      m: firestoreDummyKey(),
+                      o: firestoreDummyKey(),
+                      r: input.boxRecipients,
+                      w: 0,
+                      id: firestoreDummyKey(),
+                      key: firestoreDummyKey()
+                    }
+                  : undefined;
+
+                return expandNotificationRecipients({
+                  notification,
+                  notificationBox,
+                  authService: f.authService,
+                  notificationSummaryIdForUid: f.notificationSendService.notificationSummaryIdForUidFunction,
+                  notificationUserAccessor: f.demoFirestoreCollections.notificationUserCollection.documentAccessor(),
+                  templateTypeDeliveryMethods: SMS_READY_TEMPLATE_TYPE_DELIVERY_METHODS // as an SMS-ready type
+                });
+              }
+
+              it('should set the uid on the email, text and notification summary entries of a box recipient', async () => {
+                const result = await expandWith({ boxRecipients: [{ uid: u.uid, i: 0, c: { [EXAMPLE_NOTIFICATION_TEMPLATE_TYPE]: { se: true, st: true, sn: true } } }] });
+
+                expect(result.emails).toHaveLength(1);
+                expect(result.emails[0].uid).toBe(u.uid);
+                expect(result.texts).toHaveLength(1);
+                expect(result.texts[0].uid).toBe(u.uid);
+                expect(result.notificationSummaries).toHaveLength(1);
+                expect(result.notificationSummaries[0].uid).toBe(u.uid);
+              });
+
+              it('should set the uid on the email, text and notification summary entries of a listed recipient', async () => {
+                const result = await expandWith({ r: [{ uid: u.uid, se: true, st: true, sn: true }] });
+
+                expect(result.emails).toHaveLength(1);
+                expect(result.emails[0].uid).toBe(u.uid);
+                expect(result.texts).toHaveLength(1);
+                expect(result.texts[0].uid).toBe(u.uid);
+                expect(result.notificationSummaries).toHaveLength(1);
+                expect(result.notificationSummaries[0].uid).toBe(u.uid);
+              });
+
+              it('should not set a uid on the entries of a contact-only listed recipient', async () => {
+                const notificationSummaryId = twoWayFlatFirestoreModelKey(firestoreDummyKey());
+                const result = await expandWith({ r: [{ e: 'contact-only@example.com', t: '+12025550177', s: notificationSummaryId, se: true, st: true, sn: true }] });
+
+                expect(result.emails).toHaveLength(1);
+                expect(result.emails[0].uid).toBeUndefined();
+                expect(result.texts).toHaveLength(1);
+                expect(result.texts[0].uid).toBeUndefined();
+                expect(result.notificationSummaries).toHaveLength(1);
+                expect(result.notificationSummaries[0].uid).toBeUndefined();
+              });
+            });
+          });
+
           describe('scenarios', () => {
             describe('Example Notification', () => {
               demoNotificationBoxContext({ f, for: p, createIfNeeded: true, initIfNeeded: true }, (nb_p) => {

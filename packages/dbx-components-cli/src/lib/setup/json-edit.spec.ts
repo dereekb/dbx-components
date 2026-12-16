@@ -207,6 +207,27 @@ describe('firebase.json hosting rewrites', () => {
     expect(sources).toContain('/mcp');
     expect(sources[sources.length - 1]).toBe('**');
   });
+
+  it('leaves redirect-only targets unchanged', () => {
+    const shortLinkTarget: JsonObject = {
+      target: 'shortlink-prod',
+      redirects: [
+        { source: '/:key', destination: 'https://app.example.com/s/:key', type: 302 },
+        { source: '**', destination: 'https://app.example.com', type: 302 }
+      ]
+    };
+    const firebaseJson: JsonObject = { ...baseFirebase, hosting: [...(baseFirebase['hosting'] as JsonObject[]), shortLinkTarget] };
+    const result = applyMcpFirebaseJsonRewrites(applyOidcFirebaseJsonRewrites(firebaseJson));
+    const hosting = result['hosting'] as JsonObject[];
+    expect(hosting[2]).toEqual(shortLinkTarget);
+    expect(hosting[0]['rewrites']).toHaveLength(7);
+  });
+
+  it('leaves a redirect-only single-object hosting config unchanged', () => {
+    const hosting: JsonObject = { redirects: [{ source: '**', destination: 'https://app.example.com', type: 302 }] };
+    const result = applyOidcFirebaseJsonRewrites({ hosting });
+    expect(result['hosting']).toEqual(hosting);
+  });
 });
 
 describe('proxy.conf.dev.json edits', () => {

@@ -503,7 +503,9 @@ export const APP_CONFIG: ApplicationConfig = {
             }
           },
           // guestbook entries have no page of their own, so a link to one opens its guestbook. Other targets use their registered sref.
-          segueRefForEntry: (entry) => (entry.m != null && firestoreModelKeyCollectionType(entry.m) === guestbookEntryIdentity.collectionType ? { ref: 'demo.app.guestbook.list.guestbook', refParams: { id: firestoreModelId(firestoreModelKeyParentKey(entry.m) as FirestoreModelKey) } } : undefined)
+          segueRefForEntry: (entry) => (entry.m != null && firestoreModelKeyCollectionType(entry.m) === guestbookEntryIdentity.collectionType ? { ref: 'demo.app.guestbook.list.guestbook', refParams: { id: firestoreModelId(firestoreModelKeyParentKey(entry.m) as FirestoreModelKey) } } : undefined),
+          // the page navigates right away, so keep the expired / not-yours message until the person closes it
+          snackbarPersistent: true
         },
         // browser push. The VAPID key is set per Firebase project on environment.firebase.vapidKey; without it push shows as
         // "not set up for this build" while the settings still list devices. The worker is served from the site root (see project.json).

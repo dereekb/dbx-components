@@ -2005,6 +2005,26 @@
     ]
   },
   {
+    "code": "NOTIF_REDIRECT_ENTRY_RULE_DENIES_MISSING_ENTRY",
+    "source": "dbx_notification_m_validate_app",
+    "severity": "warning",
+    "title": "The `match /nre/{...}` block in `firestore.rules` grants reads of NotificationRedirectEntry short links, but never lets a signed-in user read",
+    "whatItFlags": "The `match /nre/{...}` block in `firestore.rules` grants reads of NotificationRedirectEntry short links, but never lets a signed-in user read\na missing entry (no `resource == null`). The short link page (`DbxFirebaseNotificationRedirectComponent`) then gets permission-denied for\nevery expired or deleted link, and shows its \"belongs to a different account\" message instead of the expired message and fallback page.",
+    "whenItApplies": "Apps whose rules file (given, or the workspace's `firestore.rules` by default) has a `match /nre/{...}` block with an `allow get` or `allow read` that is not literally `false`. The check is a text heuristic on the comment-stripped block.",
+    "whenItDoesNotApply": "A block that deliberately denies reads of missing entries (allow the warning with `--allow-warning`), a `resource == null` grant made through a helper function defined outside the block (allow the warning), and a missing block (the ESLint rule `require-firestore-rule-for-service-model` reports that).",
+    "canonicalFix": "Grant missing entries to signed-in users: `allow get: if request.auth != null && (resource == null || resource.data.get('o', null) == null || <owner check>); allow list: if false;`. Check it with `describeNotificationRedirectEntryFirestoreRulesTests()` from `@dereekb/firebase/test`.",
+    "seeAlso": [
+      {
+        "kind": "tool",
+        "target": "dbx_firestore_rules_scan"
+      },
+      {
+        "kind": "tool",
+        "target": "dbx_ui_lookup"
+      }
+    ]
+  },
+  {
     "code": "NOTIF_TASK_BOT_FIRESTORE_RULE_MISSING",
     "source": "dbx_notification_m_validate_app",
     "severity": "warning",

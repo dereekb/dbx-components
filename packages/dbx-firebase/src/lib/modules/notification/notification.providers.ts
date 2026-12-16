@@ -47,7 +47,8 @@ export interface ProvideDbxFirebaseNotificationsConfig {
   readonly userSettings?: Maybe<DbxFirebaseNotificationUserSettingsConfig>;
   /**
    * Configuration for the notification short link page (`dbx-firebase-notification-redirect`), such as the fallback page
-   * for each link prefix. Required to use that page.
+   * for each link prefix. Required to use that page. The page also needs an `nre` firestore rule that lets a signed-in user read a
+   * missing entry (see `DbxFirebaseNotificationRedirectConfig.notOwnerMessage`).
    */
   readonly redirect?: Maybe<DbxFirebaseNotificationRedirectConfig>;
   /**
