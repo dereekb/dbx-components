@@ -1,12 +1,12 @@
 {
   "name": "@dereekb/date",
-  "version": "14.35.0",
+  "version": "14.35.1",
   "type": "module",
   "sideEffects": false,
   "peerDependencies": {
-    "@dereekb/model": "14.35.0",
-    "@dereekb/rxjs": "14.35.0",
-    "@dereekb/util": "14.35.0",
+    "@dereekb/model": "14.35.1",
+    "@dereekb/rxjs": "14.35.1",
+    "@dereekb/util": "14.35.1",
     "@vvo/tzdb": "^6.212.0",
     "arktype": "^2.2.10",
     "date-fns": "^4.4.0",
@@ -16,6 +16,6 @@
   },
   "dependencies": {},
   "devDependencies": {
-    "@dereekb/rxjs": "14.35.0"
+    "@dereekb/rxjs": "14.35.1"
   }
 }

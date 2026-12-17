@@ -1,6 +1,6 @@
 {
   "name": "@dereekb/dbx-form",
-  "version": "14.35.0",
+  "version": "14.35.1",
   "sideEffects": [
     "*.scss",
     "*.css"
@@ -14,13 +14,13 @@
     "@angular/material-date-fns-adapter": "22.3.3",
     "@angular/platform-browser": "22.3.3",
     "@bobbyquantum/ngx-editor": "22.0.1",
-    "@dereekb/date": "14.35.0",
-    "@dereekb/dbx-core": "14.35.0",
-    "@dereekb/dbx-web": "14.35.0",
-    "@dereekb/model": "14.35.0",
-    "@dereekb/rxjs": "14.35.0",
-    "@dereekb/util": "14.35.0",
-    "@dereekb/vitest": "14.35.0",
+    "@dereekb/date": "14.35.1",
+    "@dereekb/dbx-core": "14.35.1",
+    "@dereekb/dbx-web": "14.35.1",
+    "@dereekb/model": "14.35.1",
+    "@dereekb/rxjs": "14.35.1",
+    "@dereekb/util": "14.35.1",
+    "@dereekb/vitest": "14.35.1",
     "@ng-forge/dynamic-forms": "1.3.0",
     "@ng-forge/dynamic-forms-material": "1.3.0",
     "@ng-web-apis/geolocation": "^5.5.0",

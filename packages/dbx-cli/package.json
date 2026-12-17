@@ -1,6 +1,6 @@
 {
   "name": "@dereekb/dbx-cli",
-  "version": "14.35.0",
+  "version": "14.35.1",
   "type": "module",
   "sideEffects": false,
   "bin": {
@@ -101,12 +101,12 @@
     ]
   },
   "peerDependencies": {
-    "@dereekb/date": "14.35.0",
-    "@dereekb/firebase": "14.35.0",
-    "@dereekb/model": "14.35.0",
-    "@dereekb/nestjs": "14.35.0",
-    "@dereekb/oauth-resource": "14.35.0",
-    "@dereekb/util": "14.35.0",
+    "@dereekb/date": "14.35.1",
+    "@dereekb/firebase": "14.35.1",
+    "@dereekb/model": "14.35.1",
+    "@dereekb/nestjs": "14.35.1",
+    "@dereekb/oauth-resource": "14.35.1",
+    "@dereekb/util": "14.35.1",
     "@nestjs/common": "^12.6.3",
     "arktype": "^2.2.10",
     "firebase": "^13.5.1",

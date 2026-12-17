@@ -1,17 +1,17 @@
 {
   "name": "@dereekb/demo-cli",
-  "version": "14.35.0",
+  "version": "14.35.1",
   "type": "module",
   "private": true,
   "bin": {
     "demo-cli": "index.js"
   },
   "peerDependencies": {
-    "@dereekb/dbx-cli": "14.35.0",
-    "@dereekb/firebase": "14.35.0",
-    "@dereekb/firebase-server": "14.35.0",
-    "@dereekb/openrouter": "14.35.0",
-    "@dereekb/util": "14.35.0",
+    "@dereekb/dbx-cli": "14.35.1",
+    "@dereekb/firebase": "14.35.1",
+    "@dereekb/firebase-server": "14.35.1",
+    "@dereekb/openrouter": "14.35.1",
+    "@dereekb/util": "14.35.1",
     "arktype": "^2.2.10",
     "demo-firebase": "*",
     "firebase": "^13.5.1",
@@ -19,7 +19,7 @@
     "yargs": "^18.2.1"
   },
   "devDependencies": {
-    "@dereekb/oauth-resource": "14.35.0",
+    "@dereekb/oauth-resource": "14.35.1",
     "@types/yargs": "^17.0.35",
     "firebase": "^13.5.1"
   }

@@ -1,3 +1,28 @@
+## [14.35.1](https://github.com/dereekb/dbx-components/compare/v14.35.0-dev...v14.35.1) (2026-12-17)
+
+### Bug Fixes
+
+- **ci:** install openjdk-25 for firebase-tools 16 emulators ([879bfacc](https://github.com/dereekb/dbx-components/commit/879bfacc303a585c121cc0a4a94494d9ce206710))
+- **dbx-cli:** drop --silent from lint-cache, remove ai-migrations ([6dc0957a](https://github.com/dereekb/dbx-components/commit/6dc0957aaa44fdb50ea974d0491566c3568f78d4))
+- **eslint:** scope plugin placeholder to the nx graph worker ([f266e288](https://github.com/dereekb/dbx-components/commit/f266e2882b19b13c0c409d67a36d4b903f471d89))
+- **eslint:** tolerate missing plugin bundles in nx graph build ([a91cafaa](https://github.com/dereekb/dbx-components/commit/a91cafaaf08dd89081c842f00de18783ac209a29))
+
+### Build System
+
+- lint fix + mcp regeneration + firestore indexes + peer dep sync ([91a73dac](https://github.com/dereekb/dbx-components/commit/91a73dac6ca555c3c3014fc305b3c4b112a25925))
+
+### chore
+
+- [nx migration] 24-0-0-enable-legacy-affected ([d6aa2099](https://github.com/dereekb/dbx-components/commit/d6aa2099fc25f437267e05a4a347ca4a486e4e2a))
+- [nx migration] checkpoint before running migrations ([41f305ae](https://github.com/dereekb/dbx-components/commit/41f305ae5aaaed1ac1fb68a550e07f0fba84ebda))
+- [nx migration] final validation ([65b6c532](https://github.com/dereekb/dbx-components/commit/65b6c532a8ed078fc7b8540e1fe83673a44a58fb))
+- [nx migration] remove-deprecated-executors ([aa61c92c](https://github.com/dereekb/dbx-components/commit/aa61c92ce5c68af9e69b31a43d0ece58e2c5f4d1))
+- [nx migration] update-24-0-0-add-ready-when-signal ([2b3f399b](https://github.com/dereekb/dbx-components/commit/2b3f399b6b1e0c012f5881f9833de5dc259d8fba))
+
+### Code Refactoring
+
+- update firebase v13, firebase-admin v14, google cloud ([ea1c5c48](https://github.com/dereekb/dbx-components/commit/ea1c5c48a3a2c1eb5bf60df9ff8cf08c28e3e77b))
+
 # [14.35.0](https://github.com/dereekb/dbx-components/compare/v14.34.0-dev...v14.35.0) (2026-12-17)
 
 ### Bug Fixes

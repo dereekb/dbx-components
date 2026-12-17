@@ -1,17 +1,17 @@
 {
   "name": "@dereekb/firebase/eslint",
-  "version": "14.35.0",
+  "version": "14.35.1",
   "sideEffects": false,
   "type": "module",
   "peerDependencies": {
-    "@dereekb/util": "14.35.0",
+    "@dereekb/util": "14.35.1",
     "@marcbachmann/cel-js": "^8.0.0",
     "@typescript-eslint/parser": "8.76.0",
     "@typescript-eslint/utils": "8.76.0",
     "typescript": "6.0.3"
   },
   "devDependencies": {
-    "@dereekb/firebase": "14.35.0",
+    "@dereekb/firebase": "14.35.1",
     "eslint": "10.17.0",
     "firebase": "^13.5.1"
   }
