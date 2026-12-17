@@ -27,7 +27,7 @@ The bridge to firebase-server's notification pipeline lives in [`@dereekb/fireba
 
 ## 2. Configure your environment
 
-All configuration is read from process env vars via NestJS `ConfigService`. The repo ships a committed `.env` file with the keys below pre-populated with `placeholder` values; copy them into your real environment (a `.env.secret`, your CI secret store, Firebase Functions config, etc.) and replace the values.
+All configuration is read from process env vars via NestJS `ConfigService`. The repo ships a committed `.env` file with most of the keys below pre-populated with `placeholder` values (`TWILIO_AUTH_TOKEN` and `TWILIO_PHONE_NUMBER` are not); copy them into your real environment (the gitignored `.env.local`, your CI secret store, Firebase Functions config, etc.) and replace the values.
 
 ### Required for sending SMS (`TwilioModule`)
 

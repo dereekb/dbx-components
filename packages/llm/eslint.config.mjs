@@ -90,7 +90,7 @@ export function llmEntryBoundaryConfig({ dir, browser, everywhere, sources, scop
 export const LLM_ENTRY_BANS = {
   openaiSdk: { regex: '^openai(/|$)', message: 'Reach the openai SDK only through the boundary module of @dereekb/llm/openai (lib/openai.sdk.ts), and only lazily: importing it anywhere else evaluates an optional peer when the entry loads.' },
   openaiSdkThroughOpenAiEntry: { regex: '^openai(/|$)', message: 'Reach openai through @dereekb/llm/openai: only its boundary module loads the SDK, lazily, so this entry never evaluates the optional peer.' },
-  openrouterSdk: { regex: '^@openrouter/sdk(/|$)', message: 'The @dereekb/llm family loads no @openrouter/sdk: OpenRouter decisions are plain fetches over the core System One transport.' },
+  openrouterSdk: { regex: '^@openrouter/(sdk|agent)(/|$)', message: 'The @dereekb/llm family loads no @openrouter/sdk or @openrouter/agent: OpenRouter decisions are plain fetches over the core System One transport.' },
   openrouterPackage: { name: '@dereekb/openrouter', message: '@dereekb/openrouter depends on @dereekb/llm; importing it back makes a package cycle.' },
   decisionSubpath: { name: '@dereekb/llm/decision', message: 'Children take the decision names from the @dereekb/llm root, which re-exports @dereekb/llm/decision: one copy, one import path.' },
   testRunner: { regex: '^(vitest(/|$)|@vitest/|@dereekb/vitest(/|$)|@dereekb/util/test(/|$))', message: 'Library sources never load a test runner: the entry must run outside vitest and needs no vitest peer.' },

@@ -1,3 +1,36 @@
+# [14.35.0](https://github.com/dereekb/dbx-components/compare/v14.34.0-dev...v14.35.0) (2026-12-17)
+
+### Bug Fixes
+
+- **dbx-components-cli:** keep setup-zoho secrets out of .env overlays ([e4772660](https://github.com/dereekb/dbx-components/commit/e47726607f69018ef3889bca2728f1680d1f2dec))
+- **dbx-firebase:** reach auth emulator via localhost for redirect flow ([403659a8](https://github.com/dereekb/dbx-components/commit/403659a8f29223e14bdc8f0d8346bbac6a047469))
+- **env:** stop .env.prod shadowing CI secrets; triage env drift ([3708fdb2](https://github.com/dereekb/dbx-components/commit/3708fdb2f7f15f0c2413abc6172323fb9c3a1c54))
+
+### Build System
+
+- **dbx-claude:** declare the demo and demo-api outputs ([1f6baee3](https://github.com/dereekb/dbx-components/commit/1f6baee329f5a5886e98e3cfed8be528f54c7da7))
+- **deps:** bump dependencies across workspace packages ([9ebeb06a](https://github.com/dereekb/dbx-components/commit/9ebeb06a3158529b806a99ec26eeab0b1a05bff9))
+- forward live-spec flags into emulator, fix husky hook ([301e1cc6](https://github.com/dereekb/dbx-components/commit/301e1cc668ffa3a01852ae46d69861edfb34ca46))
+- lint fix + mcp regeneration + firestore indexes + peer dep sync ([b91a00b2](https://github.com/dereekb/dbx-components/commit/b91a00b29c9910feede46b3552214b62a386108a))
+- **openrouter:** move the agent loop to @openrouter/agent 1.x ([d9e3a3b6](https://github.com/dereekb/dbx-components/commit/d9e3a3b67d9752cf121d420fff2732e57480fb63))
+
+### Code Refactoring
+
+- **dbx-cli:** revert validatePackageServices and package specs ([5d131fdc](https://github.com/dereekb/dbx-components/commit/5d131fdc935a22915f86eb7d7fecdc3b56a7b3b9))
+
+### Features
+
+- **dbx-cli:** add validatePackageServices and wire package specs ([5792526c](https://github.com/dereekb/dbx-components/commit/5792526ce8f3d82dd3a730cd290d6756c4222e45))
+- **dbx-core:** return to the requested route after login ([ba8a2f13](https://github.com/dereekb/dbx-components/commit/ba8a2f133c8c2b1cf686c991b92912c0fe24c127))
+- **notification:** owned short links, short domain, rules checks ([1ab7444d](https://github.com/dereekb/dbx-components/commit/1ab7444d0731e4679c6f6bca5d3f13c1aa42e961))
+- **services:** ship @dereekb service definitions + registry sidecar ([0400c250](https://github.com/dereekb/dbx-components/commit/0400c25036030a76e1adadf13cfa38642adcc255))
+- **services:** ship @dereekb service definitions + registry sidecar ([7fc76116](https://github.com/dereekb/dbx-components/commit/7fc761168389d687f889a936a598b7fd8dbc514b))
+
+### Tests
+
+- **dbx-cli:** scope readOnly strip to the two healthCheck handlers ([9640c6e6](https://github.com/dereekb/dbx-components/commit/9640c6e623e376ce97adc889c440eaffac5f019c))
+- **openrouter:** accept BYOK error in file_search dispatch probe ([c882d4fc](https://github.com/dereekb/dbx-components/commit/c882d4fc97932f62474dbf2f8d0c27e067c63496))
+
 # [14.34.0](https://github.com/dereekb/dbx-components/compare/v14.33.0-dev...v14.34.0) (2026-12-14)
 
 ### Build System

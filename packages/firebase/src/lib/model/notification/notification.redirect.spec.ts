@@ -81,6 +81,23 @@ describe('notificationRedirectEntryShortLinkUrl()', () => {
   it('should not double the slash when the base url ends with one', () => {
     expect(notificationRedirectEntryShortLinkUrl({ baseUrl: 'https://app.example.com/s/', id: 'j-a8Kd02Lm' })).toBe('https://app.example.com/s/j-a8Kd02Lm');
   });
+
+  describe('on a custom short domain', () => {
+    it('should make the id the only path segment', () => {
+      const id = notificationRedirectEntryId({ prefix: 'j', code: makeNotificationRedirectEntryCode() });
+      expect(new URL(notificationRedirectEntryShortLinkUrl({ baseUrl: 'https://hsub.co', id })).pathname).toBe(`/${id}`);
+      expect(new URL(notificationRedirectEntryShortLinkUrl({ baseUrl: 'https://hsub.co/', id })).pathname).toBe(`/${id}`);
+    });
+  });
+});
+
+describe('NotificationRedirectEntryId', () => {
+  it('should never need url encoding', () => {
+    for (let i = 0; i < 200; i += 1) {
+      const id = notificationRedirectEntryId({ prefix: 'j', code: makeNotificationRedirectEntryCode() });
+      expect(encodeURIComponent(id)).toBe(id);
+    }
+  });
 });
 
 describe('isNotificationRedirectEntryExpired()', () => {

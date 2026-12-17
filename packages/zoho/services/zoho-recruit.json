@@ -1,0 +1,106 @@
+{
+  "id": "zoho-recruit",
+  "title": "Zoho Recruit",
+  "kind": "external",
+  "purpose": "The Zoho Recruit API (candidates, job openings, notes, tags).",
+  "links": {
+    "docs": "https://www.zoho.com/recruit/developer-guide/apiv2/oauth-overview.html"
+  },
+  "configure": "appZohoRecruitModuleMetadata from @dereekb/zoho/nestjs. Each key reads ZOHO_RECRUIT_<KEY>, else the shared ZOHO_<KEY> (zohoConfigServiceReaderFunction). It also needs a module that provides ZohoAccountsAccessTokenCacheService.",
+  "refs": ["zoho-cli"],
+  "keywords": ["zoho recruit", "recruiting"],
+  "dependsOn": ["zoho-accounts"],
+  "items": [
+    {
+      "key": "ZOHO_RECRUIT_API_URL",
+      "description": "Zoho Recruit API URL.",
+      "secret": false,
+      "required": "optional",
+      "fallback": "ZOHO_API_URL",
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoRecruitServiceConfigFactory",
+          "file": "nestjs/src/lib/recruit/recruit.module.ts"
+        }
+      ],
+      "notes": "Accepts sandbox, production or a URL."
+    },
+    {
+      "key": "ZOHO_RECRUIT_ACCOUNTS_URL",
+      "description": "Zoho Accounts region or URL for Zoho Recruit.",
+      "secret": false,
+      "required": "optional",
+      "fallback": "ZOHO_ACCOUNTS_URL",
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoRecruitAccountServiceConfigFactory",
+          "file": "nestjs/src/lib/recruit/recruit.module.ts"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoAccountsServiceConfigFromConfigService",
+          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "ZOHO_RECRUIT_ACCOUNTS_REFRESH_TOKEN",
+      "description": "Zoho OAuth refresh token for Zoho Recruit.",
+      "secret": true,
+      "required": "optional",
+      "fallback": "ZOHO_ACCOUNTS_REFRESH_TOKEN",
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoRecruitAccountServiceConfigFactory",
+          "file": "nestjs/src/lib/recruit/recruit.module.ts"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoAccountsServiceConfigFromConfigService",
+          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "ZOHO_RECRUIT_ACCOUNTS_CLIENT_ID",
+      "description": "Zoho OAuth client id for Zoho Recruit.",
+      "secret": false,
+      "required": "optional",
+      "fallback": "ZOHO_ACCOUNTS_CLIENT_ID",
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoRecruitAccountServiceConfigFactory",
+          "file": "nestjs/src/lib/recruit/recruit.module.ts"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoAccountsServiceConfigFromConfigService",
+          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "ZOHO_RECRUIT_ACCOUNTS_CLIENT_SECRET",
+      "description": "Zoho OAuth client secret for Zoho Recruit.",
+      "secret": true,
+      "required": "optional",
+      "fallback": "ZOHO_ACCOUNTS_CLIENT_SECRET",
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoRecruitAccountServiceConfigFactory",
+          "file": "nestjs/src/lib/recruit/recruit.module.ts"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoAccountsServiceConfigFromConfigService",
+          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+        }
+      ]
+    }
+  ]
+}

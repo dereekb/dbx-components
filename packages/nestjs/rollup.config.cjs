@@ -17,6 +17,8 @@ const options = {
   extractLicenses: true,
   assets: [
     { glob: 'packages/nestjs/README.md', input: '.', output: '.' },
+    // the service definitions (dbx-claude services) this package ships
+    { glob: '*.json', input: 'packages/nestjs/services', output: 'services' },
     { glob: 'LICENSE', input: '.', output: '.' }
   ]
 };

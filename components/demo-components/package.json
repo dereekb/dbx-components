@@ -1,6 +1,6 @@
 {
   "name": "demo-components",
-  "version": "14.34.0",
+  "version": "14.35.0",
   "peerDependencies": {
     "@angular/common": "*",
     "@angular/core": "*",

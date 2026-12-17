@@ -19,6 +19,8 @@ const options = {
   extractLicenses: true,
   assets: [
     { glob: 'packages/discord/README.md', input: '.', output: '.' },
+    // the service definitions (dbx-claude services) this package ships
+    { glob: '*.json', input: 'packages/discord/services', output: 'services' },
     { glob: 'LICENSE', input: '.', output: '.' }
   ]
 };

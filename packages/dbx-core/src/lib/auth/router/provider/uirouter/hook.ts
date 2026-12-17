@@ -5,6 +5,9 @@ import { DbxAuthService } from '../../../service/auth.service';
 import { type FactoryWithRequiredInput, getValueFromGetter, isGetter, type Maybe, type Milliseconds } from '@dereekb/util';
 import { type Injector } from '@angular/core';
 import { timeoutStartWith } from '@dereekb/rxjs';
+import { type AuthUserState } from '../../../auth.user';
+import { DbxAppAuthReturnUrlService } from '../../auth.router.return.url.service';
+import { authTransitionRequestedUrl, readAuthTransitionReturnUrlParam } from './return.url';
 
 /**
  * Represents the outcome of an auth transition decision in a UIRouter hook.
@@ -101,6 +104,16 @@ export interface AuthTransitionHookConfig extends AuthTransitionHookOptions {
    * to redirect to a specific location.
    */
   readonly makeDecisionsObs: (transition: Transition, authService: DbxAuthService, injector: UIInjector) => Observable<AuthTransitionDecision>;
+  /**
+   * Whether the transition's target state cannot be entered by a logged-out user.
+   *
+   * When provided, a `false` decision (or a timeout) runs the post-login return URL step before redirecting (see {@link DbxAppAuthReturnUrlService}):
+   * - When this returns true and the user is not a fully set-up `'user'` (logged out, anonymous, new, in error, or not known yet), the requested URL is stored and added as the return URL param on the redirect target.
+   * - When this returns false (a page logged-out users may enter, such as the login page, turning a signed-in user away), the return URL param of that request is stored instead, so it can be resumed once the user settles in the app.
+   *
+   * When not provided, the hook does not touch the return URL.
+   */
+  readonly shouldCaptureReturnUrl?: (transition: Transition) => boolean;
 }
 
 /**
@@ -138,7 +151,7 @@ export interface AuthTransitionStateData {
  * @__NO_SIDE_EFFECTS__
  */
 export function makeAuthTransitionHook(config: AuthTransitionHookConfig): TransitionHookFn {
-  const { defaultRedirectTarget, errorRedirectTarget = defaultRedirectTarget, timeoutTime = 1000 } = config;
+  const { defaultRedirectTarget, errorRedirectTarget = defaultRedirectTarget, timeoutTime = 1000, shouldCaptureReturnUrl } = config;
 
   // https://ui-router.github.io/ng2/docs/latest/modules/transition.html#hookresult
   const assertIsAuthenticated: TransitionHookFn = (transition: Transition): HookResult => {
@@ -147,7 +160,49 @@ export function makeAuthTransitionHook(config: AuthTransitionHookConfig): Transi
     const $state: StateService = transition.router.stateService;
     const decisionObs = config.makeDecisionsObs(transition, authService, injector);
 
-    function redirectOut(): Observable<HookResult> {
+    /**
+     * Runs the return URL step and returns the params to add to the redirect target.
+     *
+     * @returns Observable of the return URL params for the redirect target.
+     */
+    function captureReturnUrl(): Observable<RawParams> {
+      const returnUrlService: Maybe<DbxAppAuthReturnUrlService> = shouldCaptureReturnUrl ? injector.get(DbxAppAuthReturnUrlService) : undefined;
+      const paramName = returnUrlService?.paramName;
+
+      let result: Observable<RawParams>;
+
+      if (!returnUrlService?.isEnabled || !shouldCaptureReturnUrl) {
+        result = of({});
+      } else if (shouldCaptureReturnUrl(transition)) {
+        // read the current auth state without waiting. An unknown state (still booting) counts as not set up.
+        result = authService.authUserState$.pipe(
+          timeoutStartWith(undefined as Maybe<AuthUserState>, 0),
+          first(),
+          map((authUserState) => {
+            let params: RawParams = {};
+
+            // a fully set-up user refused here (for example by a role) is not sent to log in, so nothing is captured
+            if (authUserState !== 'user') {
+              const captured = returnUrlService.set(authTransitionRequestedUrl(transition));
+
+              if (captured && paramName) {
+                params = { [paramName]: captured };
+              }
+            }
+
+            return params;
+          })
+        );
+      } else {
+        // a page logged-out users may enter (such as the login page) turning a signed-in user away: keep that request's return URL param
+        const imported = paramName ? returnUrlService.set(readAuthTransitionReturnUrlParam(transition, paramName)) : undefined;
+        result = of(imported && paramName ? { [paramName]: imported } : {});
+      }
+
+      return result;
+    }
+
+    function redirectOut(captureParams: RawParams): Observable<HookResult> {
       const stateData: AuthTransitionStateData = transition.targetState().state().data;
       const redirectTo = stateData?.redirectTo;
 
@@ -168,21 +223,24 @@ export function makeAuthTransitionHook(config: AuthTransitionHookConfig): Transi
 
             let redirectTarget;
             let redirectParams;
+            let redirectOptions;
 
             if (stateRef) {
               redirectTarget = stateRef.ref;
               redirectParams = stateRef.refParams;
+              redirectOptions = stateRef.refOptions as Maybe<TransitionOptions>;
             }
 
             if (!redirectTarget) {
               redirectTarget = defaultRedirectTarget;
             }
 
-            return $state.target(redirectTarget, redirectParams);
+            // explicit redirect params win over the return URL params
+            return $state.target(redirectTarget, { ...captureParams, ...redirectParams }, redirectOptions ?? undefined);
           })
         );
       } else {
-        redirectToObs = of($state.target(defaultRedirectTarget));
+        redirectToObs = of($state.target(defaultRedirectTarget, captureParams));
       }
 
       return redirectToObs;
@@ -199,7 +257,7 @@ export function makeAuthTransitionHook(config: AuthTransitionHookConfig): Transi
           if (decision) {
             result = of(true);
           } else {
-            result = redirectOut();
+            result = captureReturnUrl().pipe(switchMap(redirectOut));
           }
         } else {
           const segueRef = asSegueRef(decision);

@@ -114,6 +114,12 @@ export function enableHasAuthStateHook(transitionService: TransitionService, con
       const allowedStates: ParsedHasAuthStateConfig = toParsedHasAuthStateConfig(config);
 
       return authService.authUserState$.pipe(map((x) => isAllowed(x, allowedStates)));
+    },
+    shouldCaptureReturnUrl(transition: Transition): boolean {
+      // capture only when a logged-out user may not enter the target state
+      const data: HasAuthStateData = transition.targetState().state().data;
+      const allowedStates: ParsedHasAuthStateConfig = toParsedHasAuthStateConfig(toHasAuthStateObjectConfig(data.authStates));
+      return !isAllowed('none', allowedStates);
     }
   });
 

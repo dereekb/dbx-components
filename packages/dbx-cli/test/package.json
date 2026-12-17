@@ -1,21 +1,21 @@
 {
   "name": "@dereekb/dbx-cli/test",
-  "version": "14.34.0",
+  "version": "14.35.0",
   "sideEffects": false,
   "type": "module",
   "peerDependencies": {
-    "@dereekb/date": "14.34.0",
-    "@dereekb/dbx-cli": "14.34.0",
-    "@dereekb/firebase": "14.34.0",
-    "@dereekb/firebase-server/test": "14.33.0",
-    "@dereekb/model": "14.34.0",
-    "@dereekb/nestjs": "14.34.0",
-    "@dereekb/oauth-resource": "14.34.0",
-    "@dereekb/rxjs": "14.34.0",
-    "@dereekb/util": "14.34.0",
-    "@nestjs/common": "^12.0.1",
-    "arktype": "^2.2.0",
-    "vitest": "4.1.11",
-    "yargs": "^18.0.0"
+    "@dereekb/date": "14.35.0",
+    "@dereekb/dbx-cli": "14.35.0",
+    "@dereekb/firebase": "14.35.0",
+    "@dereekb/firebase-server/test": "14.34.0",
+    "@dereekb/model": "14.35.0",
+    "@dereekb/nestjs": "14.35.0",
+    "@dereekb/oauth-resource": "14.35.0",
+    "@dereekb/rxjs": "14.35.0",
+    "@dereekb/util": "14.35.0",
+    "@nestjs/common": "^12.6.3",
+    "arktype": "^2.2.10",
+    "vitest": "4.1.12",
+    "yargs": "^18.2.1"
   }
 }

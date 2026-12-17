@@ -1,0 +1,121 @@
+{
+  "id": "zoho-desk",
+  "title": "Zoho Desk",
+  "kind": "external",
+  "purpose": "The Zoho Desk API (tickets, contacts, agents).",
+  "configure": "appZohoDeskModuleMetadata from @dereekb/zoho/nestjs. Each key reads ZOHO_DESK_<KEY>, else the shared ZOHO_<KEY> (zohoConfigServiceReaderFunction). It also needs a module that provides ZohoAccountsAccessTokenCacheService.",
+  "refs": ["zoho-cli"],
+  "keywords": ["zoho desk", "help desk"],
+  "dependsOn": ["zoho-accounts"],
+  "items": [
+    {
+      "key": "ZOHO_DESK_API_URL",
+      "description": "Zoho Desk API URL.",
+      "secret": false,
+      "required": "optional",
+      "fallback": "ZOHO_API_URL",
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoDeskServiceConfigFactory",
+          "file": "nestjs/src/lib/desk/desk.module.ts"
+        }
+      ],
+      "notes": "sandbox and production both map to the production host, so another region needs a URL."
+    },
+    {
+      "key": "ZOHO_DESK_ACCOUNTS_URL",
+      "description": "Zoho Accounts region or URL for Zoho Desk.",
+      "secret": false,
+      "required": "optional",
+      "fallback": "ZOHO_ACCOUNTS_URL",
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoDeskAccountServiceConfigFactory",
+          "file": "nestjs/src/lib/desk/desk.module.ts"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoAccountsServiceConfigFromConfigService",
+          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "ZOHO_DESK_ACCOUNTS_REFRESH_TOKEN",
+      "description": "Zoho OAuth refresh token for Zoho Desk.",
+      "secret": true,
+      "required": "optional",
+      "fallback": "ZOHO_ACCOUNTS_REFRESH_TOKEN",
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoDeskAccountServiceConfigFactory",
+          "file": "nestjs/src/lib/desk/desk.module.ts"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoAccountsServiceConfigFromConfigService",
+          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "ZOHO_DESK_ACCOUNTS_CLIENT_ID",
+      "description": "Zoho OAuth client id for Zoho Desk.",
+      "secret": false,
+      "required": "optional",
+      "fallback": "ZOHO_ACCOUNTS_CLIENT_ID",
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoDeskAccountServiceConfigFactory",
+          "file": "nestjs/src/lib/desk/desk.module.ts"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoAccountsServiceConfigFromConfigService",
+          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "ZOHO_DESK_ACCOUNTS_CLIENT_SECRET",
+      "description": "Zoho OAuth client secret for Zoho Desk.",
+      "secret": true,
+      "required": "optional",
+      "fallback": "ZOHO_ACCOUNTS_CLIENT_SECRET",
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoDeskAccountServiceConfigFactory",
+          "file": "nestjs/src/lib/desk/desk.module.ts"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoAccountsServiceConfigFromConfigService",
+          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "ZOHO_DESK_ORG_ID",
+      "description": "Zoho Desk organization id.",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "fallback": "ZOHO_ORG_ID",
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoDeskServiceConfigFactory",
+          "file": "nestjs/src/lib/desk/desk.module.ts"
+        }
+      ],
+      "notes": "Required by desk.config.ts."
+    }
+  ]
+}

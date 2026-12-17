@@ -21,6 +21,8 @@ const options = {
     { glob: 'packages/trello/README.md', input: '.', output: '.' },
     // the agent docs (dbx-claude refs) this package ships; the trello-cli binary also embeds them for `trello-cli docs`
     { glob: '**/*.md', input: 'packages/trello/refs', output: 'refs' },
+    // the service definitions (dbx-claude services) this package ships
+    { glob: '*.json', input: 'packages/trello/services', output: 'services' },
     { glob: 'LICENSE', input: '.', output: '.' }
   ]
 };

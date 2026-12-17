@@ -20,7 +20,8 @@ export const HOME_STATE: Ng2StateDeclaration = {
 };
 
 export const LOGIN_STATE: Ng2StateDeclaration = {
-  url: '/login',
+  // declares the post-login return URL param so it survives the redirect to demo.auth.login
+  url: '/login?target',
   name: 'demo.login',
   redirectTo: 'demo.auth.login'
 };

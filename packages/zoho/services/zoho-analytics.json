@@ -1,0 +1,137 @@
+{
+  "id": "zoho-analytics",
+  "title": "Zoho Analytics",
+  "kind": "external",
+  "purpose": "The Zoho Analytics API (workspaces, views, data import and export).",
+  "links": {
+    "docs": "https://www.zoho.com/analytics/api/v2/prerequisites.html"
+  },
+  "configure": "appZohoAnalyticsModuleMetadata from @dereekb/zoho/nestjs. Each key reads ZOHO_ANALYTICS_<KEY>, else the shared ZOHO_<KEY> (zohoConfigServiceReaderFunction). It also needs a module that provides ZohoAccountsAccessTokenCacheService.",
+  "refs": ["zoho-cli"],
+  "keywords": ["zoho analytics", "reporting"],
+  "dependsOn": ["zoho-accounts"],
+  "items": [
+    {
+      "key": "ZOHO_ANALYTICS_API_URL",
+      "description": "Zoho Analytics API URL.",
+      "secret": false,
+      "required": "optional",
+      "fallback": "ZOHO_API_URL",
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoAnalyticsServiceConfigFactory",
+          "file": "nestjs/src/lib/analytics/analytics.module.ts"
+        }
+      ],
+      "notes": "sandbox and production both map to the production host, so another region needs a URL."
+    },
+    {
+      "key": "ZOHO_ANALYTICS_ACCOUNTS_URL",
+      "description": "Zoho Accounts region or URL for Zoho Analytics.",
+      "secret": false,
+      "required": "optional",
+      "fallback": "ZOHO_ACCOUNTS_URL",
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoAnalyticsAccountServiceConfigFactory",
+          "file": "nestjs/src/lib/analytics/analytics.module.ts"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoAccountsServiceConfigFromConfigService",
+          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "ZOHO_ANALYTICS_ACCOUNTS_REFRESH_TOKEN",
+      "description": "Zoho OAuth refresh token for Zoho Analytics.",
+      "secret": true,
+      "required": "optional",
+      "fallback": "ZOHO_ACCOUNTS_REFRESH_TOKEN",
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoAnalyticsAccountServiceConfigFactory",
+          "file": "nestjs/src/lib/analytics/analytics.module.ts"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoAccountsServiceConfigFromConfigService",
+          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "ZOHO_ANALYTICS_ACCOUNTS_CLIENT_ID",
+      "description": "Zoho OAuth client id for Zoho Analytics.",
+      "secret": false,
+      "required": "optional",
+      "fallback": "ZOHO_ACCOUNTS_CLIENT_ID",
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoAnalyticsAccountServiceConfigFactory",
+          "file": "nestjs/src/lib/analytics/analytics.module.ts"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoAccountsServiceConfigFromConfigService",
+          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "ZOHO_ANALYTICS_ACCOUNTS_CLIENT_SECRET",
+      "description": "Zoho OAuth client secret for Zoho Analytics.",
+      "secret": true,
+      "required": "optional",
+      "fallback": "ZOHO_ACCOUNTS_CLIENT_SECRET",
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoAnalyticsAccountServiceConfigFactory",
+          "file": "nestjs/src/lib/analytics/analytics.module.ts"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoAccountsServiceConfigFromConfigService",
+          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "ZOHO_ANALYTICS_ORG_ID",
+      "description": "Zoho Analytics organization id.",
+      "secret": false,
+      "required": "optional",
+      "fallback": "ZOHO_ORG_ID",
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoAnalyticsServiceConfigFactory",
+          "file": "nestjs/src/lib/analytics/analytics.module.ts"
+        }
+      ],
+      "notes": "Without it only GET /orgs works (error 8083)."
+    },
+    {
+      "key": "ZOHO_ANALYTICS_TEST_WORKSPACE_ID",
+      "description": "Workspace the Zoho Analytics live spec reads.",
+      "secret": false,
+      "required": {
+        "test": "optional"
+      },
+      "tags": ["test-gate"],
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "file": "nestjs/src/lib/analytics/analytics.api.live.spec.ts"
+        }
+      ],
+      "notes": "The live spec runs only when it, the org id and a refresh token are set; the template placeholder counts as unset."
+    }
+  ]
+}

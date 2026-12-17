@@ -1,6 +1,6 @@
 {
   "name": "@dereekb/llm",
-  "version": "14.34.0",
+  "version": "14.35.0",
   "sideEffects": false,
   "type": "module",
   "exports": {
@@ -30,11 +30,16 @@
       "default": "./test/index.esm.js"
     }
   },
+  "dbxClaude": {
+    "services": [
+      "llm"
+    ]
+  },
   "peerDependencies": {
-    "@dereekb/model": "14.34.0",
-    "@dereekb/util": "14.34.0",
-    "arktype": "^2.2.0",
-    "openai": "^7.8.0"
+    "@dereekb/model": "14.35.0",
+    "@dereekb/util": "14.35.0",
+    "arktype": "^2.2.10",
+    "openai": "^7.74.0"
   },
   "peerDependenciesMeta": {
     "openai": {

@@ -10,8 +10,8 @@ export type OpenRouterToolCallId = string;
 /**
  * A tool call that is waiting on a result from outside this process.
  *
- * A deferred tool is a MANUAL tool (`execute: false`): the SDK emits the call, does not run it, and
- * pauses. Some other system — a human, a queue worker, an inbound webhook — produces the result and
+ * A deferred tool is a MANUAL tool (`execute: false`): the agent loop emits the call, does not run it, and
+ * pauses (`awaiting_client_tools`, or `awaiting_approval` when the tool sets `requireApproval`). Some other system — a human, a queue worker, an inbound webhook — produces the result and
  * hands it back via {@link openRouterResolvedDeferredToolResults}, at which point the run continues.
  *
  * `taskId` is ours, not OpenRouter's. Nothing upstream allocates it, so a caller that wants to
@@ -46,7 +46,10 @@ export type OpenRouterDeferredToolResolution = { readonly taskId: OpenRouterDefe
  * @returns The pending deferred tool calls.
  */
 export function openRouterPendingDeferredToolCalls<TTools extends readonly Tool[] = readonly Tool[]>(state: Maybe<ConversationState<TTools>>, tools: Maybe<TTools>): OpenRouterPendingDeferredToolCall[] {
-  const manualToolNames = new Set((tools ?? []).filter((x) => isManualTool(x)).map((x) => x.function.name));
+  // typed once as the base array: `TTools | never[]` would lose the `isManualTool` predicate, and `Tool` also
+  // covers server tools, which have no `function`
+  const toolList: readonly Tool[] = tools ?? [];
+  const manualToolNames = new Set(toolList.filter((x) => isManualTool(x)).map((x) => x.function.name));
 
   return (state?.pendingToolCalls ?? []).filter((call) => manualToolNames.size === 0 || manualToolNames.has(call.name)).map((call) => openRouterPendingDeferredToolCallFromParsedCall(call));
 }
@@ -102,12 +105,12 @@ export function isOpenRouterStateAwaitingDeferredTools(state: Maybe<Conversation
  * Converts recorded tool results into the `function_call_output` items that get appended to the
  * conversation before the run is resumed.
  *
- * This is how a deferred pause is un-paused, and it is done HERE rather than through the SDK on
- * purpose. `@openrouter/sdk@1.2.x` only knows how to resume a pause by re-running the tool locally
- * (`approveToolCalls` calls the tool's `execute`, and a manual tool has none) or by rejecting it — so
- * a result produced by another process has no route back in through the SDK's own API. Appending the
- * outputs to the persisted conversation and re-sending it does have one, and it is the same wire
- * format the SDK would have produced itself.
+ * This is how a deferred pause is un-paused, and it is done HERE rather than through the agent on
+ * purpose. The agent's resume APIs (`approveToolCalls`, `resumeToolResults`) resume from state the agent
+ * itself tracks, while this package persists the pending calls and the recorded results (`ptc` / `utr`)
+ * itself — so a result produced by another process is brought back in by appending the
+ * `function_call_output` items the loop would have produced itself to the persisted conversation, and
+ * re-sending it.
  *
  * @param results - The recorded results, in the persisted `callId` / `name` / `output` / `error` shape.
  * @returns The `function_call_output` items to append to the conversation.

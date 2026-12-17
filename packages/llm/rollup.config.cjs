@@ -26,6 +26,8 @@ const options = {
     { glob: 'packages/llm/README.md', input: '.', output: '.' },
     // the per-entry guides the README links to (docs/*.md)
     { glob: '**/*.md', input: 'packages/llm/docs', output: 'docs' },
+    // the service definitions (dbx-claude services) this package ships
+    { glob: '*.json', input: 'packages/llm/services', output: 'services' },
     { glob: 'LICENSE', input: '.', output: '.' }
   ]
 };

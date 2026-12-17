@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from 'date-fns';
 import { type DocumentDataWithIdAndKey, type NotificationRedirectEntry } from '@dereekb/firebase';
-import { DEFAULT_DBX_FIREBASE_NOTIFICATION_REDIRECT_ERROR_MESSAGE, DEFAULT_DBX_FIREBASE_NOTIFICATION_REDIRECT_EXPIRED_MESSAGE, DEFAULT_DBX_FIREBASE_NOTIFICATION_REDIRECT_NOT_OWNER_MESSAGE, type DbxFirebaseNotificationRedirectDecisionInput, dbxFirebaseNotificationRedirectDecision } from './notification.redirect';
+import {
+  DEFAULT_DBX_FIREBASE_NOTIFICATION_REDIRECT_ERROR_MESSAGE,
+  DEFAULT_DBX_FIREBASE_NOTIFICATION_REDIRECT_EXPIRED_MESSAGE,
+  DEFAULT_DBX_FIREBASE_NOTIFICATION_REDIRECT_NOT_OWNER_MESSAGE,
+  DEFAULT_DBX_FIREBASE_NOTIFICATION_REDIRECT_SNACKBAR_DISMISS_LABEL,
+  DEFAULT_DBX_FIREBASE_NOTIFICATION_REDIRECT_SNACKBAR_DURATION,
+  type DbxFirebaseNotificationRedirectDecisionInput,
+  dbxFirebaseNotificationRedirectDecision,
+  dbxFirebaseNotificationRedirectSnackbarConfig
+} from './notification.redirect';
 
 describe('dbxFirebaseNotificationRedirectDecision()', () => {
   const now = new Date('2026-01-01T00:00:00Z');
@@ -65,5 +74,33 @@ describe('dbxFirebaseNotificationRedirectDecision()', () => {
     const configWithMessages = { ...config, expiredMessage: 'Gone.', notOwnerMessage: 'Not yours.' };
     expect(dbxFirebaseNotificationRedirectDecision({ config: configWithMessages, id: 'x-a8Kd02Lm', load: { type: 'missing' }, now }).message).toBe('Gone.');
     expect(dbxFirebaseNotificationRedirectDecision({ config: configWithMessages, id: 'j-a8Kd02Lm', load: { type: 'not_owner' }, now }).message).toBe('Not yours.');
+  });
+});
+
+describe('dbxFirebaseNotificationRedirectSnackbarConfig()', () => {
+  it('should close after the default duration with the default dismiss label', () => {
+    expect(dbxFirebaseNotificationRedirectSnackbarConfig({})).toEqual({ action: DEFAULT_DBX_FIREBASE_NOTIFICATION_REDIRECT_SNACKBAR_DISMISS_LABEL, duration: DEFAULT_DBX_FIREBASE_NOTIFICATION_REDIRECT_SNACKBAR_DURATION });
+    expect(DEFAULT_DBX_FIREBASE_NOTIFICATION_REDIRECT_SNACKBAR_DISMISS_LABEL).toBe('Close');
+    expect(DEFAULT_DBX_FIREBASE_NOTIFICATION_REDIRECT_SNACKBAR_DURATION).toBe(6000);
+  });
+
+  it('should close after a custom duration', () => {
+    expect(dbxFirebaseNotificationRedirectSnackbarConfig({ snackbarDuration: 10000 }).duration).toBe(10000);
+  });
+
+  it('should stay until closed when persistent', () => {
+    expect(dbxFirebaseNotificationRedirectSnackbarConfig({ snackbarPersistent: true, snackbarDuration: 10000 })).toEqual({ action: 'Close', duration: 0 });
+  });
+
+  it('should stay until closed when the duration is 0', () => {
+    expect(dbxFirebaseNotificationRedirectSnackbarConfig({ snackbarDuration: 0 })).toEqual({ action: 'Close', duration: 0 });
+  });
+
+  it('should stay until closed when the duration is negative', () => {
+    expect(dbxFirebaseNotificationRedirectSnackbarConfig({ snackbarDuration: -1 }).duration).toBe(0);
+  });
+
+  it('should use a custom dismiss label', () => {
+    expect(dbxFirebaseNotificationRedirectSnackbarConfig({ snackbarDismissLabel: 'OK' }).action).toBe('OK');
   });
 });

@@ -1,13 +1,13 @@
 {
   "name": "@dereekb/dbx-cli-firestore-rules",
-  "version": "14.34.0",
+  "version": "14.35.0",
   "sideEffects": false,
   "private": true,
   "type": "module",
   "devDependencies": {
-    "eslint": "10.9.1"
+    "eslint": "10.17.0"
   },
   "peerDependencies": {
-    "@dereekb/util": "14.34.0"
+    "@dereekb/util": "14.35.0"
   }
 }

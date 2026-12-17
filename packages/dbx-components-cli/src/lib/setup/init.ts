@@ -123,7 +123,7 @@ export async function runSetupInit(context: SetupContext, flags: SetupInitFlags)
   await commit('checkpoint: added firebase components package');
 
   // 6-7. Root config scaffold (firebase config, docker, utility scripts, husky hooks, vitest preset,
-  //      per-project .env, circleci, root project.json). Folds the script's separate docker checkpoint.
+  //      circleci, root project.json). Folds the script's separate docker checkpoint.
   record('root: scaffold config + docker + scripts');
   runModuleScaffold(ROOT_MODULE, context);
   await commit('checkpoint: added firebase configuration');

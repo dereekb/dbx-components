@@ -1,0 +1,67 @@
+{
+  "id": "microsoft",
+  "title": "Microsoft Graph (Entra ID OAuth)",
+  "kind": "external",
+  "purpose": "Microsoft Graph through an Entra ID app registration, for the per-user connect flow.",
+  "links": {
+    "docs": "https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app",
+    "console": "https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade"
+  },
+  "configure": "The OAuth module in @dereekb/microsoft/nestjs (microsoftOAuthServiceConfigFactory). Setup is in packages/microsoft/SETUP.md.",
+  "refs": ["msgraph-cli", "dbx-external-connection"],
+  "keywords": ["microsoft", "msgraph", "entra", "outlook"],
+  "items": [
+    {
+      "key": "MICROSOFT_OAUTH_CLIENT_ID",
+      "description": "Application (client) id of the Entra app registration.",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "tags": ["oauth"],
+      "readBy": [
+        {
+          "entry": "@dereekb/microsoft/nestjs",
+          "symbol": "microsoftOAuthServiceConfigFactory",
+          "file": "nestjs/src/lib/oauth/oauth.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "MICROSOFT_OAUTH_CLIENT_SECRET",
+      "description": "Client secret of the Entra app registration.",
+      "secret": true,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "tags": ["oauth"],
+      "readBy": [
+        {
+          "entry": "@dereekb/microsoft/nestjs",
+          "symbol": "microsoftOAuthServiceConfigFactory",
+          "file": "nestjs/src/lib/oauth/oauth.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "MICROSOFT_OAUTH_TENANT",
+      "description": "Directory (tenant) id of the Entra app registration.",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "tags": ["oauth"],
+      "readBy": [
+        {
+          "entry": "@dereekb/microsoft/nestjs",
+          "symbol": "microsoftOAuthServiceConfigFactory",
+          "file": "nestjs/src/lib/oauth/oauth.config.ts"
+        }
+      ],
+      "notes": "A single tenant id; common and other multi-tenant values throw (oauth.config.ts)."
+    }
+  ]
+}

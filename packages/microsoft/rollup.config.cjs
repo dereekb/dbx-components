@@ -22,6 +22,8 @@ const options = {
     { glob: 'packages/microsoft/SETUP.md', input: '.', output: '.' },
     // the agent docs (dbx-claude refs) this package ships; msgraph-cli also embeds them for `msgraph-cli docs`
     { glob: '**/*.md', input: 'packages/microsoft/refs', output: 'refs' },
+    // the service definitions (dbx-claude services) this package ships
+    { glob: '*.json', input: 'packages/microsoft/services', output: 'services' },
     { glob: 'LICENSE', input: '.', output: '.' }
   ]
 };

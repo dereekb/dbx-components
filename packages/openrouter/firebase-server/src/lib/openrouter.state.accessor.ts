@@ -21,7 +21,9 @@ export function conversationStatusForOpenRouterRunTaskState(state: OpenRouterRun
       result = 'interrupted';
       break;
     case OpenRouterRunTaskState.AWAITING_ASYNC_TOOLS:
-      // The SDK's vocabulary for "paused holding tool calls we did not execute ourselves".
+      // The agent's vocabulary for "paused holding tool calls we did not execute ourselves". `@openrouter/agent`
+      // 1.x's precise word for a manual-tool pause is `'awaiting_client_tools'`, but a parked task is never
+      // loaded by the loop: resume clears `ptc` and claims the task as RUNNING first.
       result = 'awaiting_approval';
       break;
     case OpenRouterRunTaskState.RUNNING:
@@ -57,7 +59,12 @@ export function openRouterRunTaskStateForConversationStatus(status: Conversation
       case 'complete':
         result = OpenRouterRunTaskState.COMPLETE;
         break;
+      // All four mean "paused on something outside the loop". The agent's `pendingAsyncTools` (`tool.deferred`)
+      // is not persisted by this accessor, so agent-native async tools are unsupported here.
       case 'awaiting_approval':
+      case 'awaiting_client_tools':
+      case 'awaiting_hitl':
+      case 'awaiting_async_tools':
         result = OpenRouterRunTaskState.AWAITING_ASYNC_TOOLS;
         break;
       case 'interrupted':

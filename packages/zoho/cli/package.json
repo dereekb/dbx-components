@@ -1,23 +1,23 @@
 {
   "name": "@dereekb/zoho/cli",
-  "version": "14.34.0",
+  "version": "14.35.0",
   "sideEffects": false,
   "type": "module",
   "bin": {
     "zoho-cli": "index.js"
   },
   "peerDependencies": {
-    "@dereekb/date": "14.34.0",
-    "@dereekb/dbx-cli": "14.34.0",
-    "@dereekb/nestjs": "14.34.0",
-    "@dereekb/rxjs": "14.34.0",
-    "@dereekb/util": "14.34.0",
-    "@dereekb/zoho": "14.34.0",
-    "@dereekb/zoho/node": "14.34.0",
-    "yargs": "^18.0.0"
+    "@dereekb/date": "14.35.0",
+    "@dereekb/dbx-cli": "14.35.0",
+    "@dereekb/nestjs": "14.35.0",
+    "@dereekb/rxjs": "14.35.0",
+    "@dereekb/util": "14.35.0",
+    "@dereekb/zoho": "14.35.0",
+    "@dereekb/zoho/node": "14.35.0",
+    "yargs": "^18.2.1"
   },
   "devDependencies": {
     "@types/yargs": "^17.0.35",
-    "date-fns": "^4.1.0"
+    "date-fns": "^4.4.0"
   }
 }

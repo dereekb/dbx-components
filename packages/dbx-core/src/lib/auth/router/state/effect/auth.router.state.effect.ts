@@ -24,7 +24,7 @@ export const DBX_APP_AUTH_ROUTER_EFFECTS_TOKEN = new InjectionToken('DbxAppAuthR
  *
  * This effects class handles two key navigation scenarios:
  * - **On logout**: Redirects the user to the login route via {@link DbxAppAuthRouterService.goToLogin}.
- * - **On login**: Redirects the user to the main app route via {@link DbxAppAuthRouterService.goToApp}.
+ * - **On login**: Redirects the user to the page they asked for before logging in, otherwise to the main app route, via {@link DbxAppAuthRouterService.goToReturnUrlOrApp}.
  *
  * Navigation only occurs when:
  * 1. The app is in one of the configured active context states (see {@link DBX_APP_AUTH_ROUTER_EFFECTS_TOKEN}).
@@ -59,7 +59,7 @@ export class DbxAppAuthRouterEffects extends AbstractOnDbxAppContextStateEffects
   );
 
   /**
-   * Effect to redirect to the app when login occurs.
+   * Effect to redirect to the return URL (or the app) when login occurs.
    */
   readonly redirectToOnboardOnLogIn = createEffect(
     () =>
@@ -67,7 +67,7 @@ export class DbxAppAuthRouterEffects extends AbstractOnDbxAppContextStateEffects
         ofType(onDbxAppAuth.DbxAppAuthActions.loggedIn),
         switchMap(() => this.dbxAppAuthRouterService.shouldAuthEffectsRedirect$.pipe(first())),
         filter((shouldRedirect) => shouldRedirect),
-        exhaustMap(() => this.dbxAppAuthRouterService.goToApp())
+        exhaustMap(() => this.dbxAppAuthRouterService.goToReturnUrlOrApp())
       ),
     { dispatch: false }
   );

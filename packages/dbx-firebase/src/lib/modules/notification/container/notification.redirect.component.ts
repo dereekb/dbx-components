@@ -10,11 +10,11 @@ import { type Observable, combineLatest, distinctUntilChanged, filter, first, fi
 import { DbxFirebaseModelTypesService } from '../../../model/modules/model/model.types.service';
 import {
   DEFAULT_DBX_FIREBASE_NOTIFICATION_REDIRECT_ROUTE_PARAM_KEY,
-  DEFAULT_DBX_FIREBASE_NOTIFICATION_REDIRECT_SNACKBAR_DURATION,
   DbxFirebaseNotificationRedirectConfig,
   type DbxFirebaseNotificationRedirectDecision,
   type DbxFirebaseNotificationRedirectEntryLoadResult,
-  dbxFirebaseNotificationRedirectDecision
+  dbxFirebaseNotificationRedirectDecision,
+  dbxFirebaseNotificationRedirectSnackbarConfig
 } from '../service/notification.redirect';
 import { NotificationRedirectEntryDocumentStore } from '../store/notificationredirectentry.document.store';
 
@@ -31,7 +31,32 @@ const PERMISSION_DENIED_ERROR_CODE = 'permission-denied';
  * id's prefix instead and shows a message. See {@link DbxFirebaseNotificationRedirectConfig}, provided through the
  * `redirect` key of `provideDbxFirebaseNotifications()`.
  *
+ * The message has a dismiss button. It closes on its own after `snackbarDuration`, or stays until closed when `snackbarPersistent` is set.
+ *
  * Put it on a route that requires a signed-in user, so a signed-out person signs in and comes back first.
+ *
+ * Firestore rules: a signed-in user must be able to `get` an `nre` document that does not exist. Then an expired or deleted link reads as
+ * missing (the expired message and the prefix's fallback page), and only a denied read means someone else's link (the not-owner message).
+ * Without it, every expired link shows the not-owner message:
+ *
+ * ```
+ * match /nre/{notificationRedirectEntry} {
+ *   allow get: if request.auth != null && (resource == null || resource.data.get('o', null) == null || <owner check>);
+ *   allow list: if false;
+ * }
+ * ```
+ *
+ * Check it with `describeNotificationRedirectEntryFirestoreRulesTests()` from `@dereekb/firebase/test`; the `notification_m` validator warns
+ * with `NOTIF_REDIRECT_ENTRY_RULE_DENIES_MISSING_ENTRY` when the clause is missing.
+ *
+ * @dbxWebComponent
+ * @dbxWebSlug firebase-notification-redirect
+ * @dbxWebCategory router
+ * @dbxWebKind component
+ * @dbxWebRelated loading
+ * @dbxWebMinimalExample ```ts
+ * export const SHORT_LINK_STATE: Ng2StateDeclaration = { url: '/s/:key', name: 'app.shortlink', component: DbxFirebaseNotificationRedirectComponent };
+ * ```
  *
  * @example
  * ```ts
@@ -129,7 +154,8 @@ export class DbxFirebaseNotificationRedirectComponent {
 
   private _followDecision(decision: DbxFirebaseNotificationRedirectDecision): void {
     if (decision.message) {
-      this._matSnackBar.open(decision.message, undefined, { duration: this._config.snackbarDuration ?? DEFAULT_DBX_FIREBASE_NOTIFICATION_REDIRECT_SNACKBAR_DURATION });
+      const snackbar = dbxFirebaseNotificationRedirectSnackbarConfig(this._config);
+      this._matSnackBar.open(decision.message, snackbar.action, { duration: snackbar.duration });
     }
 
     // Replace the short link in the history, so the back button does not open it and redirect again.

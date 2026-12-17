@@ -28,6 +28,11 @@ export const DEFAULT_DBX_FIREBASE_NOTIFICATION_REDIRECT_ROUTE_PARAM_KEY = 'key';
 export const DEFAULT_DBX_FIREBASE_NOTIFICATION_REDIRECT_SNACKBAR_DURATION: Milliseconds = 6000;
 
 /**
+ * Default label of the button that closes a short link message.
+ */
+export const DEFAULT_DBX_FIREBASE_NOTIFICATION_REDIRECT_SNACKBAR_DISMISS_LABEL = 'Close';
+
+/**
  * How short links with one prefix are handled.
  */
 export interface DbxFirebaseNotificationRedirectPrefixConfig {
@@ -55,6 +60,9 @@ export type DbxFirebaseNotificationRedirectSegueRefForEntryFunction = (entry: Do
  * App-level configuration for the notification short link page (`dbx-firebase-notification-redirect`).
  *
  * Provided via the `redirect` key of `provideDbxFirebaseNotifications()`.
+ *
+ * The page needs a firestore rule that lets a signed-in user `get` an `nre` document that does not exist (see
+ * {@link notOwnerMessage} and `DbxFirebaseNotificationRedirectComponent`).
  */
 export abstract class DbxFirebaseNotificationRedirectConfig {
   /**
@@ -71,6 +79,20 @@ export abstract class DbxFirebaseNotificationRedirectConfig {
   abstract readonly expiredMessage?: Maybe<string>;
   /**
    * Message shown when a link belongs to a different account. Defaults to {@link DEFAULT_DBX_FIREBASE_NOTIFICATION_REDIRECT_NOT_OWNER_MESSAGE}.
+   *
+   * Firestore rules: the page tells "not yours" apart from "gone" only when a signed-in user may `get` an `nre` document that does not exist.
+   * A read that succeeds with no document is an expired or deleted link ({@link expiredMessage} and the prefix's fallback page); only a
+   * denied read is someone else's link (this message). Without the `resource == null` clause, every expired link shows this message:
+   *
+   * ```
+   * match /nre/{notificationRedirectEntry} {
+   *   allow get: if request.auth != null && (resource == null || resource.data.get('o', null) == null || <owner check>);
+   *   allow list: if false;
+   * }
+   * ```
+   *
+   * Optional variants: add an admin clause, or limit unowned entries to admins and owners. Check the rule with
+   * `describeNotificationRedirectEntryFirestoreRulesTests()` from `@dereekb/firebase/test`.
    */
   abstract readonly notOwnerMessage?: Maybe<string>;
   /**
@@ -87,8 +109,58 @@ export abstract class DbxFirebaseNotificationRedirectConfig {
   abstract readonly routeParamKey?: Maybe<string>;
   /**
    * Time a message stays on screen. Defaults to {@link DEFAULT_DBX_FIREBASE_NOTIFICATION_REDIRECT_SNACKBAR_DURATION}.
+   *
+   * Ignored when {@link snackbarPersistent} is true. A duration of 0 or less also keeps the message until the person closes it.
    */
   abstract readonly snackbarDuration?: Maybe<Milliseconds>;
+  /**
+   * Keeps the message on screen until the person closes it with the dismiss button. The page navigates right away, so a message that
+   * closes on its own can be gone before the person reads it.
+   *
+   * Defaults to false: the message closes after {@link snackbarDuration}.
+   */
+  abstract readonly snackbarPersistent?: Maybe<boolean>;
+  /**
+   * Label of the button that closes the message. Defaults to {@link DEFAULT_DBX_FIREBASE_NOTIFICATION_REDIRECT_SNACKBAR_DISMISS_LABEL}.
+   */
+  abstract readonly snackbarDismissLabel?: Maybe<string>;
+}
+
+/**
+ * How the short link page shows its message. See {@link dbxFirebaseNotificationRedirectSnackbarConfig}.
+ */
+export interface DbxFirebaseNotificationRedirectSnackbarConfig {
+  /**
+   * Label of the dismiss button. Always set, so the message can always be closed.
+   */
+  readonly action: string;
+  /**
+   * MatSnackBar duration. 0 keeps the message until it is closed.
+   */
+  readonly duration: Milliseconds;
+}
+
+/**
+ * Builds the snackbar settings for the short link page's message.
+ *
+ * The message always has a dismiss button. It stays until closed when {@link DbxFirebaseNotificationRedirectConfig.snackbarPersistent} is
+ * true or {@link DbxFirebaseNotificationRedirectConfig.snackbarDuration} is 0 or less; otherwise it closes after the duration (6 seconds by
+ * default).
+ *
+ * @param config - The redirect config's snackbar settings.
+ * @returns The dismiss label and MatSnackBar duration.
+ *
+ * @example
+ * ```ts
+ * dbxFirebaseNotificationRedirectSnackbarConfig({}); // { action: 'Close', duration: 6000 }
+ * dbxFirebaseNotificationRedirectSnackbarConfig({ snackbarPersistent: true }); // { action: 'Close', duration: 0 }
+ * ```
+ */
+export function dbxFirebaseNotificationRedirectSnackbarConfig(config: Pick<DbxFirebaseNotificationRedirectConfig, 'snackbarDuration' | 'snackbarPersistent' | 'snackbarDismissLabel'>): DbxFirebaseNotificationRedirectSnackbarConfig {
+  const { snackbarDuration, snackbarPersistent, snackbarDismissLabel } = config;
+  const persistent = snackbarPersistent === true || (snackbarDuration != null && snackbarDuration <= 0);
+  const duration = persistent ? 0 : (snackbarDuration ?? DEFAULT_DBX_FIREBASE_NOTIFICATION_REDIRECT_SNACKBAR_DURATION);
+  return { action: snackbarDismissLabel ?? DEFAULT_DBX_FIREBASE_NOTIFICATION_REDIRECT_SNACKBAR_DISMISS_LABEL, duration };
 }
 
 /**
@@ -115,7 +187,8 @@ export interface DbxFirebaseNotificationRedirectDecision {
  * Result of loading the entry behind a short link.
  *
  * - `found`: the entry was read, along with the page its target model resolves to, if any.
- * - `missing`: the entry does not exist, or the id is not a valid short link id.
+ * - `missing`: the entry does not exist, or the id is not a valid short link id. Needs a firestore rule that lets a signed-in user read a
+ *   missing `nre` document; otherwise a missing entry reads as `not_owner` (see {@link DbxFirebaseNotificationRedirectConfig.notOwnerMessage}).
  * - `not_owner`: reading the entry was denied.
  * - `error`: reading the entry failed for another reason.
  */

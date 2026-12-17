@@ -163,6 +163,12 @@ export const DEMO_GUESTBOOK_NOTIFICATION_REDIRECT_ENTRY_PREFIX: NotificationRedi
  */
 export const DEMO_GUESTBOOK_ENTRY_NOTIFICATION_REDIRECT_ENTRY_PREFIX: NotificationRedirectEntryPrefix = 'gbe';
 
+/**
+ * Short link prefix for test notification texts. Each recipient's text carries a link they own. The entry has no target,
+ * so the link opens the redirect config's `defaultFallback` (the notification list), the page the old long link opened.
+ */
+export const DEMO_TEST_NOTIFICATION_REDIRECT_ENTRY_PREFIX: NotificationRedirectEntryPrefix = 'tn';
+
 // MARK: Guestbook Notifications
 export const GUESTBOOK_ENTRY_CREATED_NOTIFICATION_TEMPLATE_TYPE: NotificationTemplateType = 'GBE_C';
 

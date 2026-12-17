@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { type E164PhoneNumber } from '@dereekb/util';
 import { NotificationDeliveryMethod } from './notification.config';
-import { notificationMessageUnlistedDeliveryMethods, resolveNotificationMessagePushContent, DEFAULT_NOTIFICATION_PUSH_TTL_SECONDS, DEFAULT_NOTIFICATION_PUSH_URGENCY } from './notification.message';
+import { notificationMessageUnlistedDeliveryMethods, resolveNotificationMessagePushContent, DEFAULT_NOTIFICATION_PUSH_TTL_SECONDS, DEFAULT_NOTIFICATION_PUSH_URGENCY, notificationMessageInputContextForDeliveryMethod } from './notification.message';
 import { NOTIFICATION_PUSH_DATA_NOTIFICATION_ID_KEY, NOTIFICATION_PUSH_DATA_TEMPLATE_TYPE_KEY } from './notification.push';
 
 const { EMAIL, TEXT, NOTIFICATION_SUMMARY } = NotificationDeliveryMethod;
@@ -99,5 +100,46 @@ describe('notificationMessageUnlistedDeliveryMethods() push', () => {
   it('should report PUSH for pushContent on a type without PUSH', () => {
     const result = notificationMessageUnlistedDeliveryMethods({ pushContent: { title: 'T' } }, { userConfigurableDeliveryMethods: [EMAIL] });
     expect(result).toEqual([NotificationDeliveryMethod.PUSH]);
+  });
+});
+
+describe('notificationMessageInputContextForDeliveryMethod()', () => {
+  const uid = 'u1';
+  const name = 'Name';
+  const emailAddress = 'test@example.com';
+  const phoneNumber: E164PhoneNumber = '+12345678910';
+  const notificationSummaryId = 'ns1';
+  const all = { uid, name, emailAddress, phoneNumber, notificationSummaryId };
+
+  it('should keep the uid, name and email address for email', () => {
+    const result = notificationMessageInputContextForDeliveryMethod({ ...all, method: NotificationDeliveryMethod.EMAIL });
+    expect(result).toEqual({ recipient: { uid, n: name, e: emailAddress } });
+  });
+
+  it('should keep the uid, name and phone number for text', () => {
+    const result = notificationMessageInputContextForDeliveryMethod({ ...all, method: NotificationDeliveryMethod.TEXT });
+    expect(result).toEqual({ recipient: { uid, n: name, t: phoneNumber } });
+  });
+
+  it('should keep the uid, name and notification summary id for notification summary', () => {
+    const result = notificationMessageInputContextForDeliveryMethod({ ...all, method: NotificationDeliveryMethod.NOTIFICATION_SUMMARY });
+    expect(result).toEqual({ recipient: { uid, n: name, s: notificationSummaryId } });
+  });
+
+  it('should keep only the uid and name for push', () => {
+    const result = notificationMessageInputContextForDeliveryMethod({ ...all, method: NotificationDeliveryMethod.PUSH });
+    expect(result).toEqual({ recipient: { uid, n: name } });
+  });
+
+  it('should leave the uid unset for a contact-only recipient', () => {
+    const result = notificationMessageInputContextForDeliveryMethod({ method: NotificationDeliveryMethod.TEXT, phoneNumber });
+    expect(result.recipient.uid).toBeUndefined();
+    expect(result.recipient.t).toBe(phoneNumber);
+  });
+
+  it("should drop another method's address", () => {
+    const result = notificationMessageInputContextForDeliveryMethod({ method: NotificationDeliveryMethod.EMAIL, uid, emailAddress, phoneNumber });
+    expect(result.recipient.t).toBeUndefined();
+    expect(result.recipient.e).toBe(emailAddress);
   });
 });

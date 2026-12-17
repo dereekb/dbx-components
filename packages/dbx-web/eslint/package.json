@@ -1,19 +1,19 @@
 {
   "name": "@dereekb/dbx-web/eslint",
-  "version": "14.34.0",
+  "version": "14.35.0",
   "sideEffects": false,
   "type": "module",
   "peerDependencies": {
-    "@dereekb/util": "14.34.0",
-    "@typescript-eslint/utils": "8.69.0"
+    "@dereekb/util": "14.35.0",
+    "@typescript-eslint/utils": "8.76.0"
   },
   "devDependencies": {
-    "@angular-eslint/template-parser": "22.2.0",
-    "@angular/core": "22.1.4",
-    "@dereekb/dbx-core": "14.34.0",
-    "@dereekb/rxjs": "14.34.0",
-    "@typescript-eslint/parser": "8.69.0",
-    "eslint": "10.9.1",
+    "@angular-eslint/template-parser": "22.8.0",
+    "@angular/core": "22.3.3",
+    "@dereekb/dbx-core": "14.35.0",
+    "@dereekb/rxjs": "14.35.0",
+    "@typescript-eslint/parser": "8.76.0",
+    "eslint": "10.17.0",
     "rxjs": "^7.8.2"
   }
 }

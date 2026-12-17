@@ -44,7 +44,7 @@ This gives you a snowflake ID string like `"1234567890123456789"`.
 
 ## Step 4: Set Environment Variables
 
-Add these to your `.env` or `.env.local` file:
+Add these to your `.env.local` file (gitignored). The committed `.env` holds only `placeholder` values; never put a real token there:
 
 ```env
 DISCORD_BOT_TOKEN=your-bot-token-here

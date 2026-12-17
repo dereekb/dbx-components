@@ -70,6 +70,7 @@ import {
   type NotificationFirestoreCollections,
   type NotificationItem,
   type NotificationMessageInputContext,
+  notificationMessageInputContextForDeliveryMethod,
   type NotificationSendFlags,
   type NotificationTemplateType,
   type SendNotificationResult,
@@ -1999,17 +2000,7 @@ export function sendNotificationFactory(context: NotificationServerActionsContex
                 const emailRecipientsAlreadySentTo = new Set<EmailAddress>(currentEsr.map((x) => x.toLowerCase()));
                 const emailInputContexts: NotificationMessageInputContext[] = emailRecipients
                   .filter((x) => !emailRecipientsAlreadySentTo.has(x.emailAddress.toLowerCase()))
-                  .map((x) => {
-                    const context: NotificationMessageInputContext = {
-                      recipient: {
-                        n: x.name,
-                        e: x.emailAddress,
-                        t: x.phoneNumber
-                      }
-                    };
-
-                    return context;
-                  });
+                  .map((x) => notificationMessageInputContextForDeliveryMethod({ method: NotificationDeliveryMethod.EMAIL, uid: x.uid, name: x.name, emailAddress: x.emailAddress }));
 
                 const emailMessages = await Promise.all(emailInputContexts.map(buildMessage))
                   .then(filterOutNoContentNotificationMessages)
@@ -2068,19 +2059,7 @@ export function sendNotificationFactory(context: NotificationServerActionsContex
 
               if (ts === NotificationSendState.QUEUED || ts === NotificationSendState.SENT_PARTIAL) {
                 const textRecipientsAlreadySentTo = new Set<E164PhoneNumber>(currentTsr);
-                const textInputContexts: NotificationMessageInputContext[] = textRecipients
-                  .filter((x) => !textRecipientsAlreadySentTo.has(x.phoneNumber))
-                  .map((x) => {
-                    const context: NotificationMessageInputContext = {
-                      recipient: {
-                        n: x.name,
-                        e: x.emailAddress,
-                        t: x.phoneNumber
-                      }
-                    };
-
-                    return context;
-                  });
+                const textInputContexts: NotificationMessageInputContext[] = textRecipients.filter((x) => !textRecipientsAlreadySentTo.has(x.phoneNumber)).map((x) => notificationMessageInputContextForDeliveryMethod({ method: NotificationDeliveryMethod.TEXT, uid: x.uid, name: x.name, phoneNumber: x.phoneNumber }));
 
                 const textMessages = await Promise.all(textInputContexts.map(buildMessage))
                   .then(filterOutNoContentNotificationMessages)
@@ -2145,7 +2124,7 @@ export function sendNotificationFactory(context: NotificationServerActionsContex
 
                   const pushRequests = await Promise.all(
                     pushInputs.map(async ({ recipient, deviceIds }) => {
-                      const message = await buildMessage({ recipient: { uid: recipient.uid, n: recipient.name } });
+                      const message = await buildMessage(notificationMessageInputContextForDeliveryMethod({ method: NotificationDeliveryMethod.PUSH, uid: recipient.uid, name: recipient.name }));
                       return { message, deviceIds };
                     })
                   )
@@ -2197,16 +2176,7 @@ export function sendNotificationFactory(context: NotificationServerActionsContex
 
               // do notification summaries
               if (ns === NotificationSendState.QUEUED || ns === NotificationSendState.SENT_PARTIAL) {
-                const notificationSummaryInputContexts: NotificationMessageInputContext[] = notificationSummaryRecipients.map((x) => {
-                  const context: NotificationMessageInputContext = {
-                    recipient: {
-                      n: x.name,
-                      s: x.notificationSummaryId
-                    }
-                  };
-
-                  return context;
-                });
+                const notificationSummaryInputContexts: NotificationMessageInputContext[] = notificationSummaryRecipients.map((x) => notificationMessageInputContextForDeliveryMethod({ method: NotificationDeliveryMethod.NOTIFICATION_SUMMARY, uid: x.uid, name: x.name, notificationSummaryId: x.notificationSummaryId }));
 
                 const notificationSummaryMessages = await Promise.all(notificationSummaryInputContexts.map(buildMessage))
                   .then(filterOutNoContentNotificationMessages)

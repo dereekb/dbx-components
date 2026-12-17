@@ -28,6 +28,36 @@
       ],
       "example": "<!-- dbxFirebaseItemCollection extends DbxFirebaseCollectionStoreDirective; -->\n<!-- when [constraints] changes, the store restarts and reloads. -->\n<my-items-list\n  dbxFirebaseItemCollection\n  [constraints]=\"currentConstraints()\"\n  [dbxFirebaseCollectionChange]=\"'auto'\">\n</my-items-list>",
       "minimalExample": "<my-items-list dbxFirebaseItemCollection [dbxFirebaseCollectionChange]=\"'auto'\"></my-items-list>"
+    },
+    {
+      "slug": "firebase-notification-redirect",
+      "category": "router",
+      "kind": "component",
+      "selector": "dbx-firebase-notification-redirect",
+      "className": "DbxFirebaseNotificationRedirectComponent",
+      "module": "@dereekb/dbx-firebase",
+      "description": "The notification short link page. Reads the short link id from the route, loads its NotificationRedirectEntry, and\nsends the person to the entry's target page, replacing the short link in the browser history.\n\nWhen the entry has expired, no longer exists, or belongs to a different account, it opens the fallback page for the\nid's prefix instead and shows a message. See {@link DbxFirebaseNotificationRedirectConfig}, provided through the\n`redirect` key of `provideDbxFirebaseNotifications()`.\n\nThe message has a dismiss button. It closes on its own after `snackbarDuration`, or stays until closed when `snackbarPersistent` is set.\n\nPut it on a route that requires a signed-in user, so a signed-out person signs in and comes back first.\n\nFirestore rules: a signed-in user must be able to `get` an `nre` document that does not exist. Then an expired or deleted link reads as\nmissing (the expired message and the prefix's fallback page), and only a denied read means someone else's link (the not-owner message).\nWithout it, every expired link shows the not-owner message:\n\n```\nmatch /nre/{notificationRedirectEntry} {\n  allow get: if request.auth != null && (resource == null || resource.data.get('o', null) == null || <owner check>);\n  allow list: if false;\n}\n```\n\nCheck it with `describeNotificationRedirectEntryFirestoreRulesTests()` from `@dereekb/firebase/test`; the `notification_m` validator warns\nwith `NOTIF_REDIRECT_ENTRY_RULE_DENIES_MISSING_ENTRY` when the clause is missing.",
+      "inputs": [
+        {
+          "name": "text",
+          "type": "Maybe<string>",
+          "description": "Text shown while the link opens.",
+          "required": false,
+          "default": "'Opening link...'"
+        },
+        {
+          "name": "id",
+          "type": "Maybe<string>",
+          "description": "Short link id. Defaults to the route param named by {@link DbxFirebaseNotificationRedirectConfig.routeParamKey}.",
+          "required": false
+        }
+      ],
+      "outputs": [],
+      "relatedSlugs": [
+        "loading"
+      ],
+      "example": "export const SHORT_LINK_STATE: Ng2StateDeclaration = {\n  url: '/s/:key',\n  name: 'app.shortlink',\n  component: DbxFirebaseNotificationRedirectComponent\n};",
+      "minimalExample": "export const SHORT_LINK_STATE: Ng2StateDeclaration = { url: '/s/:key', name: 'app.shortlink', component: DbxFirebaseNotificationRedirectComponent };"
     }
   ]
 }

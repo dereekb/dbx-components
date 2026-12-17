@@ -4,8 +4,8 @@ import { type LlmDecisionQuestions, type LlmDecisionState, LlmDecisionDeclaratio
 import { type OpenRouterResolvedPrompt } from './openrouter.prompt';
 import { type OpenRouterRequestTrace } from './openrouter.request';
 // TYPE-ONLY, and it must stay so: this file is the pure half of the decision layer and ships through the
-// SDK-free `@dereekb/openrouter/decision` entry. `openrouter.sdk.ts` re-exports `@openrouter/sdk` VALUES,
-// so a value import from it here would put the SDK on that entry's load path. The transport half — the one
+// SDK-free `@dereekb/openrouter/decision` entry. `openrouter.sdk.ts` re-exports `@openrouter/sdk` and
+// `@openrouter/agent` VALUES, so a value import from it here would put both on that entry's load path. The transport half — the one
 // `systemOneCreate` user — is `openrouter.decision.call.ts`.
 import type { DecisionsRequest, DecisionsResponse } from './openrouter.sdk';
 import { type OpenRouterRunUsage } from './openrouter.type';

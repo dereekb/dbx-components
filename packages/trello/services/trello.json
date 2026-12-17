@@ -1,0 +1,129 @@
+{
+  "id": "trello",
+  "title": "Trello",
+  "kind": "external",
+  "purpose": "The Trello API (an API key and token), Trello OAuth for the per-user connect flow, and the Trello webhook receiver.",
+  "configure": "TrelloModule / appTrelloModuleMetadata (trelloServiceConfigFactory), appTrelloOAuthModuleMetadata (trelloOAuthServiceConfigFactory) and TrelloWebhookModule (trelloWebhookServiceConfigFactory) from @dereekb/trello/nestjs.",
+  "refs": ["trello-cli", "dbx-external-connection"],
+  "keywords": ["trello", "boards", "trello webhook"],
+  "items": [
+    {
+      "key": "TRELLO_API_KEY",
+      "description": "Trello API key.",
+      "secret": true,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "readBy": [
+        {
+          "entry": "@dereekb/trello/nestjs",
+          "symbol": "trelloServiceConfigFactory",
+          "file": "nestjs/src/lib/trello/trello.module.ts"
+        }
+      ],
+      "notes": "Needed unless an access-token or provider config is used (trello.config.ts); trello-cli also reads it."
+    },
+    {
+      "key": "TRELLO_API_TOKEN",
+      "description": "Trello API token.",
+      "secret": true,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "readBy": [
+        {
+          "entry": "@dereekb/trello/nestjs",
+          "symbol": "trelloServiceConfigFactory",
+          "file": "nestjs/src/lib/trello/trello.module.ts"
+        }
+      ]
+    },
+    {
+      "key": "TRELLO_OAUTH_CLIENT_ID",
+      "description": "Trello OAuth client id.",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "tags": ["oauth"],
+      "readBy": [
+        {
+          "entry": "@dereekb/trello/nestjs",
+          "symbol": "trelloOAuthServiceConfigFactory",
+          "file": "nestjs/src/lib/oauth/oauth.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "TRELLO_OAUTH_CLIENT_SECRET",
+      "description": "Trello OAuth client secret.",
+      "secret": true,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "tags": ["oauth"],
+      "readBy": [
+        {
+          "entry": "@dereekb/trello/nestjs",
+          "symbol": "trelloOAuthServiceConfigFactory",
+          "file": "nestjs/src/lib/oauth/oauth.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "TRELLO_APP_SECRET",
+      "description": "Trello app secret the webhook receiver verifies signatures with.",
+      "secret": true,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "tags": ["webhook"],
+      "readBy": [
+        {
+          "entry": "@dereekb/trello/nestjs",
+          "symbol": "trelloWebhookServiceConfigFactory",
+          "file": "nestjs/src/lib/webhook/webhook.trello.module.ts"
+        }
+      ]
+    },
+    {
+      "key": "TRELLO_WEBHOOK_CALLBACK_URL",
+      "description": "Callback URL Trello webhooks are registered with (part of the signed payload).",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "format": "url",
+      "tags": ["webhook"],
+      "readBy": [
+        {
+          "entry": "@dereekb/trello/nestjs",
+          "symbol": "trelloWebhookServiceConfigFactory",
+          "file": "nestjs/src/lib/webhook/webhook.trello.module.ts"
+        }
+      ]
+    },
+    {
+      "key": "TRELLO_TEST_BOARD_ID",
+      "description": "Board the Trello API spec reads.",
+      "secret": false,
+      "required": {
+        "test": "optional"
+      },
+      "tags": ["test-gate"],
+      "readBy": [
+        {
+          "entry": "@dereekb/trello/nestjs",
+          "file": "nestjs/src/lib/trello/trello.api.spec.ts"
+        }
+      ],
+      "notes": "Gates only the boards block."
+    }
+  ]
+}

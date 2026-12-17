@@ -207,8 +207,7 @@ export function openRouterProviderPinnedTo(provider: string): OpenRouterProvider
  *
  * This interface exists for autocomplete and optional call-time validation ONLY — the persisted
  * value is passthrough JSON, deliberately not a strict Firestore converter. OpenRouter's parameter
- * surface moves fast (the previously pinned `0.12.79` SDK was already missing several params present
- * in `1.2.x`), and a strict converter would silently drop unknown fields on every release. Strict
+ * surface moves fast, and a strict converter would silently drop unknown fields on every release. Strict
  * types in code, loose storage: hence the index signature.
  *
  * Concepts with no OpenRouter equivalent are deliberately absent. OpenAI's "Store logs" is one —
@@ -242,9 +241,8 @@ export interface OpenRouterModelConfig {
   /**
    * Hosted (server-executed) tools, e.g. `file_search`, `mcp`, `web_search`.
    *
-   * A config carrying any of these is dispatched off the `callModel` path — `callModel` converts every
-   * `tools` entry as a client function tool — and goes either straight to `/responses` or through a
-   * `ModelResult` that appends them after client-tool conversion. See `openRouterHostedTools`.
+   * They travel as agent server tools (`serverTool()`), after any client tools, on the `callModel` path, or raw
+   * on the direct `/responses` path a hosted-only run with no client-tool loop takes. See `openRouterHostedTools`.
    */
   readonly tools?: Maybe<OpenRouterHostedToolConfig[]>;
   readonly toolChoice?: Maybe<unknown>;
@@ -266,7 +264,11 @@ export interface OpenRouterModelConfig {
   readonly truncation?: Maybe<string>;
   readonly user?: Maybe<string>;
   /**
-   * Ceiling on tool-call steps, passed to the Agent SDK's `stopWhen`.
+   * Ceiling on tool-call steps, passed to the agent loop's `stopWhen`.
+   *
+   * Defaults to `DEFAULT_OPENROUTER_MAX_STEPS` (5) — the cap `@openrouter/sdk` ≤1.5.56 applied implicitly, pinned
+   * because `@openrouter/agent` 1.x has no default. Hitting the ceiling stops the run with the last response; it
+   * does not add a final `toolChoice: 'none'` turn.
    *
    * NOTE: this bounds the number of tool-call rounds, NOT the duration of one inference. A single
    * inference is atomic and cannot be interrupted — use {@link requestTimeoutMs} for that.

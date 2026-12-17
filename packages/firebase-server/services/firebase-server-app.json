@@ -1,0 +1,166 @@
+{
+  "id": "firebase-server-app",
+  "title": "Firebase server app environment",
+  "kind": "internal",
+  "purpose": "The API app's exported environment: production flags and the app, API, MCP, OAuth and webhook URLs.",
+  "configure": "The API app's exported environment (FirebaseServerEnvironmentConfig), passed to initNestServer(app, { environment }).",
+  "refs": ["dbx-api-backend"],
+  "keywords": ["server environment", "app url", "webhook url"],
+  "items": [
+    {
+      "key": "production",
+      "surface": "environment",
+      "description": "Whether this is a production build.",
+      "secret": false,
+      "required": "required",
+      "format": "boolean",
+      "readBy": [
+        {
+          "entry": "@dereekb/firebase-server",
+          "symbol": "FirebaseServerEnvironmentConfig",
+          "file": "src/lib/env/env.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "appUrl",
+      "surface": "environment",
+      "description": "Public URL of the web app.",
+      "secret": false,
+      "required": "required",
+      "format": "url",
+      "readBy": [
+        {
+          "entry": "@dereekb/firebase-server",
+          "symbol": "FirebaseServerEnvironmentConfig",
+          "file": "src/lib/env/env.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "staging",
+      "surface": "environment",
+      "description": "Whether this is a staging build.",
+      "secret": false,
+      "required": "optional",
+      "format": "boolean",
+      "readBy": [
+        {
+          "entry": "@dereekb/firebase-server",
+          "symbol": "FirebaseServerEnvironmentConfig",
+          "file": "src/lib/env/env.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "developerToolsEnabled",
+      "surface": "environment",
+      "description": "Turns on the developer tools.",
+      "secret": false,
+      "required": "optional",
+      "format": "boolean",
+      "readBy": [
+        {
+          "entry": "@dereekb/firebase-server",
+          "symbol": "FirebaseServerEnvironmentConfig",
+          "file": "src/lib/env/env.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "appApiUrl",
+      "surface": "environment",
+      "description": "Public URL of the API.",
+      "secret": false,
+      "required": "optional",
+      "format": "url",
+      "readBy": [
+        {
+          "entry": "@dereekb/firebase-server",
+          "symbol": "FirebaseServerEnvironmentConfig",
+          "file": "src/lib/env/env.config.ts"
+        }
+      ],
+      "notes": "Computed from appUrl plus the API prefix."
+    },
+    {
+      "key": "appMcpUrl",
+      "surface": "environment",
+      "description": "Public URL of the MCP endpoint.",
+      "secret": false,
+      "required": "optional",
+      "format": "url",
+      "fallback": "appApiUrl",
+      "readBy": [
+        {
+          "entry": "@dereekb/firebase-server",
+          "symbol": "FirebaseServerEnvironmentConfig",
+          "file": "src/lib/env/env.config.ts"
+        }
+      ],
+      "notes": "Falls back to appApiUrl, then appUrl; must match the web app's oidc.mcpUrl."
+    },
+    {
+      "key": "appOAuthUrl",
+      "surface": "environment",
+      "description": "Public URL of the OAuth endpoints.",
+      "secret": false,
+      "required": "optional",
+      "format": "url",
+      "fallback": "appUrl",
+      "readBy": [
+        {
+          "entry": "@dereekb/firebase-server",
+          "symbol": "FirebaseServerEnvironmentConfig",
+          "file": "src/lib/env/env.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "appWebhookUrl",
+      "surface": "environment",
+      "description": "Public base URL of the webhooks.",
+      "secret": false,
+      "required": "optional",
+      "format": "url",
+      "readBy": [
+        {
+          "entry": "@dereekb/firebase-server",
+          "symbol": "FirebaseServerEnvironmentConfig",
+          "file": "src/lib/env/env.config.ts"
+        }
+      ],
+      "notes": "Twilio and other webhook URLs derive from it; localhost or disabled webhooks produce none."
+    },
+    {
+      "key": "isApiEnabled",
+      "surface": "environment",
+      "description": "Turns the API on.",
+      "secret": false,
+      "required": "optional",
+      "format": "boolean",
+      "readBy": [
+        {
+          "entry": "@dereekb/firebase-server",
+          "symbol": "FirebaseServerEnvironmentConfig",
+          "file": "src/lib/env/env.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "isWebhooksEnabled",
+      "surface": "environment",
+      "description": "Turns the webhooks on.",
+      "secret": false,
+      "required": "optional",
+      "format": "boolean",
+      "readBy": [
+        {
+          "entry": "@dereekb/firebase-server",
+          "symbol": "FirebaseServerEnvironmentConfig",
+          "file": "src/lib/env/env.config.ts"
+        }
+      ]
+    }
+  ]
+}

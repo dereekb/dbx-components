@@ -1,0 +1,113 @@
+{
+  "id": "discord",
+  "title": "Discord",
+  "kind": "external",
+  "purpose": "A Discord bot, the Discord interactions webhook, and Discord OAuth for the per-user connect flow.",
+  "configure": "DiscordModule (discordServiceConfigFactory), DiscordWebhookModule (discordWebhookServiceConfigFactory) and appDiscordOAuthModuleMetadata (discordOAuthServiceConfigFactory) from @dereekb/discord/nestjs.",
+  "refs": ["dbx-external-connection"],
+  "keywords": ["discord", "discord bot", "discord webhook"],
+  "items": [
+    {
+      "key": "DISCORD_CLIENT_ID",
+      "description": "Discord application (OAuth client) id.",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "tags": ["oauth"],
+      "readBy": [
+        {
+          "entry": "@dereekb/discord/nestjs",
+          "symbol": "discordOAuthServiceConfigFactory",
+          "file": "nestjs/src/lib/oauth/oauth.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "DISCORD_CLIENT_SECRET",
+      "description": "Discord OAuth client secret.",
+      "secret": true,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "tags": ["oauth"],
+      "readBy": [
+        {
+          "entry": "@dereekb/discord/nestjs",
+          "symbol": "discordOAuthServiceConfigFactory",
+          "file": "nestjs/src/lib/oauth/oauth.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "DISCORD_BOT_TOKEN",
+      "description": "Discord bot token.",
+      "secret": true,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "readBy": [
+        {
+          "entry": "@dereekb/discord/nestjs",
+          "symbol": "discordServiceConfigFactory",
+          "file": "nestjs/src/lib/discord/discord.module.ts"
+        }
+      ],
+      "notes": "Boot rejects unset or empty; the template placeholder (or NODE_ENV=test) turns auto-login off."
+    },
+    {
+      "key": "DISCORD_PUBLIC_KEY",
+      "description": "Public key Discord signs interactions with (64 hex characters).",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "format": "hex64",
+      "tags": ["webhook"],
+      "readBy": [
+        {
+          "entry": "@dereekb/discord/nestjs",
+          "symbol": "discordWebhookServiceConfigFactory",
+          "file": "nestjs/src/lib/webhook/webhook.discord.module.ts"
+        }
+      ],
+      "notes": "Boot rejects anything but 64 hex characters (webhook.discord.config.ts); the template ships a well-formed dummy, so dev and test boot. A public key."
+    },
+    {
+      "key": "DISCORD_RUN_INTEGRATION_TESTS",
+      "description": "Runs the Discord API integration specs.",
+      "secret": false,
+      "required": {
+        "test": "optional"
+      },
+      "format": "boolean",
+      "tags": ["test-gate"],
+      "readBy": [
+        {
+          "entry": "@dereekb/discord/nestjs",
+          "file": "nestjs/src/lib/discord/discord.api.spec.ts"
+        }
+      ],
+      "notes": "Exactly true (1 does not work)."
+    },
+    {
+      "key": "DISCORD_TEST_CHANNEL_ID",
+      "description": "Channel the Discord integration specs post to.",
+      "secret": false,
+      "required": {
+        "test": "optional"
+      },
+      "readBy": [
+        {
+          "entry": "@dereekb/discord/nestjs",
+          "file": "nestjs/src/lib/discord/discord.api.spec.client.ts"
+        }
+      ],
+      "notes": "Falls back to the first guild text channel."
+    }
+  ]
+}

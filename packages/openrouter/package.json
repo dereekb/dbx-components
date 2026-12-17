@@ -1,6 +1,6 @@
 {
   "name": "@dereekb/openrouter",
-  "version": "14.34.0",
+  "version": "14.35.0",
   "sideEffects": false,
   "type": "module",
   "exports": {
@@ -15,18 +15,25 @@
       "default": "./firebase-server/index.esm.js"
     }
   },
+  "dbxClaude": {
+    "services": [
+      "openrouter-templates",
+      "openrouter-live-specs"
+    ]
+  },
   "peerDependencies": {
-    "@dereekb/firebase": "14.34.0",
-    "@dereekb/firebase-server": "14.34.0",
-    "@dereekb/llm": "14.34.0",
-    "@dereekb/model": "14.34.0",
-    "@dereekb/util": "14.34.0",
-    "@nestjs/common": "^12.0.1",
-    "@openrouter/sdk": "^1.3.8",
-    "acorn": "^8.18.0",
-    "arktype": "^2.2.0"
+    "@dereekb/firebase": "14.35.0",
+    "@dereekb/firebase-server": "14.35.0",
+    "@dereekb/llm": "14.35.0",
+    "@dereekb/model": "14.35.0",
+    "@dereekb/util": "14.35.0",
+    "@nestjs/common": "^12.6.3",
+    "@openrouter/agent": "^1.3.2",
+    "@openrouter/sdk": "^1.5.225",
+    "acorn": "^8.19.2",
+    "arktype": "^2.2.10"
   },
   "devDependencies": {
-    "@dereekb/nestjs": "14.34.0"
+    "@dereekb/nestjs": "14.35.0"
   }
 }

@@ -1,0 +1,93 @@
+{
+  "id": "openai",
+  "title": "OpenAI",
+  "kind": "external",
+  "purpose": "The OpenAI API client and the OpenAI webhook receiver.",
+  "configure": "OpenAIModule (openAIServiceConfigFactory) and OpenAIWebhookModule (openAIWebhookServiceConfigFactory) from @dereekb/nestjs/openai. Boot asserts the key, org id and project id (openai.config.ts).",
+  "refs": ["dbx__guide__add-integration", "dbx-api-backend"],
+  "keywords": ["openai", "gpt", "openai webhook"],
+  "items": [
+    {
+      "key": "OPENAI_API_KEY",
+      "description": "OpenAI API key.",
+      "secret": true,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/openai",
+          "symbol": "openAIServiceConfigFactory",
+          "file": "openai/src/lib/openai.module.ts"
+        }
+      ],
+      "notes": "@dereekb/llm also reads it (alsoReads)."
+    },
+    {
+      "key": "OPENAI_ORG_ID",
+      "description": "OpenAI organization id (an identifier).",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/openai",
+          "symbol": "openAIServiceConfigFactory",
+          "file": "openai/src/lib/openai.module.ts"
+        }
+      ],
+      "notes": "Constant OPENAI_ORGANIZATION_ID_ENV_VAR."
+    },
+    {
+      "key": "OPENAI_PROJECT_ID",
+      "description": "OpenAI project id (an identifier).",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/openai",
+          "symbol": "openAIServiceConfigFactory",
+          "file": "openai/src/lib/openai.module.ts"
+        }
+      ]
+    },
+    {
+      "key": "OPENAI_BASE_URL",
+      "description": "Overrides the OpenAI API base URL.",
+      "secret": false,
+      "required": "optional",
+      "format": "url",
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/openai",
+          "symbol": "openAIServiceConfigFactory",
+          "file": "openai/src/lib/openai.module.ts"
+        }
+      ],
+      "notes": "OpenAI's default when unset; @dereekb/llm also reads it."
+    },
+    {
+      "key": "OPENAI_WEBHOOK_SECRET_TOKEN",
+      "description": "Signing secret of the OpenAI webhook.",
+      "secret": true,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "tags": ["webhook"],
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/openai",
+          "symbol": "openAIWebhookServiceConfigFactory",
+          "file": "openai/src/lib/webhook/webhook.openai.module.ts"
+        }
+      ]
+    }
+  ]
+}

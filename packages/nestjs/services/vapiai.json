@@ -1,0 +1,96 @@
+{
+  "id": "vapiai",
+  "title": "Vapi",
+  "kind": "external",
+  "purpose": "Voice AI agents through the Vapi API, and the Vapi webhook receiver.",
+  "configure": "VapiAiModule (vapiaiServiceConfigFactory) and VapiAiWebhookModule (vapiaiWebhookServiceConfigFactory) from @dereekb/nestjs/vapiai. The webhook constants live in webhook.vapi.config.ts, which the barrel does not re-export.",
+  "refs": ["dbx__guide__add-integration", "dbx-api-backend"],
+  "keywords": ["vapi", "voice ai", "vapi webhook"],
+  "requirements": [
+    {
+      "id": "webhook",
+      "oneOf": [["VAPI_AI_WEBHOOK_HMAC_SECRET_TOKEN"], ["VAPI_AI_WEBHOOK_SECRET_TOKEN"]],
+      "in": ["staging", "prod"],
+      "description": "The webhook verifies requests with the HMAC secret or the shared secret token."
+    }
+  ],
+  "items": [
+    {
+      "key": "VAPI_AI_SECRET_TOKEN",
+      "description": "Vapi private API token.",
+      "secret": true,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/vapiai",
+          "symbol": "vapiaiServiceConfigFactory",
+          "file": "vapiai/src/lib/vapiai.module.ts"
+        }
+      ]
+    },
+    {
+      "key": "VAPI_AI_WEBHOOK_HMAC_SECRET_TOKEN",
+      "description": "Secret for HMAC verification of Vapi webhook requests.",
+      "secret": true,
+      "required": "optional",
+      "tags": ["webhook"],
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/vapiai",
+          "symbol": "vapiaiWebhookServiceConfigFactory",
+          "file": "vapiai/src/lib/webhook/webhook.vapiai.module.ts"
+        }
+      ],
+      "notes": "Member of the webhook group."
+    },
+    {
+      "key": "VAPI_AI_WEBHOOK_SECRET_TOKEN",
+      "description": "Shared secret token sent with Vapi webhook requests.",
+      "secret": true,
+      "required": "optional",
+      "tags": ["webhook"],
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/vapiai",
+          "symbol": "vapiaiWebhookServiceConfigFactory",
+          "file": "vapiai/src/lib/webhook/webhook.vapiai.module.ts"
+        }
+      ],
+      "notes": "Member of the webhook group."
+    },
+    {
+      "key": "VAPI_AI_WEBHOOK_SECRET_VERIFICATION_TYPE",
+      "description": "How the webhook verifies requests.",
+      "secret": false,
+      "required": "optional",
+      "format": "enum",
+      "values": ["hmac", "secret"],
+      "tags": ["webhook"],
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/vapiai",
+          "symbol": "vapiaiWebhookServiceConfigFactory",
+          "file": "vapiai/src/lib/webhook/webhook.vapiai.module.ts"
+        }
+      ],
+      "notes": "Defaults to hmac when the HMAC secret is set, else secret (webhook.vapiai.verify.ts)."
+    },
+    {
+      "key": "VAPI_AI_WEBHOOK_SIGNATURE_PREFIX",
+      "description": "Prefix of the webhook signature header value.",
+      "secret": false,
+      "required": "optional",
+      "tags": ["webhook"],
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/vapiai",
+          "symbol": "vapiaiWebhookServiceConfigFactory",
+          "file": "vapiai/src/lib/webhook/webhook.vapiai.module.ts"
+        }
+      ]
+    }
+  ]
+}

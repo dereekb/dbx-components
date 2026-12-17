@@ -78,8 +78,8 @@ describe('isOpenRouterStateAwaitingDeferredTools()', () => {
 
 describe('openRouterFunctionCallOutputItems()', () => {
   it('should convert a recorded result into the wire format the model reads', () => {
-    // This is the resume path. `@openrouter/sdk@1.2.x` has no API for handing back a result produced by
-    // another process, so the outputs are appended to the conversation in the format it would have used.
+    // This is the resume path. The pending calls and results are persisted by this package rather than by the
+    // agent, so the outputs are appended to the conversation in the format the loop would have used.
     expect(openRouterFunctionCallOutputItems([{ callId: 'call_1', name: 'ask_human', output: { decision: 'approve' } }])).toEqual([{ type: 'function_call_output', id: 'output_call_1', callId: 'call_1', output: '{"decision":"approve"}' }]);
   });
 

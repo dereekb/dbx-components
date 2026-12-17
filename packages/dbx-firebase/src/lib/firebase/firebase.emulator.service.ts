@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { type ClickableUrl } from '@dereekb/dbx-core';
 import { type Maybe, type WebsiteUrl } from '@dereekb/util';
-import { type DbxFirebaseEmulatorConfig, DbxFirebaseParsedEmulatorsConfig } from './emulators';
+import { type DbxFirebaseEmulatorConfig, DbxFirebaseParsedEmulatorsConfig, dbxFirebaseEmulatorBrowserOrigin } from './emulators';
 
 @Injectable()
 export class DbxFirebaseEmulatorService {
@@ -27,8 +27,7 @@ export class DbxFirebaseEmulatorService {
     let result: Maybe<WebsiteUrl>;
 
     if (emulator) {
-      const host = emulator.host === '0.0.0.0' && this.emulatorsConfig.allow0000ToLocalhost !== false ? 'localhost' : emulator.host;
-      result = `http://${host}:${emulator.port}`;
+      result = dbxFirebaseEmulatorBrowserOrigin(emulator, this.emulatorsConfig.allow0000ToLocalhost);
     }
 
     return result;

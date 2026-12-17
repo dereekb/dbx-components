@@ -1,0 +1,192 @@
+{
+  "id": "twilio",
+  "title": "Twilio",
+  "kind": "external",
+  "purpose": "SMS sending, Twilio Verify codes and the Twilio webhook receiver.",
+  "links": {
+    "console": "https://console.twilio.com/"
+  },
+  "configure": "appTwilioModuleMetadata (send), appTwilioVerifyModuleMetadata (Verify) and appTwilioWebhookModuleMetadata (webhook) from @dereekb/nestjs/twilio. Webhook URLs come from FirebaseServerEnvService.appWebhookUrl, not env. Setup is in packages/nestjs/twilio/SETUP.md.",
+  "refs": ["dbx__guide__add-integration", "dbx-api-backend"],
+  "keywords": ["twilio", "sms", "twilio verify", "twilio webhook"],
+  "requirements": [
+    {
+      "id": "auth",
+      "oneOf": [["TWILIO_AUTH_TOKEN"], ["TWILIO_API_KEY_SID", "TWILIO_API_KEY_SECRET"]],
+      "in": ["staging", "prod"],
+      "description": "The client authenticates with the account auth token or an API key pair (twilio.config.ts)."
+    },
+    {
+      "id": "sender",
+      "oneOf": [["TWILIO_MESSAGING_SERVICE_SID"], ["TWILIO_PHONE_NUMBER"]],
+      "in": ["staging", "prod"],
+      "description": "Messages go out through a Messaging Service or from a phone number (twilio.config.ts)."
+    },
+    {
+      "id": "webhook-auth",
+      "oneOf": [["TWILIO_WEBHOOK_AUTH_TOKEN"], ["TWILIO_AUTH_TOKEN"]],
+      "in": ["staging", "prod"],
+      "description": "The webhook verifies signatures with the webhook auth token, else the account auth token; it throws without either (webhook.twilio.service.ts)."
+    }
+  ],
+  "items": [
+    {
+      "key": "TWILIO_ACCOUNT_SID",
+      "description": "The Twilio account SID.",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "twilioServiceConfigFactory",
+          "file": "twilio/src/lib/twilio.module.ts"
+        }
+      ],
+      "notes": "Boot rejects only unset or empty (twilio.config.ts); a placeholder boots and sends are skipped."
+    },
+    {
+      "key": "TWILIO_AUTH_TOKEN",
+      "description": "The Twilio account auth token.",
+      "secret": true,
+      "required": "optional",
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "twilioServiceConfigFactory",
+          "file": "twilio/src/lib/twilio.module.ts"
+        },
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "twilioWebhookServiceConfigFactory",
+          "file": "twilio/src/lib/webhook/webhook.twilio.module.ts"
+        }
+      ],
+      "notes": "Member of the auth and webhook-auth groups."
+    },
+    {
+      "key": "TWILIO_API_KEY_SID",
+      "description": "SID of a Twilio API key (an identifier).",
+      "secret": false,
+      "required": "optional",
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "twilioServiceConfigFactory",
+          "file": "twilio/src/lib/twilio.module.ts"
+        }
+      ],
+      "notes": "Member of the auth group."
+    },
+    {
+      "key": "TWILIO_API_KEY_SECRET",
+      "description": "Secret of the Twilio API key.",
+      "secret": true,
+      "required": "optional",
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "twilioServiceConfigFactory",
+          "file": "twilio/src/lib/twilio.module.ts"
+        }
+      ],
+      "notes": "Member of the auth group."
+    },
+    {
+      "key": "TWILIO_MESSAGING_SERVICE_SID",
+      "description": "SID of the Messaging Service that sends.",
+      "secret": false,
+      "required": "optional",
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "twilioServiceConfigFactory",
+          "file": "twilio/src/lib/twilio.module.ts"
+        }
+      ],
+      "notes": "Member of the sender group."
+    },
+    {
+      "key": "TWILIO_PHONE_NUMBER",
+      "description": "The phone number that sends.",
+      "secret": false,
+      "required": "optional",
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "twilioServiceConfigFactory",
+          "file": "twilio/src/lib/twilio.module.ts"
+        }
+      ],
+      "notes": "Member of the sender group."
+    },
+    {
+      "key": "TWILIO_SANDBOX",
+      "description": "Sandbox mode: messages are not sent.",
+      "secret": false,
+      "required": "optional",
+      "format": "boolean",
+      "default": false,
+      "tags": ["sandbox"],
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "twilioServiceConfigFactory",
+          "file": "twilio/src/lib/twilio.module.ts"
+        }
+      ]
+    },
+    {
+      "key": "TWILIO_VERIFY_SERVICE_SID",
+      "description": "SID of the Twilio Verify service.",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "twilioVerifyServiceConfigFactory",
+          "file": "twilio/src/lib/verify/verify.module.ts"
+        }
+      ],
+      "notes": "Needed only when the Verify module is wired."
+    },
+    {
+      "key": "TWILIO_WEBHOOK_AUTH_TOKEN",
+      "description": "Token the webhook receiver verifies Twilio signatures with.",
+      "secret": true,
+      "required": "optional",
+      "fallback": "TWILIO_AUTH_TOKEN",
+      "tags": ["webhook"],
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "twilioWebhookServiceConfigFactory",
+          "file": "twilio/src/lib/webhook/webhook.twilio.module.ts"
+        }
+      ],
+      "notes": "Member of the webhook-auth group."
+    },
+    {
+      "key": "TWILIO_WEBHOOK_SKIP_VERIFY",
+      "description": "Skips webhook signature verification.",
+      "secret": false,
+      "required": "optional",
+      "format": "boolean",
+      "default": false,
+      "tags": ["webhook"],
+      "readBy": [
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "twilioWebhookServiceConfigFactory",
+          "file": "twilio/src/lib/webhook/webhook.twilio.module.ts"
+        }
+      ],
+      "notes": "Never true in prod."
+    }
+  ]
+}

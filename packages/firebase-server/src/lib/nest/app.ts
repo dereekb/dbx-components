@@ -122,7 +122,8 @@ export function nestServerInstance<T>(config: NestServerInstanceConfig<T>): Nest
         // NOTE: https://cloud.google.com/functions/docs/writing/http#parsing_http_requests
         const options: NestApplicationOptions = { bodyParser: false }; // firebase already parses the requests
 
-        let nestApp = await NestFactory.create(rootModule, new ExpressAdapter(expressInstance), options);
+        // NOTE: Nest 12.6 infers NestExpressApplication from the ExpressAdapter, but configureNestServerInstance may return any INestApplication.
+        let nestApp: INestApplication = await NestFactory.create(rootModule, new ExpressAdapter(expressInstance), options);
 
         if (globalApiRoutePrefixConfig?.globalApiRoutePrefix != null) {
           nestApp = nestApp.setGlobalPrefix(globalApiRoutePrefixConfig.globalApiRoutePrefix, globalApiRoutePrefixConfig);

@@ -397,14 +397,33 @@ export function editJsonFileStatus(path: string, transform: (current: JsonObject
 }
 
 /**
+ * Whether a firebase.json hosting target only redirects: it has `redirects` but no `public` folder, no framework `source` and no
+ * `rewrites`. A custom short-link domain (see `notificationShortLinkBaseUrl` in `@dereekb/firebase-server/model`) is such a target.
+ *
+ * @param target - A firebase.json hosting target object.
+ * @returns True when the target only redirects.
+ */
+export function isRedirectOnlyHostingTarget(target: JsonObject): boolean {
+  const rewrites = target['rewrites'];
+  return Array.isArray(target['redirects']) && target['public'] == null && target['source'] == null && !(Array.isArray(rewrites) && rewrites.length > 0);
+}
+
+/**
  * Ensures each `source` has a `{ source, function: 'api' }` rewrite in a single
  * hosting target, inserted before the `**` catch-all. Existing sources are kept.
+ *
+ * Redirect-only targets (see {@link isRedirectOnlyHostingTarget}) are returned unchanged: they serve no app, so API rewrites there would
+ * expose the API on the short-link domain and shadow its redirects.
  *
  * @param target - A firebase.json hosting target object.
  * @param sources - Rewrite source globs to ensure.
  * @returns The target with the rewrites ensured.
  */
 function ensureHostingRewrites(target: JsonObject, sources: readonly string[]): JsonObject {
+  if (isRedirectOnlyHostingTarget(target)) {
+    return target;
+  }
+
   const rewrites = Array.isArray(target['rewrites']) ? [...(target['rewrites'] as JsonObject[])] : [];
   const existing = new Set(rewrites.map((rewrite) => rewrite['source']));
   const catchAllIndex = rewrites.findIndex((rewrite) => rewrite['source'] === '**');
@@ -415,7 +434,7 @@ function ensureHostingRewrites(target: JsonObject, sources: readonly string[]): 
 
 /**
  * Ensures the given rewrite sources exist in every hosting target (handles the
- * array-of-targets and single-object hosting shapes). Idempotent.
+ * array-of-targets and single-object hosting shapes), skipping redirect-only targets. Idempotent.
  *
  * @param firebaseJson - The parsed firebase.json.
  * @param sources - Rewrite source globs to ensure on each target.

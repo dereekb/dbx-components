@@ -21,6 +21,8 @@ const options = {
     { glob: 'packages/firebase-server/*.md', input: '.', output: '.' },
     // the agent docs (dbx-claude refs) this package ships
     { glob: '**/*.md', input: 'packages/firebase-server/refs', output: 'refs' },
+    // the service definitions (dbx-claude services) this package ships
+    { glob: '*.json', input: 'packages/firebase-server/services', output: 'services' },
     { glob: 'LICENSE', input: '.', output: '.' }
   ]
 };

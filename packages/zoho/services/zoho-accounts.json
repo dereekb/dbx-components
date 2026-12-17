@@ -1,0 +1,130 @@
+{
+  "id": "zoho-accounts",
+  "title": "Zoho Accounts (OAuth)",
+  "kind": "external",
+  "purpose": "Zoho OAuth: the per-user connect flow, and the refresh-token credentials the Zoho product modules share.",
+  "links": {
+    "console": "https://api-console.zoho.com/"
+  },
+  "configure": "Per-user OAuth: appZohoAccountsOAuthModuleMetadata (zohoAccountsOAuthServiceConfigFactory) reads the flat ZOHO_ACCOUNTS_URL / _CLIENT_ID / _CLIENT_SECRET. Product modules: appZoho<Product>ModuleMetadata read ZOHO_<PRODUCT>_<KEY>, else ZOHO_<KEY>, through zohoAccountsServiceConfigFromConfigService; they also need a module that provides ZohoAccountsAccessTokenCacheService.",
+  "refs": ["zoho-cli", "dbx-external-connection", "dbx__guide__add-integration"],
+  "keywords": ["zoho", "zoho oauth", "zoho accounts"],
+  "notes": "ZOHO_API_URL_CONFIG_KEY and the two ORG_ID constants are key suffixes, not keys, so nothing declares them.",
+  "items": [
+    {
+      "key": "ZOHO_ACCOUNTS_URL",
+      "description": "Zoho Accounts region key or URL.",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "tags": ["oauth"],
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoAccountsOAuthServiceConfigFactory",
+          "file": "nestjs/src/lib/accounts/accounts.oauth.config.ts"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoAccountsServiceConfigFromConfigService",
+          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+        }
+      ],
+      "notes": "A region key (us, eu, in, au, jp, uk, ca, sa) or a URL. Per-user OAuth defaults to us; the product path has no default."
+    },
+    {
+      "key": "ZOHO_ACCOUNTS_CLIENT_ID",
+      "description": "Zoho OAuth client id.",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "tags": ["oauth"],
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoAccountsOAuthServiceConfigFactory",
+          "file": "nestjs/src/lib/accounts/accounts.oauth.config.ts"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoAccountsServiceConfigFromConfigService",
+          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "ZOHO_ACCOUNTS_CLIENT_SECRET",
+      "description": "Zoho OAuth client secret.",
+      "secret": true,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "tags": ["oauth"],
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoAccountsOAuthServiceConfigFactory",
+          "file": "nestjs/src/lib/accounts/accounts.oauth.config.ts"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoAccountsServiceConfigFromConfigService",
+          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+        }
+      ],
+      "notes": "Required by per-user OAuth (accounts.oauth.config.ts); the product path does not check it."
+    },
+    {
+      "key": "ZOHO_ACCOUNTS_REFRESH_TOKEN",
+      "description": "Zoho OAuth refresh token the product modules share.",
+      "secret": true,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoAccountsServiceConfigFromConfigService",
+          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+        }
+      ],
+      "notes": "Product modules only; per-user OAuth never reads it."
+    },
+    {
+      "key": "ZOHO_API_URL",
+      "description": "Shared Zoho product API URL.",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoConfigServiceReaderFunction",
+          "file": "nestjs/src/lib/zoho.config.ts"
+        }
+      ],
+      "notes": "sandbox, production or a URL; product modules only."
+    },
+    {
+      "key": "ZOHO_ORG_ID",
+      "description": "Shared fallback organization id for Zoho Desk and Zoho Analytics.",
+      "secret": false,
+      "required": "optional",
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoConfigServiceReaderFunction",
+          "file": "nestjs/src/lib/zoho.config.ts"
+        }
+      ]
+    }
+  ]
+}

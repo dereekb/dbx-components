@@ -1,5 +1,5 @@
 import { type OnInit, Component, inject } from '@angular/core';
-import { type DbxActionSuccessHandlerFunction, DbxRouterService, DbxActionDirective, DbxActionValueDirective, DbxActionHandlerDirective, DbxActionSuccessHandlerDirective, DbxActionButtonDirective } from '@dereekb/dbx-core';
+import { type DbxActionSuccessHandlerFunction, DbxAppAuthRouterService, DbxActionDirective, DbxActionValueDirective, DbxActionHandlerDirective, DbxActionSuccessHandlerDirective, DbxActionButtonDirective } from '@dereekb/dbx-core';
 import { type WorkUsingContext } from '@dereekb/rxjs';
 import { DbxFirebaseAuthService } from '@dereekb/dbx-firebase';
 import { ProfileDocumentStore } from 'demo-components';
@@ -22,7 +22,7 @@ import { DbxContentBoxDirective, DbxButtonComponent, DbxErrorComponent, DbxActio
 export class DemoOnboardUserComponent implements OnInit {
   readonly profileDocumentStore = inject(ProfileDocumentStore);
   readonly auth = inject(DbxFirebaseAuthService);
-  readonly dbxRouterService = inject(DbxRouterService);
+  readonly dbxAppAuthRouterService = inject(DbxAppAuthRouterService);
 
   ngOnInit(): void {
     this.profileDocumentStore.setId(this.auth.userIdentifier$);
@@ -33,8 +33,9 @@ export class DemoOnboardUserComponent implements OnInit {
   };
 
   readonly handleSuccess: DbxActionSuccessHandlerFunction = () => {
+    // refresh the token so the onboarded claims apply, then return to the page the user asked for before logging in (or the app)
     void this.auth.refreshToken().then(() => {
-      void this.dbxRouterService.go('demo.app');
+      void this.dbxAppAuthRouterService.goToReturnUrlOrApp();
     });
   };
 }

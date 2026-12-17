@@ -1,9 +1,9 @@
 /**
  * `@dereekb/openrouter/decision` — the OpenRouter half of the System One (Jev) decision layer, loadable WITHOUT
- * evaluating `@openrouter/sdk`.
+ * evaluating `@openrouter/sdk` or `@openrouter/agent`.
  *
- * The root `@dereekb/openrouter` entry re-exports SDK values (`callModel`, `responsesSend`,
- * `systemOneCreate`, …), so importing any value from it evaluates the SDK — a measurable cold-start cost
+ * The root `@dereekb/openrouter` entry re-exports agent and SDK values (`callModel`, `responsesSend`,
+ * `systemOneCreate`, …), so importing any value from it evaluates both packages — a measurable cold-start cost
  * that a test runner isolating each spec file pays once per file.
  *
  * The decision vocabulary itself — Choice / Score / Noul questions, answers, confidence bands, validation, the wire

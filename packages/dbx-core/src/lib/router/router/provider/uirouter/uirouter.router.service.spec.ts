@@ -6,12 +6,20 @@ import { DbxUIRouterService } from './uirouter.router.service';
 describe('DbxUIRouterService', () => {
   let service: DbxUIRouterService;
   let stateGo: ReturnType<typeof vi.fn>;
+  let urlServiceUrl: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     stateGo = vi.fn().mockResolvedValue({});
+    urlServiceUrl = vi.fn();
 
     TestBed.configureTestingModule({
-      providers: [DbxUIRouterService, { provide: UIRouter, useValue: {} }, { provide: StateService, useValue: { go: stateGo } }, { provide: TransitionService, useValue: { onStart: vi.fn(), onSuccess: vi.fn() } }, { provide: UIRouterGlobals, useValue: { params: { id: '1' }, current: { params: {} } } }]
+      providers: [
+        DbxUIRouterService,
+        { provide: UIRouter, useValue: { urlService: { url: urlServiceUrl } } },
+        { provide: StateService, useValue: { go: stateGo } },
+        { provide: TransitionService, useValue: { onStart: vi.fn(), onSuccess: vi.fn() } },
+        { provide: UIRouterGlobals, useValue: { params: { id: '1' }, current: { params: {} } } }
+      ]
     });
 
     service = TestBed.inject(DbxUIRouterService);
@@ -51,6 +59,24 @@ describe('DbxUIRouterService', () => {
       const refOptions = { reload: true };
       await service.go({ ref: 'app.home', refOptions }, { replace: true });
       expect(refOptions).toEqual({ reload: true });
+    });
+
+    it('should navigate a slash path as an in-app URL', async () => {
+      const result = await service.go('/demo/app/x?y=1');
+      expect(urlServiceUrl).toHaveBeenCalledWith('/demo/app/x?y=1', false);
+      expect(stateGo).not.toHaveBeenCalled();
+      expect(result).toBe(true);
+    });
+
+    it('should replace the history entry for a slash path when replace is true', async () => {
+      await service.go({ ref: '/x#top' }, { replace: true });
+      expect(urlServiceUrl).toHaveBeenCalledWith('/x#top', true);
+    });
+
+    it('should still navigate state names with the state service', async () => {
+      await service.go('app.home');
+      expect(urlServiceUrl).not.toHaveBeenCalled();
+      expect(stateGo).toHaveBeenCalledWith('app.home', {}, undefined);
     });
 
     it('should resolve false when the transition is rejected', async () => {

@@ -3,7 +3,7 @@ import { type HasAuthStateData, redirectBasedOnAuthUserState } from '@dereekb/db
 export const DEMO_APP_STATE_DATA: HasAuthStateData = {
   authStates: 'user', // Onboarded users only.
   redirectTo: redirectBasedOnAuthUserState({
-    // other states default to demo.auth, per configuration in the root module.
+    // other states go to the hook's defaultRedirectTarget (demo.login), per configuration in the root module.
     new: { ref: 'demo.onboard' }
   })
 };

@@ -3,5 +3,6 @@
   "dest": "../../dist/packages/dbx-analytics",
   "lib": {
     "entryFile": "src/index.ts"
-  }
+  },
+  "assets": [{ "glob": "*.json", "input": "services", "output": "services" }]
 }

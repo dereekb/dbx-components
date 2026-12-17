@@ -51,17 +51,25 @@ describe('module scaffold → validate round-trip', () => {
     expect(readFileSync(join(dir, 'components/gethapier-firebase/project.json'), 'utf8')).toContain('gethapier-firebase');
   });
 
-  it('fans out per-project .env files and writes the manifest via root + integrations', () => {
+  it('writes the manifest via root + integrations, with no per-project .env files', () => {
     const dir = mkdtempSync(join(tmpdir(), 'dbxc-mod-root-'));
     const context = makeContext(dir);
     runModuleScaffold(SETUP_MODULES.root, context);
     runModuleScaffold(SETUP_MODULES.integrations, context);
 
-    // The apps/.env template is empty, so the fanned-out .env files are created but empty (faithful to the script).
-    expect(existsSync(join(dir, 'apps/gethapier-api/.env'))).toBe(true);
-    expect(existsSync(join(dir, 'apps/gethapier-e2e/.env'))).toBe(true);
-    expect(existsSync(join(dir, 'components/gethapier-components/.env'))).toBe(true);
-    expect(existsSync(join(dir, 'components/gethapier-firebase/.env'))).toBe(true);
+    expect(existsSync(join(dir, 'apps/gethapier-api/.env'))).toBe(false);
+    expect(existsSync(join(dir, 'apps/gethapier-e2e/.env'))).toBe(false);
+    expect(existsSync(join(dir, 'components/gethapier-components/.env'))).toBe(false);
+    expect(existsSync(join(dir, 'components/gethapier-firebase/.env'))).toBe(false);
+
+    // The Firebase CLI parses .env.<specifier> strictly at deploy: every line must be blank, a comment, or KEY=value.
+    for (const specifierEnvFile of ['.env.prod', '.env.staging']) {
+      const invalidLines = readFileSync(join(dir, specifierEnvFile), 'utf8')
+        .split('\n')
+        .filter((line) => line.trim() !== '' && !line.startsWith('#') && !/^[A-Z_][A-Z0-9_]*=/.test(line));
+      expect(invalidLines).toEqual([]);
+    }
+
     expect(existsSync(join(dir, 'test-gethapier-api.sh'))).toBe(true);
     expect(existsSync(join(dir, 'dbx.setup.json'))).toBe(true);
     expect(readFileSync(join(dir, '.firebaserc'), 'utf8')).toContain('gethapierapp-staging');

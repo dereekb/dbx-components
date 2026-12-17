@@ -74,9 +74,9 @@ async function retryLive<T>(fn: () => Promise<T>, attempts = 10): Promise<T> {
 }
 
 /**
- * A manual tool. `execute: false` is what makes the SDK emit the call without running it, and
- * `requireApproval` is what makes it PAUSE on that call instead of finishing the turn without it —
- * both are required for a deferred pause, and only the pair produces one.
+ * A manual tool. `execute: false` is what makes the agent loop emit the call without running it. Under
+ * `@openrouter/agent` 1.x a manual tool pauses on its own (`awaiting_client_tools`); `requireApproval` routes
+ * that pause through `awaiting_approval` instead, which is the path this fixture pins.
  */
 const DEFERRED_TOOL_NAME = 'await_external_review';
 const deferredTool = tool({
@@ -84,6 +84,18 @@ const deferredTool = tool({
   description: 'Waits on a decision made outside this process.',
   inputSchema: z.object({ subject: z.string() }),
   requireApproval: true,
+  execute: false
+});
+
+/**
+ * A manual tool WITHOUT `requireApproval`: under `@openrouter/agent` 1.x it pauses on its own
+ * (`awaiting_client_tools`) rather than finishing the turn without the tool's result.
+ */
+const SIGNAL_TOOL_NAME = 'await_external_signal';
+const signalTool = tool({
+  name: SIGNAL_TOOL_NAME,
+  description: 'Waits on a signal produced outside this process.',
+  inputSchema: z.object({ subject: z.string() }),
   execute: false
 });
 
@@ -375,6 +387,22 @@ describe('OpenRouterRunTaskService (firestore emulator)', () => {
         const resumedInput = JSON.stringify(stack.fake.requests[1]['input']);
         // The externally-produced output is on the wire — the thing the SDK's own resume API cannot do.
         expect(resumedInput).toContain('approve');
+      });
+
+      it('should park a run on a manual tool that does not require approval', async () => {
+        // @openrouter/agent 1.x pauses on any manual tool call; @openrouter/sdk <=1.5.56 completed the run without it.
+        const stack = await buildStack({
+          tools: [signalTool],
+          reply: (_body, index) => (index === 0 ? { toolCalls: [{ callId: 'call_signal', name: SIGNAL_TOOL_NAME, arguments: { subject: 'shipment' } }] } : { text: 'the signal arrived' })
+        });
+
+        await stack.service.enqueueRunTask({ key: 'signal', promptKey: TEST_PROMPT_KEY, input: 'wait for the signal' });
+        await openRouterRunTaskSweep({ service: stack.service, pageSize: 5 });
+
+        const parked = await stack.taskData('signal');
+        expect(parked?.s).toBe(OpenRouterRunTaskState.AWAITING_ASYNC_TOOLS);
+        expect(parked?.ptc?.map((x) => x.taskId)).toEqual(['call_signal']);
+        expect(stack.fake.callCount).toBe(1);
       });
 
       it('should treat a replayed resolution as a no-op', async () => {
@@ -1250,9 +1278,8 @@ describe('OpenRouterRunTaskService (firestore emulator)', () => {
       });
 
       it('should merge a hosted tool with a converted client tool rather than choosing one', async () => {
-        // The two are NOT mutually exclusive. A client tool has to go through the SDK's converter and a
-        // hosted one must not, so the hosted entries are appended AFTER that conversion — which is the
-        // one thing `callModel` cannot express, since it owns the `tools` key end to end.
+        // The two are NOT mutually exclusive. The agent's `callModel` converts the client tool and passes the
+        // hosted one — a server tool — through untouched and in order.
         const config = { ...TEST_MODEL_CONFIG, tools: [openRouterFileSearchTool(['vs_test_store'])] };
         const stack = await buildStack({ promptKey: 'file-search-with-client-tool', config: config as OpenRouterModelConfig, tools: [deferredTool] });
 

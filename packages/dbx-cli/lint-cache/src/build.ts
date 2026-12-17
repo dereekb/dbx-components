@@ -220,7 +220,9 @@ function spawnLintTarget(opts: SpawnLintTargetOptions): Promise<string> {
   const fixArgs = opts.fix ? ['--fix'] : [];
   const outputFileArgs = opts.outputFile ? [`--output-file=${opts.outputFile}`] : [];
   const silentArgs = opts.silent ? ['--silent'] : [];
-  const args = ['nx', 'run', `${opts.project}:${opts.targetName}`, '--format=json', ...outputFileArgs, ...silentArgs, '--no-cloud', ...fixArgs, ...opts.extraArgs];
+  // `--output-style=static` is required: since Nx 23.3 a successful task's output is hidden unless an
+  // output style that inlines it is selected, which would leave oxlint's JSON (its stdout) uncaptured.
+  const args = ['nx', 'run', `${opts.project}:${opts.targetName}`, '--format=json', ...outputFileArgs, ...silentArgs, '--no-cloud', '--output-style=static', ...fixArgs, ...opts.extraArgs];
   return new Promise((resolvePromise, rejectPromise) => {
     const child = spawn('npx', args, {
       cwd: opts.workspaceRoot,

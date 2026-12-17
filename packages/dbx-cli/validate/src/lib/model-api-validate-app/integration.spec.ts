@@ -93,6 +93,7 @@ describe('validateAppModelApi (demo-firebase + demo-api)', () => {
 
 describe('HANDLER_MCP_READ_ONLY_UNSET (demo-firebase + demo-api)', () => {
   const HEALTH_CHECK_REL = 'src/app/function/notification/notificationuser.update.ts';
+  const HEALTH_CHECK_HANDLER_DECLARATION = /^export const notificationUserHealthCheck(?:Autofix)?:/;
 
   function render(status: HandlerMcpReadOnly | undefined): string {
     return status?.kind === 'declared' ? `declared(${status.value ?? '?'})` : (status?.kind ?? 'none');
@@ -114,10 +115,18 @@ describe('HANDLER_MCP_READ_ONLY_UNSET (demo-firebase + demo-api)', () => {
     const patched = files.map((file) => {
       let result = file;
       if (file.relPath === HEALTH_CHECK_REL) {
-        const text = file.text.replaceAll(/^[ \t]*readOnly: false,?\n/gm, () => {
-          replacements += 1;
-          return '';
-        });
+        // Only strip readOnly from the two healthCheck handlers; other handlers in this file (e.g. the push device updates) also declare `readOnly: false`.
+        const text = file.text
+          .split(/^(?=export const )/m)
+          .map((block) =>
+            HEALTH_CHECK_HANDLER_DECLARATION.test(block)
+              ? block.replaceAll(/^[ \t]*readOnly: false,?\n/gm, () => {
+                  replacements += 1;
+                  return '';
+                })
+              : block
+          )
+          .join('');
         result = { relPath: file.relPath, text };
       }
       return result;

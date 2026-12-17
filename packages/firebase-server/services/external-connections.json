@@ -1,0 +1,48 @@
+{
+  "id": "external-connections",
+  "title": "User external connections",
+  "kind": "internal",
+  "purpose": "Encrypted storage of the OAuth tokens users connect from external services, and the OAuth state of the connect flow.",
+  "configure": "The user external connection module from @dereekb/firebase-server/model (userExternalConnectionModuleConfigFactory).",
+  "refs": ["dbx-external-connection", "external-connection-token"],
+  "keywords": ["external connection", "oauth tokens", "connect flow"],
+  "items": [
+    {
+      "key": "USER_EXTERNAL_CONNECTION_ENCRYPTION_SECRET",
+      "description": "Encrypts the stored connection tokens (64 hex characters).",
+      "secret": true,
+      "required": {
+        "dev": "required",
+        "test": "optional",
+        "prod": "required"
+      },
+      "format": "hex64",
+      "readBy": [
+        {
+          "entry": "@dereekb/firebase-server/model",
+          "symbol": "userExternalConnectionModuleConfigFactory",
+          "file": "model/src/lib/userexternalconnection/userexternalconnection.module.ts"
+        }
+      ],
+      "notes": "Also derives the uecd data key. Rejects the template placeholder outside tests."
+    },
+    {
+      "key": "USER_EXTERNAL_CONNECTION_STATE_SECRET",
+      "description": "Signs the OAuth state of the connect flow (64 hex characters).",
+      "secret": true,
+      "required": {
+        "dev": "required",
+        "test": "optional",
+        "prod": "required"
+      },
+      "format": "hex64",
+      "readBy": [
+        {
+          "entry": "@dereekb/firebase-server/model",
+          "file": "model/src/lib/userexternalconnection/oauth/userexternalconnection.oauth.state.ts"
+        }
+      ],
+      "notes": "Rejects the template placeholder outside tests."
+    }
+  ]
+}

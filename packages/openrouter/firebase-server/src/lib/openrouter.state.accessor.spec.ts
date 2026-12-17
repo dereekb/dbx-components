@@ -30,6 +30,13 @@ describe('openRouterRunTaskStateForConversationStatus()', () => {
     expect(openRouterRunTaskStateForConversationStatus('in_progress', false)).toBe(OpenRouterRunTaskState.RUNNING);
     expect(openRouterRunTaskStateForConversationStatus('interrupted', false)).toBe(OpenRouterRunTaskState.RUNNING);
   });
+
+  it('should park on every agent 1.x pause status', () => {
+    // each means "paused on something outside the loop"
+    expect(openRouterRunTaskStateForConversationStatus('awaiting_client_tools', false)).toBe(OpenRouterRunTaskState.AWAITING_ASYNC_TOOLS);
+    expect(openRouterRunTaskStateForConversationStatus('awaiting_hitl', false)).toBe(OpenRouterRunTaskState.AWAITING_ASYNC_TOOLS);
+    expect(openRouterRunTaskStateForConversationStatus('awaiting_async_tools', false)).toBe(OpenRouterRunTaskState.AWAITING_ASYNC_TOOLS);
+  });
 });
 
 describe('conversationStateForOpenRouterRunTask()', () => {

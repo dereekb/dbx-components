@@ -133,7 +133,7 @@
         "thirdParty": true,
         "skipTypeCheck": true,
         "declaration": false,
-        "external": ["class-validator", "class-transformer", "@prettier/plugin-oxc", "@prettier/plugin-hermes", "@prettier/plugin-pug", "prettier-plugin-astro", "prettier-plugin-marko", "@zackad/prettier-plugin-twig", "@shopify/prettier-plugin-liquid"],
+        "external": ["class-validator", "class-transformer", "@prettier/plugin-oxc", "@prettier/plugin-hermes", "@prettier/plugin-pug", "prettier-plugin-astro", "prettier-plugin-marko", "@zackad/prettier-plugin-twig", "@shopify/prettier-plugin-liquid", "@astrojs/compiler-rs"],
         "esbuildOptions": {
           "banner": {
             "js": "#!/usr/bin/env node\nimport { createRequire as __createRequire } from 'node:module';\nconst require = __createRequire(import.meta.url);"

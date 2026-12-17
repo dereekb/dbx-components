@@ -8,7 +8,7 @@ import { type Functions, getFunctions, connectFunctionsEmulator } from 'firebase
 import { HTTP_INTERCEPTORS } from '@angular/common/http';
 import { type Maybe } from '@dereekb/util';
 import { FIREBASE_APP_TOKEN, FIREBASE_AUTH_TOKEN, FIREBASE_FIRESTORE_TOKEN, FIREBASE_STORAGE_TOKEN, FIREBASE_FUNCTIONS_TOKEN, FIREBASE_APP_CHECK_TOKEN } from './firebase.tokens';
-import { type DbxFirebaseEmulatorConfig, type DbxFirebaseEmulatorsConfig, DbxFirebaseParsedEmulatorsConfig } from './emulators';
+import { type DbxFirebaseEmulatorConfig, type DbxFirebaseEmulatorsConfig, DbxFirebaseParsedEmulatorsConfig, dbxFirebaseEmulatorBrowserOrigin } from './emulators';
 import { DbxFirebaseEmulatorService } from './firebase.emulator.service';
 import { type DbxFirebaseAppOptions, DBX_FIREBASE_APP_OPTIONS_TOKEN, resolveDbxFirebaseFirestorePersistence } from './firebase.options';
 import { enableAppCheckDebugTokenGeneration } from '../auth/appcheck/appcheck';
@@ -138,6 +138,7 @@ export function parseDbxFirebaseEmulatorsConfig(config: DbxFirebaseEmulatorsConf
   return {
     useEmulators: config.useEmulators !== false,
     host: config.host,
+    allow0000ToLocalhost: config.allow0000ToLocalhost,
     ui: emulatorConfig(config.ui),
     auth: emulatorConfig(config.auth),
     firestore: emulatorConfig(config.firestore),
@@ -259,6 +260,9 @@ export interface CreateDbxFirebaseAuthParams {
 /**
  * Returns the Firebase Auth instance for the given app, wired up to the auth emulator if configured.
  *
+ * The emulator host 0.0.0.0 is rewritten to localhost (unless disallowed) so the redirect flow's emulator iframe is same-site
+ * with the app; otherwise browsers partition its storage and getRedirectResult() silently returns null.
+ *
  * @param params
  * @returns Auth.
  *
@@ -274,7 +278,7 @@ export function createDbxFirebaseAuth(params: CreateDbxFirebaseAuthParams): Auth
   const auth = getAuth(app);
 
   if (emulators.useEmulators && emulators.auth) {
-    connectAuthEmulator(auth, `http://${emulators.auth.host}:${emulators.auth.port}`);
+    connectAuthEmulator(auth, dbxFirebaseEmulatorBrowserOrigin(emulators.auth, emulators.allow0000ToLocalhost));
   }
 
   return auth;

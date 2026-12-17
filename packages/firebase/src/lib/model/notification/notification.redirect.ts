@@ -50,6 +50,10 @@ export type NotificationRedirectEntryCode = string;
 /**
  * Id of a {@link NotificationRedirectEntry}, and the last path segment of its short link: `<prefix>-<code>`.
  *
+ * Contains only URL-unreserved characters (lowercase letters and digits, a `-`, then letters and digits), so it never needs encoding and is
+ * always exactly one path segment. It works as a bare path segment on a custom short domain (`https://hsub.co/j-a8Kd02Lm`) and inside a
+ * Firebase Hosting `/:key` redirect capture.
+ *
  * @semanticType
  * @semanticTopic identifier
  * @semanticTopic string
@@ -236,6 +240,9 @@ export function notificationRedirectEntryShortLinkUrl(input: NotificationRedirec
  * notification's message factory. Clients only read it, and only when they own it (see {@link o}).
  *
  * Deleted by `cleanupSentNotifications` once {@link xat} has passed.
+ *
+ * Firestore rules: the client's short link page needs a signed-in user to be able to `get` a missing entry, so it can tell an expired link
+ * from someone else's. See `DbxFirebaseNotificationRedirectComponent` in `@dereekb/dbx-firebase`.
  *
  * @dbxModel
  * @dbxModelGroup Notification

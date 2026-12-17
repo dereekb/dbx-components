@@ -161,15 +161,15 @@ rather than assuming the slug you asked for.
 
 ### Loading without the SDK
 
-The root entry re-exports SDK values (`callModel`, `responsesSend`, `systemOneCreate`, …), so importing
-ANY value from `@dereekb/openrouter` evaluates `@openrouter/sdk` — a real cold-start cost, and one a test
-runner that isolates each spec file pays once per file.
+The root entry re-exports agent and SDK values (`callModel`, `responsesSend`, `systemOneCreate`, …), so
+importing ANY value from `@dereekb/openrouter` evaluates both `@openrouter/agent` and `@openrouter/sdk` — a
+real cold-start cost, and one a test runner that isolates each spec file pays once per file.
 
 The decision vocabulary is SDK-free by construction: it lives in `@dereekb/llm/decision` —
 `llmChoiceQuestion` / `llmScoreQuestion` / `llmNoulQuestion`, the answer and confidence helpers,
 `validateLlmDecisionQuestions`, `readLlmDecisionAnswers` and its `LlmDecisionAnswerFaultError`, and the routing
 guard `isLlmDecisionModelId`. `@dereekb/openrouter/decision` adds what is OpenRouter's, and also loads nothing
-under `@openrouter/sdk`:
+under `@openrouter/sdk` or `@openrouter/agent`:
 
 - `openRouterDecisionRequest`, `openRouterDecisionRequestBody` (the `/systemone` body: `@dereekb/llm/decision`'s
   `llmDecisionRequestBody` plus OpenRouter's `provider`, `user`, session id and trace),
@@ -371,25 +371,26 @@ config: {
 }
 ```
 
-**They do not go through `callModel`.** `@openrouter/sdk`'s `callModel` destructures `tools` off the
-request and runs every entry through its client-function converter, which reads `tool.function.name` —
-so a hosted entry is dropped outright when no client tools are present, and throws inside the SDK at
-dispatch when they are. `callModelForOpenRouterRequest` therefore routes by the shape of the request:
+**They ride `callModel` as `serverTool()` entries, after the client tools.** `@openrouter/agent`'s
+`callModel` converts only client tools and passes a server tool's config through untouched and in order,
+so one `tools` array carries both. `callModelForOpenRouterRequest` still routes a hosted-only run with no
+client-tool loop straight to `/responses`:
 
 | Run | Transport |
 |---|---|
 | No hosted tools | `callModel`, unchanged. |
 | Hosted tools, no client tools and no `StateAccessor` | `sendOpenRouterResponsesRequest` — a direct, **non-streaming** `POST /responses`. |
-| Hosted tools **plus** client tools or a `StateAccessor` | `ModelResult` assembled here, with the hosted entries appended **after** client-tool conversion. |
+| Hosted tools **plus** client tools or a `StateAccessor` | `callModel`, hosted entries as server tools after the client tools. |
 
 The two are **not** mutually exclusive: a run can search a vector store and drive the client-side tool
-loop in the same call. Only the entry point differs — the merged path is a `callModel` request in
-everything else, including the `x-openrouter-callmodel` header and the `stopWhen` step ceiling.
+loop in the same call.
 
-Going direct for the hosted-only case is not just about getting the tool onto the wire. The request is
-non-streaming, so the returned `OpenResponsesResult` is OpenRouter's body verbatim rather than one
-reassembled from stream events — which is what preserves a `file_search_call` output item and the chunks
-`include: ['file_search_call.results']` asked for.
+The hosted-only case goes direct because there is nothing for the agent loop to do on a run whose tools
+all execute upstream. The request is non-streaming, so the returned `OpenResponsesResult` is OpenRouter's
+body as the SDK parsed it rather than one reassembled from stream events, and a `file_search_call` output
+item arrives as sent. The SDK's inbound `file_search_call` schema is `{ id, queries, status, type }`,
+though, so the chunks `include: ['file_search_call.results']` asks for are stripped on both paths — only a
+raw fetch sees them (see `openrouter.filesearch.spike.spec.ts`).
 
 **OpenRouter's side is verified live.** A hosted `file_search` tool is forwarded upstream to OpenAI,
 which resolves the store id and (for a nonexistent one) answers with its own
@@ -405,6 +406,10 @@ Two details settled by the same probes:
 - `provider.requireParameters: true` made no difference on a single-provider model, which is the one
   case where it cannot. Keep it for any model with more than one provider — validation warns when a
   hosted tool is configured without it.
+- Pin `openai` **and** pick a model whose OpenRouter endpoints include `openai` (check
+  `GET /api/v1/models/<id>/endpoints`). Some older OpenAI models are now served only by Azure; with
+  `provider.only: ['openai']` that is a `404 No allowed providers are available`. Allowing `azure` is not
+  a fix, because Azure cannot resolve an OpenAI-org vector store.
 
 **OpenRouter can never create or populate a vector store** — ingestion always goes direct to OpenAI.
 
@@ -673,12 +678,7 @@ Four blocks make real (some billed) API calls. All are skipped unless `OPENROUTE
 
 ## CJS / ESM
 
-`@openrouter/sdk` is ESM-only (`"type": "module"`) while this package also ships a CommonJS bundle, so
-the CJS bundle `require()`s an ESM dependency. That works on Node 22.12+ and is verified on the
-`nodejs24` runtime `firebase.json` deploys to: `require('dist/packages/openrouter/index.cjs.js')` loads
-and resolves every export, `responsesSend` / `ModelResult` / `convertToolsToAPIFormat` included. Re-check
-it if the Functions runtime is ever pinned lower — below 22.12 this is an `ERR_REQUIRE_ESM`, not a
-warning.
+This package ships ESM only, like its upstreams: `@openrouter/sdk` and `@openrouter/agent` are both ESM-only (`"type": "module"`).
 
 ## Firestore indexes
 

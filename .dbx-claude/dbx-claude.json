@@ -15,6 +15,28 @@
   "builds": {
     "recovery": { "enabled": true, "target": "workspace:build-all" }
   },
+  "outputs": {
+    "demo": {
+      "type": "app",
+      "archetype": "dbx-components-web",
+      "nx": "demo",
+      "urls": { "local": "http://localhost:9010" },
+      "serve": {
+        "nx": "demo:serve",
+        "command": ["./serve-web.sh"],
+        "note": "a person starts it; a pane parks on `demo` when it is down"
+      },
+      "requires": [{ "name": "demo-api", "level": "optional", "unlocks": "sign-in, API calls, the auth emulator (/demo/**)" }],
+      "standalone": ["/landing", "/doc"]
+    },
+    "demo-api": {
+      "type": "api",
+      "archetype": "dbx-components-api",
+      "nx": "demo-api",
+      "urls": { "local": "http://localhost:9902" },
+      "serve": { "devServer": true }
+    }
+  },
   "migrationNotes": {},
   "references": {
     "packages": { "workspace": ["packages/*"] },

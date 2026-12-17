@@ -1,17 +1,17 @@
 {
   "name": "@dereekb/nestjs/eslint",
-  "version": "14.34.0",
+  "version": "14.35.0",
   "sideEffects": false,
   "type": "module",
   "peerDependencies": {
-    "@dereekb/util": "14.34.0",
-    "@typescript-eslint/utils": "8.69.0"
+    "@dereekb/util": "14.35.0",
+    "@typescript-eslint/utils": "8.76.0"
   },
   "devDependencies": {
-    "@angular/core": "22.1.4",
-    "@nestjs/common": "^12.0.1",
-    "@nestjs/core": "^12.0.1",
-    "@typescript-eslint/parser": "8.69.0",
-    "eslint": "10.9.1"
+    "@angular/core": "22.3.3",
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/core": "^12.6.3",
+    "@typescript-eslint/parser": "8.76.0",
+    "eslint": "10.17.0"
   }
 }

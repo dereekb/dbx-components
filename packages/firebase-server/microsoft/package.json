@@ -1,23 +1,23 @@
 {
   "name": "@dereekb/firebase-server/microsoft",
-  "version": "14.34.0",
+  "version": "14.35.0",
   "sideEffects": false,
   "type": "module",
   "peerDependencies": {
-    "@dereekb/analytics": "14.34.0",
-    "@dereekb/date": "14.34.0",
-    "@dereekb/firebase": "14.34.0",
-    "@dereekb/firebase-server": "14.34.0",
-    "@dereekb/model": "14.34.0",
-    "@dereekb/nestjs": "14.34.0",
-    "@dereekb/rxjs": "14.34.0",
-    "@dereekb/microsoft": "14.34.0",
-    "@dereekb/util": "14.34.0",
-    "@nestjs/common": "^12.0.1",
-    "@nestjs/config": "^12.0.0",
-    "express": "^5.2.1"
+    "@dereekb/analytics": "14.35.0",
+    "@dereekb/date": "14.35.0",
+    "@dereekb/firebase": "14.35.0",
+    "@dereekb/firebase-server": "14.35.0",
+    "@dereekb/model": "14.35.0",
+    "@dereekb/nestjs": "14.35.0",
+    "@dereekb/rxjs": "14.35.0",
+    "@dereekb/microsoft": "14.35.0",
+    "@dereekb/util": "14.35.0",
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/config": "^12.1.1",
+    "express": "^5.3.0"
   },
   "devDependencies": {
-    "@nestjs/testing": "^12.0.1"
+    "@nestjs/testing": "^12.6.3"
   }
 }

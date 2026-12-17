@@ -111,9 +111,10 @@ describe('validateOpenRouterModelConfig()', () => {
     expect(openRouterFileSearchTool(['vs_1'], 5)).toEqual({ type: 'file_search', vectorStoreIds: ['vs_1'], maxNumResults: 5 });
   });
 
-  it('should accept a well-formed hosted tool, which the direct /responses path can deliver', () => {
-    // The limitation this used to reject is gone: a hosted-tool run bypasses `callModel` (whose client
-    // function converter mangles a hosted entry) and posts to `/responses` directly.
+  it('should accept a well-formed hosted tool, which both dispatch paths can deliver', () => {
+    // The limitation this used to reject is gone: a hosted-tool-only run posts to `/responses` directly, and
+    // a run that also has client tools carries the hosted entry through the agent's `callModel` as a
+    // `serverTool()`, which passes its config through untouched.
     const result = validateOpenRouterModelConfig({ model: 'm', tools: [openRouterFileSearchTool(['vs_1'])], provider: openRouterProviderPinnedTo('openai') });
     expect(result.valid).toBe(true);
     expect(result.errors).toHaveLength(0);

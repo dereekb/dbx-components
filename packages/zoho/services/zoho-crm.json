@@ -1,0 +1,103 @@
+{
+  "id": "zoho-crm",
+  "title": "Zoho CRM",
+  "kind": "external",
+  "purpose": "The Zoho CRM API (records, notes, tags, emails).",
+  "configure": "appZohoCrmModuleMetadata from @dereekb/zoho/nestjs. Each key reads ZOHO_CRM_<KEY>, else the shared ZOHO_<KEY> (zohoConfigServiceReaderFunction). It also needs a module that provides ZohoAccountsAccessTokenCacheService.",
+  "refs": ["zoho-cli"],
+  "keywords": ["zoho crm", "crm"],
+  "dependsOn": ["zoho-accounts"],
+  "items": [
+    {
+      "key": "ZOHO_CRM_API_URL",
+      "description": "Zoho CRM API URL.",
+      "secret": false,
+      "required": "optional",
+      "fallback": "ZOHO_API_URL",
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoCrmServiceConfigFactory",
+          "file": "nestjs/src/lib/crm/crm.module.ts"
+        }
+      ],
+      "notes": "Accepts sandbox, production or a URL."
+    },
+    {
+      "key": "ZOHO_CRM_ACCOUNTS_URL",
+      "description": "Zoho Accounts region or URL for Zoho CRM.",
+      "secret": false,
+      "required": "optional",
+      "fallback": "ZOHO_ACCOUNTS_URL",
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoCrmAccountServiceConfigFactory",
+          "file": "nestjs/src/lib/crm/crm.module.ts"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoAccountsServiceConfigFromConfigService",
+          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "ZOHO_CRM_ACCOUNTS_REFRESH_TOKEN",
+      "description": "Zoho OAuth refresh token for Zoho CRM.",
+      "secret": true,
+      "required": "optional",
+      "fallback": "ZOHO_ACCOUNTS_REFRESH_TOKEN",
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoCrmAccountServiceConfigFactory",
+          "file": "nestjs/src/lib/crm/crm.module.ts"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoAccountsServiceConfigFromConfigService",
+          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "ZOHO_CRM_ACCOUNTS_CLIENT_ID",
+      "description": "Zoho OAuth client id for Zoho CRM.",
+      "secret": false,
+      "required": "optional",
+      "fallback": "ZOHO_ACCOUNTS_CLIENT_ID",
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoCrmAccountServiceConfigFactory",
+          "file": "nestjs/src/lib/crm/crm.module.ts"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoAccountsServiceConfigFromConfigService",
+          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+        }
+      ]
+    },
+    {
+      "key": "ZOHO_CRM_ACCOUNTS_CLIENT_SECRET",
+      "description": "Zoho OAuth client secret for Zoho CRM.",
+      "secret": true,
+      "required": "optional",
+      "fallback": "ZOHO_ACCOUNTS_CLIENT_SECRET",
+      "readBy": [
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoCrmAccountServiceConfigFactory",
+          "file": "nestjs/src/lib/crm/crm.module.ts"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "zohoAccountsServiceConfigFromConfigService",
+          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+        }
+      ]
+    }
+  ]
+}
