@@ -9,11 +9,14 @@
     "build": {
       "executor": "nx:run-commands",
       "outputs": ["{workspaceRoot}/dist/packages/llm"],
-      "inputs": ["production", "^production", { "input": "production", "projects": ["llm-openai", "llm-openrouter", "llm-zenmux", "llm-node", "llm-test"] }],
-      "options": {
-        "color": true,
-        "command": "node tools/scripts/finalize-esm-exports.mjs dist/packages/llm"
-      },
+      "inputs": [
+        "production",
+        "^production",
+        {
+          "input": "production",
+          "projects": ["llm-openai", "llm-openrouter", "llm-zenmux", "llm-node", "llm-test"]
+        }
+      ],
       "dependsOn": [
         "build-base",
         {
@@ -23,6 +26,10 @@
       ],
       "metadata": {
         "description": "The nested case. dist/packages/llm is ONE npm package with 8 entry points (root, /decision, /craft, /openai, /openrouter, /zenmux, /node, /test), not 6 packages: /decision and /craft are rollup inputs of THIS project, and llm-openai / llm-openrouter / llm-zenmux / llm-node / llm-test compile INTO this directory and are named by this package's own dist `exports`. So this target is the sole deliverable and the sole owner of the directory, and the children deliberately have no `build` of their own. The finalize stays this target's own command, so it runs after every entry point is built -- dependsOn does not order its own entries."
+      },
+      "options": {
+        "color": true,
+        "command": "node tools/scripts/finalize-esm-exports.mjs dist/packages/llm"
       }
     },
     "build-base": {
@@ -32,8 +39,22 @@
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
-      "outputs": ["{options.outputFile}"]
+      "cache": false,
+      "inputs": [
+        "default",
+        "{workspaceRoot}/eslint.config.mjs",
+        "{workspaceRoot}/eslint.config.angular.mjs",
+        "{workspaceRoot}/eslint.config.library.mjs",
+        "{workspaceRoot}/eslint.plugins.mjs",
+        {
+          "externalDependencies": ["eslint"]
+        }
+      ],
+      "options": {
+        "cache": true,
+        "cache-location": ".cache/eslint/llm",
+        "cache-strategy": "content"
+      }
     },
     "run-all-tests": {
       "executor": "nx:run-commands",
@@ -75,19 +96,32 @@
       }
     },
     "test": {
-      "inputs": ["...", { "input": "production", "projects": ["llm-test", "llm-node"] }]
+      "inputs": [
+        "...",
+        {
+          "input": "production",
+          "projects": ["llm-test", "llm-node"]
+        }
+      ]
     },
     "typecheck": {
       "executor": "nx:run-commands",
       "cache": true,
-      "inputs": ["default", "^production", { "input": "production", "projects": ["llm-test", "llm-node"] }],
+      "inputs": [
+        "default",
+        "^production",
+        {
+          "input": "production",
+          "projects": ["llm-test", "llm-node"]
+        }
+      ],
       "outputs": [],
+      "metadata": {
+        "description": "Type-checks the llm specs, including the expectTypeOf conformance specs (the call row write vs read). Run by the dbx-claude test and commit gate; never part of build. The lib config is left out: util's Node-typed sources do not compile under the browser entries' types: []."
+      },
       "options": {
         "command": "npx tsc -p packages/llm/tsconfig.spec.json --noEmit",
         "cwd": "{workspaceRoot}"
-      },
-      "metadata": {
-        "description": "Type-checks the llm specs, including the expectTypeOf conformance specs (the call row write vs read). Run by the dbx-claude test and commit gate; never part of build. The lib config is left out: util's Node-typed sources do not compile under the browser entries' types: []."
       }
     }
   }

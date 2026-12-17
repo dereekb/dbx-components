@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type * as admin from 'firebase-admin';
+import { type UserRecord } from 'firebase-admin/auth';
 import {
   applyUserExternalConnectionLogin,
   FIREBASE_AUTH_USER_NOT_FOUND_ERROR,
@@ -83,7 +83,7 @@ function stubAuthService(existing: StubAuthUser[] = []): StubAuth {
         throw userNotFoundError();
       }
 
-      return found as unknown as admin.auth.UserRecord;
+      return found as unknown as UserRecord;
     },
     getUserByEmail: async (email: string) => {
       const found = users.find((x) => x.email === email);
@@ -92,7 +92,7 @@ function stubAuthService(existing: StubAuthUser[] = []): StubAuth {
         throw userNotFoundError();
       }
 
-      return found as unknown as admin.auth.UserRecord;
+      return found as unknown as UserRecord;
     },
     createUser: async (request: { email?: Maybe<string>; password?: Maybe<string>; displayName?: Maybe<string> }) => {
       created.push(request);
@@ -100,7 +100,7 @@ function stubAuthService(existing: StubAuthUser[] = []): StubAuth {
 
       const user: StubAuthUser = { uid: `created-uid-${nextUid}`, email: request.email, displayName: request.displayName };
       users.push(user);
-      return user as unknown as admin.auth.UserRecord;
+      return user as unknown as UserRecord;
     }
   };
 

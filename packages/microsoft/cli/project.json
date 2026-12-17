@@ -15,6 +15,9 @@
       "executor": "@nx/esbuild:esbuild",
       "outputs": ["{options.outputPath}"],
       "defaultConfiguration": "production",
+      "metadata": {
+        "description": "An explicit edge to microsoft:build-base, NOT `^build`: `^build` would resolve to microsoft:build, which depends on this very target -- a hard cycle. The bundle compiles into the parent's dist directory (dist/packages/microsoft/cli), and the parent's `build` aggregates it, so this entry point has no `build` of its own."
+      },
       "options": {
         "outputPath": "dist/packages/microsoft/cli",
         "main": "packages/microsoft/cli/src/index.ts",
@@ -51,14 +54,25 @@
           "minify": true,
           "sourcemap": false
         }
-      },
-      "metadata": {
-        "description": "An explicit edge to microsoft:build-base, NOT `^build`: `^build` would resolve to microsoft:build, which depends on this very target -- a hard cycle. The bundle compiles into the parent's dist directory (dist/packages/microsoft/cli), and the parent's `build` aggregates it, so this entry point has no `build` of its own."
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
-      "outputs": ["{options.outputFile}"]
+      "cache": false,
+      "inputs": [
+        "default",
+        "{workspaceRoot}/eslint.config.mjs",
+        "{workspaceRoot}/eslint.config.angular.mjs",
+        "{workspaceRoot}/eslint.config.library.mjs",
+        "{workspaceRoot}/eslint.plugins.mjs",
+        {
+          "externalDependencies": ["eslint"]
+        }
+      ],
+      "options": {
+        "cache": true,
+        "cache-location": ".cache/eslint/microsoft-cli",
+        "cache-strategy": "content"
+      }
     },
     "test": {
       "dependsOn": ["build-base"],

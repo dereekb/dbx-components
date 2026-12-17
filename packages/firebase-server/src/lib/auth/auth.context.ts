@@ -1,6 +1,6 @@
 import { type FirebaseAuthToken } from '@dereekb/firebase';
 import { type ISO8601DateString, type Maybe } from '@dereekb/util';
-import type * as admin from 'firebase-admin';
+import { type DecodedIdToken } from 'firebase-admin/auth';
 import { type AuthData } from '../type';
 
 /**
@@ -14,7 +14,7 @@ export interface AuthDataRef<T extends AuthData = AuthData> {
 }
 
 /**
- * Converts a Firebase Admin {@link admin.auth.DecodedIdToken} into a normalized {@link FirebaseAuthToken}.
+ * Converts a Firebase Admin {@link DecodedIdToken} into a normalized {@link FirebaseAuthToken}.
  *
  * Maps Firebase Admin token fields (snake_case) to the application's token interface (camelCase),
  * including email, phone, and sign-in timestamps. `auth_time`/`iat` are Unix seconds per the
@@ -32,7 +32,7 @@ export interface AuthDataRef<T extends AuthData = AuthData> {
  * const authToken = firebaseAuthTokenFromDecodedIdToken(decodedToken);
  * ```
  */
-export function firebaseAuthTokenFromDecodedIdToken(token: admin.auth.DecodedIdToken): FirebaseAuthToken {
+export function firebaseAuthTokenFromDecodedIdToken(token: DecodedIdToken): FirebaseAuthToken {
   return {
     email: token.email,
     emailVerified: token.email_verified,

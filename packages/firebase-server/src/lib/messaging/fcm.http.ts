@@ -10,7 +10,7 @@
  *
  * This is the interim transport until dbx-components adopts `firebase-admin` >= 14.1, whose `sendEach()` takes typed FID messages.
  */
-import type * as admin from 'firebase-admin';
+import { type App } from 'firebase-admin/app';
 import { type Maybe, type Milliseconds, type Seconds, runAsyncTasksForValues, waitForMs } from '@dereekb/util';
 import { type FcmMessage, type FcmSender, type FcmSendError, type FcmSendOptions, type FcmSendResult, FcmApiErrorStatus, FcmErrorCode } from './fcm';
 
@@ -343,7 +343,7 @@ export type FcmHttpV1SenderForFirebaseAdminAppConfig = Partial<Omit<FcmHttpV1Sen
  * @param config - Optional overrides.
  * @returns The sender.
  */
-export function fcmHttpV1SenderForFirebaseAdminApp(app: admin.app.App, config?: Maybe<FcmHttpV1SenderForFirebaseAdminAppConfig>): FcmSender {
+export function fcmHttpV1SenderForFirebaseAdminApp(app: App, config?: Maybe<FcmHttpV1SenderForFirebaseAdminAppConfig>): FcmSender {
   const credential = app.options.credential;
 
   if (!credential) {

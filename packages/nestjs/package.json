@@ -1,6 +1,6 @@
 {
   "name": "@dereekb/nestjs",
-  "version": "14.35.0",
+  "version": "14.35.1",
   "sideEffects": false,
   "type": "module",
   "exports": {
@@ -59,8 +59,8 @@
     ]
   },
   "peerDependencies": {
-    "@dereekb/rxjs": "14.35.0",
-    "@dereekb/util": "14.35.0",
+    "@dereekb/rxjs": "14.35.1",
+    "@dereekb/util": "14.35.1",
     "@nestjs/common": "^12.6.3",
     "@nestjs/config": "^12.1.1",
     "@typeform/api-client": "^2.10.5",

@@ -9,7 +9,22 @@
   },
   "targets": {
     "lint": {
-      "executor": "@nx/eslint:lint"
+      "cache": false,
+      "inputs": [
+        "default",
+        "{workspaceRoot}/eslint.config.mjs",
+        "{workspaceRoot}/eslint.config.angular.mjs",
+        "{workspaceRoot}/eslint.config.library.mjs",
+        "{workspaceRoot}/eslint.plugins.mjs",
+        {
+          "externalDependencies": ["eslint"]
+        }
+      ],
+      "options": {
+        "cache": true,
+        "cache-location": ".cache/eslint/dbx-form-llm",
+        "cache-strategy": "content"
+      }
     }
   }
 }

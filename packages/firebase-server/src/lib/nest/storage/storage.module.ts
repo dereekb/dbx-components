@@ -1,4 +1,5 @@
-import type * as admin from 'firebase-admin';
+import { type App } from 'firebase-admin/app';
+import { getStorage } from 'firebase-admin/storage';
 import { type FactoryProvider, type InjectionToken, Module, type ModuleMetadata, type Provider } from '@nestjs/common';
 import { FIREBASE_APP_TOKEN } from '../firebase/firebase.module';
 import { googleCloudFirebaseStorageContextFactory, googleCloudStorageFromFirebaseAdminStorage, FirebaseServerStorageService } from '../../storage';
@@ -28,7 +29,7 @@ export const FIREBASE_STORAGE_CONTEXT_FACTORY_CONFIG_TOKEN: InjectionToken = 'FI
   providers: [
     {
       provide: FIREBASE_STORAGE_TOKEN,
-      useFactory: (app: admin.app.App) => googleCloudStorageFromFirebaseAdminStorage(app.storage()),
+      useFactory: (app: App) => googleCloudStorageFromFirebaseAdminStorage(getStorage(app)),
       inject: [FIREBASE_APP_TOKEN]
     }
   ],

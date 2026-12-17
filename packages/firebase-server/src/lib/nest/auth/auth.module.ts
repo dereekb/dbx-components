@@ -1,4 +1,5 @@
-import type * as admin from 'firebase-admin';
+import { type Auth, getAuth } from 'firebase-admin/auth';
+import { type App } from 'firebase-admin/app';
 import { type FactoryProvider, type InjectionToken, Module, type ModuleMetadata, type Provider } from '@nestjs/common';
 import { FIREBASE_APP_TOKEN } from '../firebase/firebase.module';
 import { FirebaseServerAuthService } from '../../auth/auth.service';
@@ -17,7 +18,7 @@ export const FIREBASE_AUTH_TOKEN: InjectionToken = 'FIREBASE_AUTH_TOKEN';
   providers: [
     {
       provide: FIREBASE_AUTH_TOKEN,
-      useFactory: (app: admin.app.App) => app.auth(),
+      useFactory: (app: App) => getAuth(app),
       inject: [FIREBASE_APP_TOKEN]
     }
   ],
@@ -30,7 +31,7 @@ export class FirebaseServerAuthModule {}
  * Simplified provider config that receives only the Firebase Admin Auth instance.
  */
 export type ProvideFirebaseServerAuthServiceSimple<T extends FirebaseServerAuthService> = Pick<FactoryProvider<T>, 'provide'> & {
-  useFactory: (auth: admin.auth.Auth) => T;
+  useFactory: (auth: Auth) => T;
 };
 
 /**

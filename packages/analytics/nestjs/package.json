@@ -1,13 +1,13 @@
 {
   "name": "@dereekb/analytics/nestjs",
-  "version": "14.35.0",
+  "version": "14.35.1",
   "sideEffects": false,
   "type": "module",
   "peerDependencies": {
-    "@dereekb/analytics": "14.35.0",
-    "@dereekb/nestjs": "14.35.0",
-    "@dereekb/rxjs": "14.35.0",
-    "@dereekb/util": "14.35.0",
+    "@dereekb/analytics": "14.35.1",
+    "@dereekb/nestjs": "14.35.1",
+    "@dereekb/rxjs": "14.35.1",
+    "@dereekb/util": "14.35.1",
     "@nestjs/common": "^12.6.3",
     "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^12.6.3",

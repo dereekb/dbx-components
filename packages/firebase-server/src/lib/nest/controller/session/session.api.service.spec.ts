@@ -1,4 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { type App, deleteApp, initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
+import { getAppCheck } from 'firebase-admin/app-check';
 import { type Maybe } from '@dereekb/util';
 import { FIRESTORE_SESSION_OIDC_SCOPE } from '@dereekb/firebase';
 import { type FirebaseServerAuthData } from '../auth.context.server';
@@ -37,6 +40,10 @@ const MINUTE_MILLIS = 60 * 1000;
 interface MakeServiceInput {
   readonly config?: Maybe<SessionApiModuleConfig>;
   readonly adminPredicate?: Maybe<FirestoreSessionAdminPredicate>;
+  /**
+   * The `ttlMillis` the stubbed App Check `createToken()` reports back. Defaults to the Admin SDK default.
+   */
+  readonly appCheckResultTtlMillis?: number;
 }
 
 interface MakeServiceResult {
@@ -45,14 +52,21 @@ interface MakeServiceResult {
   readonly createAppCheckToken: ReturnType<typeof vi.fn>;
 }
 
+const testApps: App[] = [];
+
+afterAll(async () => {
+  await Promise.all(testApps.map((app) => deleteApp(app)));
+});
+
 function makeService(input: MakeServiceInput = {}): MakeServiceResult {
   const createCustomToken = vi.fn(async () => 'custom-token');
-  const createAppCheckToken = vi.fn(async () => ({ token: 'app-check-token', ttlMillis: DEFAULT_FIRESTORE_SESSION_APP_CHECK_TTL_MILLIS }));
+  const createAppCheckToken = vi.fn(async () => ({ token: 'app-check-token', ttlMillis: input.appCheckResultTtlMillis ?? DEFAULT_FIRESTORE_SESSION_APP_CHECK_TTL_MILLIS }));
 
-  const app = {
-    auth: () => ({ createCustomToken }),
-    appCheck: () => ({ createToken: createAppCheckToken })
-  } as any;
+  // A real (never-used, credential-less) admin App; only the token-minting calls are stubbed on its real Auth / AppCheck clients.
+  const app = initializeApp({ projectId: 'session-api-service-spec' }, `session-api-service-spec-${testApps.length}`);
+  testApps.push(app);
+  vi.spyOn(getAuth(app), 'createCustomToken').mockImplementation(createCustomToken as any);
+  vi.spyOn(getAppCheck(app), 'createToken').mockImplementation(createAppCheckToken as any);
 
   const service = new FirestoreSessionApiService(app, input.config ?? undefined, input.adminPredicate ?? undefined);
   return { service, createCustomToken, createAppCheckToken };
@@ -159,10 +173,7 @@ describe('FirestoreSessionApiService', () => {
 
     it('should expire the session with its shortest-lived credential', async () => {
       const shortTtl = MIN_FIRESTORE_SESSION_APP_CHECK_TTL_MILLIS;
-      const createCustomToken = vi.fn(async () => 'custom-token');
-      const createAppCheckToken = vi.fn(async () => ({ token: 'app-check-token', ttlMillis: shortTtl }));
-      const app = { auth: () => ({ createCustomToken }), appCheck: () => ({ createToken: createAppCheckToken }) } as any;
-      const service = new FirestoreSessionApiService(app, { appCheckAppId: TEST_APP_ID, appCheckTokenTtlMillis: shortTtl }, () => true);
+      const { service } = makeService({ adminPredicate: () => true, config: { appCheckAppId: TEST_APP_ID, appCheckTokenTtlMillis: shortTtl }, appCheckResultTtlMillis: shortTtl });
 
       const before = Date.now();
       const result = await service.createFirestoreSession(authWithScope(FIRESTORE_SESSION_OIDC_SCOPE));

@@ -17,7 +17,14 @@
       "!{projectRoot}/**/*.cy.[jt]s?(x)",
       "!{projectRoot}/cypress.config.[jt]s"
     ],
-    "liveSpecFlags": [{ "env": "LLM_LIVE_SPECS" }, { "env": "OPENROUTER_LIVE_SPECS" }]
+    "liveSpecFlags": [
+      {
+        "env": "LLM_LIVE_SPECS"
+      },
+      {
+        "env": "OPENROUTER_LIVE_SPECS"
+      }
+    ]
   },
   "tui": {
     "enabled": false
@@ -74,15 +81,6 @@
     "build-base": {
       "cache": true,
       "inputs": ["production", "^production"]
-    },
-    "@nx/eslint:lint": {
-      "cache": false,
-      "inputs": ["default", "{workspaceRoot}/eslint.config.mjs", "{workspaceRoot}/eslint.config.angular.mjs", "{workspaceRoot}/eslint.config.library.mjs", "{workspaceRoot}/eslint.plugins.mjs"],
-      "options": {
-        "cache": true,
-        "cacheLocation": ".cache/eslint",
-        "cacheStrategy": "content"
-      }
     },
     "@nx/js:tsc": {
       "cache": true,
@@ -191,9 +189,133 @@
       "options": {
         "targetName": "oxlint"
       }
+    },
+    {
+      "plugin": "@nx/eslint/plugin",
+      "options": {
+        "cwd": "workspaceRoot",
+        "targetName": "lint"
+      },
+      "include": [
+        "apps/demo/**/*",
+        "apps/demo-api/**/*",
+        "apps/demo-cli/**/*",
+        "components/demo-components/**/*",
+        "components/demo-firebase/**/*",
+        "packages/analytics/nestjs/**/*",
+        "packages/analytics/**/*",
+        "packages/browser/oidc/**/*",
+        "packages/browser/**/*",
+        "packages/calcom/nestjs/**/*",
+        "packages/calcom/**/*",
+        "packages/date/**/*",
+        "packages/dbx-analytics/**/*",
+        "packages/dbx-cli/eslint/**/*",
+        "packages/dbx-cli/firebase-api-manifest/**/*",
+        "packages/dbx-cli/firestore-indexes/**/*",
+        "packages/dbx-cli/firestore-query-manifest/**/*",
+        "packages/dbx-cli/firestore-rules/**/*",
+        "packages/dbx-cli/generate-docs-manifest/**/*",
+        "packages/dbx-cli/generate-firestore-indexes/**/*",
+        "packages/dbx-cli/generate-mcp-manifest/**/*",
+        "packages/dbx-cli/generate-notification-manifest/**/*",
+        "packages/dbx-cli/generate-route-manifest/**/*",
+        "packages/dbx-cli/lint-cache/**/*",
+        "packages/dbx-cli/manifest-extract/**/*",
+        "packages/dbx-cli/model-size/**/*",
+        "packages/dbx-cli/model-test/**/*",
+        "packages/dbx-cli/**/*",
+        "packages/dbx-cli/route/**/*",
+        "packages/dbx-cli/test/**/*",
+        "packages/dbx-cli/validate/**/*",
+        "packages/dbx-components-cli/**/*",
+        "packages/dbx-components-mcp/**/*",
+        "packages/dbx-core/**/*",
+        "packages/dbx-firebase/oidc/**/*",
+        "packages/dbx-firebase/**/*",
+        "packages/dbx-firebase/style-demo/**/*",
+        "packages/dbx-form/calendar/**/*",
+        "packages/dbx-form/llm/**/*",
+        "packages/dbx-form/mapbox/**/*",
+        "packages/dbx-form/**/*",
+        "packages/dbx-form/quiz/**/*",
+        "packages/dbx-form/style-demo/**/*",
+        "packages/dbx-web/calendar/**/*",
+        "packages/dbx-web/docs/**/*",
+        "packages/dbx-web/eslint/**/*",
+        "packages/dbx-web/mapbox/**/*",
+        "packages/dbx-web/**/*",
+        "packages/dbx-web/style-demo/**/*",
+        "packages/dbx-web/table/**/*",
+        "packages/discord/nestjs/**/*",
+        "packages/discord/**/*",
+        "packages/firebase/eslint/**/*",
+        "packages/firebase/manifest/**/*",
+        "packages/firebase/**/*",
+        "packages/firebase/test/**/*",
+        "packages/firebase-server/calcom/**/*",
+        "packages/firebase-server/discord/**/*",
+        "packages/firebase-server/mailgun/**/*",
+        "packages/firebase-server/mcp/**/*",
+        "packages/firebase-server/microsoft/**/*",
+        "packages/firebase-server/model/**/*",
+        "packages/firebase-server/oidc/**/*",
+        "packages/firebase-server/**/*",
+        "packages/firebase-server/test/**/*",
+        "packages/firebase-server/trello/**/*",
+        "packages/firebase-server/twilio/**/*",
+        "packages/firebase-server/zoho/**/*",
+        "packages/llm/node/**/*",
+        "packages/llm/openai/**/*",
+        "packages/llm/openrouter/**/*",
+        "packages/llm/**/*",
+        "packages/llm/test/**/*",
+        "packages/llm/zenmux/**/*",
+        "packages/microsoft/cli/**/*",
+        "packages/microsoft/nestjs/**/*",
+        "packages/microsoft/**/*",
+        "packages/model/**/*",
+        "packages/nestjs/eslint/**/*",
+        "packages/nestjs/mailgun/**/*",
+        "packages/nestjs/openai/**/*",
+        "packages/nestjs/openrouter/**/*",
+        "packages/nestjs/**/*",
+        "packages/nestjs/stripe/**/*",
+        "packages/nestjs/twilio/**/*",
+        "packages/nestjs/typeform/**/*",
+        "packages/nestjs/vapiai/**/*",
+        "packages/oauth-resource/express/**/*",
+        "packages/oauth-resource/firebase/**/*",
+        "packages/oauth-resource/**/*",
+        "packages/openrouter/firebase/**/*",
+        "packages/openrouter/firebase-server/**/*",
+        "packages/openrouter/**/*",
+        "packages/rxjs/**/*",
+        "packages/trello/cli/**/*",
+        "packages/trello/nestjs/**/*",
+        "packages/trello/node/**/*",
+        "packages/trello/**/*",
+        "packages/util/eslint/**/*",
+        "packages/util/fetch/**/*",
+        "packages/util/oidc/**/*",
+        "packages/util/**/*",
+        "packages/util/test/**/*",
+        "packages/vitest/**/*",
+        "packages/zoho/cli/**/*",
+        "packages/zoho/nestjs/**/*",
+        "packages/zoho/node/**/*",
+        "packages/zoho/**/*",
+        "packages/zoom/nestjs/**/*",
+        "packages/zoom/**/*",
+        "tools/my-plugin/**/*"
+      ],
+      "exclude": ["packages/dbx-cli/src/lib/scan-helpers/**/*"]
     }
   ],
   "migrate": {
     "agentic": true
+  },
+  "affected": {
+    "legacy": true
   }
 }

@@ -1,9 +1,9 @@
-import type * as admin from 'firebase-admin';
+import { type App } from 'firebase-admin/app';
 import { type FactoryProvider, type InjectionToken } from '@nestjs/common';
 
 // MARK: Tokens
 /**
- * NestJS injection token for the Firebase Admin {@link admin.app.App} instance.
+ * NestJS injection token for the Firebase Admin {@link App} instance.
  *
  * Injected globally by {@link nestServerInstance} during server initialization.
  */
@@ -21,7 +21,7 @@ export const FIREBASE_APP_TOKEN: InjectionToken = 'FIREBASE_APP_TOKEN';
  * const provider = firebaseServerAppTokenProvider(() => admin.app());
  * ```
  */
-export function firebaseServerAppTokenProvider(useFactory: () => admin.app.App): FactoryProvider<admin.app.App> {
+export function firebaseServerAppTokenProvider(useFactory: () => App): FactoryProvider<App> {
   return {
     provide: FIREBASE_APP_TOKEN,
     useFactory

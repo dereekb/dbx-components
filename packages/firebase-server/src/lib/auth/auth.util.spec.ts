@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { getAuthUserOrUndefined } from './auth.util';
 import { FIREBASE_AUTH_USER_NOT_FOUND_ERROR } from '@dereekb/firebase';
-import type * as admin from 'firebase-admin';
+import { type UserRecord } from 'firebase-admin/auth';
 
 describe('getAuthUserOrUndefined', () => {
   it('should return the user record when the promise resolves', async () => {
-    const userRecord = { uid: 'test-user-id' } as admin.auth.UserRecord;
+    const userRecord = { uid: 'test-user-id' } as UserRecord;
     const result = await getAuthUserOrUndefined(Promise.resolve(userRecord));
     expect(result).toBe(userRecord);
   });

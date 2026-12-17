@@ -9,10 +9,6 @@
     "build": {
       "executor": "nx:run-commands",
       "outputs": ["{workspaceRoot}/dist/packages/microsoft"],
-      "options": {
-        "color": true,
-        "command": "node tools/scripts/finalize-esm-exports.mjs dist/packages/microsoft"
-      },
       "dependsOn": [
         "build-base",
         {
@@ -22,6 +18,10 @@
       ],
       "metadata": {
         "description": "The nested case. dist/packages/microsoft is ONE npm package whose entry points (the root and microsoft-nestjs) compile into this directory and are named by this package's own dist `exports`. So this target is the sole deliverable and the sole owner of the directory; the children deliberately have no `build` of their own. The children are dependsOn EDGES (one Nx process, one graph), and the finalize stays this target's own command so it runs after every entry point is built."
+      },
+      "options": {
+        "color": true,
+        "command": "node tools/scripts/finalize-esm-exports.mjs dist/packages/microsoft"
       }
     },
     "build-base": {
@@ -31,8 +31,22 @@
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
-      "outputs": ["{options.outputFile}"]
+      "cache": false,
+      "inputs": [
+        "default",
+        "{workspaceRoot}/eslint.config.mjs",
+        "{workspaceRoot}/eslint.config.angular.mjs",
+        "{workspaceRoot}/eslint.config.library.mjs",
+        "{workspaceRoot}/eslint.plugins.mjs",
+        {
+          "externalDependencies": ["eslint"]
+        }
+      ],
+      "options": {
+        "cache": true,
+        "cache-location": ".cache/eslint/microsoft",
+        "cache-strategy": "content"
+      }
     },
     "run-all-tests": {
       "executor": "nx:run-commands",

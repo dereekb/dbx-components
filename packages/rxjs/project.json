@@ -9,13 +9,13 @@
     "build": {
       "executor": "nx:run-commands",
       "outputs": ["{workspaceRoot}/dist/packages/rxjs"],
-      "options": {
-        "color": true,
-        "command": "node tools/scripts/finalize-esm-exports.mjs dist/packages/rxjs"
-      },
       "dependsOn": ["build-base"],
       "metadata": {
         "description": "The flat case: rxjs has no subpath entry points, so it is the sole writer of dist/packages/rxjs and `build` is simply its compile plus the ESM finalize. The nested `npx nx run rxjs:build-base` command it used to shell out to is now a dependsOn edge, so this runs inside ONE Nx process and one task graph instead of spawning a second one that shares no scheduling or dedup with the first."
+      },
+      "options": {
+        "color": true,
+        "command": "node tools/scripts/finalize-esm-exports.mjs dist/packages/rxjs"
       }
     },
     "build-base": {
@@ -25,8 +25,22 @@
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
-      "outputs": ["{options.outputFile}"]
+      "cache": false,
+      "inputs": [
+        "default",
+        "{workspaceRoot}/eslint.config.mjs",
+        "{workspaceRoot}/eslint.config.angular.mjs",
+        "{workspaceRoot}/eslint.config.library.mjs",
+        "{workspaceRoot}/eslint.plugins.mjs",
+        {
+          "externalDependencies": ["eslint"]
+        }
+      ],
+      "options": {
+        "cache": true,
+        "cache-location": ".cache/eslint/rxjs",
+        "cache-strategy": "content"
+      }
     },
     "ci-publish-npmjs": {
       "executor": "nx:run-commands",

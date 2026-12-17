@@ -121,7 +121,6 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
       project: opts.project,
       targetName,
       outputFile: linter === 'eslint' ? tmpFileRel : null,
-      silent: linter === 'eslint',
       fix: opts.fix,
       extraArgs: opts.nxArgs ?? []
     });
@@ -192,16 +191,6 @@ interface SpawnLintTargetOptions {
    * Workspace-relative path passed as `--output-file`, or `null` for a linter that has no such flag.
    */
   readonly outputFile: Maybe<string>;
-  /**
-   * Whether to pass `--silent`.
-   *
-   * MUST stay false for oxlint. Nx forwards unrecognized flags straight through to
-   * the underlying command, and oxlint's own `--silent` suppresses the diagnostics
-   * *inside* its JSON while still reporting the scanned-file count — so the run
-   * looks like a healthy zero-finding pass rather than a broken one. ESLint is
-   * unaffected because its result goes to `--output-file` rather than stdout.
-   */
-  readonly silent: boolean;
   readonly fix: boolean;
   readonly extraArgs: readonly string[];
 }
@@ -213,16 +202,19 @@ interface SpawnLintTargetOptions {
  * flag — its JSON *is* stdout. stderr stays inherited so a genuine target failure
  * is still visible to the caller.
  *
- * @param opts - The project/target to run, the optional `--output-file` path, the silent/fix flags, and any extra nx args.
+ * @param opts - The project/target to run, the optional `--output-file` path, the fix flag, and any extra nx args.
  * @returns Everything the target wrote to stdout.
  */
 function spawnLintTarget(opts: SpawnLintTargetOptions): Promise<string> {
   const fixArgs = opts.fix ? ['--fix'] : [];
   const outputFileArgs = opts.outputFile ? [`--output-file=${opts.outputFile}`] : [];
-  const silentArgs = opts.silent ? ['--silent'] : [];
+  // No `--silent`: it was an option of the removed `@nx/eslint:lint` executor. The inferred lint target
+  // forwards unknown flags straight to the `eslint` binary, which rejects it as an invalid option and
+  // writes no `--output-file`. Nx forwards any flag to oxlint the same way, and oxlint's own `--silent`
+  // would strip the diagnostics out of its JSON, so it must never be passed.
   // `--output-style=static` is required: since Nx 23.3 a successful task's output is hidden unless an
   // output style that inlines it is selected, which would leave oxlint's JSON (its stdout) uncaptured.
-  const args = ['nx', 'run', `${opts.project}:${opts.targetName}`, '--format=json', ...outputFileArgs, ...silentArgs, '--no-cloud', '--output-style=static', ...fixArgs, ...opts.extraArgs];
+  const args = ['nx', 'run', `${opts.project}:${opts.targetName}`, '--format=json', ...outputFileArgs, '--no-cloud', '--output-style=static', ...fixArgs, ...opts.extraArgs];
   return new Promise((resolvePromise, rejectPromise) => {
     const child = spawn('npx', args, {
       cwd: opts.workspaceRoot,

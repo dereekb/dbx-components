@@ -93,11 +93,24 @@ export function asTopLevelFieldPath(input: string | FieldPath): string {
   return path;
 }
 
+/**
+ * Structural mirror of the `Temporal.Instant` returned by the Firestore SDKs' `Timestamp.toInstant()`.
+ *
+ * Declared structurally so that no ECMAScript Temporal typings are required of consumers.
+ */
+export interface TimestampInstant {
+  readonly [Symbol.toStringTag]?: string;
+  readonly epochMilliseconds: number;
+  readonly epochNanoseconds: bigint;
+  toString(): string;
+}
+
 export interface Timestamp {
   readonly seconds: number;
   readonly nanoseconds: number;
   toDate(): Date;
   toMillis(): number;
+  toInstant(): TimestampInstant;
   isEqual(other: Timestamp): boolean;
   toString(): string;
   valueOf(): string;

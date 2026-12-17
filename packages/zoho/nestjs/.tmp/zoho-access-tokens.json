@@ -1,0 +1,30 @@
+{
+  "sign": {
+    "accessToken": "1000.d41a8988ed7d358e8281f93f02cdeb99.8dddf22ac168259e1b0006466fde0e66",
+    "apiDomain": "https://www.zohoapis.com",
+    "expiresIn": 3600,
+    "expiresAt": "2026-12-17T05:48:29.372Z",
+    "scope": "ZohoSign.documents.ALL ZohoSign.templates.ALL"
+  },
+  "desk": {
+    "accessToken": "1000.f9b5f8694f1d0abe21fa67e19a0d4689.228863d4f7ed8f570ad4c28de952b02f",
+    "apiDomain": "https://www.zohoapis.com",
+    "expiresIn": 3600,
+    "expiresAt": "2026-12-17T05:48:29.393Z",
+    "scope": "Desk.tickets.ALL Desk.tasks.ALL Desk.contacts.ALL Desk.settings.ALL Desk.events.ALL Desk.search.READ Desk.articles.READ Desk.basic.READ"
+  },
+  "recruit": {
+    "accessToken": "1000.825a2798df7d510c0d0c4fa3477df4c4.62cdb51173c985bdd350d8a19595c9db",
+    "apiDomain": "https://www.zohoapis.com",
+    "expiresIn": 3600,
+    "expiresAt": "2026-12-17T05:48:29.420Z",
+    "scope": "ZohoRecruit.modules.ALL ZohoRecruit.settings.all ZohoRecruit.functions.execute.READ ZohoRecruit.functions.execute.CREATE"
+  },
+  "crm": {
+    "accessToken": "1000.3e0ddd88e4331688a8f4d8d47b6dbed9.8746f392830b7719689b7fdcf204fd37",
+    "apiDomain": "https://www.zohoapis.com",
+    "expiresIn": 3600,
+    "expiresAt": "2026-12-17T05:48:33.785Z",
+    "scope": "ZohoCRM.modules.ALL ZohoCRM.settings.ALL ZohoCRM.functions.execute.READ ZohoCRM.functions.execute.CREATE"
+  }
+}

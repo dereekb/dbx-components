@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import type * as admin from 'firebase-admin';
+import { type App } from 'firebase-admin/app';
 import { type NotificationSendService, type NotificationPushSendService, firestoreNotificationSummarySendService, ignoreSendNotificationPushSendService, ignoreSendNotificationTextSendService, notificationPushSendService } from '@dereekb/firebase-server/model';
 import { fcmHttpV1SenderForFirebaseAdminApp, type FirebaseServerEnvService } from '@dereekb/firebase-server';
 import { type Maybe } from '@dereekb/util';
@@ -29,7 +29,7 @@ import { DEMO_API_NOTIFICATION_SUMMARY_ID_FOR_UID } from 'demo-firebase';
  * @param envService - The server environment, whose `appUrl` push links resolve against.
  * @returns A fully configured NotificationSendService for the demo app.
  */
-export function demoNotificationSendServiceFactory(demoFirebaseServerActionsContext: DemoFirebaseServerActionsContext, twilioService: TwilioService, firebaseApp: admin.app.App, envService: FirebaseServerEnvService): NotificationSendService {
+export function demoNotificationSendServiceFactory(demoFirebaseServerActionsContext: DemoFirebaseServerActionsContext, twilioService: TwilioService, firebaseApp: App, envService: FirebaseServerEnvService): NotificationSendService {
   const { mailgunService } = demoFirebaseServerActionsContext;
   const twilioConfig = twilioService.twilioApi.config;
   const sendTextsWithTwilio = !isTestNodeEnv() && isUsableTwilioServiceConfig(twilioConfig);
@@ -65,7 +65,7 @@ export function demoNotificationSendServiceFactory(demoFirebaseServerActionsCont
  * @param envService - The server environment.
  * @returns The push send service, or undefined when push is not configured.
  */
-export function demoNotificationPushSendService(demoFirebaseServerActionsContext: DemoFirebaseServerActionsContext, firebaseApp: admin.app.App, envService: FirebaseServerEnvService): Maybe<NotificationPushSendService> {
+export function demoNotificationPushSendService(demoFirebaseServerActionsContext: DemoFirebaseServerActionsContext, firebaseApp: App, envService: FirebaseServerEnvService): Maybe<NotificationPushSendService> {
   let pushSendService: Maybe<NotificationPushSendService>;
 
   if (!isTestNodeEnv()) {

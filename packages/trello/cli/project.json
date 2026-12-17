@@ -30,6 +30,9 @@
       "executor": "@nx/esbuild:esbuild",
       "outputs": ["{options.outputPath}"],
       "defaultConfiguration": "production",
+      "metadata": {
+        "description": "The trello-cli EXECUTABLE (the `trello-cli` bin of @dereekb/trello): src/main.ts bundled with the @dereekb/* sources inlined and npm packages left external, the package refs embedded through the `.md` text loader. It writes its own directory (dist/packages/trello/bin), so each dist directory has one writer. The edge to trello:build-base orders it after the parent's rollup, which clears dist/packages/trello."
+      },
       "options": {
         "outputPath": "dist/packages/trello/bin",
         "outputFileName": "index.js",
@@ -61,14 +64,25 @@
           "minify": true,
           "sourcemap": false
         }
-      },
-      "metadata": {
-        "description": "The trello-cli EXECUTABLE (the `trello-cli` bin of @dereekb/trello): src/main.ts bundled with the @dereekb/* sources inlined and npm packages left external, the package refs embedded through the `.md` text loader. It writes its own directory (dist/packages/trello/bin), so each dist directory has one writer. The edge to trello:build-base orders it after the parent's rollup, which clears dist/packages/trello."
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
-      "outputs": ["{options.outputFile}"]
+      "cache": false,
+      "inputs": [
+        "default",
+        "{workspaceRoot}/eslint.config.mjs",
+        "{workspaceRoot}/eslint.config.angular.mjs",
+        "{workspaceRoot}/eslint.config.library.mjs",
+        "{workspaceRoot}/eslint.plugins.mjs",
+        {
+          "externalDependencies": ["eslint"]
+        }
+      ],
+      "options": {
+        "cache": true,
+        "cache-location": ".cache/eslint/trello-cli",
+        "cache-strategy": "content"
+      }
     },
     "typecheck": {
       "executor": "nx:run-commands",

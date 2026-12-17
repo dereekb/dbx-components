@@ -47,7 +47,7 @@ export class TransactionFirestoreDocumentDataAccessor<T> implements FirestoreDoc
   }
 
   create(data: WithFieldValue<T>): Promise<void> {
-    this.transaction.create(this.documentRef, data);
+    this.transaction.create(this.documentRef, data as FirebaseFirestore.WithFieldValue<T>);
     return Promise.resolve();
   }
 

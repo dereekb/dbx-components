@@ -1,6 +1,6 @@
 import { type FirebaseAuthError, FIREBASE_AUTH_USER_NOT_FOUND_ERROR } from '@dereekb/firebase';
 import { type Maybe } from '@dereekb/util';
-import type * as admin from 'firebase-admin';
+import { type UserRecord } from 'firebase-admin/auth';
 
 /**
  * Safely awaits a Firebase Admin Auth user lookup, returning `undefined` instead of throwing
@@ -19,8 +19,8 @@ import type * as admin from 'firebase-admin';
  * }
  * ```
  */
-export async function getAuthUserOrUndefined(promise: Promise<admin.auth.UserRecord>): Promise<Maybe<admin.auth.UserRecord>> {
-  let result: Maybe<admin.auth.UserRecord>;
+export async function getAuthUserOrUndefined(promise: Promise<UserRecord>): Promise<Maybe<UserRecord>> {
+  let result: Maybe<UserRecord>;
 
   try {
     result = await promise;

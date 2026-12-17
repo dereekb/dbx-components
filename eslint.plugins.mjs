@@ -1,6 +1,17 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 
+const IS_NX_PLUGIN_WORKER = (process.argv[1] ?? '').replaceAll('\\', '/').includes('/project-graph/plugins/isolation/plugin-worker');
+
+const UNBUILT_PLUGIN_NOOP_RULE = { meta: { schema: false }, create: () => ({}) };
+
+/**
+ * Rules of a placeholder plugin: ESLint validates every configured rule name against the plugin's `rules` when it loads
+ * a config (not only when it lints), so an empty object would make graph construction fail with "Could not find rule".
+ * Resolving any name to a no-op rule lets the config load; nothing is ever linted with it, since only the graph-construction worker is handed a placeholder.
+ */
+const UNBUILT_PLUGIN_RULES = new Proxy({}, { get: () => UNBUILT_PLUGIN_NOOP_RULE, has: () => true });
+
 /**
  * Loads an in-repo ESLint plugin from its built `dist` bundle and stamps it with `meta.name` / `meta.version`,
  * where the version is a hash of the bundle content.
@@ -18,7 +29,18 @@ async function loadInRepoEslintPlugin(exportName, name, bundlePath) {
   const bundleUrl = new URL(bundlePath, import.meta.url);
 
   if (!existsSync(bundleUrl)) {
-    throw new Error(`ESLint plugin bundle "${bundlePath}" is missing. Build the in-repo ESLint plugins first: npx nx run workspace:build-eslint-plugins`);
+    const message = `ESLint plugin bundle "${bundlePath}" is missing. Build the in-repo ESLint plugins first: npx nx run workspace:build-eslint-plugins`;
+
+    // Nx's @nx/eslint/plugin imports every eslint.config.mjs while constructing the project graph, which happens BEFORE
+    // any task (including build-eslint-plugins) can run -- e.g. on a fresh CI checkout with no dist. Failing there makes
+    // the bundles impossible to build (graph needs configs, configs need bundles, bundles need the graph). Only that
+    // graph-construction process (Nx's isolated plugin worker) gets a placeholder; every other loader -- lint tasks, nested
+    // nx invocations inside a task, or a bare `eslint` run -- still fails loudly so unbuilt plugins can never silently lint nothing.
+    if (!IS_NX_PLUGIN_WORKER) {
+      throw new Error(message);
+    }
+
+    return { rules: UNBUILT_PLUGIN_RULES, meta: { name, version: 'unbuilt' } };
   }
 
   const bundle = await import(bundleUrl.href);

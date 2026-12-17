@@ -63,7 +63,7 @@ export class DefaultFirestoreDocumentDataAccessor<T> implements FirestoreDocumen
   }
 
   set(data: WithFieldValue<T>, options?: SetOptions): Promise<GoogleCloudWriteResult> {
-    return options ? this.documentRef.set(data, options) : this.documentRef.set(data);
+    return options ? this.documentRef.set(data as FirebaseFirestore.PartialWithFieldValue<T>, options) : this.documentRef.set(data as FirebaseFirestore.WithFieldValue<T>);
   }
 
   increment(data: FirestoreAccessorIncrementUpdate<T>, params?: FirestoreDocumentUpdateParams): Promise<GoogleCloudWriteResult> {

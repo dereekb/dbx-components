@@ -35,10 +35,6 @@
         "{workspaceRoot}/packages/firebase-server/zoho/**/*",
         "!{workspaceRoot}/packages/firebase-server/zoho/**/?(*.)+(spec|test).[jt]s?(x)?(.snap)"
       ],
-      "options": {
-        "color": true,
-        "command": "node tools/scripts/finalize-esm-exports.mjs dist/packages/firebase-server"
-      },
       "dependsOn": [
         "build-base",
         {
@@ -48,6 +44,10 @@
       ],
       "metadata": {
         "description": "The nested case. dist/packages/firebase-server is ONE npm package with 12 rollup entry points, not 12 packages: the eleven children (firebase-server-mailgun, -model, -oidc, -twilio, -zoho, -calcom, -discord, -trello, -microsoft, -mcp, -test) compile INTO this directory and are named by this package's own dist `exports`. So this target is the sole deliverable and the sole owner of the directory, and the children deliberately have no `build` of their own -- there is nothing they could publish.  What changed: the sequential `npx nx run <child>:build-base` shell-outs became dependsOn EDGES. Each of those was a separate Nx process with its own task graph, so nothing deduped and `parallel: false` was the only ordering; now it is one process, one graph, and Nx schedules the children by their real production layering -- 3 waves (parent; -mailgun/-model/-oidc/-twilio; -zoho/-calcom/-discord/-trello/-microsoft/-mcp/-test) instead of 12 sequential steps. The old hand-written order was not even a valid topological sort: it built firebase-server-model third while the graph put firebase-server-test, which model appeared to depend on, tenth. The finalize stays this target's own command, so it runs after every entry point is built -- dependsOn does not order its own entries, which is exactly why the post-step must not be a sibling list item.  Outputs stay the whole directory, which is correct HERE precisely because this task is its only writer: the cache payload is always complete, so the restore that remove()s the directory always puts all of it back."
+      },
+      "options": {
+        "color": true,
+        "command": "node tools/scripts/finalize-esm-exports.mjs dist/packages/firebase-server"
       }
     },
     "build-base": {
@@ -57,8 +57,22 @@
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
-      "outputs": ["{options.outputFile}"]
+      "cache": false,
+      "inputs": [
+        "default",
+        "{workspaceRoot}/eslint.config.mjs",
+        "{workspaceRoot}/eslint.config.angular.mjs",
+        "{workspaceRoot}/eslint.config.library.mjs",
+        "{workspaceRoot}/eslint.plugins.mjs",
+        {
+          "externalDependencies": ["eslint"]
+        }
+      ],
+      "options": {
+        "cache": true,
+        "cache-location": ".cache/eslint/firebase-server",
+        "cache-strategy": "content"
+      }
     },
     "test": {
       "executor": "nx:run-commands",

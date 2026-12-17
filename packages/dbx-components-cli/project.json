@@ -8,13 +8,13 @@
     "build": {
       "executor": "nx:run-commands",
       "outputs": ["{workspaceRoot}/dist/packages/dbx-components-cli"],
-      "options": {
-        "command": "node tools/build-templates-archive.mjs packages/dbx-components-cli/templates dist/packages/dbx-components-cli/templates.zip",
-        "color": true
-      },
       "dependsOn": ["build-base"],
       "metadata": {
         "description": "The flat case: this package has no subpath entry points, so build-base is the sole writer of dist/packages/dbx-components-cli and `build` is simply its bundle plus the templates archive. The nested `npx nx run dbx-components-cli:build-base` command it used to shell out to is now a dependsOn edge, so this runs inside ONE Nx process and one task graph instead of spawning a second one that shares no scheduling or dedup with the first; `parallel: false` went with it, since a single command cannot race anything. `^build` moved onto build-base, where the compile that actually needs finalized upstream dist lives."
+      },
+      "options": {
+        "command": "node tools/build-templates-archive.mjs packages/dbx-components-cli/templates dist/packages/dbx-components-cli/templates.zip",
+        "color": true
       }
     },
     "build-base": {
@@ -62,8 +62,22 @@
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
-      "outputs": ["{options.outputFile}"]
+      "cache": false,
+      "inputs": [
+        "default",
+        "{workspaceRoot}/eslint.config.mjs",
+        "{workspaceRoot}/eslint.config.angular.mjs",
+        "{workspaceRoot}/eslint.config.library.mjs",
+        "{workspaceRoot}/eslint.plugins.mjs",
+        {
+          "externalDependencies": ["eslint"]
+        }
+      ],
+      "options": {
+        "cache": true,
+        "cache-location": ".cache/eslint/dbx-components-cli",
+        "cache-strategy": "content"
+      }
     },
     "ci-publish-npmjs": {
       "executor": "nx:run-commands",

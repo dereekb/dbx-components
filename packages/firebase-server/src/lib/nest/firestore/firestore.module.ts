@@ -1,4 +1,5 @@
-import type * as admin from 'firebase-admin';
+import { type App } from 'firebase-admin/app';
+import { type Firestore, getFirestore } from 'firebase-admin/firestore';
 import { type InjectionToken, Module, type ModuleMetadata, type Provider } from '@nestjs/common';
 import { type FirestoreContext, type FirestoreContextCacheFactory, type FirestoreContextFactoryParams } from '@dereekb/firebase';
 import { type ClassLikeType } from '@dereekb/util';
@@ -23,7 +24,7 @@ export const FIREBASE_FIRESTORE_CONTEXT_TOKEN: InjectionToken = 'FIREBASE_FIREST
   providers: [
     {
       provide: FIREBASE_FIRESTORE_TOKEN,
-      useFactory: (app: admin.app.App) => app.firestore(),
+      useFactory: (app: App) => getFirestore(app),
       inject: [FIREBASE_APP_TOKEN]
     }
   ],
@@ -89,7 +90,7 @@ export function firebaseServerFirestoreContextModuleMetadata(config: FirebaseSer
     providers: [
       {
         provide: FIREBASE_FIRESTORE_CONTEXT_TOKEN,
-        useFactory: (firestore: admin.firestore.Firestore) => googleCloudFirestoreContextFactory(firestore, params),
+        useFactory: (firestore: Firestore) => googleCloudFirestoreContextFactory(firestore, params),
         inject: [FIREBASE_FIRESTORE_TOKEN]
       }
     ],

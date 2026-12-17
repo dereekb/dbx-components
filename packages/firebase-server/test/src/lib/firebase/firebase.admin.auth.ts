@@ -2,7 +2,7 @@ import { type FirebaseAuthUserId } from '@dereekb/firebase';
 import { type RemoveIndex, type PartialWithUndefined, filterUndefinedValues, incrementingNumberFactory, mapGetter, asGetter, type Factory, type GetterOrValue, type PromiseOrValue, type EmailAddress, type E164PhoneNumber, randomEmailFactory, randomNumberFactory, randomPhoneNumberFactory } from '@dereekb/util';
 import { AbstractChildTestContextFixture, type TestContextFixture, useTestContextFixture } from '@dereekb/util/test';
 import { type FirebaseAdminTestContext } from './firebase.admin';
-import { type CreateRequest, type UserRecord, type DecodedIdToken, type Auth } from 'firebase-admin/auth';
+import { type CreateRequest, type UserRecord, type DecodedIdToken, type Auth, getAuth } from 'firebase-admin/auth';
 import { decode as decodeJwt } from 'jsonwebtoken';
 import { type CallableContextOptions, type ContextOptions, type WrappedFunction, type WrappedScheduledFunction, type WrappedV2Function } from 'firebase-functions-test/lib/main';
 import { type WrappedBlockingFunction, type WrappedBlockingFunctionWithHandler, type WrappedCallableRequest, type WrappedCallableRequestOutput, type WrappedCallableRequestParams, type WrappedCloudFunction } from './firebase.function';
@@ -461,7 +461,7 @@ export function authorizedUserContextFactory<
         try {
           const app = instance.testContext.app;
           const uid = instance.uid;
-          await app.auth().deleteUser(uid);
+          await getAuth(app).deleteUser(uid);
         } catch (e) {
           // Ignore teardown errors (e.g., app already deleted during stale Vitest reload)
           console.warn(`authorizedUserContextFactory(): Failed to destroy user ${instance.uid}`, e);

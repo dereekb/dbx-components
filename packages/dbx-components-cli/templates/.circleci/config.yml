@@ -104,7 +104,7 @@ jobs:
       - attach_workspace:
           at: ~/code
       # install the emulator requirements
-      - run: sudo apt-get update -y && sudo apt-get install -y curl openjdk-21-jre-headless
+      - run: sudo apt-get update -y && sudo apt-get install -y curl openjdk-25-jre-headless
       # restore the emulators cache
       - restore_cache:
           keys:

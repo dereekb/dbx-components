@@ -13,9 +13,9 @@ ENV CYPRESS_INSTALL_BINARY=0
 # Create volume mount point at /code
 VOLUME ["/code"]
 
-# Install Java for the Emulators
+# Install Java for the Emulators (firebase-tools 16+ requires Java 25 or newer)
 # Install entr for file watching
-RUN apt-get update -y && apt-get install -y curl default-jre entr lsof
+RUN apt-get update -y && apt-get install -y curl openjdk-25-jre-headless entr lsof
 
 # Copy package.json and package-lock.json to code
 COPY ./package.json .

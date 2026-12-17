@@ -18,24 +18,39 @@
     "build-base": {
       "executor": "@nx/angular:package",
       "outputs": ["{workspaceRoot}/dist/components/demo-components"],
+      "dependsOn": ["^build"],
+      "defaultConfiguration": "production",
+      "metadata": {
+        "description": "`^build`, not the empty list this used to carry. The empty list cancelled the `^build` the `@nx/angular:package` targetDefault supplies, which was safe only while this target was reachable solely through the `build` wrapper (which carried its own `^build`). Now that `build` is a plain aggregation edge, the dependency edge has to live here. `^build` and not `^build-base`: @dereekb/* imports are remapped to the dist DIRECTORY, so TypeScript reads that directory's package.json `exports`, and the dependency's own `build` (finalize-esm-exports) is what finalizes them."
+      },
       "options": {
         "project": "components/demo-components/ng-package.json",
         "tsConfig": "components/demo-components/tsconfig.lib.json"
       },
-      "dependsOn": ["^build"],
       "configurations": {
         "production": {
           "tsConfig": "components/demo-components/tsconfig.lib.prod.json"
         },
         "development": {}
-      },
-      "defaultConfiguration": "production",
-      "metadata": {
-        "description": "`^build`, not the empty list this used to carry. The empty list cancelled the `^build` the `@nx/angular:package` targetDefault supplies, which was safe only while this target was reachable solely through the `build` wrapper (which carried its own `^build`). Now that `build` is a plain aggregation edge, the dependency edge has to live here. `^build` and not `^build-base`: @dereekb/* imports are remapped to the dist DIRECTORY, so TypeScript reads that directory's package.json `exports`, and the dependency's own `build` (finalize-esm-exports) is what finalizes them."
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint"
+      "cache": false,
+      "inputs": [
+        "default",
+        "{workspaceRoot}/eslint.config.mjs",
+        "{workspaceRoot}/eslint.config.angular.mjs",
+        "{workspaceRoot}/eslint.config.library.mjs",
+        "{workspaceRoot}/eslint.plugins.mjs",
+        {
+          "externalDependencies": ["eslint"]
+        }
+      ],
+      "options": {
+        "cache": true,
+        "cache-location": ".cache/eslint/demo-components",
+        "cache-strategy": "content"
+      }
     }
   }
 }

@@ -2,7 +2,7 @@ import { APP_CODE_PREFIX_CAPS_AUTH_CLAIMS_SERVICE } from 'FIREBASE_COMPONENTS_NA
 import { type CallableContextWithAuthData, AbstractFirebaseServerAuthContext, AbstractFirebaseServerAuthService, AbstractFirebaseServerAuthUserContext, type FirebaseServerAuthNewUserSetupDetails, type FirebaseServerNewUserService } from '@dereekb/firebase-server';
 import { type AuthClaims, type AuthClaimsUpdate, type AuthRoleSet } from '@dereekb/util';
 import { type MailgunService } from '@dereekb/nestjs/mailgun';
-import type admin from 'firebase-admin';
+import { type Auth } from 'firebase-admin/auth';
 import { AbstractMailgunContentFirebaseServerNewUserService, type NewUserMailgunContentRequest } from '@dereekb/firebase-server/mailgun';
 
 export class APP_CODE_PREFIXApiFirebaseServerAuthUserContext extends AbstractFirebaseServerAuthUserContext<APP_CODE_PREFIXApiAuthService> {}
@@ -21,7 +21,7 @@ export class APP_CODE_PREFIXApiFirebaseServerNewUserService extends AbstractMail
 
 export class APP_CODE_PREFIXApiAuthService extends AbstractFirebaseServerAuthService<APP_CODE_PREFIXApiFirebaseServerAuthUserContext, APP_CODE_PREFIXApiFirebaseServerAuthContext> {
   constructor(
-    auth: admin.auth.Auth,
+    auth: Auth,
     readonly mailgunService: MailgunService
   ) {
     super(auth);

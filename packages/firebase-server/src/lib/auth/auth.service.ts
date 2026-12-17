@@ -1,4 +1,4 @@
-import type * as admin from 'firebase-admin';
+import { type UserRecord, type UpdateRequest, type DecodedIdToken, type Auth } from 'firebase-admin/auth';
 import { timingSafeEqual } from 'node:crypto';
 import {
   type FirebaseAuthContextInfo,
@@ -125,11 +125,11 @@ export interface FirebaseServerAuthUserContext extends FirebaseServerAuthUserIde
   exists(): Promise<boolean>;
 
   /**
-   * Loads the full Firebase Auth {@link admin.auth.UserRecord} for this user.
+   * Loads the full Firebase Auth {@link UserRecord} for this user.
    *
    * @throws {Error} Throws if the user does not exist.
    */
-  loadRecord(): Promise<admin.auth.UserRecord>;
+  loadRecord(): Promise<UserRecord>;
 
   /**
    * Loads a normalized {@link FirebaseAuthDetails} snapshot of the user's auth profile.
@@ -163,7 +163,7 @@ export interface FirebaseServerAuthUserContext extends FirebaseServerAuthUserIde
    *
    * @param password - The new password to set.
    */
-  setPassword(password: PasswordString): Promise<admin.auth.UserRecord>;
+  setPassword(password: PasswordString): Promise<UserRecord>;
 
   /**
    * Applies an arbitrary update to the user's Firebase Auth record.
@@ -177,7 +177,7 @@ export interface FirebaseServerAuthUserContext extends FirebaseServerAuthUserIde
    * @throws {FirebaseServerAuthUserExistsError} When the email/phone is already in use.
    * @throws {FirebaseServerAuthUserBadInputError} When the phone number is invalid.
    */
-  updateUser(template: admin.auth.UpdateRequest): Promise<admin.auth.UserRecord>;
+  updateUser(template: UpdateRequest): Promise<UserRecord>;
 
   /**
    * Loads the user's current {@link AuthRoleSet} by reading and converting their custom claims.
@@ -305,7 +305,7 @@ export abstract class AbstractFirebaseServerAuthUserContext<S extends FirebaseSe
     return getAuthUserOrUndefined(this._loadRecord()).then(Boolean);
   }
 
-  loadRecord(): Promise<admin.auth.UserRecord> {
+  loadRecord(): Promise<UserRecord> {
     return this._loadRecord();
   }
 
@@ -357,7 +357,7 @@ export abstract class AbstractFirebaseServerAuthUserContext<S extends FirebaseSe
     return result;
   }
 
-  async setPassword(password: PasswordString): Promise<admin.auth.UserRecord> {
+  async setPassword(password: PasswordString): Promise<UserRecord> {
     const record = await this.updateUser({ password });
 
     // clear password reset claims
@@ -370,7 +370,7 @@ export abstract class AbstractFirebaseServerAuthUserContext<S extends FirebaseSe
     return record;
   }
 
-  async updateUser(template: admin.auth.UpdateRequest): Promise<admin.auth.UserRecord> {
+  async updateUser(template: UpdateRequest): Promise<UserRecord> {
     try {
       return await this.service.auth.updateUser(this.uid, template);
     } catch (e: unknown) {
@@ -522,7 +522,7 @@ export interface FirebaseServerAuthContext<U extends FirebaseServerAuthUserConte
   /**
    * The decoded ID token from the request.
    */
-  readonly token: admin.auth.DecodedIdToken;
+  readonly token: DecodedIdToken;
 
   /**
    * The raw custom claims from the decoded ID token.
@@ -577,7 +577,7 @@ export abstract class AbstractFirebaseServerAuthContext<C extends FirebaseServer
     return this._authRoles();
   }
 
-  get token(): admin.auth.DecodedIdToken {
+  get token(): DecodedIdToken {
     return this.context.auth.token;
   }
 
@@ -673,7 +673,7 @@ export interface FirebaseServerAuthInitializeNewUser<D = unknown> {
  * Result of creating a new Firebase Auth user, including the generated temporary setup password.
  */
 export interface FirebaseServerAuthCreateNewUserResult {
-  readonly user: admin.auth.UserRecord;
+  readonly user: UserRecord;
   readonly password: FirebaseAuthSetupPassword;
 }
 
@@ -741,7 +741,7 @@ export interface FirebaseServerNewUserService<D = unknown, U extends FirebaseSer
    * @param input - Configuration for the new user and setup content delivery.
    * @throws {Error} Throws if neither email, phone, nor uid is provided.
    */
-  initializeNewUser(input: FirebaseServerAuthInitializeNewUser<D>): Promise<admin.auth.UserRecord>;
+  initializeNewUser(input: FirebaseServerAuthInitializeNewUser<D>): Promise<UserRecord>;
   /**
    * Writes the setup password claim to the user's custom claims.
    *
@@ -855,7 +855,7 @@ export abstract class AbstractFirebaseServerNewUserService<U extends FirebaseSer
     return this._authService;
   }
 
-  async initializeNewUser(input: FirebaseServerAuthInitializeNewUser<D>): Promise<admin.auth.UserRecord> {
+  async initializeNewUser(input: FirebaseServerAuthInitializeNewUser<D>): Promise<UserRecord> {
     const { uid, email, phone, sendSetupContent, sendSetupContentIfUserExists, sendSetupDetailsOnce, sendSetupIgnoreThrottle, sendSetupThrowErrors, data, sendDetailsInTestEnvironment } = input;
 
     // Existing user lookup uses a priority-based approach: uid > email > phone.
@@ -865,7 +865,7 @@ export abstract class AbstractFirebaseServerNewUserService<U extends FirebaseSer
     // will be called. If createUser() then fails because the phone (or another identifier) is already
     // in use, a FirebaseServerAuthUserExistsError or FirebaseServerAuthUserBadInputError is thrown.
     // Callers providing multiple identifiers should handle these errors accordingly.
-    let userRecordPromise: Promise<admin.auth.UserRecord>;
+    let userRecordPromise: Promise<UserRecord>;
 
     if (uid) {
       userRecordPromise = this.authService.auth.getUser(uid);
@@ -877,7 +877,7 @@ export abstract class AbstractFirebaseServerNewUserService<U extends FirebaseSer
       throw new Error('email or phone is required to initialize a new user.');
     }
 
-    let userRecord: Maybe<admin.auth.UserRecord> = await getAuthUserOrUndefined(userRecordPromise);
+    let userRecord: Maybe<UserRecord> = await getAuthUserOrUndefined(userRecordPromise);
     let userRecordId: AuthUserIdentifier;
     let createdUser = false;
 
@@ -1021,7 +1021,7 @@ export abstract class AbstractFirebaseServerNewUserService<U extends FirebaseSer
     const { uid, displayName, email, phone: phoneNumber, setupPassword: inputPassword } = input;
     const password = inputPassword ?? this.generateRandomSetupPassword();
 
-    let user: admin.auth.UserRecord;
+    let user: UserRecord;
 
     try {
       user = await this.authService.auth.createUser(
@@ -1355,7 +1355,7 @@ export interface FirebaseServerUserPasswordResetService<D = unknown, U extends F
    *   embedded uid does not own an active reset, the code is expired, or the code does not match.
    *   The same opaque error is thrown for every failure mode.
    */
-  completePasswordReset(input: FirebaseServerAuthCompletePasswordResetInput): Promise<admin.auth.UserRecord>;
+  completePasswordReset(input: FirebaseServerAuthCompletePasswordResetInput): Promise<UserRecord>;
 }
 
 /**
@@ -1518,7 +1518,7 @@ export abstract class AbstractFirebaseServerUserPasswordResetService<U extends F
     });
   }
 
-  async completePasswordReset(input: FirebaseServerAuthCompletePasswordResetInput): Promise<admin.auth.UserRecord> {
+  async completePasswordReset(input: FirebaseServerAuthCompletePasswordResetInput): Promise<UserRecord> {
     // Decode the composite token. A malformed token is treated identically to every other
     // failure mode below — the caller cannot distinguish between "bad encoding", "unknown uid",
     // "no active reset", "expired", or "wrong code".
@@ -1612,7 +1612,7 @@ export abstract class FirebaseServerAuthService<U extends FirebaseServerAuthUser
   /**
    * The underlying Firebase Admin Auth instance.
    */
-  abstract readonly auth: admin.auth.Auth;
+  abstract readonly auth: Auth;
 
   /**
    * Creates a {@link FirebaseServerAuthContext} from a callable function request.
@@ -1702,11 +1702,11 @@ export abstract class FirebaseServerAuthService<U extends FirebaseServerAuthUser
   abstract passwordReset(): FirebaseServerUserPasswordResetService;
 
   /**
-   * Converts a Firebase Admin {@link admin.auth.UserRecord} into a normalized {@link FirebaseAuthDetails} object.
+   * Converts a Firebase Admin {@link UserRecord} into a normalized {@link FirebaseAuthDetails} object.
    *
    * @param record - The user record to convert.
    */
-  abstract authDetailsForRecord(record: admin.auth.UserRecord): FirebaseAuthDetails;
+  abstract authDetailsForRecord(record: UserRecord): FirebaseAuthDetails;
 }
 
 /**
@@ -1738,13 +1738,13 @@ export abstract class FirebaseServerAuthService<U extends FirebaseServerAuthUser
  * ```
  */
 export abstract class AbstractFirebaseServerAuthService<U extends FirebaseServerAuthUserContext = FirebaseServerAuthUserContext, C extends FirebaseServerAuthContext<U> = FirebaseServerAuthContext<U>> implements FirebaseServerAuthService<U, C> {
-  private readonly _auth: admin.auth.Auth;
+  private readonly _auth: Auth;
 
-  constructor(auth: admin.auth.Auth) {
+  constructor(auth: Auth) {
     this._auth = auth;
   }
 
-  get auth(): admin.auth.Auth {
+  get auth(): Auth {
     return this._auth;
   }
 
@@ -1805,7 +1805,7 @@ export abstract class AbstractFirebaseServerAuthService<U extends FirebaseServer
     return result;
   }
 
-  authDetailsForRecord(record: admin.auth.UserRecord): FirebaseAuthDetails {
+  authDetailsForRecord(record: UserRecord): FirebaseAuthDetails {
     return {
       uid: record.uid,
       email: record.email,

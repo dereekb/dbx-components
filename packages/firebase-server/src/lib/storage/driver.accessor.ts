@@ -147,7 +147,7 @@ export function googleCloudStorageAccessorFile(storage: GoogleCloudStorage, stor
   }
 
   function makeUploadOptions(options?: StorageUploadOptions): SaveOptions | CreateWriteStreamOptions {
-    let metadata: object | undefined;
+    let metadata: FileMetadata | undefined;
 
     if (options != null) {
       metadata = _configureMetadata({

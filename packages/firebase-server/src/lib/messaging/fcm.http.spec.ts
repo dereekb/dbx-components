@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type * as admin from 'firebase-admin';
+import { type App } from 'firebase-admin/app';
 import { fcmHttpV1Sender, fcmHttpV1SenderForFirebaseAdminApp, type FcmHttpV1Fetch, FCM_HTTP_V1_ERROR_DETAIL_TYPE } from './fcm.http';
 import { FcmApiErrorStatus, FcmErrorCode, type FcmMessage, isFcmConfigurationError, isFcmTargetGoneError, isRetryableFcmError } from './fcm';
 
@@ -195,8 +195,8 @@ describe('fcmHttpV1Sender()', () => {
 });
 
 describe('fcmHttpV1SenderForFirebaseAdminApp()', () => {
-  function fakeApp(options: { projectId?: string; credential?: unknown }): admin.app.App {
-    return { options } as unknown as admin.app.App;
+  function fakeApp(options: { projectId?: string; credential?: unknown }): App {
+    return { options } as unknown as App;
   }
 
   const credential = { getAccessToken: async () => ({ access_token: 't', expires_in: 3600 }) };

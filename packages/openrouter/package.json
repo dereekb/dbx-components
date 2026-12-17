@@ -1,6 +1,6 @@
 {
   "name": "@dereekb/openrouter",
-  "version": "14.35.0",
+  "version": "14.35.1",
   "sideEffects": false,
   "type": "module",
   "exports": {
@@ -22,11 +22,11 @@
     ]
   },
   "peerDependencies": {
-    "@dereekb/firebase": "14.35.0",
-    "@dereekb/firebase-server": "14.35.0",
-    "@dereekb/llm": "14.35.0",
-    "@dereekb/model": "14.35.0",
-    "@dereekb/util": "14.35.0",
+    "@dereekb/firebase": "14.35.1",
+    "@dereekb/firebase-server": "14.35.1",
+    "@dereekb/llm": "14.35.1",
+    "@dereekb/model": "14.35.1",
+    "@dereekb/util": "14.35.1",
     "@nestjs/common": "^12.6.3",
     "@openrouter/agent": "^1.3.2",
     "@openrouter/sdk": "^1.5.225",
@@ -34,6 +34,6 @@
     "arktype": "^2.2.10"
   },
   "devDependencies": {
-    "@dereekb/nestjs": "14.35.0"
+    "@dereekb/nestjs": "14.35.1"
   }
 }
