@@ -11,7 +11,7 @@ import {
 } from '@dereekb/firebase-server';
 import { type AuthClaims, type AuthClaimsUpdate, type AuthRoleSet } from '@dereekb/util';
 import { type MailgunService } from '@dereekb/nestjs/mailgun';
-import type * as admin from 'firebase-admin';
+import { type Auth } from 'firebase-admin/auth';
 import { AbstractMailgunContentFirebaseServerNewUserService, AbstractMailgunContentFirebaseServerUserPasswordResetService, type NewUserMailgunContentRequest, type ResetPasswordMailgunContentRequest } from '@dereekb/firebase-server/mailgun';
 
 export class DemoApiFirebaseServerAuthUserContext extends AbstractFirebaseServerAuthUserContext<DemoApiAuthService> {}
@@ -44,7 +44,7 @@ export class DemoApiFirebaseServerUserPasswordResetService extends AbstractMailg
 
 export class DemoApiAuthService extends AbstractFirebaseServerAuthService<DemoApiFirebaseServerAuthUserContext, DemoApiFirebaseServerAuthContext> {
   constructor(
-    auth: admin.auth.Auth,
+    auth: Auth,
     readonly mailgunService: MailgunService
   ) {
     super(auth);

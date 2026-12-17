@@ -1,6 +1,7 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { DbxCalendarComponent } from './calendar.component';
 import { DbxCalendarStore } from './calendar.store';
+import { provideDbxCalendar } from './calendar.provider';
 
 describe('DbxCalendarComponent', () => {
   let component: DbxCalendarComponent<any>;
@@ -9,7 +10,7 @@ describe('DbxCalendarComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [DbxCalendarComponent],
-      providers: [DbxCalendarStore]
+      providers: [DbxCalendarStore, provideDbxCalendar()]
     }).compileComponents();
   });
 

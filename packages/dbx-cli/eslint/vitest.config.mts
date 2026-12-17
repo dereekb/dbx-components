@@ -10,7 +10,9 @@ const baseConfigFn = createVitestConfig({
   projectName: 'dbx-cli-eslint'
 });
 
-const GRAMMAR_ALIAS = { '@dereekb/dbx-cli': resolve(import.meta.dirname, '../src/lib/route/route-model-tag.ts') };
+// Exact-match entry placed FIRST: the preset's own `@dereekb/dbx-cli` entry (the full barrel) is also an exact
+// match, so whichever comes first wins. A string `find` would also rewrite `@dereekb/dbx-cli/<subpath>` imports.
+const GRAMMAR_ALIAS = { find: /^@dereekb\/dbx-cli$/, replacement: resolve(import.meta.dirname, '../src/lib/route/route-model-tag.ts') };
 
 export default (configEnv: Parameters<typeof baseConfigFn>[0]) => {
   const base = baseConfigFn(configEnv);
@@ -18,10 +20,9 @@ export default (configEnv: Parameters<typeof baseConfigFn>[0]) => {
     ...base,
     resolve: {
       ...base.resolve,
-      alias: {
-        ...base.resolve?.alias,
-        ...GRAMMAR_ALIAS
-      }
+      // The preset's `resolve.alias` is an array of `{ find, replacement }` entries. Spreading it into an object
+      // literal turns it into `{ 0: …, 1: … }` and silently drops every `@dereekb/*` path mapping.
+      alias: [GRAMMAR_ALIAS, ...(Array.isArray(base.resolve?.alias) ? base.resolve.alias : [])]
     }
   };
 };

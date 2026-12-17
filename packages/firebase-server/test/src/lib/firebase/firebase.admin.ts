@@ -9,7 +9,10 @@ import { cachedGetter } from '@dereekb/util';
 import { type FirebaseAdminCloudFunctionWrapper, type FirebaseAdminCloudFunctionWrapperSource } from './firebase.function';
 import { type Storage as GoogleCloudStorage } from '@google-cloud/storage';
 import { GoogleCloudTestFirebaseStorageInstance } from '../storage/storage';
-import { type Auth } from 'firebase-admin/auth';
+import { type Auth, getAuth } from 'firebase-admin/auth';
+import { getFirestore } from 'firebase-admin/firestore';
+import { getStorage } from 'firebase-admin/storage';
+import { deleteApp, type App } from 'firebase-admin/app';
 
 /**
  * Configuration for creating a {@link FirebaseAdminTestContextInstance}.
@@ -26,7 +29,7 @@ export interface FirebaseAdminTestConfig {}
  * {@link FirebaseAdminCloudFunctionWrapperSource} for wrapping Cloud Functions in tests.
  */
 export interface FirebaseAdminTestContext extends FirebaseAdminCloudFunctionWrapperSource {
-  readonly app: admin.app.App;
+  readonly app: App;
   readonly auth: Auth;
   readonly firestore: Firestore;
   readonly firestoreInstance: TestFirestoreInstance;
@@ -45,7 +48,7 @@ export interface FirebaseAdminTestContext extends FirebaseAdminCloudFunctionWrap
  */
 export class FirebaseAdminTestContextFixture extends AbstractTestContextFixture<FirebaseAdminTestContextInstance> implements FirebaseAdminTestContext {
   // MARK: FirebaseAdminTestContext (Forwarded)
-  get app(): admin.app.App {
+  get app(): App {
     return this.instance.app;
   }
 
@@ -84,7 +87,7 @@ export class FirebaseAdminTestContextFixture extends AbstractTestContextFixture<
 
 // MARK: FirebaseAdminTestBuilder
 /**
- * Wraps a `firebase-admin` {@link admin.app.App} and lazily creates test driver instances
+ * Wraps a `firebase-admin` {@link App} and lazily creates test driver instances
  * for Firestore and Cloud Storage.
  *
  * Each instance initializes its own Admin app with a unique project ID, ensuring test isolation
@@ -107,14 +110,14 @@ export class FirebaseAdminTestContextInstance implements FirebaseAdminTestContex
     return new GoogleCloudTestFirebaseStorageInstance(drivers, this.storage, defaultBucketId);
   });
 
-  constructor(readonly app: admin.app.App) {}
+  constructor(readonly app: App) {}
 
   get auth(): Auth {
-    return this.app.auth();
+    return getAuth(this.app);
   }
 
   get firestore(): Firestore {
-    return this.app.firestore();
+    return getFirestore(this.app);
   }
 
   get firestoreInstance(): TestFirestoreInstance {
@@ -126,7 +129,7 @@ export class FirebaseAdminTestContextInstance implements FirebaseAdminTestContex
   }
 
   get storage(): GoogleCloudStorage {
-    return googleCloudStorageFromFirebaseAdminStorage(this.app.storage());
+    return googleCloudStorageFromFirebaseAdminStorage(getStorage(this.app));
   }
 
   get storageInstance(): TestFirebaseStorageInstance {
@@ -155,7 +158,7 @@ export abstract class AbstractFirebaseAdminTestContextInstanceChild<F extends Fi
   constructor(readonly parent: F) {}
 
   // MARK: FirebaseAdminTestContext (Forwarded)
-  get app(): admin.app.App {
+  get app(): App {
     return this.parent.app;
   }
 
@@ -218,7 +221,7 @@ export const firebaseAdminTestBuilder = testContextBuilder<FirebaseAdminTestCont
     return new FirebaseAdminTestContextInstance(app);
   },
   teardownInstance: async (instance, _config) => {
-    await instance.app.delete(); // clean up the instance
+    await deleteApp(instance.app); // clean up the instance
   }
 });
 

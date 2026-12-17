@@ -3,6 +3,7 @@ import admin from 'firebase-admin';
 import functions from 'firebase-functions-test';
 import { type Firestore } from '@google-cloud/firestore';
 import { type Auth } from 'firebase-admin/auth';
+import { deleteApp, getApp, type App } from 'firebase-admin/app';
 import { type FeaturesList } from 'firebase-functions-test/lib/features';
 import { type TestFirebaseStorageContext, type TestFirebaseStorageInstance, type TestFirestoreContext, type TestFirestoreInstance } from '@dereekb/firebase/test';
 import { AbstractTestContextFixture, testContextBuilder, type TestContextFactory, type TestContextFixture } from '@dereekb/util/test';
@@ -105,7 +106,7 @@ export interface FullFirebaseAdminFunctionTestContext extends FirebaseAdminFunct
  */
 export class FirebaseAdminFunctionTestContextFixture extends AbstractTestContextFixture<FirebaseAdminFunctionTestContextInstance> implements FirebaseAdminFunctionTestContext {
   // MARK: FirebaseAdminTestContext (Forwarded)
-  get app(): admin.app.App {
+  get app(): App {
     return this.instance.app;
   }
 
@@ -155,7 +156,7 @@ export class FirebaseAdminFunctionTestContextInstance extends FirebaseAdminTestC
 
   constructor(
     readonly instance: FeaturesList,
-    app: admin.app.App
+    app: App
   ) {
     super(app);
   }
@@ -220,7 +221,7 @@ export const firebaseAdminFunctionTestBuilder = testContextBuilder<FirebaseAdmin
     const projectId = getGCloudTestProjectId();
     const storageBucket = 'b-' + projectId;
     const appOptions = filterUndefinedValues({ projectId, storageBucket });
-    let app: admin.app.App;
+    let app: App;
 
     try {
       app = admin.initializeApp(appOptions);
@@ -228,8 +229,8 @@ export const firebaseAdminFunctionTestBuilder = testContextBuilder<FirebaseAdmin
       if (e instanceof Error && e.message.includes('already exists')) {
         // Safety net: a previous test's teardown failed to delete the app.
         // Delete the stale app and re-initialize with the correct config.
-        app = admin.app();
-        await app.delete();
+        app = getApp();
+        await deleteApp(app);
         app = admin.initializeApp(appOptions);
       } else {
         throw e;
@@ -241,7 +242,7 @@ export const firebaseAdminFunctionTestBuilder = testContextBuilder<FirebaseAdmin
   teardownInstance: async (instance, config) => {
     if (!config.useFunctionSingletonContext) {
       try {
-        await instance.app.delete(); // will be called in cleanup
+        await deleteApp(instance.app); // will be called in cleanup
         firebaseFunctionsTestInstance!.cleanup();
       } catch {
         // do nothing

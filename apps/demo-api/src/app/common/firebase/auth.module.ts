@@ -1,4 +1,4 @@
-import type admin from 'firebase-admin';
+import { type Auth } from 'firebase-admin/auth';
 import { firebaseServerAuthModuleMetadata, FIREBASE_AUTH_TOKEN } from '@dereekb/firebase-server';
 import { Module } from '@nestjs/common';
 import { DemoApiAuthService } from './auth.service';
@@ -9,7 +9,7 @@ import { MailgunService, MailgunServiceModule } from '@dereekb/nestjs/mailgun';
     imports: [MailgunServiceModule],
     serviceProvider: {
       provide: DemoApiAuthService,
-      useFactory: (auth: admin.auth.Auth, mailgunService: MailgunService) => new DemoApiAuthService(auth, mailgunService),
+      useFactory: (auth: Auth, mailgunService: MailgunService) => new DemoApiAuthService(auth, mailgunService),
       inject: [FIREBASE_AUTH_TOKEN, MailgunService]
     }
   })

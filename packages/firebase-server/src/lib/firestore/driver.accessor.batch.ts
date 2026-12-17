@@ -45,7 +45,7 @@ export class WriteBatchFirestoreDocumentDataAccessor<T> implements FirestoreDocu
   }
 
   create(data: WithFieldValue<T>): Promise<void> {
-    this.batch.create(this.documentRef, data);
+    this.batch.create(this.documentRef, data as FirebaseFirestore.WithFieldValue<T>);
     return Promise.resolve();
   }
 
@@ -67,7 +67,7 @@ export class WriteBatchFirestoreDocumentDataAccessor<T> implements FirestoreDocu
   }
 
   set(data: WithFieldValue<T>): Promise<void> {
-    this.batch.set(this.documentRef, data);
+    this.batch.set(this.documentRef, data as FirebaseFirestore.WithFieldValue<T>);
     return Promise.resolve();
   }
 

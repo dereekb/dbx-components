@@ -109,7 +109,7 @@
     "@dereekb/util": "14.35.0",
     "@nestjs/common": "^12.6.3",
     "arktype": "^2.2.10",
-    "firebase": "^12.19.0",
+    "firebase": "^13.5.1",
     "jiti": "2.7.0",
     "oxfmt": "^0.83.0",
     "ts-morph": "^28.0.0",
@@ -121,6 +121,6 @@
     "@types/yargs": "^17.0.35",
     "@typescript-eslint/parser": "8.76.0",
     "eslint": "10.17.0",
-    "firebase": "^12.19.0"
+    "firebase": "^13.5.1"
   }
 }

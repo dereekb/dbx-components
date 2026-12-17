@@ -1,4 +1,4 @@
-import admin from 'firebase-admin';
+import { getAppCheck } from 'firebase-admin/app-check';
 import { ForbiddenException, Injectable, Logger, type NestMiddleware } from '@nestjs/common';
 import { type Request } from 'firebase-functions/v2/https';
 import { type Response } from 'express';
@@ -85,7 +85,7 @@ export async function verifyAppCheckInRequest(req: Request): Promise<Maybe<Error
   if (appCheckToken) {
     // verify the token
     try {
-      await admin.appCheck().verifyToken(appCheckToken);
+      await getAppCheck().verifyToken(appCheckToken);
     } catch {
       error = new ForbiddenException();
     }

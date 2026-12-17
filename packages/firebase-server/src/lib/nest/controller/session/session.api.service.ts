@@ -1,4 +1,6 @@
-import type * as admin from 'firebase-admin';
+import { type App } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
+import { getAppCheck } from 'firebase-admin/app-check';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { type ISO8601DateString, type Maybe, type Milliseconds } from '@dereekb/util';
 import { type FirebaseAuthUserId } from '@dereekb/firebase';
@@ -96,11 +98,11 @@ export interface FirestoreSessionResult {
 export class FirestoreSessionApiService {
   private readonly _logger = new Logger(FirestoreSessionApiService.name);
 
-  private readonly _app: admin.app.App;
+  private readonly _app: App;
   private readonly _config: Maybe<SessionApiModuleConfig>;
   private readonly _adminPredicate: Maybe<FirestoreSessionAdminPredicate>;
 
-  constructor(@Inject(FIREBASE_APP_TOKEN) app: admin.app.App, @Optional() @Inject(SessionApiModuleConfig) config?: SessionApiModuleConfig, @Optional() @Inject(FIRESTORE_SESSION_ADMIN_PREDICATE) adminPredicate?: FirestoreSessionAdminPredicate) {
+  constructor(@Inject(FIREBASE_APP_TOKEN) app: App, @Optional() @Inject(SessionApiModuleConfig) config?: SessionApiModuleConfig, @Optional() @Inject(FIRESTORE_SESSION_ADMIN_PREDICATE) adminPredicate?: FirestoreSessionAdminPredicate) {
     this._app = app;
     this._config = config;
     this._adminPredicate = adminPredicate;
@@ -166,7 +168,7 @@ export class FirestoreSessionApiService {
       }
     }
 
-    const customToken = await this._app.auth().createCustomToken(uid);
+    const customToken = await getAuth(this._app).createCustomToken(uid);
 
     let appCheckToken: Maybe<string>;
     let appCheckTtlMillis: Maybe<Milliseconds>;
@@ -177,7 +179,7 @@ export class FirestoreSessionApiService {
       const configuredTtlMillis = firestoreSessionAppCheckTtlMillis(this._config?.appCheckTokenTtlMillis);
       // never ask for an attestation that outlives the caller; the floor clamp applies inside the leeway
       const ttlMillis = callerExpiresAtMillis == null ? configuredTtlMillis : firestoreSessionAppCheckTtlMillis(Math.min(configuredTtlMillis, callerExpiresAtMillis - now));
-      const created = await this._app.appCheck().createToken(appCheckAppId, { ttlMillis });
+      const created = await getAppCheck(this._app).createToken(appCheckAppId, { ttlMillis });
       appCheckToken = created.token;
       appCheckTtlMillis = created.ttlMillis ?? ttlMillis;
     }

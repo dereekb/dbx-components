@@ -9,7 +9,7 @@ import { FirebaseServerEnvService } from '../env/env.service';
 import { DefaultFirebaseServerEnvService } from './env';
 import { firebaseServerEnvTokenProviders, type FirebaseServerEnvironmentConfig } from '../env/env.config';
 import { GlobalRoutePrefixConfig } from './middleware/globalprefix';
-import type * as admin from 'firebase-admin';
+import { type App } from 'firebase-admin/app';
 import { AssetLoader, delegatedAssetLoader, fetchAssetLoader } from '@dereekb/rxjs';
 
 // MARK: Assets
@@ -60,7 +60,7 @@ export interface NestServerRootModuleConfig {
    * Getter for the Firebase Admin app instance.
    * When provided, the `FIREBASE_APP_TOKEN` is made available globally.
    */
-  readonly firebaseAppGetter?: Maybe<Getter<admin.app.App>>;
+  readonly firebaseAppGetter?: Maybe<Getter<App>>;
   /**
    * Additional providers to include globally.
    */

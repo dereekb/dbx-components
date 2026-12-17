@@ -3,7 +3,7 @@ import { type INestApplication, type INestApplicationContext, type NestApplicati
 import { NestFactory } from '@nestjs/core';
 import { ExpressAdapter } from '@nestjs/platform-express';
 import express from 'express';
-import type * as admin from 'firebase-admin';
+import { type App } from 'firebase-admin/app';
 import { type FirebaseServerEnvironmentConfig } from '../env/env.config';
 import { buildNestServerRootModule, type NestServerRootModuleConfig } from './app.module';
 
@@ -35,13 +35,13 @@ export interface NestServerInstance<T> {
    *
    * If already initialized the server will not be initialized again.
    */
-  initNestServer(firebaseApp: admin.app.App, env?: NestFirebaseServerEnvironmentConfig): NestServer;
+  initNestServer(firebaseApp: App, env?: NestFirebaseServerEnvironmentConfig): NestServer;
   /**
    * Terminates the nest server for the input app.
    *
    * @param firebaseApp
    */
-  removeNestServer(firebaseApp: admin.app.App): Promise<boolean>;
+  removeNestServer(firebaseApp: App): Promise<boolean>;
 }
 
 /**
@@ -102,7 +102,7 @@ export function nestServerInstance<T>(config: NestServerInstanceConfig<T>): Nest
   const { moduleClass, configureNestServerInstance } = config;
   const serversCache = new Map<string, NestServer>();
 
-  const initNestServer = (firebaseApp: admin.app.App, env?: NestFirebaseServerEnvironmentConfig): NestServer => {
+  const initNestServer = (firebaseApp: App, env?: NestFirebaseServerEnvironmentConfig): NestServer => {
     const appName = firebaseApp.name;
 
     let nestServer = serversCache.get(appName);
@@ -152,7 +152,7 @@ export function nestServerInstance<T>(config: NestServerInstanceConfig<T>): Nest
     return nestServer;
   };
 
-  const removeNestServer = async (firebaseApp: admin.app.App): Promise<boolean> => {
+  const removeNestServer = async (firebaseApp: App): Promise<boolean> => {
     const appName = firebaseApp.name;
     const nestServer = serversCache.get(appName);
     let removed: Promise<boolean>;

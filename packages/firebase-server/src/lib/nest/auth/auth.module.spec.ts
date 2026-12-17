@@ -2,7 +2,7 @@ import { FIREBASE_SERVER_AUTH_CLAIMS_SETUP_LAST_COM_DATE_KEY, FIREBASE_SERVER_AU
 import { itShouldFail, expectFail, expectFailAssertErrorType } from '@dereekb/util/test';
 import { type AuthData } from '../../type';
 import { type DecodedIdToken } from 'firebase-admin/auth';
-import type * as admin from 'firebase-admin';
+import { type Auth, type UserRecord } from 'firebase-admin/auth';
 import { Module } from '@nestjs/common';
 import { firebaseServerAuthModuleMetadata } from './auth.module';
 import { authorizedUserContextFactory, firebaseAdminFunctionNestContextFactory, initFirebaseServerAdminTestEnvironment } from '@dereekb/firebase-server/test';
@@ -67,7 +67,7 @@ export class TestAuthService extends AbstractFirebaseServerAuthService<TestFireb
   firebaseServerAuthModuleMetadata({
     serviceProvider: {
       provide: TestAuthService,
-      useFactory: (auth: admin.auth.Auth) => new TestAuthService(auth)
+      useFactory: (auth: Auth) => new TestAuthService(auth)
     }
   })
 )
@@ -591,7 +591,7 @@ describe('firebase server nest auth', () => {
 
       describe('newly initialized user', () => {
         const email = 'inittest@test.com';
-        let initializedUser: admin.auth.UserRecord;
+        let initializedUser: UserRecord;
 
         beforeEach(async () => {
           initializedUser = await newUserService.initializeNewUser({

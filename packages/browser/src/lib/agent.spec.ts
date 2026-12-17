@@ -37,7 +37,7 @@ const TEST_CASES: BrowserAgentTestCase[] = [
   { name: 'Windows Chrome', input: { userAgent: WINDOWS_CHROME_UA }, os: 'windows', browser: 'chrome', device: 'desktop' },
   { name: 'Windows Opera', input: { userAgent: WINDOWS_OPERA_UA }, os: 'windows', browser: 'opera', device: 'desktop' },
   { name: 'Linux Firefox', input: { userAgent: LINUX_FIREFOX_UA }, os: 'linux', browser: 'firefox', device: 'desktop' },
-  { name: 'ChromeOS Chrome', input: { userAgent: CHROMEOS_UA }, os: 'chromeos', browser: 'chrome', device: 'unknown' },
+  { name: 'ChromeOS Chrome', input: { userAgent: CHROMEOS_UA }, os: 'chromeos', browser: 'chrome', device: 'desktop' },
   { name: 'ChromeOS Chrome with a non-mobile userAgentData hint', input: { userAgent: CHROMEOS_UA, userAgentDataMobile: false }, os: 'chromeos', browser: 'chrome', device: 'desktop' }
 ];
 

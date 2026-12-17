@@ -13,6 +13,6 @@
   "devDependencies": {
     "@dereekb/firebase": "14.35.0",
     "eslint": "10.17.0",
-    "firebase": "^12.19.0"
+    "firebase": "^13.5.1"
   }
 }

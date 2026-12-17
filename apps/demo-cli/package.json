@@ -14,13 +14,13 @@
     "@dereekb/util": "14.35.0",
     "arktype": "^2.2.10",
     "demo-firebase": "*",
-    "firebase": "^12.19.0",
+    "firebase": "^13.5.1",
     "vitest": "4.1.12",
     "yargs": "^18.2.1"
   },
   "devDependencies": {
     "@dereekb/oauth-resource": "14.35.0",
     "@types/yargs": "^17.0.35",
-    "firebase": "^12.19.0"
+    "firebase": "^13.5.1"
   }
 }

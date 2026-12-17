@@ -26,9 +26,9 @@
     "@angular/router": "22.3.3",
     "@bobbyquantum/ngx-editor": "22.0.1",
     "@cantoo/pdf-lib": ">=2.6.5 <2.11.0",
-    "@google-cloud/firestore": "^7.11.6",
-    "@google-cloud/pubsub": "^6.5.0",
-    "@google-cloud/storage": "^7.22.0",
+    "@google-cloud/firestore": "^9.4.1",
+    "@google-cloud/pubsub": "^6.5.2",
+    "@google-cloud/storage": "^8.4.0",
     "@modelcontextprotocol/node": "2.1.2",
     "@modelcontextprotocol/server": "2.5.0",
     "@nestjs/common": "^12.6.3",
@@ -70,9 +70,9 @@
     "discord.js": "^14.28.1",
     "express": "^5.3.0",
     "fast-content-type-parse": "^4.0.1",
-    "firebase": "^12.19.0",
-    "firebase-admin": "^13.10.0",
-    "firebase-functions": "^7.4.0",
+    "firebase": "^13.5.1",
+    "firebase-admin": "^14.7.0",
+    "firebase-functions": "^7.4.1",
     "form-data": "^4.0.7",
     "jose": "^6.3.1",
     "jsonwebtoken": "^9.0.3",
@@ -114,7 +114,7 @@
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-angular": "21.3.0",
     "@eslint/js": "10.0.1",
-    "@firebase/rules-unit-testing": "5.0.2",
+    "@firebase/rules-unit-testing": "6.0.0",
     "@marcbachmann/cel-js": "^8.0.0",
     "@nestjs/event-emitter": "^12.0.3",
     "@nestjs/schematics": "12.0.17",
@@ -171,8 +171,8 @@
     "eslint-plugin-sonarjs": "^4.2.3",
     "eslint-plugin-unicorn": "^74.0.0",
     "eslint-plugin-unused-imports": "4.4.1",
-    "firebase-functions-test": "3.5.0",
-    "firebase-tools": "15.39.0",
+    "firebase-functions-test": "4.0.0",
+    "firebase-tools": "16.0.0",
     "glob": "^13.0.7",
     "husky": "^9.1.7",
     "is-ci": "^4.1.0",
@@ -220,7 +220,7 @@
     "@openrouter/sdk": "$@openrouter/sdk"
   },
   "engines": {
-    "node": ">=24.0.0"
+    "node": ">=24.12.0"
   },
   "generators": "./generators.json"
 }
