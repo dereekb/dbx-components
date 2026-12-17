@@ -1,20 +1,20 @@
 {
   "name": "@dereekb/firebase-server/test",
-  "version": "14.34.0",
+  "version": "14.35.0",
   "sideEffects": false,
   "type": "module",
   "peerDependencies": {
-    "@dereekb/analytics": "14.34.0",
-    "@dereekb/date": "14.34.0",
-    "@dereekb/firebase": "14.34.0",
-    "@dereekb/firebase-server": "14.34.0",
-    "@dereekb/firebase-server/model": "14.34.0",
-    "@dereekb/firebase-server/oidc": "14.34.0",
-    "@dereekb/model": "14.34.0",
-    "@dereekb/nestjs": "14.34.0",
-    "@dereekb/oauth-resource": "14.34.0",
-    "@dereekb/rxjs": "14.34.0",
-    "@dereekb/util": "14.34.0",
+    "@dereekb/analytics": "14.35.0",
+    "@dereekb/date": "14.35.0",
+    "@dereekb/firebase": "14.35.0",
+    "@dereekb/firebase-server": "14.35.0",
+    "@dereekb/firebase-server/model": "14.35.0",
+    "@dereekb/firebase-server/oidc": "14.35.0",
+    "@dereekb/model": "14.35.0",
+    "@dereekb/nestjs": "14.35.0",
+    "@dereekb/oauth-resource": "14.35.0",
+    "@dereekb/rxjs": "14.35.0",
+    "@dereekb/util": "14.35.0",
     "@google-cloud/firestore": "^7.11.6",
     "@google-cloud/storage": "^7.22.0",
     "@nestjs/common": "^12.6.3",
@@ -27,6 +27,6 @@
     "supertest": "^7.3.2"
   },
   "devDependencies": {
-    "@dereekb/nestjs": "14.34.0"
+    "@dereekb/nestjs": "14.35.0"
   }
 }
