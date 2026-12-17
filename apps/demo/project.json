@@ -91,6 +91,9 @@
           "port": 9010,
           "buildTarget": "demo:build:development"
         }
+      },
+      "readyWhen": {
+        "signal": true
       }
     },
     "extract-i18n": {
