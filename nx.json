@@ -17,7 +17,14 @@
       "!{projectRoot}/**/*.cy.[jt]s?(x)",
       "!{projectRoot}/cypress.config.[jt]s"
     ],
-    "liveSpecFlags": [{ "env": "LLM_LIVE_SPECS" }, { "env": "OPENROUTER_LIVE_SPECS" }]
+    "liveSpecFlags": [
+      {
+        "env": "LLM_LIVE_SPECS"
+      },
+      {
+        "env": "OPENROUTER_LIVE_SPECS"
+      }
+    ]
   },
   "tui": {
     "enabled": false
@@ -195,5 +202,8 @@
   ],
   "migrate": {
     "agentic": true
+  },
+  "affected": {
+    "legacy": true
   }
 }
