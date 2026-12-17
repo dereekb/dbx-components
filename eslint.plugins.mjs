@@ -18,7 +18,17 @@ async function loadInRepoEslintPlugin(exportName, name, bundlePath) {
   const bundleUrl = new URL(bundlePath, import.meta.url);
 
   if (!existsSync(bundleUrl)) {
-    throw new Error(`ESLint plugin bundle "${bundlePath}" is missing. Build the in-repo ESLint plugins first: npx nx run workspace:build-eslint-plugins`);
+    const message = `ESLint plugin bundle "${bundlePath}" is missing. Build the in-repo ESLint plugins first: npx nx run workspace:build-eslint-plugins`;
+
+    // Nx's @nx/eslint/plugin imports every eslint.config.mjs while constructing the project graph, which happens
+    // BEFORE any task (including build-eslint-plugins) can run -- e.g. on a fresh CI checkout with no dist. Failing there
+    // makes the bundles impossible to build. Nx sets NX_TASK_TARGET_TARGET only inside a running task, so fail hard for
+    // actual lint tasks and hand graph construction an empty placeholder (rules referencing it fail loudly at lint time).
+    if (process.env.NX_TASK_TARGET_TARGET) {
+      throw new Error(message);
+    }
+
+    return { rules: {}, meta: { name, version: 'unbuilt' } };
   }
 
   const bundle = await import(bundleUrl.href);
