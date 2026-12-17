@@ -18,19 +18,33 @@
       "executor": "@nx/js:tsc",
       "dependsOn": ["^build"],
       "outputs": ["{options.outputPath}"],
+      "metadata": {
+        "description": "`^build`, not `^build-base`. @nx/js remaps @dereekb/* imports to the dist DIRECTORY, so TypeScript reads that directory's package.json `exports` -- and rollup writes `.` as {import, types} until that dependency's own `build` reorders it. This target previously had no dependsOn at all and got its ordering from the `build` wrapper (which inherits `^build` from the `build` targetDefault); now that `build` is a plain aggregation edge, the dependency edge has to live here."
+      },
       "options": {
         "outputPath": "dist/components/demo-firebase",
         "main": "components/demo-firebase/src/index.ts",
         "tsConfig": "components/demo-firebase/tsconfig.lib.json",
         "assets": ["components/demo-firebase/*.md"]
-      },
-      "metadata": {
-        "description": "`^build`, not `^build-base`. @nx/js remaps @dereekb/* imports to the dist DIRECTORY, so TypeScript reads that directory's package.json `exports` -- and rollup writes `.` as {import, types} until that dependency's own `build` reorders it. This target previously had no dependsOn at all and got its ordering from the `build` wrapper (which inherits `^build` from the `build` targetDefault); now that `build` is a plain aggregation edge, the dependency edge has to live here."
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
-      "outputs": ["{options.outputFile}"]
+      "cache": false,
+      "inputs": [
+        "default",
+        "{workspaceRoot}/eslint.config.mjs",
+        "{workspaceRoot}/eslint.config.angular.mjs",
+        "{workspaceRoot}/eslint.config.library.mjs",
+        "{workspaceRoot}/eslint.plugins.mjs",
+        {
+          "externalDependencies": ["eslint"]
+        }
+      ],
+      "options": {
+        "cache": true,
+        "cache-location": ".cache/eslint/demo-firebase",
+        "cache-strategy": "content"
+      }
     },
     "watch": {
       "executor": "nx:run-commands",

@@ -48,26 +48,40 @@
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
-      "outputs": ["{options.outputFile}"]
+      "cache": false,
+      "inputs": [
+        "default",
+        "{workspaceRoot}/eslint.config.mjs",
+        "{workspaceRoot}/eslint.config.angular.mjs",
+        "{workspaceRoot}/eslint.config.library.mjs",
+        "{workspaceRoot}/eslint.plugins.mjs",
+        {
+          "externalDependencies": ["eslint"]
+        }
+      ],
+      "options": {
+        "cache": true,
+        "cache-location": ".cache/eslint/dbx-cli-lint-cache",
+        "cache-strategy": "content"
+      }
     },
     "oxlint-cache": {
       "executor": "nx:run-commands",
+      "dependsOn": ["build-base"],
       "options": {
         "command": "node dist/packages/dbx-cli/lint-cache/main.js build-many --linter oxlint",
         "forwardAllArgs": true,
         "color": true
-      },
-      "dependsOn": ["build-base"]
+      }
     },
     "lint-fix-cache": {
       "executor": "nx:run-commands",
+      "dependsOn": ["build-base"],
       "options": {
         "command": "node dist/packages/dbx-cli/lint-cache/main.js build-many --fix",
         "forwardAllArgs": true,
         "color": true
-      },
-      "dependsOn": ["build-base"]
+      }
     }
   }
 }

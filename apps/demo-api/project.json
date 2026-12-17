@@ -3,8 +3,8 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "apps/demo-api/src",
   "projectType": "application",
-  "tags": [],
   "//implicitDependencies": "demo-cli is a real dependency, not just a task-graph edge: the API SHIPS the CLI binary inside its dist (assets/secure), so `nx affected` must rebuild and redeploy the API whenever the CLI changes. A build.dependsOn edge alone would not do that.",
+  "tags": [],
   "implicitDependencies": ["!util-test", "demo-cli"],
   "targets": {
     "build": {
@@ -90,12 +90,12 @@
         "{workspaceRoot}/firestore.indexes.json",
         "{workspaceRoot}/dist/packages/dbx-cli/generate-notification-manifest/main.js"
       ],
+      "metadata": {
+        "description": "Build-time notification wiring check. Runs the dbx_notification_m_validate_app rules over the same extraction as dbx_notification_m_list_app, writes notification.manifest.json and exits non-zero on a validator error, so `build` (and ci-deploy, which depends on build through nx.json targetDefaults) fails before deploy. The runtime startup checks in @dereekb/firebase-server/model stay as the backstop. Not read at runtime, so `serve` does not depend on it. Not cached, like the sibling generate-* targets."
+      },
       "options": {
         "command": "node dist/packages/dbx-cli/generate-notification-manifest/main.js --component-dir=components/demo-firebase --api-dir=apps/demo-api --app=demo-api --output=dist/apps/demo-api/notification.manifest.json",
         "cwd": "{workspaceRoot}"
-      },
-      "metadata": {
-        "description": "Build-time notification wiring check. Runs the dbx_notification_m_validate_app rules over the same extraction as dbx_notification_m_list_app, writes notification.manifest.json and exits non-zero on a validator error, so `build` (and ci-deploy, which depends on build through nx.json targetDefaults) fails before deploy. The runtime startup checks in @dereekb/firebase-server/model stay as the backstop. Not read at runtime, so `serve` does not depend on it. Not cached, like the sibling generate-* targets."
       }
     },
     "generate-docs-manifest": {
@@ -108,12 +108,12 @@
         }
       ],
       "inputs": ["{workspaceRoot}/apps/demo-api/src/assets/docs/**/*", "{workspaceRoot}/dist/packages/dbx-cli/generate-docs-manifest/main.js"],
+      "metadata": {
+        "description": "Builds docs.manifest.json for the audience-gated docs under src/assets/docs (served by /api/docs and the MCP documentation tools). The docs themselves reach dist/apps/demo-api/assets/docs through build-base's own assets glob; the manifest is written next to mcp.manifest.json, OUTSIDE build-base's outputs, so no build-base run or cache restore touches it. Read at runtime, so serve depends on it too. --strict fails the build on any frontmatter warning."
+      },
       "options": {
         "command": "node dist/packages/dbx-cli/generate-docs-manifest/main.js --docs-dir=apps/demo-api/src/assets/docs --output=dist/apps/demo-api/docs.manifest.json --app=demo-api --audiences=admin,user --strict",
         "cwd": "{workspaceRoot}"
-      },
-      "metadata": {
-        "description": "Builds docs.manifest.json for the audience-gated docs under src/assets/docs (served by /api/docs and the MCP documentation tools). The docs themselves reach dist/apps/demo-api/assets/docs through build-base's own assets glob; the manifest is written next to mcp.manifest.json, OUTSIDE build-base's outputs, so no build-base run or cache restore touches it. Read at runtime, so serve depends on it too. --strict fails the build on any frontmatter warning."
       }
     },
     "build-base": {
@@ -184,31 +184,45 @@
     },
     "run-emulators": {
       "executor": "nx:run-commands",
+      "continuous": true,
       "options": {
         "command": "npx env-cmd -f .env.local --use-shell 'npx firebase --project=default emulators:start --import=/root/data/emulators --export-on-exit'"
-      },
-      "continuous": true
+      }
     },
     "watch-emulators": {
       "//": "Body lives in watch-emulators.sh so `serve` can run it directly instead of via a nested `npx nx` (which deadlocks -- see the script header).",
       "executor": "nx:run-commands",
+      "continuous": true,
       "options": {
         "command": "./watch-emulators.sh"
-      },
-      "continuous": true
+      }
     },
     "serve": {
       "//": "Routed through the task graph rather than nested `npx nx` calls. Previously `nx build demo-api --watch`: run-commands forwards unknown args to EVERY command (forwardAllArgs defaults true), so --watch went to both commands, the first never exited, and with parallel:false copy-cli-artifact never ran -- serving never produced dist/apps/demo-api/assets/secure/demo-cli. Now the manifests and the build+CLI-copy chain are dependsOn entries resolved in ONE task graph, build-watch (continuous) is the rebuild leg, and the emulator loop is invoked as a plain script: any nested `npx nx` here inherits NX_INVOCATION_ROOT_PID and deadlocks against the running serve task. Nx keeps serve running when a continuous dependency exits, so a dead watch leg leaves the emulators serving a dist that never rebuilds. `dbx-claude serve server` supervises build-watch (.dbx-claude/dbx-claude.json docker.options.serve.supervise) and rebuilds on the host and restarts the container when it dies.",
       "executor": "nx:run-commands",
       "dependsOn": ["generate-mcp-manifest", "generate-route-manifest", "generate-docs-manifest", "build-watch"],
+      "continuous": true,
       "options": {
         "command": "./watch-emulators.sh"
-      },
-      "continuous": true
+      }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
-      "outputs": ["{options.outputFile}"]
+      "cache": false,
+      "inputs": [
+        "default",
+        "{workspaceRoot}/eslint.config.mjs",
+        "{workspaceRoot}/eslint.config.angular.mjs",
+        "{workspaceRoot}/eslint.config.library.mjs",
+        "{workspaceRoot}/eslint.plugins.mjs",
+        {
+          "externalDependencies": ["eslint"]
+        }
+      ],
+      "options": {
+        "cache": true,
+        "cache-location": ".cache/eslint/demo-api",
+        "cache-strategy": "content"
+      }
     },
     "test": {
       "executor": "nx:run-commands",
