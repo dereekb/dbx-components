@@ -59,10 +59,10 @@ export function readNotificationRedirectEntryFirestoreRulesFacts(path: string, t
 
   if (block !== undefined) {
     for (const match of block.matchAll(NRE_ALLOW_READ_REGEX)) {
-      const methods = match[1].split(',').map((x) => x.trim());
+      const methods = new Set(match[1].split(',').map((x) => x.trim()));
       const condition = (match[2] ?? 'true').trim();
 
-      if ((methods.includes('get') || methods.includes('read')) && condition !== 'false') {
+      if ((methods.has('get') || methods.has('read')) && condition !== 'false') {
         readDeniedOutright = false;
       }
     }
