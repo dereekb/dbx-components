@@ -40,6 +40,8 @@ export type MemoryNotificationEmailSendService = MemoryNotificationSendService<N
  *
  * Swap it onto the app's `NotificationSendService` for a spec, and restore the original afterward:
  *
+ * @returns The service and the messages it recorded.
+ *
  * @example
  * ```ts
  * let texts: MemoryNotificationTextSendService;
@@ -55,8 +57,6 @@ export type MemoryNotificationEmailSendService = MemoryNotificationSendService<N
  *   (f.notificationSendService as { textSendService: Maybe<NotificationTextSendService> }).textSendService = originalTextSendService;
  * });
  * ```
- *
- * @returns The service and the messages it recorded.
  */
 export function memoryNotificationTextSendService(): MemoryNotificationTextSendService {
   const messages: NotificationMessage[] = [];

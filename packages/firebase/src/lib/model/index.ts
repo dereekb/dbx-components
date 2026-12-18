@@ -3,6 +3,7 @@ export * from './calendar';
 export * from './formspace';
 export * from './user';
 export * from './notification';
+export * from './notetree';
 export * from './oidcmodel';
 export * from './storagefile';
 export * from './system';

@@ -46,7 +46,7 @@ export interface NotificationRedirectEntryFirestoreRulesTestsConfig {
 
 /**
  * Registers a `describe('nre (NotificationRedirectEntry)')` block that checks an app's `nre` firestore rule against what the short link page
- * (`DbxFirebaseNotificationRedirectComponent` in `@dereekb/dbx-firebase`) needs:
+ * (`DbxFirebaseNotificationRedirectComponent` in `@dereekb/dbx-firebase`) needs:.
  *
  * | Case | Expected |
  * | --- | --- |
