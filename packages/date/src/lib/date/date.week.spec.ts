@@ -39,6 +39,16 @@ wrapDateTests(() => {
       expect(result.length).toBe(1);
       expect(result[0]).toBe(yearWeekCode(2022, 1));
     });
+
+    it('should generate one year week code per week for a date range that crosses a year boundary.', () => {
+      const totalWeeks = 4;
+      const startOfWeek51In2021 = addWeeks(week1StartDateInSystemTimezone, -2); // 2021-12-12
+      const range = { start: startOfWeek51In2021, end: addWeeks(startOfWeek51In2021, totalWeeks - 1) };
+      const result = yearWeekCodeForDateRange(range);
+
+      // The codes are YYYYWW numbers, so counting from the first code to the last (202151..202202) would produce ~50 values, most of them not real weeks.
+      expect(result).toEqual([yearWeekCode(2021, 51), yearWeekCode(2021, 52), yearWeekCode(2022, 1), yearWeekCode(2022, 2)]);
+    });
   });
 
   describe('yearWeekCodeForDateRangeInTimezone()', () => {
@@ -61,6 +71,15 @@ wrapDateTests(() => {
         const result = yearWeekCodeForDateRangeInTimezone(range, timezone);
         expect(result.length).toBe(1);
         expect(result[0]).toBe(yearWeekCode(2022, 1));
+      });
+
+      it('should generate one year week code per week for a date range that crosses a year boundary.', () => {
+        const totalWeeks = 4;
+        const startOfWeek51In2021 = addWeeks(week1StartDateInSystemTimezone, -2); // 2021-12-12
+        const range = { start: startOfWeek51In2021, end: addWeeks(startOfWeek51In2021, totalWeeks - 1) };
+        const result = yearWeekCodeForDateRangeInTimezone(range, timezone);
+
+        expect(result).toEqual([yearWeekCode(2021, 51), yearWeekCode(2021, 52), yearWeekCode(2022, 1), yearWeekCode(2022, 2)]);
       });
     });
   });

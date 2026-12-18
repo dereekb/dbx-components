@@ -5,7 +5,7 @@ defaults: &defaults
   working_directory: ~/code # "code" is our working directory
   resource_class: large
   docker:
-    - image: cimg/node:24.13
+    - image: cimg/node:24.15
 
 # The Nx environment every job shares, merged into each job's `environment` with `<<: *nx_env`.
 nx_env: &nx_env

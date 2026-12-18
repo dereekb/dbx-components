@@ -16,7 +16,7 @@ defaults: &defaults
   working_directory: ~/code # "code" is our working directory
   resource_class: large
   docker:
-    - image: cimg/node:24.13
+    - image: cimg/node:24.15
 
 parameters:
   run_build:
