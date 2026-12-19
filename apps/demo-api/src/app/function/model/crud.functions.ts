@@ -21,6 +21,9 @@ import { storageFileDelete } from '../storagefile/storagefile.delete';
 import { formSpaceCreate } from '../formspace/formspace.create';
 import { formSpaceUpdate, formSpaceSubmit, formSpaceReopen, formSpaceLock, formSpaceRemoveFile } from '../formspace/formspace.update';
 import { formSpaceDelete } from '../formspace/formspace.delete';
+import { noteTreeNoteCreate } from '../notetree/notetreenote.create';
+import { noteTreeNoteUpdate } from '../notetree/notetreenote.update';
+import { noteTreeNoteDelete } from '../notetree/notetreenote.delete';
 import { storageFileDownload, storageFileDownloadMultiple, storageFileReadMetadata, storageFileReadMetadataMultiple } from '../storagefile/storagefile.read';
 import { storageFileGroupRegenerateContent, storageFileGroupUpdate } from '../storagefile/storagefilegroup.update';
 import { guestbookEntryAllPublishedEntries, guestbookEntryEntryDetails } from '../guestbook/guestbookentry.invoke';
@@ -65,6 +68,7 @@ export const DEMO_CREATE_MODEL_MAP: DemoOnCallCreateModelMap = {
   formSpace: onCallSpecifierHandler({
     _: formSpaceCreate
   }),
+  noteTreeNote: noteTreeNoteCreate,
   oidcEntry: onCallSpecifierHandler({
     client: oidcEntryCreateClient
   }),
@@ -163,6 +167,7 @@ export const DEMO_UPDATE_MODEL_MAP: DemoOnCallUpdateModelMap = {
     lock: formSpaceLock,
     removeFile: formSpaceRemoveFile
   }),
+  noteTreeNote: noteTreeNoteUpdate,
   oidcEntry: onCallSpecifierHandler({
     client: oidcEntryUpdateClient,
     rotateClientSecret: oidcEntryRotateClientSecret
@@ -187,6 +192,7 @@ export const DEMO_DELETE_MODEL_MAP: DemoOnCallDeleteModelMap = {
   formSpace: onCallSpecifierHandler({
     _: formSpaceDelete
   }),
+  noteTreeNote: noteTreeNoteDelete,
   oidcEntry: onCallSpecifierHandler({
     client: oidcEntryDeleteClient,
     token: oidcEntryDeleteToken

@@ -15,6 +15,9 @@ import {
   formSpaceFunctionMap,
   FormSpaceFunctions,
   type FormSpaceFunctionTypeMap,
+  noteTreeFunctionMap,
+  NoteTreeFunctions,
+  type NoteTreeFunctionTypeMap,
   type OidcModelFunctionTypeMap,
   oidcModelFunctionMap,
   OidcModelFunctions,
@@ -36,6 +39,7 @@ export type DemoFirebaseFunctionsMap = {
   readonly notificationFunctions: NotificationFunctionTypeMap;
   readonly storageFileFunctions: StorageFileFunctionTypeMap;
   readonly formSpaceFunctions: FormSpaceFunctionTypeMap;
+  readonly noteTreeFunctions: NoteTreeFunctionTypeMap;
   readonly systemStateFunctions: SystemStateFunctionTypeMap;
   readonly calendarFunctions: CalendarFunctionTypeMap;
   readonly oidcModelFunctions: OidcModelFunctionTypeMap;
@@ -59,6 +63,7 @@ export const DEMO_FIREBASE_FUNCTIONS_CONFIG: FirebaseFunctionsConfigMap<DemoFire
   storageFileFunctions: [StorageFileFunctions, storageFileFunctionMap],
   calendarFunctions: [CalendarFunctions, calendarFunctionMap],
   formSpaceFunctions: [FormSpaceFunctions, formSpaceFunctionMap],
+  noteTreeFunctions: [NoteTreeFunctions, noteTreeFunctionMap],
   oidcModelFunctions: [OidcModelFunctions, oidcModelFunctionMap],
   userExternalConnectionFunctions: [UserExternalConnectionFunctions, userExternalConnectionFunctionMap],
   systemStateFunctions: [SystemStateFunctions, systemStateFunctionMap],
@@ -78,6 +83,7 @@ export abstract class DemoFirebaseFunctionsGetter {
   abstract readonly storageFileFunctions: FirebaseFunctionGetter<StorageFileFunctions>;
   abstract readonly calendarFunctions: FirebaseFunctionGetter<CalendarFunctions>;
   abstract readonly formSpaceFunctions: FirebaseFunctionGetter<FormSpaceFunctions>;
+  abstract readonly noteTreeFunctions: FirebaseFunctionGetter<NoteTreeFunctions>;
   abstract readonly oidcModelFunctions: FirebaseFunctionGetter<OidcModelFunctions>;
   abstract readonly userExternalConnectionFunctions: FirebaseFunctionGetter<UserExternalConnectionFunctions>;
   abstract readonly systemStateFunctions: FirebaseFunctionGetter<SystemStateFunctions>;

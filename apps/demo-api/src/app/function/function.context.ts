@@ -30,6 +30,7 @@ import { ProfileServerActions, GuestbookServerActions, DemoApiAuthService, DemoF
 import {
   CalendarServerActions,
   FormSpaceServerActions,
+  NoteTreeServerActions,
   NotificationInitServerActions,
   NotificationServerActions,
   StorageFileInitServerActions,
@@ -94,6 +95,10 @@ export class DemoApiNestContext extends AbstractFirebaseNestContext<DemoFirebase
 
   get calendarServerActions(): CalendarServerActions {
     return this.nestApplication.get(CalendarServerActions);
+  }
+
+  get noteTreeServerActions(): NoteTreeServerActions {
+    return this.nestApplication.get(NoteTreeServerActions);
   }
 
   get oidcModelServerActions(): OidcModelServerActions {

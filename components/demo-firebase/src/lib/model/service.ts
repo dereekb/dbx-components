@@ -115,7 +115,31 @@ import {
   type CalendarFirestoreCollections,
   type CalendarRoles,
   type CalendarTypes,
-  calendarFirestoreCollection
+  calendarFirestoreCollection,
+  firestoreModelKeyCollectionType,
+  inferNoteTreeOwnerKey,
+  type NoteTree,
+  type NoteTreeDocument,
+  type NoteTreeFirestoreCollection,
+  type NoteTreeFirestoreCollections,
+  type NoteTreeId,
+  type NoteTreeRoles,
+  type NoteTreeTypes,
+  noteTreeFirestoreCollection,
+  type NoteTreePeriod,
+  type NoteTreePeriodDocument,
+  type NoteTreePeriodFirestoreCollectionFactory,
+  type NoteTreePeriodFirestoreCollectionGroup,
+  type NoteTreePeriodRoles,
+  noteTreePeriodFirestoreCollectionFactory,
+  noteTreePeriodFirestoreCollectionGroup,
+  type NoteTreeNote,
+  type NoteTreeNoteDocument,
+  type NoteTreeNoteFirestoreCollectionFactory,
+  type NoteTreeNoteFirestoreCollectionGroup,
+  type NoteTreeNoteRoles,
+  noteTreeNoteFirestoreCollectionFactory,
+  noteTreeNoteFirestoreCollectionGroup
 } from '@dereekb/firebase';
 import {
   type OpenRouterPrompt,
@@ -140,7 +164,7 @@ import {
   openRouterPromptVersionFirestoreCollectionGroup,
   openRouterRunTaskFirestoreCollection
 } from '@dereekb/openrouter/firebase';
-import { fullAccessRoleMap, grantedRoleKeysMapFromArray, type GrantedRoleMap, noAccessRoleMap } from '@dereekb/model';
+import { fullAccessRoleMap, type GrantedReadRole, grantedRoleKeysMapFromArray, type GrantedRoleMap, grantedRoleMapReader, noAccessRoleMap } from '@dereekb/model';
 import { type PromiseOrValue } from '@dereekb/util';
 import {
   type GuestbookTypes,
@@ -157,6 +181,7 @@ import {
   guestbookEntryFirestoreCollectionFactory,
   guestbookEntryFirestoreCollectionGroup,
   guestbookFirestoreCollection,
+  guestbookIdentity,
   isGuestbookOwnershipKeySignedByUser
 } from './guestbook';
 import {
@@ -189,6 +214,7 @@ export abstract class DemoFirestoreCollections
     StorageFileFirestoreCollections,
     CalendarFirestoreCollections,
     FormSpaceFirestoreCollections,
+    NoteTreeFirestoreCollections,
     OidcModelFirestoreCollections,
     UserExternalConnectionFirestoreCollections,
     OpenRouterPromptFirestoreCollections,
@@ -219,6 +245,11 @@ export abstract class DemoFirestoreCollections
   abstract readonly storageFileGroupCollection: StorageFileGroupFirestoreCollection;
   abstract readonly calendarCollection: CalendarFirestoreCollection;
   abstract readonly formSpaceCollection: FormSpaceFirestoreCollection;
+  abstract readonly noteTreeCollection: NoteTreeFirestoreCollection;
+  abstract readonly noteTreePeriodCollectionFactory: NoteTreePeriodFirestoreCollectionFactory;
+  abstract readonly noteTreePeriodCollectionGroup: NoteTreePeriodFirestoreCollectionGroup;
+  abstract readonly noteTreeNoteCollectionFactory: NoteTreeNoteFirestoreCollectionFactory;
+  abstract readonly noteTreeNoteCollectionGroup: NoteTreeNoteFirestoreCollectionGroup;
   abstract readonly oidcEntryCollection: OidcEntryFirestoreCollection;
   abstract readonly userExternalConnectionCollection: UserExternalConnectionFirestoreCollection;
   abstract readonly openRouterPromptCollection: OpenRouterPromptFirestoreCollection;
@@ -263,6 +294,11 @@ export function makeDemoFirestoreCollections(firestoreContext: FirestoreContext)
     storageFileGroupCollection: storageFileGroupFirestoreCollection(firestoreContext),
     calendarCollection: calendarFirestoreCollection(firestoreContext),
     formSpaceCollection: formSpaceFirestoreCollection(firestoreContext),
+    noteTreeCollection: noteTreeFirestoreCollection(firestoreContext),
+    noteTreePeriodCollectionFactory: noteTreePeriodFirestoreCollectionFactory(firestoreContext),
+    noteTreePeriodCollectionGroup: noteTreePeriodFirestoreCollectionGroup(firestoreContext),
+    noteTreeNoteCollectionFactory: noteTreeNoteFirestoreCollectionFactory(firestoreContext),
+    noteTreeNoteCollectionGroup: noteTreeNoteFirestoreCollectionGroup(firestoreContext),
     oidcEntryCollection: oidcEntryFirestoreCollection({ firestoreContext }),
     userExternalConnectionCollection: userExternalConnectionFirestoreCollection(firestoreContext),
     openRouterPromptCollection: openRouterPromptFirestoreCollection(firestoreContext),
@@ -605,6 +641,78 @@ export const formSpaceFirebaseModelServiceFactory = firebaseModelServiceFactory<
   getFirestoreCollection: (c) => c.app.formSpaceCollection
 });
 
+// MARK: NoteTree
+/**
+ * Roles the caller has on a demo NoteTree, derived from the tree's owner.
+ *
+ * Mirrors `authCanReadDemoNoteTree()` in firestore.rules: the tree id is the owner's two-way flat key, so the owning
+ * guestbook comes from the id alone. The guestbook's creator may read the tree and add notes; a sys admin gets every
+ * role, including `manageNotes`.
+ *
+ * @param context - The model context of the caller.
+ * @param noteTreeId - The id of the tree.
+ * @returns The roles granted on the tree.
+ */
+function demoNoteTreeRoleMap(context: DemoFirebaseContext, noteTreeId: NoteTreeId): PromiseOrValue<GrantedRoleMap<NoteTreeRoles>> {
+  return grantModelRolesIfAdmin<NoteTreeRoles>(context, fullAccessRoleMap(), async () => {
+    const uid = context.auth?.uid;
+    const ownerKey = inferNoteTreeOwnerKey(noteTreeId);
+    let roles: NoteTreeRoles[] = [];
+
+    if (uid != null && firestoreModelKeyCollectionType(ownerKey) === guestbookIdentity.collectionType) {
+      const guestbook = await context.app.guestbookCollection.documentAccessor().loadDocumentForKey(ownerKey).snapshotData();
+
+      if (guestbook?.cby === uid) {
+        roles = ['read', 'createNote'];
+      }
+    }
+
+    return grantedRoleKeysMapFromArray(roles);
+  });
+}
+
+/**
+ * Roles the caller has on a period or note of a demo NoteTree: `read` exactly when the parent tree grants `read`.
+ *
+ * @param context - The model context of the caller.
+ * @param noteTreeId - The id of the parent tree.
+ * @returns The read role, or no access.
+ */
+async function demoNoteTreeChildRoleMap(context: DemoFirebaseContext, noteTreeId: NoteTreeId): Promise<GrantedRoleMap<GrantedReadRole>> {
+  const treeRoles = await demoNoteTreeRoleMap(context, noteTreeId);
+  return grantedRoleMapReader(treeRoles).hasRole('read') ? grantedRoleKeysMapFromArray<GrantedReadRole>(['read']) : noAccessRoleMap();
+}
+
+/**
+ * @dbxModelServiceFactory noteTree
+ */
+export const noteTreeFirebaseModelServiceFactory = firebaseModelServiceFactory<DemoFirebaseContext, NoteTree, NoteTreeDocument, NoteTreeRoles>({
+  roleMapForModel: function (output: FirebasePermissionServiceModel<NoteTree, NoteTreeDocument>, context: DemoFirebaseContext, model: NoteTreeDocument): PromiseOrValue<GrantedRoleMap<NoteTreeRoles>> {
+    return demoNoteTreeRoleMap(context, model.id);
+  },
+  getFirestoreCollection: (c) => c.app.noteTreeCollection
+});
+
+/**
+ * @dbxModelServiceFactory noteTreePeriod
+ */
+export const noteTreePeriodFirebaseModelServiceFactory = firebaseModelServiceFactory<DemoFirebaseContext, NoteTreePeriod, NoteTreePeriodDocument, NoteTreePeriodRoles>({
+  roleMapForModel: function (output: FirebasePermissionServiceModel<NoteTreePeriod, NoteTreePeriodDocument>, context: DemoFirebaseContext, model: NoteTreePeriodDocument): PromiseOrValue<GrantedRoleMap<NoteTreePeriodRoles>> {
+    return demoNoteTreeChildRoleMap(context, model.noteTreeId);
+  },
+  getFirestoreCollection: (c) => c.app.noteTreePeriodCollectionGroup
+});
+
+/**
+ * @dbxModelServiceFactory noteTreeNote
+ */
+export const noteTreeNoteFirebaseModelServiceFactory = firebaseModelServiceFactory<DemoFirebaseContext, NoteTreeNote, NoteTreeNoteDocument, NoteTreeNoteRoles>({
+  roleMapForModel: function (output: FirebasePermissionServiceModel<NoteTreeNote, NoteTreeNoteDocument>, context: DemoFirebaseContext, model: NoteTreeNoteDocument): PromiseOrValue<GrantedRoleMap<NoteTreeNoteRoles>> {
+    return demoNoteTreeChildRoleMap(context, model.noteTreeId);
+  },
+  getFirestoreCollection: (c) => c.app.noteTreeNoteCollectionGroup
+});
+
 /**
  * @dbxModelServiceFactory oidcEntry
  */
@@ -693,7 +801,7 @@ export const userExternalConnectionFirebaseModelServiceFactory = firebaseModelSe
 });
 
 // MARK: Services
-export type DemoFirebaseModelTypes = SystemStateTypes | GuestbookTypes | ProfileTypes | NotificationTypes | StorageFileTypes | CalendarTypes | FormSpaceTypes | OidcModelTypes | UserExternalConnectionTypes | OpenRouterPromptTypes | OpenRouterRunTaskTypes;
+export type DemoFirebaseModelTypes = SystemStateTypes | GuestbookTypes | ProfileTypes | NotificationTypes | StorageFileTypes | CalendarTypes | FormSpaceTypes | NoteTreeTypes | OidcModelTypes | UserExternalConnectionTypes | OpenRouterPromptTypes | OpenRouterRunTaskTypes;
 
 export type DemoFirebaseContextAppContext = DemoFirestoreCollections;
 
@@ -718,6 +826,9 @@ export const DEMO_FIREBASE_MODEL_SERVICE_FACTORIES = {
   storageFileGroup: storageFileGroupFirebaseModelServiceFactory,
   calendar: calendarFirebaseModelServiceFactory,
   formSpace: formSpaceFirebaseModelServiceFactory,
+  noteTree: noteTreeFirebaseModelServiceFactory,
+  noteTreePeriod: noteTreePeriodFirebaseModelServiceFactory,
+  noteTreeNote: noteTreeNoteFirebaseModelServiceFactory,
   oidcEntry: oidcEntryFirebaseModelServiceFactory,
   userExternalConnection: userExternalConnectionFirebaseModelServiceFactory,
   openRouterPrompt: openRouterPromptFirebaseModelServiceFactory,

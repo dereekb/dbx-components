@@ -210,6 +210,41 @@ service cloud.firestore {
       allow list: if userClaimsIsSysAdmin() || resourceIsOwnedByAuthOwnershipKey();
     }
 
+    // MARK: NoteTree
+    function authCanReadDemoNoteTree(noteTree) {
+      // The tree id IS the owner's two-way flat key ("gb/abc" -> "gb_abc"), so the owner's ids come from the path variable alone:
+      // no get() of the tree root and no resource.data, which lets ANY query inside one tree (by subject "m", by period "p") pass
+      // without extra filters. Wrong owner types and extra segments fail the size/prefix checks.
+      let parts = noteTree.split('_');
+      return request.auth != null && parts.size() == 2 && parts[0] == 'gb' && authIsGuestbookCreator(parts[1]);
+    }
+
+    function authIsGuestbookCreator(guestbookId) {
+      // get() of a missing guestbook returns null (pinned by firestore.rules.language.spec.ts), so it denies instead of erroring.
+      let guestbook = get(/databases/$(database)/documents/gb/$(guestbookId));
+      return guestbook != null && guestbook.data.get('cby', null) == request.auth.uid;
+    }
+
+    match /nt/{noteTree} {
+      // Writes stay server-only via the default deny: every note write also rewrites the period index in one
+      // transaction. "list" of the root collection is denied by omission.
+      allow get: if userClaimsIsSysAdmin() || authCanReadDemoNoteTree(noteTree);
+
+      match /ntp/{noteTreePeriod} {
+        allow read: if userClaimsIsSysAdmin() || authCanReadDemoNoteTree(noteTree);
+      }
+
+      match /ntn/{noteTreeNote} {
+        allow read: if userClaimsIsSysAdmin() || authCanReadDemoNoteTree(noteTree);
+      }
+    }
+
+    // Group-wide view: a guestbook's creator lists the period index across every guestbook they created. The server writes
+    // gk = "pr/<creator uid>", so the query must carry the gk equality filter to pass.
+    match /{path=**}/ntp/{noteTreePeriod} {
+      allow list: if userClaimsIsSysAdmin() || (request.auth != null && resource.data.gk == 'pr/' + request.auth.uid);
+    }
+
     // MARK: OpenRouter
     // Prompts are operational configuration, so reads are system-admin only - the same posture the
     // model API applies through `grantModelRolesIfAdmin` in service.ts. Reads are granted rather than

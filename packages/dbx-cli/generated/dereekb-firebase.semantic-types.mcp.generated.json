@@ -312,6 +312,69 @@
       "notes": "Names one upload \"slot\" within a FormSpace — the resume, the cover letter, the photo of the ID.\n\nA slot is stored on the uploaded {@link StorageFile} as its `pg` (purposeSubgroup), which is what makes\n\"replace the file in this slot\" the existing `flagPreviousForDelete` behaviour rather than new machinery."
     },
     {
+      "name": "NoteTreeSubjectKeyPrefix",
+      "package": "@dereekb/firebase",
+      "module": "src/lib/model/notetree/notetree.id",
+      "kind": "semantic-type",
+      "definition": "string",
+      "baseType": "string",
+      "topics": [
+        "identifier",
+        "string",
+        "dereekb-firebase:notetree"
+      ],
+      "notes": "Collection path prefix of a subject key: everything before its last `/` (`gb/abc/gbe/xyz` → `gb/abc/gbe`).\n\nStored once per period doc in its append-only `k` table, so the packed subject entries only carry the index and id."
+    },
+    {
+      "name": "NoteTreeNoteTypeCode",
+      "package": "@dereekb/firebase",
+      "module": "src/lib/model/notetree/notetree.id",
+      "kind": "semantic-type",
+      "definition": "string",
+      "baseType": "string",
+      "topics": [
+        "identifier",
+        "string",
+        "dereekb-firebase:notetree"
+      ],
+      "guards": [
+        "isNoteTreeNoteTypeCode"
+      ],
+      "notes": "Single-character code of a note type registered on a tree config. Matches {@link NOTE_TREE_NOTE_TYPE_CODE_REGEX}.\n\nAlso a key of a period doc's `g` map, so it can never contain `.`."
+    },
+    {
+      "name": "NoteTreePeriodCode",
+      "package": "@dereekb/firebase",
+      "module": "src/lib/model/notetree/notetree.id",
+      "kind": "semantic-type",
+      "definition": "string",
+      "baseType": "string",
+      "topics": [
+        "identifier",
+        "string",
+        "dereekb-firebase:notetree"
+      ],
+      "notes": "Code of a note period: `yyyy-MM` for month periods, or the string form of a YearWeekCode (e.g. `'202647'`) for week periods."
+    },
+    {
+      "name": "NoteTreePackedSubjects",
+      "package": "@dereekb/firebase",
+      "module": "src/lib/model/notetree/notetree.id",
+      "kind": "semantic-type",
+      "definition": "string",
+      "baseType": "string",
+      "topics": [
+        "string",
+        "dereekb-firebase:notetree"
+      ],
+      "examples": [
+        {
+          "code": "'0:uidA,0:uidB.3,1:xyz'"
+        }
+      ],
+      "notes": "Packed list of the subjects of one note type that have notes in a period: comma-separated `<prefixIdx>:<id>[.<count>]`\nentries, where `prefixIdx` indexes the period's `k` table and `count` is written only when it is not 1."
+    },
+    {
       "name": "NotificationTemplateTypeInfoGroupKey",
       "package": "@dereekb/firebase",
       "module": "src/lib/model/notification/notification.details",

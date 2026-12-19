@@ -1730,6 +1730,14 @@ export const FIREBASE_MODEL_GROUPS: readonly FirebaseModelGroup[] = [
     modelNames: ['FormSpace']
   },
   {
+    name: 'NoteTree',
+    containerName: 'NoteTreeFirestoreCollections',
+    sourcePackage: '@dereekb/firebase',
+    sourceFile: 'packages/firebase/src/lib/model/notetree/notetree.ts',
+    description: 'Abstract base providing access to the NoteTree collections.',
+    modelNames: ['NoteTree', 'NoteTreeNote', 'NoteTreePeriod']
+  },
+  {
     name: 'Notification',
     containerName: 'NotificationFirestoreCollections',
     sourcePackage: '@dereekb/firebase',

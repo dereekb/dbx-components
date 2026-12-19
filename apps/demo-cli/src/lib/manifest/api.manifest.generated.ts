@@ -4,12 +4,14 @@
 
 import {
   createFormSpaceParamsType,
+  createNoteTreeNoteParamsType,
   createNotificationUserParamsType,
   createOidcClientParamsType,
   createStorageFileParamsType,
   createStorageFileSignedUploadUrlParamsType,
   createUserExternalConnectionParamsType,
   deleteFormSpaceParamsType,
+  deleteNoteTreeNoteParamsType,
   deleteOidcClientParamsType,
   deleteOidcTokenParamsType,
   deleteStorageFileParamsType,
@@ -41,6 +43,7 @@ import {
   syncStorageFileWithGroupsParamsType,
   unlinkUserExternalConnectionLoginParamsType,
   updateFormSpaceParamsType,
+  updateNoteTreeNoteParamsType,
   updateNotificationBoxParamsType,
   updateNotificationBoxRecipientParamsType,
   updateNotificationSummaryParamsType,
@@ -349,6 +352,43 @@ export const DEMO_CLI_API_MANIFEST: CliApiManifest = [
     groupName: 'Guestbook',
     sourceFile: 'components/demo-firebase/src/lib/model/guestbook/guestbook.api.ts',
     description: "Adds one like to the published guestbook entry targeted by `key`, the entry's own key (`gb/<guestbookId>/gbe/<uid>`).\n\nFails when the entry is not published."
+  },
+  {
+    model: 'noteTreeNote',
+    verb: 'create',
+    paramsTypeName: 'CreateNoteTreeNoteParams',
+    paramsValidator: createNoteTreeNoteParamsType,
+    groupName: 'NoteTree',
+    sourceFile: 'packages/firebase/src/lib/model/notetree/notetree.api.ts',
+    description: "Creates a note, or upserts the subject's single note for a single-mode type.",
+    paramsTypeDescription: 'Parameters for creating a note. For a single-mode type, a create of an existing note upserts it.',
+    paramsFields: [
+      { name: 'owner', typeText: 'FirestoreModelKey', description: 'Key of the owner model whose tree holds the note.' },
+      { name: 'subject', typeText: 'NoteTreeSubjectKey', description: 'Key of the subject the note is attached to.' },
+      { name: 'type', typeText: 'NoteTreeNoteTypeCode', description: 'The note type code.' },
+      { name: 'body', typeText: 'string', description: "The note's text." }
+    ]
+  },
+  {
+    model: 'noteTreeNote',
+    verb: 'delete',
+    paramsTypeName: 'DeleteNoteTreeNoteParams',
+    paramsValidator: deleteNoteTreeNoteParamsType,
+    groupName: 'NoteTree',
+    sourceFile: 'packages/firebase/src/lib/model/notetree/notetree.api.ts',
+    description: "Deletes a note, under the type's delete policy.",
+    paramsTypeDescription: "Parameters for deleting a note. `key` is the note's key."
+  },
+  {
+    model: 'noteTreeNote',
+    verb: 'update',
+    paramsTypeName: 'UpdateNoteTreeNoteParams',
+    paramsValidator: updateNoteTreeNoteParamsType,
+    groupName: 'NoteTree',
+    sourceFile: 'packages/firebase/src/lib/model/notetree/notetree.api.ts',
+    description: "Edits a note's body, under the type's edit policy.",
+    paramsTypeDescription: "Parameters for editing a note's body. `key` is the note's key.",
+    paramsFields: [{ name: 'body', typeText: 'string', description: "The note's new text." }]
   },
   {
     model: 'notification',
@@ -1658,6 +1698,70 @@ export const DEMO_CLI_MODEL_MANIFEST: CliModelManifest = [
     ],
     read: 'owner',
     serviceFactory: { exportName: 'guestbookEntryFirebaseModelServiceFactory', sourceFile: 'components/demo-firebase/src/lib/model/service.ts' }
+  },
+  {
+    modelType: 'noteTree',
+    modelName: 'NoteTree',
+    identityConst: 'noteTreeIdentity',
+    collectionPrefix: 'nt',
+    exampleKey: 'nt/<noteTreeId>',
+    description: 'Root of the notes attached to the subjects of one owner model. The tree is the access boundary: every note type in it has the same readers.',
+    sourcePackage: '@dereekb/firebase',
+    sourceFile: 'packages/firebase/src/lib/model/notetree/notetree.ts',
+    fields: [
+      { name: 'o', longName: 'ownerKey', tsType: 'FirestoreModelKey', optional: false, description: 'Key of the owner model. Redundant with the id; the source of truth for the copies on period and note docs.' },
+      { name: 'gk', longName: 'groupKey', tsType: 'Maybe<FirestoreModelKey>', optional: true, description: "Optional ancestor key set by the app's `loadOwner` hook when the tree is initialized. Copied to every period and note doc so a group-wide view above the owner can query the period index by it. Never resynced." },
+      { name: 'cat', longName: 'createdAt', tsType: 'Date', optional: false, description: 'When the tree was initialized.' }
+    ],
+    read: 'permissions',
+    serviceFactory: { exportName: 'noteTreeFirebaseModelServiceFactory', sourceFile: 'components/demo-firebase/src/lib/model/service.ts' },
+    compositeKey: { from: '*', encoding: 'two-way' }
+  },
+  {
+    modelType: 'noteTreeNote',
+    modelName: 'NoteTreeNote',
+    identityConst: 'noteTreeNoteIdentity',
+    collectionPrefix: 'ntn',
+    parentIdentityConst: 'noteTreeIdentity',
+    exampleKey: 'nt/<noteTreeId>/ntn/<noteTreeNoteId>',
+    description: 'One note attached to a subject, stored flat under its tree.',
+    sourcePackage: '@dereekb/firebase',
+    sourceFile: 'packages/firebase/src/lib/model/notetree/notetree.ts',
+    fields: [
+      { name: 'm', longName: 'subjectKey', tsType: 'NoteTreeSubjectKey', optional: false, description: 'Key of the subject this note is attached to.' },
+      { name: 't', longName: 'noteType', tsType: 'NoteTreeNoteTypeCode', optional: false, description: 'The note type code.' },
+      { name: 'p', longName: 'periodCode', tsType: 'NoteTreePeriodCode', optional: false, description: "The period this note is indexed under. Computed from the subject's creation date when the note is created and never changed afterwards." },
+      { name: 'o', longName: 'ownerKey', tsType: 'FirestoreModelKey', optional: false, description: 'Key of the owner model. Copied from the tree.' },
+      { name: 'gk', longName: 'groupKey', tsType: 'Maybe<FirestoreModelKey>', optional: true, description: "The tree's optional group key. Copied from the tree." },
+      { name: 'b', longName: 'body', tsType: 'string', optional: false, description: "The note's text." },
+      { name: 'd', longName: 'subjectEventDate', tsType: 'Maybe<Date>', optional: true, description: "Optional event date of the subject (e.g. the day a job happens), for filtering. Written from the app's `loadSubject().eventDate` on every note write, and resynced with `syncNoteTreeSubjectEventDate`." },
+      { name: 'cat', longName: 'createdAt', tsType: 'Date', optional: false, description: 'When the note was created.' },
+      { name: 'cby', longName: 'createdBy', tsType: 'FirebaseAuthUserId', optional: false, description: "The note's author." },
+      { name: 'uat', longName: 'updatedAt', tsType: 'Date', optional: false, description: 'When the note was last changed. Equals `cat` on create.' },
+      { name: 'uby', longName: 'updatedBy', tsType: 'FirebaseAuthUserId', optional: false, description: 'Who last changed the note. Equals `cby` on create.' }
+    ],
+    read: 'permissions',
+    serviceFactory: { exportName: 'noteTreeNoteFirebaseModelServiceFactory', sourceFile: 'components/demo-firebase/src/lib/model/service.ts' }
+  },
+  {
+    modelType: 'noteTreePeriod',
+    modelName: 'NoteTreePeriod',
+    identityConst: 'noteTreePeriodIdentity',
+    collectionPrefix: 'ntp',
+    parentIdentityConst: 'noteTreeIdentity',
+    exampleKey: 'nt/<noteTreeId>/ntp/<noteTreePeriodId>',
+    description: 'Index of which subjects have notes in one period of a tree, per note type. Never holds note text.',
+    sourcePackage: '@dereekb/firebase',
+    sourceFile: 'packages/firebase/src/lib/model/notetree/notetree.ts',
+    fields: [
+      { name: 'o', longName: 'ownerKey', tsType: 'FirestoreModelKey', optional: false, description: 'Key of the owner model. Copied from the tree.' },
+      { name: 'gk', longName: 'groupKey', tsType: 'Maybe<FirestoreModelKey>', optional: true, description: "The tree's optional group key. Copied from the tree; lets a collection-group query list periods across owners." },
+      { name: 'p', longName: 'periodCode', tsType: 'NoteTreePeriodCode', optional: false, description: 'The period code. Matches the document id.' },
+      { name: 'k', longName: 'keyPrefixes', tsType: 'NoteTreeSubjectKeyPrefix[]', optional: false, description: "Append-only table of subject key prefixes (e.g. `['gb/abc/gbe']`). Packed entries reference it by index, so it is never sorted or deduplicated after the fact." },
+      { name: 'g', longName: 'subjectsByType', tsType: 'NoteTreePeriodSubjectsByType', optional: false, description: 'Packed subjects with notes, keyed by note type code.' }
+    ],
+    read: 'permissions',
+    serviceFactory: { exportName: 'noteTreePeriodFirebaseModelServiceFactory', sourceFile: 'components/demo-firebase/src/lib/model/service.ts' }
   },
   {
     modelType: 'notification',
