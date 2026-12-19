@@ -73,6 +73,7 @@ import {
   publishGuestbookParamsType,
   queryGuestbookEntriesParamsType,
   resetProfilePasswordParamsType,
+  setGuestbookLockedParamsType,
   setProfileUsernameParamsType,
   subscribeToGuestbookNotificationsParamsType,
   updateProfileParamsType
@@ -232,6 +233,18 @@ export const DEMO_CLI_API_MANIFEST: CliApiManifest = [
     groupName: 'Guestbook',
     sourceFile: 'components/demo-firebase/src/lib/model/guestbook/guestbook.api.ts',
     paramsTypeDescription: 'Parameters for the `guestbook / update / publish` call. One-way publish of the targeted guestbook.'
+  },
+  {
+    model: 'guestbook',
+    verb: 'update',
+    specifier: 'setLocked',
+    paramsTypeName: 'SetGuestbookLockedParams',
+    paramsValidator: setGuestbookLockedParamsType,
+    groupName: 'Guestbook',
+    sourceFile: 'components/demo-firebase/src/lib/model/guestbook/guestbook.api.ts',
+    description: 'Locks or unlocks the guestbook targeted by `key`. Only its creator or an admin may call it.\n\nA locked guestbook refuses new entries and publishing, and freezes the moderation notes on its entries.',
+    paramsTypeDescription: 'Parameters for the `guestbook / update / setLocked` call. Locks or unlocks the targeted guestbook.',
+    paramsFields: [{ name: 'locked', typeText: 'boolean', description: 'Whether the guestbook should be locked.' }]
   },
   {
     model: 'guestbook',

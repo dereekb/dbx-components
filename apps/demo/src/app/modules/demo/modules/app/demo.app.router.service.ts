@@ -28,6 +28,12 @@ export class DemoAppRouterService {
     };
   }
 
+  guestbookNotesRef(): SegueRef {
+    return {
+      ref: 'demo.app.guestbook.notes'
+    };
+  }
+
   guestbookRef(id: string): SegueRef {
     return {
       ref: 'demo.app.guestbook.list.guestbook',

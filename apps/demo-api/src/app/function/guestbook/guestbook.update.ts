@@ -1,4 +1,4 @@
-import { type SubscribeToGuestbookNotificationsParams, subscribeToGuestbookNotificationsParamsType, type PublishGuestbookParams, publishGuestbookParamsType } from 'demo-firebase';
+import { type SubscribeToGuestbookNotificationsParams, subscribeToGuestbookNotificationsParamsType, type PublishGuestbookParams, publishGuestbookParamsType, type SetGuestbookLockedParams, setGuestbookLockedParamsType } from 'demo-firebase';
 import { type DemoUpdateModelFunction } from '../function.context';
 import { hasAuthRolesInRequest, withApiDetails } from '@dereekb/firebase-server';
 import { AUTH_ADMIN_ROLE } from '@dereekb/util';
@@ -47,5 +47,22 @@ export const guestbookPublish: DemoUpdateModelFunction<PublishGuestbookParams> =
 
     const publishGuestbook = await nest.guestbookActions.publishGuestbook(data);
     await publishGuestbook(guestbookDocument);
+  }
+});
+
+export const guestbookSetLocked: DemoUpdateModelFunction<SetGuestbookLockedParams> = withApiDetails({
+  inputType: setGuestbookLockedParamsType,
+  fn: async (request) => {
+    const { nest, data } = request;
+
+    const guestbookDocument = await nest.useModel('guestbook', {
+      request,
+      key: data.key,
+      roles: 'lock',
+      use: (x) => x.document
+    });
+
+    const setGuestbookLocked = await nest.guestbookActions.setGuestbookLocked(data);
+    await setGuestbookLocked(guestbookDocument);
   }
 });

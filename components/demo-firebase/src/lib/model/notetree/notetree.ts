@@ -1,6 +1,6 @@
 import { type FirestoreModelKey, firestoreModelKey, type NoteTreeConfig, type NoteTreeNoteTypeCode } from '@dereekb/firebase';
 import { type Maybe } from '@dereekb/util';
-import { guestbookEntryIdentity, guestbookIdentity } from '../guestbook/guestbook';
+import { type Guestbook, guestbookEntryIdentity, guestbookIdentity } from '../guestbook/guestbook';
 import { profileIdentity } from '../profile/profile';
 import { type ProfileId } from '../profile/profile.id';
 
@@ -68,4 +68,18 @@ export const DEMO_NOTE_TREE_CONFIGS: NoteTreeConfig[] = [DEMO_GUESTBOOK_NOTE_TRE
  */
 export function demoGuestbookNoteTreeGroupKey(cby: Maybe<ProfileId>): Maybe<FirestoreModelKey> {
   return cby ? firestoreModelKey(profileIdentity, cby) : undefined;
+}
+
+/**
+ * Whether new writes to notes of the given type are frozen on a guestbook.
+ *
+ * Moderation notes are frozen while the guestbook is locked; comments stay open. Shared by the demo-api `loadSubject`
+ * hook and the UI, so the server lock and the UI lock cannot drift apart.
+ *
+ * @param type - The note type code.
+ * @param guestbook - The guestbook that owns the tree.
+ * @returns Whether notes of that type are write-locked.
+ */
+export function isDemoGuestbookNoteTreeTypeWriteLocked(type: NoteTreeNoteTypeCode, guestbook: Pick<Guestbook, 'locked'>): boolean {
+  return type === DEMO_GUESTBOOK_NOTE_TREE_MODERATION_NOTE_TYPE && guestbook.locked === true;
 }

@@ -7,6 +7,7 @@ import { DemoGuestbookListPageComponent } from './container/list.component';
 import { DemoGuestbookLayoutComponent } from './container/layout.component';
 import { DemoGuestbookViewComponent } from './container/guestbook.view.component';
 import { DemoGuestbookEntryPopupComponent } from './container/guestbook.entry.popup.component';
+import { DemoGuestbookNotesPageComponent } from './container/notes.component';
 
 @NgModule({
   imports: [
@@ -17,7 +18,8 @@ import { DemoGuestbookEntryPopupComponent } from './container/guestbook.entry.po
     DemoGuestbookViewComponent,
     DemoGuestbookLayoutComponent,
     DemoGuestbookListPageComponent,
-    DemoGuestbookListPageRightComponent
+    DemoGuestbookListPageRightComponent,
+    DemoGuestbookNotesPageComponent
   ]
 })
 export class DemoGuestbookModule {}

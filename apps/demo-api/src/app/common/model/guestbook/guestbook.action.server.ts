@@ -18,7 +18,9 @@ import {
   subscribeToGuestbookNotificationsParamsType,
   type AsyncGuestbookUpdateAction,
   type PublishGuestbookParams,
-  publishGuestbookParamsType
+  publishGuestbookParamsType,
+  type SetGuestbookLockedParams,
+  setGuestbookLockedParamsType
 } from 'demo-firebase';
 import { type FirestoreContextReference, type NotificationFirestoreCollections, type UpdateNotificationBoxRecipientParams, createNotificationDocument, firestoreDummyKey } from '@dereekb/firebase';
 import { type BaseNotificationServerActionsContext, updateNotificationBoxRecipientInTransactionFactory } from '@dereekb/firebase-server/model';
@@ -38,6 +40,7 @@ export abstract class GuestbookServerActions {
   abstract likeGuestbookEntry(params: LikeGuestbookEntryParams): AsyncGuestbookEntryUpdateAction<LikeGuestbookEntryParams>;
   abstract subscribeToGuestbookNotifications(params: SubscribeToGuestbookNotificationsParams): AsyncGuestbookUpdateAction<SubscribeToGuestbookNotificationsParams>;
   abstract publishGuestbook(params: PublishGuestbookParams): AsyncGuestbookUpdateAction<PublishGuestbookParams>;
+  abstract setGuestbookLocked(params: SetGuestbookLockedParams): AsyncGuestbookUpdateAction<SetGuestbookLockedParams>;
 }
 
 /**
@@ -52,7 +55,8 @@ export function guestbookServerActions(context: GuestbookServerActionsContext): 
     insertGuestbookEntry: guestbookEntryInsertEntryFactory(context),
     likeGuestbookEntry: likeGuestbookEntryFactory(context),
     subscribeToGuestbookNotifications: subscribeToGuestbookNotificationsFactory(context),
-    publishGuestbook: publishGuestbookFactory(context)
+    publishGuestbook: publishGuestbookFactory(context),
+    setGuestbookLocked: setGuestbookLockedFactory(context)
   };
 }
 
@@ -210,6 +214,39 @@ export function publishGuestbookFactory(context: GuestbookServerActionsContext) 
           // one-way: only write if currently unpublished
           await guestbookDocumentInTransaction.update({ published: true });
         }
+      });
+
+      return document;
+    };
+  });
+}
+
+/**
+ * Creates a server action factory that locks or unlocks a guestbook within a transaction.
+ *
+ * Locking sets `lockedAt`; unlocking clears it. A locked guestbook refuses new entries and publishing, and the demo's
+ * NoteTree freezes its moderation notes (see `isDemoGuestbookNoteTreeTypeWriteLocked()`).
+ *
+ * @param context - Server actions context providing Firestore collections and transaction support.
+ * @returns An action transform function that validates params and writes `locked` and `lockedAt`.
+ * @throws {Error} When the target guestbook does not exist.
+ */
+export function setGuestbookLockedFactory(context: GuestbookServerActionsContext) {
+  const { firestoreContext, firebaseServerActionTransformFunctionFactory, guestbookCollection } = context;
+
+  return firebaseServerActionTransformFunctionFactory(setGuestbookLockedParamsType, async (params) => {
+    const { locked } = params;
+
+    return async (document: GuestbookDocument) => {
+      await firestoreContext.runTransaction(async (transaction) => {
+        const guestbookDocumentInTransaction = guestbookCollection.documentAccessorForTransaction(transaction).loadDocumentFrom(document);
+        const guestbook = await guestbookDocumentInTransaction.snapshotData();
+
+        if (!guestbook) {
+          throw new Error('The target guestbook does not exist.');
+        }
+
+        await guestbookDocumentInTransaction.update({ locked, lockedAt: locked ? new Date() : null });
       });
 
       return document;

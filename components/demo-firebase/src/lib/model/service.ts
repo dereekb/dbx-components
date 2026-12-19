@@ -332,9 +332,9 @@ export const guestbookFirebaseModelServiceFactory = firebaseModelServiceFactory<
     return grantFullAccessIfAdmin(context, () => {
       const roles: GuestbookRoles[] = [];
 
-      // the creator can read and publish their own guestbook
+      // the creator can read, publish and lock their own guestbook
       if (context.auth?.uid && output.data?.cby === context.auth.uid) {
-        roles.push('read', 'publish');
+        roles.push('read', 'publish', 'lock');
       }
 
       // a published guestbook is readable by anyone

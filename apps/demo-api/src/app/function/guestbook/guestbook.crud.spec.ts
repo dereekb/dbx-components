@@ -1,5 +1,5 @@
 import { demoCallModel } from './../model/crud.functions';
-import { type CreateGuestbookParams, type QueryGuestbooksParams, type QueryGuestbookEntriesParams, guestbookIdentity, guestbookEntryIdentity, type InsertGuestbookEntryParams, type PublishGuestbookParams } from 'demo-firebase';
+import { type CreateGuestbookParams, type QueryGuestbooksParams, type QueryGuestbookEntriesParams, guestbookIdentity, guestbookEntryIdentity, type InsertGuestbookEntryParams, type PublishGuestbookParams, type SetGuestbookLockedParams } from 'demo-firebase';
 import { type DemoApiFunctionContextFixture, demoApiFunctionContextFactory, demoAuthorizedUserContext, demoGuestbookContext } from '../../../test/fixture';
 import { describeCallableRequestTest } from '@dereekb/firebase-server/test';
 import { type OnCallCreateModelResult, type OnCallQueryModelResult, onCallCreateModelParams, onCallQueryModelParams, onCallUpdateModelParams } from '@dereekb/firebase';
@@ -259,6 +259,74 @@ demoApiFunctionContextFactory((f: DemoApiFunctionContextFixture) => {
 
             const data = await g.document.snapshotData();
             expect(data?.published).toBe(false);
+          });
+        });
+      });
+    });
+  });
+
+  // MARK: Set Locked
+  describeCallableRequestTest('guestbookSetLocked', { f, fns: { demoCallModel } }, ({ demoCallModelWrappedFn }) => {
+    demoAuthorizedUserContext({ f }, (u) => {
+      async function createGuestbookForUser(name: string): Promise<string> {
+        const params: CreateGuestbookParams = { name, published: true };
+        const result = (await u.callWrappedFunction(demoCallModelWrappedFn, onCallCreateModelParams(guestbookIdentity, params))) as OnCallCreateModelResult;
+        return result.modelKeys[0];
+      }
+
+      async function setLocked(key: string, locked: boolean): Promise<void> {
+        const params: SetGuestbookLockedParams = { key, locked };
+        await u.callWrappedFunction(demoCallModelWrappedFn, onCallUpdateModelParams(guestbookIdentity, params, 'setLocked'));
+      }
+
+      function loadGuestbookData(key: string) {
+        return f.instance.demoFirestoreCollections.guestbookCollection.documentAccessor().loadDocumentForKey(key).snapshotData();
+      }
+
+      describe('when caller is the creator', () => {
+        it('should lock the guestbook and set lockedAt', async () => {
+          const key = await createGuestbookForUser('LockableBook');
+          await setLocked(key, true);
+
+          const data = await loadGuestbookData(key);
+          expect(data?.locked).toBe(true);
+          expect(data?.lockedAt).toBeInstanceOf(Date);
+        });
+
+        it('should unlock the guestbook and clear lockedAt', async () => {
+          const key = await createGuestbookForUser('UnlockableBook');
+          await setLocked(key, true);
+          await setLocked(key, false);
+
+          const data = await loadGuestbookData(key);
+          expect(data?.locked).toBe(false);
+          expect(data?.lockedAt).toBeFalsy();
+        });
+      });
+
+      describe('when caller is not the creator and not admin', () => {
+        demoGuestbookContext({ f, published: true }, (g) => {
+          it('should be forbidden from locking', async () => {
+            await expect(setLocked(g.document.key, true)).rejects.toThrow();
+
+            const data = await g.document.snapshotData();
+            expect(data?.locked).toBe(false);
+          });
+        });
+      });
+
+      describe('when caller is admin', () => {
+        beforeEach(async () => {
+          await f.instance.authService.userContext(u.uid).addRoles([AUTH_ADMIN_ROLE]);
+        });
+
+        demoGuestbookContext({ f, published: true }, (g) => {
+          it('should lock a guestbook the admin did not create', async () => {
+            await setLocked(g.document.key, true);
+
+            const data = await g.document.snapshotData();
+            expect(data?.locked).toBe(true);
+            expect(data?.lockedAt).toBeInstanceOf(Date);
           });
         });
       });

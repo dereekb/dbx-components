@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { appNoteTreeModuleMetadata, BASE_NOTE_TREE_SERVER_ACTION_CONTEXT_TOKEN, type NoteTreeServerConfig } from '@dereekb/firebase-server/model';
-import { DEMO_GUESTBOOK_NOTE_TREE_MODERATION_NOTE_TYPE, DEMO_NOTE_TREE_CONFIGS, demoGuestbookNoteTreeGroupKey, guestbookIdentity } from 'demo-firebase';
+import { DEMO_NOTE_TREE_CONFIGS, demoGuestbookNoteTreeGroupKey, guestbookIdentity, isDemoGuestbookNoteTreeTypeWriteLocked } from 'demo-firebase';
 import { DemoFirebaseServerActionsContext } from '../../firebase/action.context';
 import { DemoApiActionModule } from '../../firebase/action.module';
 
@@ -30,7 +30,7 @@ export function demoNoteTreeServerConfigs(context: DemoFirebaseServerActionsCont
       return entry && guestbook
         ? {
             createdAt: entry.createdAt,
-            writeLocked: type === DEMO_GUESTBOOK_NOTE_TREE_MODERATION_NOTE_TYPE && guestbook.locked === true
+            writeLocked: isDemoGuestbookNoteTreeTypeWriteLocked(type, guestbook)
           }
         : undefined;
     }

@@ -9,7 +9,7 @@ import { notificationUserCreate } from '../notification/notificationuser.create'
 import { notificationUserUpdate, notificationUserResync, notificationUserHealthCheck, notificationUserHealthCheckAutofix, notificationUserRegisterPushDevice, notificationUserUpdatePushDevice, notificationUserRemovePushDevice } from '../notification/notificationuser.update';
 import { notificationBoxUpdate, notificationBoxRecipient } from '../notification/notificationbox.update';
 import { notificationSummaryUpdate } from '../notification/notificationsummary.update';
-import { guestbookSubscribeToNotifications, guestbookPublish } from '../guestbook/guestbook.update';
+import { guestbookSubscribeToNotifications, guestbookPublish, guestbookSetLocked } from '../guestbook/guestbook.update';
 import { profileCreate } from '../profile/profile.create';
 import { profileDelete } from '../profile/profile.delete';
 import { notificationCreate } from '../notification/notification.create';
@@ -111,7 +111,8 @@ export const DEMO_READ_MODEL_MAP: DemoOnCallReadModelMap = {
 export const DEMO_UPDATE_MODEL_MAP: DemoOnCallUpdateModelMap = {
   guestbook: onCallSpecifierHandler({
     subscribeToNotifications: guestbookSubscribeToNotifications,
-    publish: guestbookPublish
+    publish: guestbookPublish,
+    setLocked: guestbookSetLocked
   }),
   guestbookEntry: onCallSpecifierHandler({
     insert: guestbookEntryInsert,

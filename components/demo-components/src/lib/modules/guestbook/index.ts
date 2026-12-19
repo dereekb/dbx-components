@@ -2,6 +2,8 @@ export * from './component/guestbook.list.component';
 export * from './component/guestbook.entry.form';
 export * from './component/guestbook.entry.form.component';
 export * from './component/guestbook.entry.list.component';
+export * from './component/guestbook.note.form';
+export * from './component/guestbook.note.form.component';
 export * from './store/guestbook.document.store';
 export * from './store/guestbook.document.store.directive';
 export * from './store/guestbook.collection.store';

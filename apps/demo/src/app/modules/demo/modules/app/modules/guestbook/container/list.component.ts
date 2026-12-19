@@ -1,4 +1,4 @@
-import { type AnchorForValueFunction, DbxListItemAnchorModifierDirective, DbxListModifierModule, DbxTwoColumnLayoutModule } from '@dereekb/dbx-web';
+import { type AnchorForValueFunction, DbxAnchorComponent, DbxButtonModule, DbxListItemAnchorModifierDirective, DbxListModifierModule, DbxTwoColumnLayoutModule } from '@dereekb/dbx-web';
 import { type Guestbook, publishedGuestbooksQuery } from 'demo-firebase';
 import { Component, inject, viewChild, type OnInit } from '@angular/core';
 import { DemoAppRouterService } from '../../../demo.app.router.service';
@@ -10,7 +10,20 @@ import { type DocumentDataWithIdAndKey } from '@dereekb/firebase';
 
 @Component({
   templateUrl: './list.component.html',
-  imports: [UIView, DbxTwoColumnLayoutModule, DemoGuestbookCollectionStoreDirective, DemoGuestbookListComponent, DbxFirebaseCollectionListDirective, DbxListModifierModule, DemoGuestbookDocumentStoreDirective, DbxRouteModelIdDirective, DbxFirebaseModelViewedEventDirective, DbxListItemAnchorModifierDirective]
+  imports: [
+    UIView,
+    DbxTwoColumnLayoutModule,
+    DemoGuestbookCollectionStoreDirective,
+    DemoGuestbookListComponent,
+    DbxFirebaseCollectionListDirective,
+    DbxListModifierModule,
+    DemoGuestbookDocumentStoreDirective,
+    DbxRouteModelIdDirective,
+    DbxFirebaseModelViewedEventDirective,
+    DbxListItemAnchorModifierDirective,
+    DbxAnchorComponent,
+    DbxButtonModule
+  ]
 })
 export class DemoGuestbookListPageComponent implements OnInit {
   readonly demoAppRouterService = inject(DemoAppRouterService);
@@ -19,6 +32,7 @@ export class DemoGuestbookListPageComponent implements OnInit {
   readonly guestbookConstraints = publishedGuestbooksQuery({ published: true });
 
   readonly guestbookListRef = this.demoAppRouterService.guestbookListRef();
+  readonly guestbookNotesRef = this.demoAppRouterService.guestbookNotesRef();
   readonly makeGuestbookAnchor: AnchorForValueFunction<DocumentDataWithIdAndKey<Guestbook>> = (doc) => this.demoAppRouterService.guestbookRef(doc.id);
 
   ngOnInit(): void {
