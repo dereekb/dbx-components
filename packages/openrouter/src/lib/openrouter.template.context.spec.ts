@@ -209,6 +209,11 @@ describe('compileOpenRouterTemplateScript()', () => {
     expect(result).toEqual({ kind: 'text', text: 'Hi Ana, your upcoming jobs:\n- Grade 3 teacher on Mon, Nov 3\n- Library aide on Tue, Nov 4' });
   });
 
+  it('should compile and run a script that awaits an accessor', async () => {
+    const script = compileOpenRouterTemplateScript({ code: `const worker = await context.accessor.worker(); return 'Hi ' + worker.firstName;`, typeConfig: TEST_JOB_REMINDER_TEMPLATE_TYPE });
+    expect(await script(openRouterTemplateContext({ typeConfig: TEST_JOB_REMINDER_TEMPLATE_TYPE, data: { workerKey: 'wk/1' } }))).toBe('Hi Ana');
+  });
+
   it('should return details or text depending on the data', async () => {
     const script = compileOpenRouterTemplateScript({ code: TEST_GOOD_TEMPLATE_SCRIPTS['detailsOrText'], typeConfig: TEST_JOB_REMINDER_TEMPLATE_TYPE });
     const manyJobs = Array.from({ length: 6 }, (_, i) => ({ title: `Job ${i}`, date: 'Mon' }));
