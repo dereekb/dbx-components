@@ -190,6 +190,7 @@
     "postcss-url": "10.1.4",
     "resize-observer-polyfill": "1.5.1",
     "rollup-plugin-visualizer": "^7.3.0",
+    "secretspec": "0.22.0",
     "semver": "^7.8.6",
     "supertest": "^7.3.2",
     "swc-loader": "^0.2.7",
