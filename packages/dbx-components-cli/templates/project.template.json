@@ -13,7 +13,6 @@
     "lint-fix-all": {
       "executor": "nx:run-commands",
       "options": {
-        "description": "",
         "command": "npx nx run-many --exclude=workspace -t lint --fix"
       }
     },

@@ -4,6 +4,7 @@ import importPlugin from 'eslint-plugin-import-x';
 import jsdocPlugin from 'eslint-plugin-jsdoc';
 import sonarjsPlugin from 'eslint-plugin-sonarjs';
 import unicornPlugin from 'eslint-plugin-unicorn';
+import * as jsoncParser from 'jsonc-eslint-parser';
 import { NESTJS_ESLINT_PLUGIN } from '@dereekb/nestjs/eslint';
 import { DBX_WEB_ESLINT_PLUGIN } from '@dereekb/dbx-web/eslint';
 import { UTIL_ESLINT_PLUGIN } from '@dereekb/util/eslint';
@@ -16,7 +17,7 @@ export default [
   ...nx.configs['flat/typescript'],
   ...nx.configs['flat/javascript'],
   {
-    ignores: ['**/dist', '**/vitest.config.*.timestamp*']
+    ignores: ['**/dist', '**/vitest.config.*.timestamp*', '**/segment.js'] // segment.js is vendored
   },
   {
     plugins: {
@@ -210,7 +211,9 @@ export default [
   },
   {
     files: ['{package,project}.json'],
-    parser: 'jsonc-eslint-parser',
+    languageOptions: {
+      parser: jsoncParser
+    },
     rules: {
       '@nx/dependency-checks': [
         'error',

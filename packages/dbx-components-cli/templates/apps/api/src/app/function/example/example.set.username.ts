@@ -9,7 +9,7 @@ export const exampleSetUsername = onCallWithAPP_CODE_PREFIXNestContext<SetExampl
     const { nest, auth, data } = request;
     const setExampleUsername = await nest.exampleActions.setExampleUsername(data);
 
-    const uid = auth?.uid!;
+    const uid = auth.uid;
 
     const exampleDocument: ExampleDocument = exampleForUser(nest, uid);
     const exists = await exampleDocument.accessor.exists();

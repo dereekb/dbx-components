@@ -25,7 +25,6 @@
       "executor": "nx:run-commands",
       "dependsOn": ["build-eslint-plugins"],
       "options": {
-        "description": "",
         "command": "npx nx run-many --tui=false --parallel=6 --exclude=workspace,util-test,firebase-test,firebase-server-test,dbx-cli-test,llm-test --target=lint"
       }
     },
@@ -33,7 +32,6 @@
       "executor": "nx:run-commands",
       "dependsOn": ["build-eslint-plugins"],
       "options": {
-        "description": "",
         "command": "npx nx run-many --tui=false --parallel=6 --exclude=workspace,util-test,firebase-test,firebase-server-test,dbx-cli-test,llm-test --target=lint --fix"
       }
     },

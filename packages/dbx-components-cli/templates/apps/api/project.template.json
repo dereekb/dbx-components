@@ -102,10 +102,8 @@
       "continuous": true
     },
     "lint": {
-      "executor": "@nx/eslint:eslint",
-      "outputs": ["{options.outputFile}"],
       "options": {
-        "lintFilePatterns": ["API_APP_FOLDER/**/*.ts", "API_APP_FOLDER/package.json", "API_APP_FOLDER/project.json"]
+        "cache-location": ".cache/eslint/API_APP_NAME"
       }
     },
     "test": {

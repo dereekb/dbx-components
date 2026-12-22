@@ -1,7 +1,5 @@
 import nx from '@nx/eslint-plugin';
 import baseConfig from '../../eslint.config.mjs';
-import typescriptParser from '@typescript-eslint/parser';
-import typescriptPlugin from '@typescript-eslint/eslint-plugin';
 import { DBX_WEB_ESLINT_PLUGIN } from '@dereekb/dbx-web/eslint';
 
 export default [
@@ -25,13 +23,9 @@ export default [
   {
     files: ['**/*.ts', '**/*.tsx'],
     languageOptions: {
-      parser: typescriptParser,
       parserOptions: {
         project: ['./ANGULAR_COMPONENTS_FOLDER/tsconfig.lib.json', './ANGULAR_COMPONENTS_FOLDER/tsconfig.spec.json']
       }
-    },
-    plugins: {
-      '@typescript-eslint': typescriptPlugin
     },
     rules: {
       '@typescript-eslint/consistent-type-imports': ['error', { prefer: 'type-imports', fixStyle: 'inline-type-imports' }]

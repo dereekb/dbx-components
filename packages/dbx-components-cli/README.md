@@ -76,6 +76,7 @@ Every command accepts `--json` for machine-readable output. Validators set a non
 - **Modules.** `workspace` (create-nx-workspace + nx.json), `firebase-components`, `app-components`, `api`, `app`, `root` (firebase config, docker, scripts, husky, vitest preset, dependency install, project/tsconfig edits), and `integrations` (zoho scripts + manifest). Each runs four individually-skippable phases — **generate → install → scaffold → configure** (`--skip-generate`, `--skip-install`, `--skip-scaffold`, `--skip-configure`).
 - **Naming** is resolved from explicit positionals **or** an existing `dbx.setup.json`, so a single module can be re-run without re-entering it.
 - **`--templates-only`** runs only the deterministic scaffold; **`--dry-run`** prints the file-write + shell-command plan without touching disk; **`--ci-test`** installs `@dereekb/*` from the CI dist folder and skips the firebase login + final builds.
+- **Lint targets are inferred** by `@nx/eslint/plugin`, which the `workspace` module registers in `nx.json` for `apps/` and `components/`. A project in another top-level folder needs its own `include` entry. When adding modules to an existing workspace, copy that registration (with `cwd: "workspaceRoot"`) into its `nx.json`, or Nx drops the scaffolded `lint` targets without a message.
 
 The deterministic core (naming derivation, order-sensitive token substitution, the scaffold engine, manifest, json-edits, validation) is fully unit-tested offline; `init`'s generate/install/git phases shell out and are exercised via `--dry-run`.
 

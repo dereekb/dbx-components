@@ -101,10 +101,8 @@
       }
     },
     "lint": {
-      "executor": "@nx/eslint:eslint",
-      "outputs": ["{options.outputFile}"],
       "options": {
-        "lintFilePatterns": ["ANGULAR_APP_FOLDER/**/*.ts", "ANGULAR_APP_FOLDER/**/*.html", "ANGULAR_APP_FOLDER/**/*.scss"]
+        "cache-location": ".cache/eslint/ANGULAR_APP_NAME"
       }
     },
     "test": {

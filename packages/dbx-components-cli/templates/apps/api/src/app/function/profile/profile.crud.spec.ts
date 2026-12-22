@@ -7,8 +7,9 @@ APP_CODE_PREFIX_CAMELApiFunctionContextFactory((f) => {
     describe('Profile', () => {
       APP_CODE_PREFIX_CAMELAuthorizedUserAdminContext({ f }, (u) => {
         APP_CODE_PREFIX_CAMELProfileContext({ f, u }, (p) => {
-          // TODO: Test the profile test notifications
-          it('todo', () => {});
+          it('todo', () => {
+            // TODO: Test the profile test notifications
+          });
         });
       });
     });

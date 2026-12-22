@@ -4,6 +4,7 @@
 
 import { type DbxFirebaseEnvironmentOptions } from '@dereekb/dbx-firebase';
 import { type DbxMapboxEnvironmentOptions } from '@dereekb/dbx-web/mapbox';
+// eslint-disable-next-line @nx/enforce-module-boundaries -- firebase.json sits at the workspace root, which Nx treats as its own project
 import firebaseInfo from '../../../../firebase.json';
 
 export interface APP_CODE_PREFIXEnvironment {

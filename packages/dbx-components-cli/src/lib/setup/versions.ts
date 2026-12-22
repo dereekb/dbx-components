@@ -19,7 +19,7 @@ export interface SetupCoreVersions {
   readonly nx: string;
   /**
    * The Angular framework line. Exact rather than a range, because the `@dereekb/*` Angular peers
-   * are themselves exact (`"@angular/core": "22.1.4"`) and Angular requires every framework package
+   * are themselves exact (`"@angular/core": "22.3.3"`) and Angular requires every framework package
    * to sit on the same version — a `^22.0.0` here lets packages installed at different points in
    * the pipeline land on different patches.
    */
@@ -39,15 +39,13 @@ export interface SetupCoreVersions {
  * release is built against.
  */
 export const DEFAULT_SETUP_CORE_VERSIONS: SetupCoreVersions = {
-  dbxComponents: '13.43.0',
-  // 23.0.0 cannot create the workspace at all: its `angular-monorepo` preset dies inside the forked
-  // `@nx/workspace:preset` generator with `Cannot convert undefined or null to object`.
-  nx: '23.1.3',
-  angular: '22.1.4',
+  dbxComponents: '14.35.1',
+  nx: '24.1.1',
+  angular: '22.3.3',
   typescript: '^6.0.3',
   firebaseTools: '15.11.0',
   node: '24',
-  esbuild: '0.27.3'
+  esbuild: '0.28.2'
 };
 
 /**
@@ -55,7 +53,7 @@ export const DEFAULT_SETUP_CORE_VERSIONS: SetupCoreVersions = {
  * npm package name so the install commands can be assembled deterministically.
  */
 export const SETUP_DEPENDENCY_VERSIONS: Readonly<Record<string, string>> = {
-  sharp: '^0.34.5',
+  sharp: '0.35.6',
   // The NestJS runtime for the api app. Installed explicitly because the app is generated with
   // `@nx/node:app` rather than `@nx/node`'s `@nx/nest` wrapper, whose `ensureDependencies` used to
   // add these. Pinned to the `@dereekb/firebase-server` peer range (`@nx/nest` used `^11.0.0`) — a
@@ -65,22 +63,24 @@ export const SETUP_DEPENDENCY_VERSIONS: Readonly<Record<string, string>> = {
   '@nestjs/platform-express': '^12.0.1',
   'reflect-metadata': '^0.2.0',
   tslib: '^2.3.0',
-  firebase: '^12.0.0',
-  'firebase-admin': '^13.0.0',
+  firebase: '^13.5.1',
+  'firebase-admin': '^14.7.0',
   'firebase-functions': '^7.0.0',
-  'firebase-functions-test': '3.4.1',
-  oxfmt: '^0.66.0',
+  'firebase-functions-test': '4.0.0',
+  oxfmt: '^0.83.0',
   'conventional-changelog': '^7.2.0',
   'conventional-recommended-bump': '^11.2.0',
   semver: '^7.7.4',
   yargs: '^18.0.0',
-  // `create-nx-workspace` scaffolds `eslint@^9.8.0`, but the root `eslint.config.mjs` template loads
-  // plugins that have moved past it — `eslint-plugin-unicorn@74` peers `eslint >= 10.4`, so leaving
-  // the v9 line in place fails the plugin install outright with ERESOLVE. Installed alongside the
-  // plugins so npm resolves the upgrade in one pass; every other eslint package the generators add
-  // (`@nx/eslint`, `angular-eslint`, `typescript-eslint`) already peers `^10.0.0`.
+  // The generators scaffold `eslint@^10.0.0`, but `eslint-plugin-unicorn@74` peers `eslint >= 10.4`,
+  // so the floor of that range is too low for the plugins the root `eslint.config.mjs` template loads.
+  // Installed alongside the plugins so npm resolves both in one pass.
   eslint: '10.9.1',
   'eslint-plugin-import-x': '^4.16.2',
+  // `importPlugin.flatConfigs.typescript` in the root `eslint.config.mjs` template names this resolver,
+  // and `eslint-plugin-import-x` only lists it as an optional peer. Lint reports `import-x/export`
+  // errors when it is missing.
+  'eslint-import-resolver-typescript': '4.4.6',
   'eslint-plugin-unused-imports': '4.4.1',
   'eslint-plugin-jsdoc': '^64.3.4',
   'eslint-plugin-sonarjs': '^4.0.3',
@@ -99,11 +99,11 @@ export const SETUP_DEPENDENCY_VERSIONS: Readonly<Record<string, string>> = {
   '@uirouter/angular': '22.0.0',
   '@ngbracket/ngx-layout': '^22.0.1',
   '@ngrx/store-devtools': '^22.0.0',
-  '@firebase/rules-unit-testing': '5.0.0',
+  '@firebase/rules-unit-testing': '6.0.0',
   'angular-calendar': '^0.32.1',
   '@types/segment-analytics': '^0.0.38',
-  '@analogjs/vite-plugin-angular': '~2.7.1',
-  '@ng-forge/dynamic-forms': '1.2.0-next.8'
+  '@analogjs/vite-plugin-angular': '~3.2.0',
+  '@ng-forge/dynamic-forms': '1.3.0'
 };
 
 /**

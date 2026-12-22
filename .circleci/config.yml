@@ -331,6 +331,10 @@ jobs:
             - run:
                 name: Try build
                 command: cd ~/setup-test/myproject && npx -y nx build myproject && npx -y nx build myproject-api
+            # Nothing else runs the scaffolded lint targets. --fix for the same reason as setup init's final block.
+            - run:
+                name: Try lint
+                command: cd ~/setup-test/myproject && npx nx run-many --exclude=workspace -t lint --fix
             - run:
                 name: Run tests
                 command: cd ~/setup-test/myproject && npx nx test myproject-components && npx firebase --project=default emulators:exec --only auth,firestore,storage 'npx nx run-tests myproject-firebase' && npx nx test myproject && npx firebase --project=default emulators:exec --only auth,firestore,storage 'npx nx run-tests myproject-api'
