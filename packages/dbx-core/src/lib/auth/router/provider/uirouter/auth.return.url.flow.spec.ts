@@ -49,6 +49,7 @@ const STATES: Ng2StateDeclaration[] = [
   { name: 'app.home', url: '/home' },
   { name: 'app.item', url: '/item/:id?tab' },
   { name: 'admin', url: '/admin', data: { authRoles: ['admin'], redirectTo: { ref: 'app' } } },
+  { name: 'member', url: '/member', data: { authRoles: ['user'], redirectTo: { ref: 'app' } } },
   {
     name: 'lazy.**',
     url: '/lazy',
@@ -255,5 +256,13 @@ describe('post-login return URL flow', () => {
     auth._authUserState.next('user');
     await authRouterService.goToReturnUrlOrApp();
     await expectState(uiRouter, 'app.home');
+  });
+
+  it('(j) should let a signed-in user into a state that requires a role they have', async () => {
+    const { auth, uiRouter } = setup();
+    auth._authUserState.next('user');
+
+    uiRouter.urlService.url('/member');
+    await expectState(uiRouter, 'member');
   });
 });

@@ -147,7 +147,7 @@ export function hasAuthRoleDecisionPipe(stateData: HasAuthRoleStateData): Operat
     }
 
     return {
-      requiredRoles: new Set<AuthRole>(config.authRoles),
+      requiredRoles: new Set<AuthRole>(asArray(config.authRoles)),
       authRolesMode: config.authRolesMode
     };
   });
