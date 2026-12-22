@@ -81,6 +81,7 @@
       }
     },
     "build": {
+      "//": "`thirdParty: true` is a startup-time setting. Left external, the bare `date-fns` import alone costs ~2 s of CPU on EVERY command: Node 24 re-parses that package's 138 KB `exports` map on each ESM resolve, and its barrel is 304 modules. `check-startup` fails if it comes back. The externals are explained on `build-standalone`.",
       "executor": "@nx/esbuild:esbuild",
       "outputs": ["{options.outputPath}"],
       "defaultConfiguration": "production",
@@ -93,10 +94,10 @@
         "platform": "node",
         "target": "node20",
         "bundle": true,
-        "thirdParty": false,
+        "thirdParty": true,
         "skipTypeCheck": true,
         "declaration": false,
-        "external": ["class-validator", "class-transformer"],
+        "external": ["class-validator", "class-transformer", "@prettier/plugin-oxc", "@prettier/plugin-hermes", "@prettier/plugin-pug", "prettier-plugin-astro", "prettier-plugin-marko", "@zackad/prettier-plugin-twig", "@shopify/prettier-plugin-liquid", "@astrojs/compiler-rs"],
         "esbuildOptions": {
           "banner": {
             "js": "#!/usr/bin/env node\nimport { createRequire as __createRequire } from 'node:module';\nconst require = __createRequire(import.meta.url);"
@@ -118,7 +119,7 @@
       }
     },
     "build-standalone": {
-      "//": "The single self-contained artifact shipped through the API's signed asset-download path. `thirdParty: true` is what makes it runnable outside the workspace - the default build leaves yargs/rxjs/firebase/date-fns as bare imports against a `private: true` package.json full of peerDependencies, so downloading that file alone gets you a CLI that cannot start. The externals below are oxfmt's OPTIONAL prettier plugins (Astro/Twig/Pug/Liquid/Marko/...), reached only through lazy import() for languages this CLI never formats; they are not installed, so bundling them is a hard resolve error. oxfmt itself is reached only by the codegen scan-helpers, never by a CLI command. Exposed as its own target rather than a `build` configuration because apps/demo-api's copy-cli-artifact needs it as a dependsOn edge, and TargetDependencyConfig has no `configuration` field (node_modules/nx/dist/src/config/workspace-json-project-json.d.ts:150). Invoking it as a nested `npx nx run demo-cli:build:standalone` instead is what deadlocked `demo-api:serve`: demo-cli -> demo-api is a static graph edge, so the nested process re-entered demo-api while serve/build-watch were registered running and blocked on \"Waiting for demo-api:serve in another nx process\".",
+      "//": "The single self-contained artifact shipped through the API's signed asset-download path. `thirdParty: true` is what makes it runnable outside the workspace - with yargs/rxjs/firebase/date-fns left as bare imports against a `private: true` package.json full of peerDependencies, downloading that file alone gets you a CLI that cannot start. The externals below are oxfmt's OPTIONAL prettier plugins (Astro/Twig/Pug/Liquid/Marko/...), reached only through lazy import() for languages this CLI never formats; they are not installed, so bundling them is a hard resolve error. oxfmt itself is reached only by the codegen scan-helpers, never by a CLI command. Exposed as its own target rather than a `build` configuration because apps/demo-api's copy-cli-artifact needs it as a dependsOn edge, and TargetDependencyConfig has no `configuration` field (node_modules/nx/dist/src/config/workspace-json-project-json.d.ts:150). Invoking it as a nested `npx nx run demo-cli:build:standalone` instead is what deadlocked `demo-api:serve`: demo-cli -> demo-api is a static graph edge, so the nested process re-entered demo-api while serve/build-watch were registered running and blocked on \"Waiting for demo-api:serve in another nx process\".",
       "executor": "@nx/esbuild:esbuild",
       "outputs": ["{options.outputPath}"],
       "dependsOn": ["generate-api-manifest", "generate-firestore-query-manifest", "generate-notification-manifest"],
@@ -148,6 +149,16 @@
         ],
         "minify": true,
         "sourcemap": false
+      }
+    },
+    "check-startup": {
+      "//": "Startup budget for the built CLI: `--version` may cost at most 20x the CPU of a bare `node -e 0`, and no package with a huge `exports` map may load from node_modules. See tools/scripts/check-cli-startup.mjs.",
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["build"],
+      "options": {
+        "command": "node tools/scripts/check-cli-startup.mjs dist/apps/demo-cli/index.js",
+        "cwd": "{workspaceRoot}"
       }
     },
     "typecheck": {

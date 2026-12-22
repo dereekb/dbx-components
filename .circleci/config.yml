@@ -270,6 +270,9 @@ jobs:
       - run:
           name: run zoho-cli integration tests
           command: bash packages/zoho/cli/test/test-cli.sh
+      - run:
+          name: check demo-cli startup budget
+          command: npx nx run demo-cli:check-startup
   # Scaffolds a throwaway project with `dbx-components-cli setup init`, then builds and tests it.
   # This is the end-to-end check on the setup templates + module pipeline: it proves a freshly
   # scaffolded project compiles and its tests pass against the packages built by the `build` job.
