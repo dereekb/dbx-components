@@ -25,6 +25,8 @@ import { type LlmModelId, type LlmModelSlugMap, type LlmReasoningConfig } from '
  * - `'effort-minimal'` — `reasoning_effort: 'minimal'`, for a gateway that rejects `'none'`.
  * - `'nested-disabled'` — the OpenRouter-flavoured `reasoning: { enabled: false }`, for an aggregator that proxies
  *   OpenRouter semantics behind an OpenAI-compatible path.
+ * - `'thinking-disabled'` — `thinking: { type: 'disabled' }`, DeepSeek's native switch, for a route that accepts
+ *   the `'none'` band and reasons anyway.
  * - `'omit'` — send nothing. The escape hatch for a strict gateway that rejects every encoding above; a run under it
  *   should be flagged by a reasoning-floor detector rather than silently billed.
  *
@@ -32,7 +34,7 @@ import { type LlmModelId, type LlmModelSlugMap, type LlmReasoningConfig } from '
  * `Readonly<Record<LlmReasoningOffEncoding, …>>`, so adding an encoding here is one edit and the compiler forces the
  * transport to map it — a validator can never accept an encoding the transport cannot send.
  */
-export const LLM_REASONING_OFF_ENCODINGS = ['effort-none', 'effort-minimal', 'nested-disabled', 'omit'] as const;
+export const LLM_REASONING_OFF_ENCODINGS = ['effort-none', 'effort-minimal', 'nested-disabled', 'thinking-disabled', 'omit'] as const;
 
 /**
  * How an OpenAI-compatible transport encodes "reasoning is OFF" ({@link LLM_REASONING_OFF_ENCODINGS}).

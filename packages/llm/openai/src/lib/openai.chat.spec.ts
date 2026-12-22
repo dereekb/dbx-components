@@ -12,6 +12,7 @@ describe('LLM_OPENAI_REASONING_OFF_PARAMS', () => {
       'effort-none': { reasoning_effort: 'none' },
       'effort-minimal': { reasoning_effort: 'minimal' },
       'nested-disabled': { reasoning: { enabled: false } },
+      'thinking-disabled': { thinking: { type: 'disabled' } },
       omit: {}
     });
   });
