@@ -3,6 +3,11 @@
 # the working directory), so switch to this script's own directory wherever it was invoked from.
 cd "$(dirname "$0")" || exit 1
 
+# Re-run once through the secrets launcher, which reads secretspec.toml on the host. See tools/scripts/with-secrets.mjs.
+if [ -z "${SECRETS_ENV_NAMES+x}" ]; then
+  exec node tools/scripts/with-secrets.mjs -- bash "./$(basename "$0")" "$@"
+fi
+
 # With dbx-claude installed and this repo configured for it (.dbx-claude/dbx-claude.json
 # `capabilityConfig.docker.options.serve`), hand off to `dbx-claude serve server`. It binds to a server that is
 # already running (started by an agent, another terminal or by hand) instead of colliding on the container
@@ -53,6 +58,12 @@ export NX_INVOCATION_ROOT_PID
 # what the host already built. Unlike `nx reset --onlyWorkspaceData`, it keeps the DBs and the project-graph cache.
 node --disable-warning=ExperimentalWarning tools/scripts/prepare-container-nx-state.mjs --container demo-api-server
 
+SECRET_ENV_ARGS=()
+
+for VAR_NAME in $SECRETS_ENV_NAMES; do
+  SECRET_ENV_ARGS+=(-e "$VAR_NAME")
+done
+
 docker compose run --rm --name=demo-api-server --service-ports \
-  -e NX_INVOCATION_ROOT_PID \
+  -e NX_INVOCATION_ROOT_PID "${SECRET_ENV_ARGS[@]}" \
   demo-api-server npx nx serve demo-api
