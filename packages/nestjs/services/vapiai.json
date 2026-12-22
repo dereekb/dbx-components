@@ -59,7 +59,7 @@
           "file": "vapiai/src/lib/webhook/webhook.vapiai.module.ts"
         }
       ],
-      "notes": "Member of the webhook group."
+      "notes": "Member of the webhook group. Required when the verification type is secret."
     },
     {
       "key": "VAPI_AI_WEBHOOK_SECRET_VERIFICATION_TYPE",
@@ -68,6 +68,8 @@
       "required": "optional",
       "format": "enum",
       "values": ["hmac", "secret"],
+      "whenMissing": { "unset": "none", "placeholder": "boot" },
+      "standIn": "hmac",
       "tags": ["webhook"],
       "readBy": [
         {
@@ -76,7 +78,7 @@
           "file": "vapiai/src/lib/webhook/webhook.vapiai.module.ts"
         }
       ],
-      "notes": "Defaults to hmac when the HMAC secret is set, else secret (webhook.vapiai.verify.ts)."
+      "notes": "Defaults to hmac when the HMAC secret is set, else secret (webhook.vapiai.verify.ts). The API does not start with an unknown value. The value none turns verification off."
     },
     {
       "key": "VAPI_AI_WEBHOOK_SIGNATURE_PREFIX",
