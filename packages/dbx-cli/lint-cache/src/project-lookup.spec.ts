@@ -61,19 +61,19 @@ describe('project-lookup', () => {
       expect(root?.projectRoot).toBe('.');
     });
 
-    it('captures hasLintTarget and lintFilePatterns', async () => {
-      await scaffoldProject({ workspaceRoot, relDir: 'packages/with-lint', name: 'with-lint', lint: true, lintFilePatterns: ['packages/with-lint/**/*.ts'] });
+    it('reports hasLintTarget for a converted, executor-less lint target', async () => {
+      await scaffoldProject({ workspaceRoot, relDir: 'packages/with-stub', name: 'with-stub', lint: true });
+      await mkdir(join(workspaceRoot, 'packages/with-empty-stub'), { recursive: true });
+      await writeFile(join(workspaceRoot, 'packages/with-empty-stub/project.json'), JSON.stringify({ name: 'with-empty-stub', targets: { lint: {} } }));
       await scaffoldProject({ workspaceRoot, relDir: 'packages/no-lint', name: 'no-lint', lint: false });
 
       const projects = listProjects(workspaceRoot);
 
-      const withLint = projects.find((p) => p.name === 'with-lint');
-      expect(withLint?.hasLintTarget).toBe(true);
-      expect(withLint?.lintFilePatterns).toEqual(['packages/with-lint/**/*.ts']);
-
-      const noLint = projects.find((p) => p.name === 'no-lint');
-      expect(noLint?.hasLintTarget).toBe(false);
-      expect(noLint?.lintFilePatterns).toBeUndefined();
+      expect(projects.map((p) => [p.name, p.hasLintTarget])).toEqual([
+        ['no-lint', false],
+        ['with-empty-stub', true],
+        ['with-stub', true]
+      ]);
     });
 
     it('discovers nested sub-projects (recursion through a grouping directory)', async () => {
@@ -123,13 +123,12 @@ describe('project-lookup', () => {
 
   describe('findProject', () => {
     it('resolves a project under a non-standard top-level dir (components/)', async () => {
-      await scaffoldProject({ workspaceRoot, relDir: 'components/comp-d', name: 'comp-d', lint: true, lintFilePatterns: ['components/comp-d/**/*.ts'] });
+      await scaffoldProject({ workspaceRoot, relDir: 'components/comp-d', name: 'comp-d', lint: true });
 
       const project = findProject(workspaceRoot, 'comp-d');
 
       expect(project?.name).toBe('comp-d');
       expect(project?.projectRoot).toBe('components/comp-d');
-      expect(project?.lintFilePatterns).toEqual(['components/comp-d/**/*.ts']);
     });
 
     it('resolves apps/packages/tools projects (no regression)', async () => {
@@ -168,8 +167,8 @@ interface ScaffoldProjectInput {
   /** Workspace-relative directory for the project; `''` places it at the workspace root. */
   readonly relDir: string;
   readonly name: string;
+  /** Writes the stub Nx 24's conversion leaves behind: options for the inferred target, and no executor. */
   readonly lint: boolean;
-  readonly lintFilePatterns?: readonly string[];
 }
 
 async function scaffoldProject(input: ScaffoldProjectInput): Promise<void> {
@@ -177,7 +176,7 @@ async function scaffoldProject(input: ScaffoldProjectInput): Promise<void> {
   await mkdir(dir, { recursive: true });
   const targets: Record<string, unknown> = {};
   if (input.lint) {
-    targets['lint'] = { executor: '@nx/eslint:lint', options: input.lintFilePatterns ? { lintFilePatterns: input.lintFilePatterns } : {} };
+    targets['lint'] = { options: { 'cache-location': `.cache/eslint/${input.name}` } };
   }
   await writeFile(join(dir, 'project.json'), JSON.stringify({ name: input.name, targets }), 'utf8');
 }

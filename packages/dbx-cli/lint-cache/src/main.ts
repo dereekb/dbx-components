@@ -2,8 +2,9 @@
  * Build- and query-time CLI for caching lint results of one or more Nx
  * projects so multi-agent lint cleanup does not re-run the linter per agent.
  *
- * Two engines are supported via `--linter`: `eslint` (the default — the explicit
- * `lint` target) and `oxlint` (the target inferred by the `@nx/oxlint` plugin).
+ * Two engines are supported via `--linter`: `eslint` (the default — the `lint`
+ * target inferred by `@nx/eslint/plugin`) and `oxlint` (the target inferred by
+ * `@nx/oxlint`).
  * Each writes its own cache files, so both tiers can share one cache directory:
  * `<project>.json` / `index.json` for ESLint, `<project>.oxlint.json` /
  * `index.oxlint.json` for oxlint.
@@ -33,11 +34,11 @@ import { filterProjects, runBuildMany, type BuildManyProgressEvent } from './bui
 import { renderResult, type OutputFormat } from './format';
 import { listProjects } from './project-lookup';
 import { runQuery } from './query';
-import { cacheFileName, DEFAULT_LINT_CACHE_LINTER, LINT_CACHE_LINTERS, LINT_CACHE_LINTER_TARGET_IS_INFERRED, LINT_CACHE_LINTER_TARGET_NAMES, type LintCacheLinter } from './types';
+import { cacheFileName, DEFAULT_LINT_CACHE_LINTER, LINT_CACHE_LINTERS, LINT_CACHE_LINTER_TARGET_NAMES, type LintCacheLinter } from './types';
 
 const FORMAT_CHOICES: readonly OutputFormat[] = ['summary', 'rules', 'files', 'messages', 'json'];
 const SEVERITY_CHOICES = ['error', 'warning'] as const;
-const LINTER_OPTION = { choices: LINT_CACHE_LINTERS, default: DEFAULT_LINT_CACHE_LINTER, describe: 'Which lint engine to use: `eslint` (the explicit `lint` target) or `oxlint` (the target inferred by @nx/oxlint).' } as const;
+const LINTER_OPTION = { choices: LINT_CACHE_LINTERS, default: DEFAULT_LINT_CACHE_LINTER, describe: 'Which lint engine to use: `eslint` (the `lint` target inferred by @nx/eslint/plugin) or `oxlint` (the target inferred by @nx/oxlint).' } as const;
 
 interface CommonArgs {
   readonly workspace: Maybe<string>;
@@ -159,7 +160,7 @@ await yargs(hideBin(process.argv))
       const include = (args.include ?? []) as readonly string[];
       const exclude = (args.exclude ?? []) as readonly string[];
       const linter = args.linter as LintCacheLinter;
-      const projects = listProjects(workspaceRoot, LINT_CACHE_LINTER_TARGET_NAMES[linter], { resolveInferredTargets: LINT_CACHE_LINTER_TARGET_IS_INFERRED[linter] });
+      const projects = listProjects(workspaceRoot, LINT_CACHE_LINTER_TARGET_NAMES[linter], { resolveInferredTargets: true });
       const lintable = args.all ? projects : projects.filter((p) => p.hasLintTarget);
       const filtered = filterProjects({ projects: lintable, include, exclude });
       for (const p of filtered) {

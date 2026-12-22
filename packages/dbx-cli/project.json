@@ -104,7 +104,11 @@
           "externalDependencies": ["eslint"]
         }
       ],
+      "metadata": {
+        "description": "Limited to src. The nested projects under packages/dbx-cli each lint themselves, and the inferred `eslint packages/dbx-cli` would lint them all again."
+      },
       "options": {
+        "command": "eslint packages/dbx-cli/src --config packages/dbx-cli/eslint.config.mjs",
         "cache": true,
         "cache-location": ".cache/eslint/dbx-cli",
         "cache-strategy": "content"

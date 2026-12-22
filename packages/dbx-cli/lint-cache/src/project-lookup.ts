@@ -23,18 +23,17 @@ export interface ProjectInfo {
   readonly name: string;
   readonly projectRoot: string;
   readonly absoluteRoot: string;
-  readonly lintFilePatterns: Maybe<readonly string[]>;
   readonly hasLintTarget: boolean;
 }
 
 /**
- * Project names that declare a given target in the Nx *project graph*, cached per
+ * Project names that have a given target in the Nx *project graph*, cached per
  * `(workspaceRoot, targetName)` for the life of the process.
  *
- * Needed because an **inferred** target — the kind `@nx/oxlint` produces — exists
- * only in the graph and is never written to `project.json`, so the disk scan below
- * cannot see it. Reading the graph costs a subprocess, so it is consulted lazily
- * and only when the disk scan comes up empty (see {@link listProjects}).
+ * Needed because an **inferred** target — the kind `@nx/eslint/plugin` and `@nx/oxlint`
+ * produce — may exist only in the graph, with no key in `project.json`, so the disk scan
+ * below cannot see it. Reading the graph costs a subprocess that takes seconds, so it is
+ * consulted lazily (see {@link resolveInferredTargets}).
  */
 const graphTargetCache = new Map<string, ReadonlySet<string>>();
 
@@ -42,8 +41,9 @@ const graphTargetCache = new Map<string, ReadonlySet<string>>();
  * Asks Nx which projects have a given target, including targets contributed by
  * inference plugins rather than declared in `project.json`.
  *
- * Failure is non-fatal and yields an empty set: callers fall back to the disk scan,
- * which is the correct answer for every explicitly-declared target.
+ * Failure is non-fatal and yields an empty set, so callers fall back to the targets
+ * declared in `project.json`. It is reported on stderr, because a project whose target
+ * is only inferred is then skipped.
  *
  * @param workspaceRoot - Absolute path to the Nx workspace root.
  * @param targetName - The target to look for, e.g. `oxlint`.
@@ -64,7 +64,9 @@ export function projectNamesWithTarget(workspaceRoot: string, targetName: string
       });
       const parsed = JSON.parse(stdout) as unknown;
       names = Array.isArray(parsed) ? (parsed.filter((n) => typeof n === 'string') as readonly string[]) : [];
-    } catch {
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      console.warn(`[warn] could not ask Nx which projects have a "${targetName}" target, so only projects that declare it in project.json are linted: ${message}`);
       names = [];
     }
     cached = new Set(names);
@@ -104,9 +106,10 @@ function discoverTopLevelDirs(workspaceRoot: string): readonly string[] {
  * workspace (skipping the dependency/build/cache and hidden dirs filtered by
  * {@link discoverTopLevelDirs}), so the project is found regardless of which
  * top-level directory holds it (`apps/`, `packages/`, `tools/`, `components/`,
- * `libs/`, …). Falls back to the workspace-root project.json. Returns the
- * project's workspace-relative root and its `lint.options.lintFilePatterns` if
- * one was declared.
+ * `libs/`, …). Falls back to the workspace-root project.json.
+ *
+ * `hasLintTarget` reflects `project.json` only: a target that exists only in the
+ * Nx graph is reported as `false` here.
  *
  * @param workspaceRoot - Absolute path to the Nx workspace root.
  * @param projectName - The Nx project name to locate (matches against the `name` field in project.json).
@@ -168,17 +171,16 @@ function walkForProject(input: WalkForProjectInput): Maybe<ProjectInfo> {
  * `hasLintTarget` is left to the caller so this stays useful for future
  * inspection commands that do not care whether `lint` is wired up.
  *
- * An **inferred** target (one contributed by an Nx plugin, e.g. the `oxlint` target
- * `@nx/oxlint` produces) never appears in `project.json`, so the disk scan alone
- * reports `hasLintTarget: false` for every project. Pass
- * `options.resolveInferredTargets` for those targets and the flag is recomputed
- * from the Nx project graph instead. It is opt-in rather than inferred from an
- * empty disk scan so a declared target never pays for the subprocess, and so an
- * empty or non-Nx directory does not silently shell out.
+ * An **inferred** target (one contributed by an Nx plugin: `lint` by
+ * `@nx/eslint/plugin`, `oxlint` by `@nx/oxlint`) may have no key in `project.json`,
+ * and the disk scan alone then reports `hasLintTarget: false`. Pass
+ * `options.resolveInferredTargets` to also look those up in the Nx project graph.
+ * It is opt-in because the query takes seconds: a caller that filters the projects
+ * should filter first and pass the rest to {@link resolveInferredTargets}.
  *
  * @param workspaceRoot - Absolute path to the Nx workspace root.
  * @param targetName - The lint target to report on via `hasLintTarget`. Defaults to `lint`.
- * @param options - Set `resolveInferredTargets` when the target comes from an Nx inference plugin.
+ * @param options - Set `resolveInferredTargets` to also find targets that exist only in the Nx project graph.
  * @returns Every discovered project, sorted by name.
  */
 export function listProjects(workspaceRoot: string, targetName: string = DEFAULT_TARGET_NAME, options: ListProjectsOptions = {}): readonly ProjectInfo[] {
@@ -193,29 +195,37 @@ export function listProjects(workspaceRoot: string, targetName: string = DEFAULT
 
   out.sort((a, b) => a.name.localeCompare(b.name));
 
-  return options.resolveInferredTargets ? withInferredTarget(workspaceRoot, targetName, out) : out;
+  return options.resolveInferredTargets ? resolveInferredTargets(workspaceRoot, targetName, out) : out;
 }
 
 export interface ListProjectsOptions {
   /**
-   * Resolve `hasLintTarget` from the Nx project graph rather than from
-   * `project.json`. Required for targets contributed by an inference plugin.
+   * Also set `hasLintTarget` for a target that exists only in the Nx project
+   * graph, with no key in `project.json`.
    */
   readonly resolveInferredTargets?: boolean;
 }
 
 /**
- * Recomputes `hasLintTarget` from the Nx project graph, for the case where the
- * target is inferred rather than declared in any `project.json`.
+ * Marks the projects whose target exists only in the Nx project graph.
+ *
+ * An inferred target may have no key in `project.json`: Nx 24's lint conversion deletes the key when no option is
+ * left to keep. Nx is asked only when at least one of `projects` declares no target, because the query takes
+ * seconds. A declared target always keeps its flag, so a key that Nx drops still runs and fails loudly instead of
+ * being skipped.
  *
  * @param workspaceRoot - Absolute path to the Nx workspace root.
- * @param targetName - The inferred target to look up in the graph.
- * @param projects - The projects discovered by the disk scan.
- * @returns The same projects, with `hasLintTarget` set from the graph.
+ * @param targetName - The target to look up in the graph.
+ * @param projects - The projects to resolve, as read from disk.
+ * @returns The same projects in the same order, with `hasLintTarget` also set for inferred targets.
  */
-function withInferredTarget(workspaceRoot: string, targetName: string, projects: readonly ProjectInfo[]): readonly ProjectInfo[] {
-  const names = projectNamesWithTarget(workspaceRoot, targetName);
-  return projects.map((p) => ({ ...p, hasLintTarget: names.has(p.name) }));
+export function resolveInferredTargets(workspaceRoot: string, targetName: string, projects: readonly ProjectInfo[]): readonly ProjectInfo[] {
+  let result = projects;
+  if (projects.some((p) => !p.hasLintTarget)) {
+    const names = projectNamesWithTarget(workspaceRoot, targetName);
+    result = projects.map((p) => (p.hasLintTarget || !names.has(p.name) ? p : { ...p, hasLintTarget: true }));
+  }
+  return result;
 }
 
 interface CollectProjectsInput {
@@ -244,7 +254,7 @@ function collectProjects(input: CollectProjectsInput): void {
 
 interface RawProjectJson {
   readonly name?: string;
-  readonly targets?: Record<string, { readonly executor?: string; readonly options?: { readonly lintFilePatterns?: readonly string[] } }>;
+  readonly targets?: Record<string, unknown>;
 }
 
 function readProjectJson(path: string): Maybe<RawProjectJson> {
@@ -266,13 +276,10 @@ interface ToProjectInfoInput {
 
 function toProjectInfo(input: ToProjectInfoInput): ProjectInfo {
   const { workspaceRoot, projectRoot, pj, targetName } = input;
-  const lintTarget = pj.targets?.[targetName];
-  const lintPatterns = lintTarget?.options?.lintFilePatterns;
   return {
     name: pj.name ?? '',
     projectRoot: relative(workspaceRoot, projectRoot) || '.',
     absoluteRoot: projectRoot,
-    lintFilePatterns: Array.isArray(lintPatterns) && lintPatterns.length > 0 ? lintPatterns : undefined,
-    hasLintTarget: lintTarget != null
+    hasLintTarget: pj.targets?.[targetName] != null
   };
 }
