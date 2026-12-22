@@ -45,7 +45,7 @@ export const base: APP_CODE_PREFIXEnvironment = {
   staging: false,
   testing: false,
   analytics: {
-    segment: '0GAAlnvz7dqWk5N6t3Cw89Ep6N1G1MQM'
+    segment: '' // Analytics only runs when `production` is true: set the keys in environment.prod.ts and environment.staging.ts
   },
   firebase: {
     // 'off' (memory cache) gives the fastest first reads; 'single-tab' / 'multi-tab' add an IndexedDB cache for reloads and offline reads, at the cost of first-read latency for 'multi-tab'.

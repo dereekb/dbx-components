@@ -1,4 +1,4 @@
-import { mkdtempSync, existsSync, readFileSync } from 'node:fs';
+import { mkdtempSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -103,6 +103,33 @@ describe('module scaffold → validate round-trip', () => {
     expect(existsSync(join(dir, 'test-gethapier-api.sh'))).toBe(true);
     expect(existsSync(join(dir, 'dbx.setup.json'))).toBe(true);
     expect(readFileSync(join(dir, '.firebaserc'), 'utf8')).toContain('gethapierapp-staging');
+  });
+
+  it('writes only the env keys the scaffolded modules read', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'dbxc-mod-env-'));
+    runModuleScaffold(SETUP_MODULES.root, makeContext(dir));
+
+    const keyLines = (file: string) =>
+      readFileSync(join(dir, file), 'utf8')
+        .split('\n')
+        .filter((line) => line !== '' && !line.startsWith('#'));
+    const env = keyLines('.env');
+    expect(env.map((line) => line.split('=')[0])).toEqual(['THIS_FILE_IS_COMMITTED_TO_GITHUB', 'PUT_YOUR_REAL_SECRETS_INTO_ENV_SECRET', 'CLIENT_APP_URL', 'MAILGUN_DOMAIN', 'MAILGUN_API_KEY', 'MAILGUN_SENDER_NAME', 'MAILGUN_SENDER_EMAIL']);
+    expect(env).toContain('CLIENT_APP_URL=http://localhost:9310');
+    expect(keyLines('.env.local')).toEqual(['MAILGUN_SANDBOX_API_KEY=placeholder', 'MAILGUN_SANDBOX_DOMAIN=placeholder']);
+  });
+
+  it('keeps edited env files when root is scaffolded again', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'dbxc-mod-env-again-'));
+    const context = makeContext(dir);
+    const envPaths = ['.env', '.env.local', '.env.prod', '.env.staging'].map((file) => join(dir, file));
+    runModuleScaffold(SETUP_MODULES.root, context);
+    envPaths.forEach((path) => writeFileSync(path, 'ADDED_LATER=value\n'));
+
+    const results = runModuleScaffold(SETUP_MODULES.root, context);
+    const kept = results.filter((result) => result.kept).map((result) => result.destPath);
+    expect([...kept].sort((a, b) => a.localeCompare(b))).toEqual([...envPaths].sort((a, b) => a.localeCompare(b)));
+    envPaths.forEach((path) => expect(readFileSync(path, 'utf8')).toBe('ADDED_LATER=value\n'));
   });
 
   describe('project.json targets', () => {

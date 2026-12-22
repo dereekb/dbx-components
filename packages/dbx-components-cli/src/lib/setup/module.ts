@@ -113,9 +113,11 @@ export function moduleExpectedFiles(module: SetupModule, context: SetupContext):
  * @param module - The module to run.
  * @param context - The shared setup context.
  * @param flags - Which phases to skip.
- * @returns Resolves once the requested phases have run.
+ * @returns The scaffold's write results, or an empty list when the scaffold phase is skipped.
  */
-export async function runModulePhases(module: SetupModule, context: SetupContext, flags: ModulePhaseFlags): Promise<void> {
+export async function runModulePhases(module: SetupModule, context: SetupContext, flags: ModulePhaseFlags): Promise<readonly ScaffoldWriteResult[]> {
+  let results: readonly ScaffoldWriteResult[] = [];
+
   if (!flags.skipGenerate && module.generate) {
     await module.generate(context);
   }
@@ -123,9 +125,11 @@ export async function runModulePhases(module: SetupModule, context: SetupContext
     await module.install(context);
   }
   if (!flags.skipScaffold) {
-    runModuleScaffold(module, context);
+    results = runModuleScaffold(module, context);
   }
   if (!flags.skipConfigure && module.configure) {
     await module.configure(context);
   }
+
+  return results;
 }

@@ -1,15 +1,20 @@
 /**
  * Specs for the add-on registry + the subtle pure logic: the `mcp` dependency on
  * `oidc`, and the manifest-aware OIDC-module token flip (re-running `oidc` after
- * `mcp` must keep the MCP resource-server config).
+ * `mcp` must keep the MCP resource-server config), plus how the add-ons share
+ * `.dbx-claude/services.json`.
  */
 
-import { describe, expect, it } from 'vitest';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { deriveSetupNaming } from '../naming.js';
 import { buildSetupTokenTable } from '../tokens.js';
 import { buildSetupManifest, withInstalledAddon, type DbxSetupManifest } from '../manifest.js';
 import { DEFAULT_SETUP_CORE_VERSIONS } from '../versions.js';
 import { unmetAddonDependencies, type AddonContext } from '../addon.js';
+import { SERVICES_FILE_PATH } from '../services-file.js';
 import { SETUP_ADDONS, SETUP_ADDON_IDS } from './index.js';
 import { buildOidcTokens } from './oidc.addon.js';
 
@@ -39,7 +44,7 @@ describe('add-on registry', () => {
 });
 
 describe('dbx-claude add-on', () => {
-  it('scaffolds the .dbx-claude/dbx-claude.json marker with the project name and no configure edits', () => {
+  it('scaffolds the .dbx-claude/dbx-claude.json marker with the project name', () => {
     const addon = SETUP_ADDONS['dbx-claude'];
     const plan = addon.buildScaffoldPlan(contextWith(BASE_MANIFEST));
     expect(plan).toHaveLength(1);
@@ -48,7 +53,10 @@ describe('dbx-claude add-on', () => {
     expect(marker.kind).toBe('dbx-components');
     expect(marker.project).toBe('testproj');
     expect(marker.capabilities).toEqual(['audit', 'dbx-components']);
-    expect(addon.configure(contextWith(BASE_MANIFEST))).toEqual({ injections: [], fileEdits: [] });
+  });
+
+  it('reports the services file as created by configure, outside the scaffold plan setup validate checks', () => {
+    expect(SETUP_ADDONS['dbx-claude'].configure(contextWith(BASE_MANIFEST))).toEqual({ injections: [], fileEdits: [{ path: join('/tmp/none', SERVICES_FILE_PATH), status: 'created' }] });
   });
 
   it('points docker serve at the API server container, supervises its build-watch task and prepares its Nx state', () => {
@@ -61,6 +69,60 @@ describe('dbx-claude add-on', () => {
     expect(serve.supervise.tasks).toEqual(['testproj-api:build-watch']);
     expect(serve.preLaunch).toEqual(['node', '--disable-warning=ExperimentalWarning', 'tools/scripts/prepare-container-nx-state.mjs', '--container', 'testproj-api-server']);
     expect(serve.healthCheck.url).toBe('http://localhost:9300/');
+  });
+});
+
+describe('.dbx-claude/services.json', () => {
+  let dir: string;
+  let servicesPath: string;
+
+  const context = (): AddonContext => ({ ...contextWith(BASE_MANIFEST), workspaceRoot: dir, dryRun: false });
+  const servicesEdits = (id: 'oidc' | 'dbx-claude') =>
+    SETUP_ADDONS[id]
+      .configure(context())
+      .fileEdits.filter((edit) => edit.path === servicesPath)
+      .map((edit) => edit.status);
+  const apiServices = () => {
+    const file = JSON.parse(readFileSync(servicesPath, 'utf8')) as { readonly consumers: Record<string, { readonly uses: readonly (string | { readonly service: string })[] }> };
+    return file.consumers[NAMING.apiAppName].uses.map((use) => (typeof use === 'string' ? use : use.service));
+  };
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'dbxc-addons-'));
+    servicesPath = join(dir, SERVICES_FILE_PATH);
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('is written once: a second run leaves an edited file alone', () => {
+    expect(servicesEdits('dbx-claude')).toEqual(['created']);
+    expect(apiServices()).not.toContain('oidc-provider');
+
+    const edited = '{ "version": 1, "consumers": {} }\n';
+    writeFileSync(servicesPath, edited);
+    expect(servicesEdits('dbx-claude')).toEqual(['unchanged']);
+    expect(readFileSync(servicesPath, 'utf8')).toBe(edited);
+  });
+
+  it('gets oidc-provider once when oidc is installed after dbx-claude', () => {
+    servicesEdits('dbx-claude');
+    expect(servicesEdits('oidc')).toEqual(['edited']);
+    expect(servicesEdits('oidc')).toEqual(['unchanged']);
+    expect(apiServices().filter((id) => id === 'oidc-provider')).toHaveLength(1);
+  });
+
+  it('is not created by oidc in a project without the dbx-claude add-on', () => {
+    expect(servicesEdits('oidc')).toEqual([]);
+  });
+
+  it('lists oidc-provider when dbx-claude is installed after oidc', () => {
+    const oidcModulePath = join(dir, NAMING.apiAppFolder, 'src/app/api/oidc/oidc.module.ts');
+    mkdirSync(dirname(oidcModulePath), { recursive: true });
+    writeFileSync(oidcModulePath, '');
+    servicesEdits('dbx-claude');
+    expect(apiServices()).toContain('oidc-provider');
   });
 });
 

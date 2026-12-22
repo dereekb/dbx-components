@@ -1,8 +1,9 @@
 /**
  * The `dbx-claude` add-on — writes the `.dbx-claude/dbx-claude.json` project
  * marker that opts a project into the dbx-claude tooling (the globally-registered
- * MCP server + passive hooks self-gate on this marker). It scaffolds a single
- * NEW file and has no configure phase.
+ * MCP server + passive hooks self-gate on this marker). Its configure phase
+ * writes `.dbx-claude/services.json`, the services each app uses, once: a project
+ * that already has the file keeps it (see services-file.ts).
  *
  * Optional: installed on demand via `dbx-components-cli setup addon dbx-claude`.
  */
@@ -11,6 +12,7 @@ import { join } from 'node:path';
 import { literalScaffoldEntry, type ScaffoldPlanEntry } from '../scaffold.js';
 import { type AddonConfigureResult, type AddonContext, type SetupAddon } from '../addon.js';
 import { type SetupNaming } from '../naming.js';
+import { createServicesFile } from '../services-file.js';
 
 /**
  * The `.dbx-claude/` directory + marker filename (matches the loader's expected location).
@@ -74,7 +76,8 @@ function buildDbxClaudeMarker(naming: SetupNaming): string {
 }
 
 /**
- * Builds the dbx-claude scaffold plan: the single `.dbx-claude/dbx-claude.json` marker.
+ * Builds the dbx-claude scaffold plan: the single `.dbx-claude/dbx-claude.json` marker. `services.json` stays out of it,
+ * because `setup validate` checks this plan and would fail a project that installed the add-on before that file existed.
  *
  * @param context - The add-on context.
  * @returns The scaffold plan entries.
@@ -89,12 +92,12 @@ function buildDbxClaudeScaffoldPlan(context: AddonContext): readonly ScaffoldPla
 }
 
 /**
- * The `dbx-claude` add-on definition. Scaffold-only (the marker file); no configure phase.
+ * The `dbx-claude` add-on definition: scaffolds the marker file, then writes the services file when the project has none.
  */
 export const DBX_CLAUDE_ADDON: SetupAddon = {
   id: 'dbx-claude',
   title: 'dbx-claude project marker',
   requiredManifestFields: ['projectName'],
   buildScaffoldPlan: buildDbxClaudeScaffoldPlan,
-  configure: (): AddonConfigureResult => ({ injections: [], fileEdits: [] })
+  configure: (context): AddonConfigureResult => ({ injections: [], fileEdits: [createServicesFile(context)] })
 };
