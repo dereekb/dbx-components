@@ -1,0 +1,162 @@
+{
+  "id": "twitch",
+  "title": "Twitch",
+  "kind": "external",
+  "purpose": "The Twitch API (polls, predictions, clips) and live chat over an EventSub WebSocket, through Twurple, plus the twitch-cli login that saves a refreshing user token.",
+  "configure": "appTwitchModuleMetadata (twitchServiceConfigFactory) from @dereekb/twitch/nestjs for a static token. An app that keeps running provides TwitchServiceConfig from twitchRefreshingAuth (@dereekb/twitch), using the token twitch-cli auth login saved.",
+  "keywords": ["twitch", "twurple", "eventsub", "twitch chat", "twitch-cli"],
+  "items": [
+    {
+      "key": "TWITCH_CLIENT_ID",
+      "description": "Twitch application client id.",
+      "secret": false,
+      "required": {
+        "dev": "optional",
+        "prod": "required"
+      },
+      "readBy": [
+        {
+          "entry": "@dereekb/twitch/nestjs",
+          "symbol": "twitchServiceConfigFactory",
+          "file": "nestjs/src/lib/twitch/twitch.module.ts",
+          "module": "appTwitchModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/twitch/cli",
+          "file": "cli/src/lib/config/cli.config.ts"
+        }
+      ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "feature": "calling Twitch",
+      "source": {
+        "kind": "oauth-app",
+        "url": "https://dev.twitch.tv/console/apps",
+        "note": "redirect URL for twitch-cli: http://localhost:8976/callback"
+      },
+      "logs": ["No Twitch client id specified"],
+      "notes": "twitch-cli prompts for it when it is missing."
+    },
+    {
+      "key": "TWITCH_ACCESS_TOKEN",
+      "description": "Static Twitch user access token.",
+      "secret": true,
+      "required": "optional",
+      "readBy": [
+        {
+          "entry": "@dereekb/twitch/nestjs",
+          "symbol": "twitchServiceConfigFactory",
+          "file": "nestjs/src/lib/twitch/twitch.module.ts",
+          "module": "appTwitchModuleMetadata"
+        }
+      ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "feature": "calling Twitch with a static token",
+      "logs": ["No Twitch access token specified"],
+      "notes": "Expires after about 4 hours, so it only suits dev and tests. An app that keeps running uses a refreshing auth provider instead."
+    },
+    {
+      "key": "TWITCH_CLIENT_SECRET",
+      "description": "Twitch application client secret, used to log in and to refresh the token.",
+      "secret": true,
+      "required": "optional",
+      "tags": ["oauth", "cli"],
+      "readBy": [
+        {
+          "entry": "@dereekb/twitch/cli",
+          "file": "cli/src/lib/config/cli.config.ts"
+        }
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "none"
+      },
+      "feature": "logging in with twitch-cli",
+      "source": {
+        "kind": "oauth-app",
+        "url": "https://dev.twitch.tv/console/apps",
+        "note": "redirect URL for twitch-cli: http://localhost:8976/callback"
+      },
+      "notes": "twitch-cli prompts for it when it is missing."
+    },
+    {
+      "key": "TWITCH_TOKEN_FILE",
+      "description": "File twitch-cli saves the user token to. Defaults to ~/.twitch-cli/token.json.",
+      "secret": false,
+      "required": "optional",
+      "tags": ["cli"],
+      "readBy": [
+        {
+          "entry": "@dereekb/twitch/cli",
+          "file": "cli/src/lib/config/cli.config.ts"
+        }
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      }
+    },
+    {
+      "key": "TWITCH_TEST_PARTNER",
+      "description": "true runs the live poll and prediction specs. The channel must be a Partner or Affiliate.",
+      "secret": false,
+      "required": {
+        "test": "optional"
+      },
+      "tags": ["test-gate"],
+      "readBy": [
+        {
+          "entry": "@dereekb/twitch/nestjs",
+          "file": "nestjs/src/lib/twitch/twitch.api.spec.ts"
+        }
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "none"
+      }
+    },
+    {
+      "key": "TWITCH_TEST_BROADCASTER_LIVE",
+      "description": "true runs the live clip spec. The channel must be live.",
+      "secret": false,
+      "required": {
+        "test": "optional"
+      },
+      "tags": ["test-gate"],
+      "readBy": [
+        {
+          "entry": "@dereekb/twitch/nestjs",
+          "file": "nestjs/src/lib/twitch/twitch.api.spec.ts"
+        }
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "none"
+      }
+    },
+    {
+      "key": "TWITCH_TEST_CHAT",
+      "description": "true runs the live chat subscription spec.",
+      "secret": false,
+      "required": {
+        "test": "optional"
+      },
+      "tags": ["test-gate"],
+      "readBy": [
+        {
+          "entry": "@dereekb/twitch/nestjs",
+          "file": "nestjs/src/lib/twitch/twitch.api.spec.ts"
+        }
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "none"
+      }
+    }
+  ]
+}

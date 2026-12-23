@@ -152,6 +152,19 @@
         }
       ]
     },
+    "twitch-nestjs": {
+      "type": "lib",
+      "root": "packages/twitch/nestjs",
+      "uses": [
+        {
+          "service": "twitch",
+          "items": ["TWITCH_CLIENT_ID", "TWITCH_ACCESS_TOKEN", "TWITCH_TEST_PARTNER", "TWITCH_TEST_BROADCASTER_LIVE", "TWITCH_TEST_CHAT"],
+          "environments": ["test"],
+          "required": { "TWITCH_CLIENT_ID": "optional" },
+          "note": "twitch.api.spec.ts skips itself while TWITCH_ACCESS_TOKEN is the .env placeholder; the TWITCH_TEST_* flags unlock more of it."
+        }
+      ]
+    },
     "nestjs-twilio": {
       "type": "lib",
       "root": "packages/nestjs/twilio",

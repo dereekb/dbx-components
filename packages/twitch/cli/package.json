@@ -1,0 +1,19 @@
+{
+  "name": "@dereekb/twitch/cli",
+  "version": "14.35.1",
+  "sideEffects": false,
+  "type": "module",
+  "bin": {
+    "twitch-cli": "index.js"
+  },
+  "peerDependencies": {
+    "@dereekb/date": "14.35.1",
+    "@dereekb/dbx-cli": "14.35.1",
+    "@dereekb/twitch": "14.35.1",
+    "@dereekb/util": "14.35.1",
+    "yargs": "^18.2.1"
+  },
+  "devDependencies": {
+    "@types/yargs": "^17.0.35"
+  }
+}

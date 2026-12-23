@@ -1,0 +1,19 @@
+{
+  "name": "@dereekb/twitch/nestjs",
+  "version": "14.35.1",
+  "sideEffects": false,
+  "type": "module",
+  "peerDependencies": {
+    "@dereekb/twitch": "14.35.1",
+    "@dereekb/util": "14.35.1",
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/config": "^12.1.1",
+    "@twurple/api": "^8.2.0",
+    "@twurple/auth": "^8.2.0",
+    "@twurple/eventsub-base": "^8.2.0",
+    "@twurple/eventsub-ws": "^8.2.0"
+  },
+  "devDependencies": {
+    "@nestjs/testing": "^12.6.3"
+  }
+}

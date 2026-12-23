@@ -1,0 +1,79 @@
+{
+  "name": "twitch",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "packages/twitch/src",
+  "projectType": "library",
+  "tags": ["publishable"],
+  "implicitDependencies": ["util-fetch", "!util-test"],
+  "targets": {
+    "build": {
+      "executor": "nx:run-commands",
+      "outputs": ["{workspaceRoot}/dist/packages/twitch"],
+      "dependsOn": [
+        "build-base",
+        {
+          "projects": ["twitch-nestjs", "twitch-cli"],
+          "target": "build-base"
+        }
+      ],
+      "metadata": {
+        "description": "The nested case. dist/packages/twitch is ONE npm package with 3 entry points, not 3 packages: twitch-nestjs and twitch-cli compile INTO this directory and are named by this package's own dist `exports`. So this target is the sole deliverable and the sole owner of the directory, and the children deliberately have no `build` of their own -- there is nothing it could publish.  What changed: the sequential `npx nx run <child>:build-base` shell-outs became dependsOn EDGES. Each of those was a separate Nx process with its own task graph, so nothing deduped and `parallel: false` was the only ordering; now it is one process, one graph, and Nx schedules it concurrently. The finalize stays this target's own command, so it runs after every entry point is built -- dependsOn does not order its own entries, which is exactly why the post-step must not be a sibling list item.  Outputs stay the whole directory, which is correct HERE precisely because this task is its only writer: the cache payload is always complete, so the restore that remove()s the directory always puts all of it back."
+      },
+      "options": {
+        "color": true,
+        "command": "node tools/scripts/finalize-esm-exports.mjs dist/packages/twitch"
+      }
+    },
+    "build-base": {
+      "dependsOn": ["^build"],
+      "metadata": {
+        "description": "`^build`, NOT the `^build-base` @nx/rollup/plugin infers. @nx/js remaps @dereekb/* imports to the dist DIRECTORY, so TypeScript reads that directory's package.json `exports` to resolve them -- and rollup writes `.` as {import, types} until that dependency's own `build` reorders it. `^build-base` would compile this package against un-finalized dependencies."
+      }
+    },
+    "lint": {
+      "cache": false,
+      "inputs": [
+        "default",
+        "{workspaceRoot}/eslint.config.mjs",
+        "{workspaceRoot}/eslint.config.angular.mjs",
+        "{workspaceRoot}/eslint.config.library.mjs",
+        "{workspaceRoot}/eslint.plugins.mjs",
+        {
+          "externalDependencies": ["eslint"]
+        }
+      ],
+      "options": {
+        "cache": true,
+        "cache-location": ".cache/eslint/twitch",
+        "cache-strategy": "content"
+      }
+    },
+    "run-all-tests": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          {
+            "description": "run twitch tests",
+            "command": "npx nx test twitch"
+          },
+          {
+            "description": "run twitch-nestjs tests",
+            "command": "npx nx test twitch-nestjs"
+          },
+          {
+            "description": "run twitch-cli tests",
+            "command": "npx nx test twitch-cli"
+          }
+        ],
+        "color": true,
+        "parallel": false
+      }
+    },
+    "ci-publish-npmjs": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "cd ./dist/packages/twitch && npm publish --access public --tag latest"
+      }
+    }
+  }
+}

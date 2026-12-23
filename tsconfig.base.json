@@ -113,6 +113,8 @@
       "@dereekb/trello/cli": ["./packages/trello/cli/src/index.ts"],
       "@dereekb/trello/nestjs": ["./packages/trello/nestjs/src/index.ts"],
       "@dereekb/trello/node": ["./packages/trello/node/src/index.ts"],
+      "@dereekb/twitch": ["./packages/twitch/src/index.ts"],
+      "@dereekb/twitch/nestjs": ["./packages/twitch/nestjs/src/index.ts"],
       "@dereekb/zoho": ["./packages/zoho/src/index.ts"],
       "@dereekb/zoho/nestjs": ["./packages/zoho/nestjs/src/index.ts"],
       "@dereekb/zoho/node": ["./packages/zoho/node/src/index.ts"],
