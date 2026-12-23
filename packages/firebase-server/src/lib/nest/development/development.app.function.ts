@@ -14,8 +14,11 @@ import { type Building } from '@dereekb/util';
  * Configuration for {@link firebaseServerDevFunctions}.
  *
  * Controls whether development endpoints are active, what operations they expose,
- * and whether they require authentication. In production, set `enabled: false`
- * to replace dev endpoints with a stub that returns an "unavailable" error.
+ * and whether they require authentication.
+ *
+ * An enabled `dev` function accepts any signed-in user and can run the scheduled functions,
+ * so a deployed app should pass `enabled: !environment.production`. That replaces `dev` with a
+ * stub that returns an "unavailable" error.
  *
  * @typeParam N - The NestJS context type.
  * @typeParam S - The schedule function map type.
@@ -76,7 +79,7 @@ export interface FirebaseServerDevFunctions {
  * @example
  * ```typescript
  * const devFunctions = firebaseServerDevFunctions({
- *   enabled: environment.dev,
+ *   enabled: !environment.production,
  *   nest: getNestApp,
  *   developerFunctionsMap: { initData: initDataFunction },
  *   onCallFactory: myOnCallFactory,
@@ -97,7 +100,7 @@ export function firebaseServerDevFunctions<N extends AbstractFirebaseNestContext
       ...developerFunctionsMap
     };
 
-    if (allScheduledFunctions && disableDevelopmentScheduleFunction !== false) {
+    if (allScheduledFunctions && !disableDevelopmentScheduleFunction) {
       (fullFunctionsMap as Building<OnCallDevelopmentFunctionMap<N>>)[SCHEDULED_FUNCTION_DEV_FUNCTION_SPECIFIER] = makeScheduledFunctionDevelopmentFunction({
         allScheduledFunctions
       });

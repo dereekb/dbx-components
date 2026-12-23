@@ -7,6 +7,8 @@ import { FirebaseDevelopmentFunctions, type ScheduledFunctionDevelopmentFirebase
 
 /**
  * Whether or not the scheduler should be enabled.
+ *
+ * Set it to false to keep the scheduler off while the development module is enabled. It cannot start the scheduler while the module is disabled.
  */
 export const DEFAULT_FIREBASE_DEVELOPMENT_SCHEDULER_ENABLED_TOKEN = new InjectionToken('DefaultDbxFirebaseDevelopmentSchedulerEnabled');
 

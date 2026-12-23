@@ -118,3 +118,11 @@ describe('api project template continuous targets', () => {
     expect(cachedContinuous).toEqual([]);
   });
 });
+
+describe('api main template', () => {
+  // Any signed-in user can call `dev`, so a hard-coded `enabled: true` would ship that to every scaffolded app.
+  it('enables the dev function outside production only', () => {
+    const main = readFileSync(join(TEMPLATES_DIR, 'apps', 'api', 'src', 'main.ts'), 'utf-8');
+    expect(main).toMatch(/firebaseServerDevFunctions\(\{[^}]*\benabled: !environment\.production,/);
+  });
+});
