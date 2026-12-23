@@ -253,10 +253,6 @@ jobs:
       - checkout
       - attach_workspace:
           at: ~/code
-      # SETUP REQUIRED - Add your NPM token under the variable NPM_TOKEN on CircleCI for CircleCI to use.
-      - run:
-          name: configure npmrc / npm login
-          command: echo "//registry.npmjs.org/:_authToken=$NPM_TOKEN" > ~/.npmrc
       # OPTIONAL: Run lint fix to update any npm dependencies in the projects before publishing
       # - run:
       #     name: Run lint fix to update any npm dependencies in the projects before building
@@ -265,7 +261,14 @@ jobs:
       # If your packages depend on each other, publish them in dependency order instead of using run-many.
       # Example sequential publishing:
       # - run: npx nx run package-a:ci-publish-npmjs && npx nx run package-b:ci-publish-npmjs
-      - run: npx nx run-many -t ci-publish-npmjs
+      # SETUP REQUIRED - On npmjs.com, make this CircleCI project the trusted publisher of each package. A package has to exist on npm first.
+      # https://circleci.com/docs/guides/deploy/deploy-to-npm-registry/
+      - run:
+          name: publish all packages to npm
+          command: |
+            # CircleCI does not mask this token, so never print it
+            export NPM_ID_TOKEN=$(circleci run oidc get --claims '{"aud": "npm:registry.npmjs.org"}')
+            npx nx run-many -t ci-publish-npmjs
 # --- WORKFLOWS ---
 workflows:
   version: 2

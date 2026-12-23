@@ -154,6 +154,9 @@ jobs:
       - run:
           name: run dbx-components-cli tests
           command: npx nx test dbx-components-cli
+      - run:
+          name: run npm publish script tests
+          command: npx nx run workspace:test-publish-npm
       - store_test_results:
           path: ~/code/.reports/junit
   # Runs tests for the Angular/dbx projects
@@ -447,6 +450,7 @@ jobs:
           name: deploy updated rules
           command: npx nx run workspace:ci-deploy-firebase-rules
   # Publishes content to npm. This should occur after running a release.
+  # npm trusts this job directly, see .circleci/NOTES.md. NPM_TOKEN is only for packages npm does not trust it for yet.
   publish-to-npm:
     <<: *defaults
     environment:
@@ -457,11 +461,17 @@ jobs:
           at: ~/code
       - run:
           name: configure npmrc / npm login
-          command: echo "//registry.npmjs.org/:_authToken=$NPM_TOKEN" > ~/.npmrc
+          command: |
+            if [ -n "$NPM_TOKEN" ]; then
+              echo "//registry.npmjs.org/:_authToken=$NPM_TOKEN" > ~/.npmrc
+            fi
       # publishes all packages to npm in dependency order
       - run:
           name: publish all packages to npm
-          command: npx nx run workspace:ci-publish-npmjs-all
+          command: |
+            # CircleCI does not mask this token, so never print it
+            export NPM_ID_TOKEN=$(circleci run oidc get --claims '{"aud": "npm:registry.npmjs.org"}')
+            npx nx run workspace:ci-publish-npmjs-all
 # --- WORKFLOWS ---
 workflows:
   version: 2

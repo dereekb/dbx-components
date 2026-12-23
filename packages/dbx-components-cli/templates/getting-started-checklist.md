@@ -153,8 +153,8 @@ Repeat for `roles/clouddeploymentmanager.serviceAgent`,
 Also confirm the API itself is enabled — a 403 on the enablement check can mask
 that it isn't: `gcloud services enable firestore.googleapis.com --project=<project-id>`.
 
-### NPM_TOKEN
-This one is only necessary if you are deploying to NPM.
+### Publishing to npm
+Only if you publish packages to npm. npm trusts the CircleCI job itself, so there is no token to store. Follow [CircleCI's guide](https://circleci.com/docs/guides/deploy/deploy-to-npm-registry/) for each package, at most 48 hours before its first publish: npm drops a setup that has not published by then.
 
 ## Mailgun
 If you plan on sending emails, this project is setup to use Mailgun out of the box. You'll need to create a new Mailgun domain and configure that.
