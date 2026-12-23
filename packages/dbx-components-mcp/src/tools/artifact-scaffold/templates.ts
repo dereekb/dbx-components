@@ -173,6 +173,11 @@ export const <<SCREAMING>>_UPLOADED_FILE_TYPE_IDENTIFIER: UploadedFileTypeIdenti
 export const <<SCREAMING>>_UPLOADS_ALLOWED_FILE_TYPES: string[] = ['application/octet-stream']; // TODO: customize
 
 /**
+ * Largest <<camel>> file that can be uploaded, in bytes. Keep equal to the cap in \`storage.rules\`.
+ */
+export const <<SCREAMING>>_UPLOADS_MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // TODO: customize
+
+/**
  * Folder under \`/uploads/u/{userId}/\` where <<camel>> files are uploaded.
  */
 export const <<SCREAMING>>_UPLOADS_FOLDER_NAME: string = '<<kebab>>';
@@ -208,12 +213,23 @@ export function <<camel>>StoragePath(userId: FirebaseAuthUserId, name: SlashPath
 export function <<camel>>FileGroupIds(userId: FirebaseAuthUserId): StorageFileGroupId[] {
   return [userProfileStorageFileGroupId(userId)];
 }
+
+/**
+ * Upload policy for <<camel>> files. Mirrored by the \`<<kebab>>\` block in \`storage.rules\`.
+ */
+export const <<SCREAMING>>_UPLOAD_POLICY: StorageFilePurposeUploadPolicy = {
+  purpose: <<SCREAMING>>_PURPOSE,
+  allowedMimeTypes: <<SCREAMING>>_UPLOADS_ALLOWED_FILE_TYPES,
+  maxFileSizeBytes: <<SCREAMING>>_UPLOADS_MAX_FILE_SIZE_BYTES,
+  buildUploadPath: ({ uid, filename }) => <<camel>>UploadsFilePath(uid, filename as SlashPathFile),
+  requiresFilenameInput: true
+};
 `;
 
 export const STORAGEFILE_PURPOSE_HANDLER_TEMPLATE = `import { ALL_USER_UPLOADS_FOLDER_PATH, createStorageFileDocumentPairFactory, determineByFilePath, determineUserByUserUploadsFolderWrapperFunction, type FirebaseAuthUserId, StorageFileCreationType } from '@dereekb/firebase';
 import { type StorageFileInitializeFromUploadServiceInitializer, type StorageFileInitializeFromUploadServiceInitializerInput, type StorageFileInitializeFromUploadServiceInitializerResult } from '@dereekb/firebase-server/model';
 import { type SlashPathPathMatcherPath } from '@dereekb/util';
-import { <<SCREAMING>>_PURPOSE, <<SCREAMING>>_UPLOADED_FILE_TYPE_IDENTIFIER, <<SCREAMING>>_UPLOADS_FOLDER_NAME, <<camel>>FileGroupIds, <<camel>>StoragePath } from '<<componentPackageName>>';
+import { <<SCREAMING>>_PURPOSE, <<SCREAMING>>_UPLOAD_POLICY, <<SCREAMING>>_UPLOADED_FILE_TYPE_IDENTIFIER, <<SCREAMING>>_UPLOADS_FOLDER_NAME, <<camel>>FileGroupIds, <<camel>>StoragePath } from '<<componentPackageName>>';
 import { type <<ContextTypeName>> } from '../../../firebase/action.context';
 
 /**
@@ -246,6 +262,7 @@ export function make<<Pascal>>FileUploadInitializer(context: <<ContextTypeName>>
 
   const <<camel>>FileInitializer: StorageFileInitializeFromUploadServiceInitializer = {
     type: <<SCREAMING>>_UPLOADED_FILE_TYPE_IDENTIFIER,
+    uploadPolicy: <<SCREAMING>>_UPLOAD_POLICY,
     initialize: async function (input: StorageFileInitializeFromUploadServiceInitializerInput): Promise<StorageFileInitializeFromUploadServiceInitializerResult> {
       const { file } = input.fileDetailsAccessor.getPathDetails();
       const userId = input.determinerResult.user as FirebaseAuthUserId;
@@ -280,6 +297,16 @@ const <<camel>>FileInitializer = make<<Pascal>>FileUploadInitializer(<<contextVa
 
 // Add to the existing initializer array:
 const userFileInitializers = [/* ... */, <<camel>>FileInitializer];
+`;
+
+export const STORAGEFILE_PURPOSE_POLICY_REGISTRY_WIRING_SNIPPET = `// Move the existing constant below the appended <<Pascal>> block, then add the new policy:
+export const STORAGE_FILE_PURPOSE_UPLOAD_POLICIES: readonly StorageFilePurposeUploadPolicy[] = [/* ... */, <<SCREAMING>>_UPLOAD_POLICY];
+`;
+
+export const STORAGEFILE_PURPOSE_STORAGE_RULES_WIRING_SNIPPET = `// Mirrors STORAGE_FILE_PURPOSE_UPLOAD_POLICIES[<<SCREAMING>>_PURPOSE].
+match /<<kebab>>/{filename=**} {
+  allow write: if isUploadUser() && request.resource.size < 10 * 1024 * 1024 && request.resource.contentType == 'application/octet-stream';
+}
 `;
 
 // MARK: notification-template templates

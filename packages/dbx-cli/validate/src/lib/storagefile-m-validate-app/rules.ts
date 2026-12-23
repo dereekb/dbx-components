@@ -111,6 +111,7 @@ function checkUploadService(extracted: ExtractedAppStorageFiles, violations: Vio
 
   flagUnresolvedUploadSpreads(extracted, violations);
   flagUploadInitializerOrphans(extracted, violations);
+  flagUploadInitializersWithoutPolicy(extracted, violations);
   flagUploadCoverageGaps(extracted, violations);
   flagUploadServiceWiring(extracted, violations);
 }
@@ -153,6 +154,26 @@ function flagUploadInitializerOrphans(extracted: ExtractedAppStorageFiles, viola
     pushViolation(violations, {
       code: 'STORAGEFILE_UPLOAD_INITIALIZER_ORPHAN',
       message: `Upload initializer \`${entry.bindingName ?? '<anonymous>'}\` references \`type: ${entry.typeIdentifier}\`, but no such \`UploadedFileTypeIdentifier\` constant is declared in the component.`,
+      side: 'api',
+      file: entry.sourceFile
+    });
+  }
+}
+
+/**
+ * Flags every initializer that does not say which upload policy applies, since
+ * the upload service then passes a file of any size to `initialize()`.
+ *
+ * @param extracted - The validator extraction.
+ * @param violations - The mutable violations buffer to append to.
+ */
+function flagUploadInitializersWithoutPolicy(extracted: ExtractedAppStorageFiles, violations: Violation[]): void {
+  for (const entry of extracted.uploadInitializerEntries) {
+    if (entry.hasUploadPolicy) continue;
+    pushViolation(violations, {
+      code: 'STORAGEFILE_UPLOAD_INITIALIZER_POLICY_MISSING',
+      severity: 'warning',
+      message: `Upload initializer \`${entry.bindingName ?? '<anonymous>'}\` has no \`uploadPolicy\`, so \`initialize()\` is given a file of any size. Set it to the purpose's \`<NAME>_UPLOAD_POLICY\`, or to \`null\` when no limit is wanted or \`initialize()\` checks the size itself.`,
       side: 'api',
       file: entry.sourceFile
     });

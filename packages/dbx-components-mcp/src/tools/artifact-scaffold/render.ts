@@ -31,6 +31,8 @@ import {
   NOTIFICATION_TEMPLATE_WIRING_SNIPPET,
   STORAGEFILE_PURPOSE_COMPONENT_TEMPLATE,
   STORAGEFILE_PURPOSE_HANDLER_TEMPLATE,
+  STORAGEFILE_PURPOSE_POLICY_REGISTRY_WIRING_SNIPPET,
+  STORAGEFILE_PURPOSE_STORAGE_RULES_WIRING_SNIPPET,
   STORAGEFILE_PURPOSE_WIRING_SNIPPET,
   type TemplateContext
 } from './templates.js';
@@ -70,7 +72,7 @@ function renderStorageFilePurpose(input: ScaffoldArtifactInput, ctx: TemplateCon
     status: 'append',
     path: applyTokens('<<componentDir>>/src/lib/model/storagefile/storagefile.ts', ctx),
     description: applyTokens(
-      `Append the \`<<Pascal>>\` purpose block (constants + path helpers + group-ids) to the bottom of \`storagefile.ts\`. The block reuses the file's existing imports — no new top-level imports required as long as \`UploadedFileTypeIdentifier\`, \`StorageFilePurpose\`, \`StorageFileGroupId\`, \`SlashPathFolder\`, \`SlashPathFile\`, \`SlashPath\`, \`FirebaseAuthUserId\`, \`ALL_USER_UPLOADS_FOLDER_PATH\`, \`userStorageFolderPath\`, and \`userProfileStorageFileGroupId\` are already in scope (they are in the demo).`,
+      `Append the \`<<Pascal>>\` purpose block (constants + path helpers + group-ids + upload policy) to the bottom of \`storagefile.ts\`. The block reuses the file's existing imports — no new top-level imports required as long as \`UploadedFileTypeIdentifier\`, \`StorageFilePurpose\`, \`StorageFilePurposeUploadPolicy\`, \`StorageFileGroupId\`, \`SlashPathFolder\`, \`SlashPathFile\`, \`SlashPath\`, \`FirebaseAuthUserId\`, \`ALL_USER_UPLOADS_FOLDER_PATH\`, \`userStorageFolderPath\`, and \`userProfileStorageFileGroupId\` are already in scope (they are in the demo).`,
       ctx
     ),
     content: applyTokens(STORAGEFILE_PURPOSE_COMPONENT_TEMPLATE, ctx)
@@ -88,6 +90,16 @@ function renderStorageFilePurpose(input: ScaffoldArtifactInput, ctx: TemplateCon
       file: applyTokens('<<apiDir>>/src/app/common/model/storagefile/storagefile.upload.service.ts', ctx),
       description: applyTokens(`Import the new factory, instantiate it bound to \`<<camel>>FileInitializer\`, and push that name into the existing \`userFileInitializers\` array (or whichever array is spread into \`storageFileInitializeFromUploadService({ initializer })\`).`, ctx),
       snippet: applyTokens(STORAGEFILE_PURPOSE_WIRING_SNIPPET, ctx)
+    },
+    {
+      file: applyTokens('<<componentDir>>/src/lib/model/storagefile/storagefile.ts', ctx),
+      description: applyTokens(`Add \`<<SCREAMING>>_UPLOAD_POLICY\` to \`STORAGE_FILE_PURPOSE_UPLOAD_POLICIES\`, and move that constant below the appended block: a \`const\` cannot be read before it is declared.`, ctx),
+      snippet: applyTokens(STORAGEFILE_PURPOSE_POLICY_REGISTRY_WIRING_SNIPPET, ctx)
+    },
+    {
+      file: 'storage.rules',
+      description: applyTokens(`Add the block that allows <<camel>> uploads inside \`match /uploads/u/{uid}\`. Keep its size cap and content type equal to \`<<SCREAMING>>_UPLOAD_POLICY\`: the \`require-storagefile-policy-matches-rules\` lint rule warns when they differ or the block is missing.`, ctx),
+      snippet: applyTokens(STORAGEFILE_PURPOSE_STORAGE_RULES_WIRING_SNIPPET, ctx)
     }
   ];
 
@@ -97,7 +109,7 @@ function renderStorageFilePurpose(input: ScaffoldArtifactInput, ctx: TemplateCon
     files: [componentFile, handlerFile],
     wiring,
     summary: applyTokens(
-      `Scaffolds a new \`<<SCREAMING>>_PURPOSE\` storage-file purpose end-to-end: component-side constants + path helpers (append to \`storagefile.ts\`) and an API-side upload-initializer factory in \`handlers/\`. After applying, run \`dbx_validate_app_storagefiles\` and \`dbx_validate_storagefile_folder\` against your project — both should PASS.`,
+      `Scaffolds a new \`<<SCREAMING>>_PURPOSE\` storage-file purpose end-to-end: component-side constants + path helpers + upload policy (append to \`storagefile.ts\`) and an API-side upload-initializer factory in \`handlers/\`. After applying, run \`dbx_validate_app_storagefiles\` and \`dbx_validate_storagefile_folder\` against your project — both should PASS.`,
       ctx
     )
   };

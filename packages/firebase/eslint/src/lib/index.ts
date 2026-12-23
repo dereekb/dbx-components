@@ -19,6 +19,7 @@ export {
   type FirebaseRequireStorageFilePolicyMatchesRulesRuleOptions,
   type FirebaseRequireStorageFilePolicyMatchesRulesRuleDefinition
 } from './require-storagefile-policy-matches-rules.rule';
+export { FIREBASE_REQUIRE_UPLOAD_POLICY_FOR_STORAGEFILE_INITIALIZER_RULE, type FirebaseRequireUploadPolicyForStorageFileInitializerRuleDefinition } from './require-upload-policy-for-storagefile-initializer.rule';
 export {
   FIREBASE_REQUIRE_FIRESTORE_RULE_FOR_SERVICE_MODEL_RULE,
   DEFAULT_FIRESTORE_RULES_FILENAME,

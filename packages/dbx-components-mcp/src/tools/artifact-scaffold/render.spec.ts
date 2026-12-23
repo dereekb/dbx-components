@@ -81,6 +81,22 @@ describe('scaffoldArtifact — storagefile-purpose body', () => {
     expect(text).toContain('userPhotoFileGroupIds');
   });
 
+  it('emits an upload policy after the constants it reads', () => {
+    const result = scaffoldArtifact(input('storagefile-purpose', 'userPhoto'));
+    const text = result.files.find((f) => f.path.endsWith('storagefile.ts'))?.content ?? '';
+    expect(text).toContain('export const USER_PHOTO_UPLOADS_MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;');
+    expect(text).toContain('export const USER_PHOTO_UPLOAD_POLICY: StorageFilePurposeUploadPolicy = {');
+    expect(text).toContain('maxFileSizeBytes: USER_PHOTO_UPLOADS_MAX_FILE_SIZE_BYTES');
+    expect(text.indexOf('const USER_PHOTO_PURPOSE:')).toBeLessThan(text.indexOf('const USER_PHOTO_UPLOAD_POLICY:'));
+  });
+
+  it('sets the upload policy on the initializer', () => {
+    const result = scaffoldArtifact(input('storagefile-purpose', 'userPhoto'));
+    const text = result.files.find((f) => f.path.includes('handlers/upload.user-photo.ts'))?.content ?? '';
+    expect(text).toMatch(/import \{[^}]*\bUSER_PHOTO_UPLOAD_POLICY\b[^}]*\} from 'demo-firebase'/);
+    expect(text).toContain('uploadPolicy: USER_PHOTO_UPLOAD_POLICY');
+  });
+
   it('emits a handler file with the bindingName matching the call-site convention', () => {
     const result = scaffoldArtifact(input('storagefile-purpose', 'userPhoto'));
     const handler = result.files.find((f) => f.path.includes('handlers/upload.user-photo.ts'));
@@ -96,11 +112,21 @@ describe('scaffoldArtifact — storagefile-purpose body', () => {
 
   it('renders wiring instructions naming the call-site binding', () => {
     const result = scaffoldArtifact(input('storagefile-purpose', 'userPhoto'));
-    expect(result.wiring).toHaveLength(1);
+    expect(result.wiring).toHaveLength(3);
     const step = result.wiring[0];
     expect(step.file).toBe('apps/demo-api/src/app/common/model/storagefile/storagefile.upload.service.ts');
     expect(step.snippet ?? '').toContain('makeUserPhotoFileUploadInitializer');
     expect(step.snippet ?? '').toContain('userPhotoFileInitializer');
+  });
+
+  it('renders wiring instructions for the policy registry and storage.rules', () => {
+    const result = scaffoldArtifact(input('storagefile-purpose', 'userPhoto'));
+    const [, registryStep, rulesStep] = result.wiring;
+    expect(registryStep.file).toBe('components/demo-firebase/src/lib/model/storagefile/storagefile.ts');
+    expect(registryStep.snippet ?? '').toContain('STORAGE_FILE_PURPOSE_UPLOAD_POLICIES: readonly StorageFilePurposeUploadPolicy[] = [/* ... */, USER_PHOTO_UPLOAD_POLICY]');
+    expect(rulesStep.file).toBe('storage.rules');
+    expect(rulesStep.snippet ?? '').toContain('// Mirrors STORAGE_FILE_PURPOSE_UPLOAD_POLICIES[USER_PHOTO_PURPOSE].');
+    expect(rulesStep.snippet ?? '').toContain('match /user-photo/{filename=**} {');
   });
 });
 

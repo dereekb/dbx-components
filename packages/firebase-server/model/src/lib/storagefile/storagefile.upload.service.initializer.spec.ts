@@ -43,8 +43,8 @@ describe('storageFileInitializeFromUploadService()', () => {
       expect(initialize).toHaveBeenCalledOnce();
     });
 
-    it('should not check the size when the initializer has no policy', async () => {
-      const { initialize, getMetadata } = await initializeFile(TEST_MAX_FILE_SIZE_BYTES + 1, undefined);
+    it.each([undefined, null])('should not check the size when the initializer has no policy (%s)', async (uploadPolicy) => {
+      const { initialize, getMetadata } = await initializeFile(TEST_MAX_FILE_SIZE_BYTES + 1, uploadPolicy);
 
       expect(initialize).toHaveBeenCalledOnce();
       expect(getMetadata).not.toHaveBeenCalled();

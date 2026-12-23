@@ -159,6 +159,10 @@ export interface StorageFileInitializeFromUploadServiceInitializer {
    *
    * Set this for any initializer that loads the file. It applies to every file that reaches the
    * uploads folder, not only to those sent through a signed upload url.
+   *
+   * Set it to `null` to state that no limit is wanted, or that `initialize()` checks the size itself.
+   * The `dereekb-firebase/require-upload-policy-for-storagefile-initializer` lint rule reports an
+   * initializer that leaves it out.
    */
   readonly uploadPolicy?: Maybe<Pick<StorageFilePurposeUploadPolicy, 'maxFileSizeBytes'>>;
   /**
@@ -230,6 +234,7 @@ export interface StorageFileInitializeFromUploadServiceConfig {
  *   initializer: [
  *     {
  *       type: 'image',
+ *       uploadPolicy: IMAGE_UPLOAD_POLICY,
  *       determiner: imageDeterminer,
  *       initialize: processImage
  *     }

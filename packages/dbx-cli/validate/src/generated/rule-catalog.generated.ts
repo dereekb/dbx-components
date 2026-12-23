@@ -2980,6 +2980,22 @@ export const RULE_CATALOG: readonly RuleEntry[] = [
     canonicalFix: 'Either declare the missing constant in the component or remove the initializer.'
   },
   {
+    code: 'STORAGEFILE_UPLOAD_INITIALIZER_POLICY_MISSING',
+    source: 'dbx_storagefile_m_validate_app',
+    severity: 'warning',
+    title: 'An upload initializer has no `uploadPolicy`',
+    whatItFlags: 'An upload initializer has no `uploadPolicy`.\n\nThe upload service then does no size check and passes a file of any size\nto `initialize()`.',
+    whenItApplies: 'Every `StorageFileInitializeFromUploadServiceInitializer` literal that leaves `uploadPolicy` out or sets it to `undefined`.',
+    whenItDoesNotApply: 'Initializers with `uploadPolicy: null` (no limit is wanted, or `initialize()` checks the size itself), and literals with a spread that may set it.',
+    canonicalFix: "Set `uploadPolicy` to the purpose's `<NAME>_UPLOAD_POLICY`, or to `null` to opt out.",
+    seeAlso: [
+      {
+        kind: 'artifact',
+        target: 'storagefile-upload-handler'
+      }
+    ]
+  },
+  {
     code: 'STORAGEFILE_UPLOAD_SERVICE_FACTORY_MISSING',
     source: 'dbx_storagefile_m_validate_app',
     severity: 'error',
