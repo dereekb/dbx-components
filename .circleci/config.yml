@@ -179,7 +179,7 @@ jobs:
           command: npx nx test dbx-form
       - store_test_results:
           path: ~/code/.reports/junit/
-  # Runs tests for nestjs and standalone API integration packages (zoho, zoom, calcom, discord, twitch)
+  # Runs tests for nestjs and standalone API integration packages (zoho, zoom, calcom, discord, twitch, comfyui)
   test-with-node-nestjs:
     <<: *defaults
     environment:
@@ -209,6 +209,9 @@ jobs:
       - run:
           name: run twitch tests
           command: npx nx run-all-tests twitch
+      - run:
+          name: run comfyui tests
+          command: npx nx run-all-tests comfyui
       - run:
           name: run microsoft tests
           command: npx nx run-all-tests microsoft

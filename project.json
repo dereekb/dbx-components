@@ -25,14 +25,14 @@
       "executor": "nx:run-commands",
       "dependsOn": ["build-eslint-plugins"],
       "options": {
-        "command": "npx nx run-many --tui=false --parallel=6 --exclude=workspace,util-test,firebase-test,firebase-server-test,dbx-cli-test,llm-test --target=lint"
+        "command": "npx nx run-many --tui=false --parallel=6 --exclude=workspace,util-test,firebase-test,firebase-server-test,dbx-cli-test,llm-test,comfyui-test --target=lint"
       }
     },
     "lint-fix-all": {
       "executor": "nx:run-commands",
       "dependsOn": ["build-eslint-plugins"],
       "options": {
-        "command": "npx nx run-many --tui=false --parallel=6 --exclude=workspace,util-test,firebase-test,firebase-server-test,dbx-cli-test,llm-test --target=lint --fix"
+        "command": "npx nx run-many --tui=false --parallel=6 --exclude=workspace,util-test,firebase-test,firebase-server-test,dbx-cli-test,llm-test,comfyui-test --target=lint --fix"
       }
     },
     "oxlint-all": {
@@ -42,14 +42,14 @@
         "description": "Runs the fast oxlint tier over every project (the `oxlint` target inferred by @nx/oxlint). Complements lint-all rather than replacing it — see the adopt-the-nx-oxlint-plugin plan for the tier split."
       },
       "options": {
-        "command": "npx nx run-many --tui=false --parallel=6 --exclude=workspace,util-test,firebase-test,firebase-server-test,dbx-cli-test,llm-test --target=oxlint"
+        "command": "npx nx run-many --tui=false --parallel=6 --exclude=workspace,util-test,firebase-test,firebase-server-test,dbx-cli-test,llm-test,comfyui-test --target=oxlint"
       }
     },
     "oxlint-fix-all": {
       "executor": "nx:run-commands",
       "dependsOn": [],
       "options": {
-        "command": "npx nx run-many --tui=false --parallel=6 --exclude=workspace,util-test,firebase-test,firebase-server-test,dbx-cli-test,llm-test --target=oxlint --fix"
+        "command": "npx nx run-many --tui=false --parallel=6 --exclude=workspace,util-test,firebase-test,firebase-server-test,dbx-cli-test,llm-test,comfyui-test --target=oxlint --fix"
       }
     },
     "oxlint-cache": {
@@ -157,7 +157,7 @@
             "command": "npx nx run dbx-core:ci-publish-npmjs && npx nx run dbx-web:ci-publish-npmjs && npx nx run dbx-analytics:ci-publish-npmjs && npx nx run dbx-form:ci-publish-npmjs"
           },
           {
-            "command": "npx nx run dbx-firebase:ci-publish-npmjs && npx nx run dbx-components-mcp:ci-publish-npmjs && npx nx run dbx-cli:ci-publish-npmjs"
+            "command": "npx nx run dbx-firebase:ci-publish-npmjs && npx nx run dbx-components-mcp:ci-publish-npmjs && npx nx run dbx-cli:ci-publish-npmjs && npx nx run comfyui:ci-publish-npmjs"
           }
         ],
         "parallel": false
