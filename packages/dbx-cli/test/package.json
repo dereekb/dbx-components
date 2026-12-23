@@ -7,7 +7,7 @@
     "@dereekb/date": "14.35.1",
     "@dereekb/dbx-cli": "14.35.1",
     "@dereekb/firebase": "14.35.1",
-    "@dereekb/firebase-server/test": "14.35.0",
+    "@dereekb/firebase-server/test": "14.35.1",
     "@dereekb/model": "14.35.1",
     "@dereekb/nestjs": "14.35.1",
     "@dereekb/oauth-resource": "14.35.1",

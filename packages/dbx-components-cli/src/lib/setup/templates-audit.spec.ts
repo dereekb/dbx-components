@@ -172,7 +172,7 @@ describe('api crud functions template', () => {
       .flatMap((path) => [...readFileSync(join(FUNCTION_DIR, path), 'utf-8').matchAll(MODEL_HANDLER_EXPORT)].map((x) => x[1]));
 
     expect(handlers).toContain('notificationUserUpdate');
-    expect(handlers.filter((name) => !new RegExp(`: ${name}\\b`).test(crudFunctions))).toEqual([]);
+    expect(handlers.filter((name) => !new RegExp(String.raw`: ${name}\b`).test(crudFunctions))).toEqual([]);
   });
 });
 
