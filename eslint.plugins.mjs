@@ -6,11 +6,17 @@ const IS_NX_PLUGIN_WORKER = (process.argv[1] ?? '').replaceAll('\\', '/').includ
 const UNBUILT_PLUGIN_NOOP_RULE = { meta: { schema: false }, create: () => ({}) };
 
 /**
- * Rules of a placeholder plugin: ESLint validates every configured rule name against the plugin's `rules` when it loads
- * a config (not only when it lints), so an empty object would make graph construction fail with "Could not find rule".
- * Resolving any name to a no-op rule lets the config load; nothing is ever linted with it, since only the graph-construction worker is handed a placeholder.
+ * Wraps a plugin's rules so that any rule name the plugin lacks resolves to a no-op rule. ESLint validates every
+ * configured rule name against the plugin's `rules` when it loads a config (not only when it lints), so a missing name
+ * would make graph construction fail with "Could not find rule". Only the graph-construction worker is handed these, so
+ * nothing is ever linted with a no-op rule.
+ *
+ * @param {object} rules - The rules the plugin actually has; empty for a plugin that is not built.
+ * @returns {object} The rules, answering every other name with a no-op rule.
  */
-const UNBUILT_PLUGIN_RULES = new Proxy({}, { get: () => UNBUILT_PLUGIN_NOOP_RULE, has: () => true });
+function withNoopRuleFallback(rules) {
+  return new Proxy(rules, { get: (target, key) => target[key] ?? UNBUILT_PLUGIN_NOOP_RULE, has: () => true });
+}
 
 /**
  * Loads an in-repo ESLint plugin from its built `dist` bundle and stamps it with `meta.name` / `meta.version`,
@@ -19,6 +25,9 @@ const UNBUILT_PLUGIN_RULES = new Proxy({}, { get: () => UNBUILT_PLUGIN_NOOP_RULE
  * ESLint's lint cache (`.cache/eslint`) keys on a hash of the resolved config, and a plugin without `meta` contributes
  * only its namespace to that hash -- so a rebuilt plugin with changed rule code would otherwise keep serving cached
  * results produced by the old rules. Hashing the bundle makes every plugin rebuild invalidate the cache.
+ *
+ * A missing bundle, or one built before a configured rule was added, must not break graph construction: see
+ * {@link withNoopRuleFallback}.
  *
  * @param {string} exportName - The plugin constant exported by the bundle, e.g. `DBX_WEB_ESLINT_PLUGIN`.
  * @param {string} name - The plugin package name used for `meta.name`.
@@ -40,12 +49,17 @@ async function loadInRepoEslintPlugin(exportName, name, bundlePath) {
       throw new Error(message);
     }
 
-    return { rules: UNBUILT_PLUGIN_RULES, meta: { name, version: 'unbuilt' } };
+    return { rules: withNoopRuleFallback({}), meta: { name, version: 'unbuilt' } };
   }
 
   const bundle = await import(bundleUrl.href);
   const version = createHash('sha256').update(readFileSync(bundleUrl)).digest('hex').slice(0, 16);
-  return { ...bundle[exportName], meta: { name, version } };
+  const plugin = bundle[exportName];
+
+  // A stale bundle lacks rules added since it was built, and would otherwise block the Nx command that rebuilds it.
+  const rules = IS_NX_PLUGIN_WORKER ? withNoopRuleFallback(plugin.rules) : plugin.rules;
+
+  return { ...plugin, rules, meta: { name, version } };
 }
 
 // Shared by eslint.config.mjs and eslint.config.angular.mjs so both register the same plugin object -- flat config rejects two different objects under one plugin namespace.
