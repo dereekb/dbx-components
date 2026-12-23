@@ -1,13 +1,13 @@
 {
   "name": "@dereekb/llm/openai",
-  "version": "14.35.1",
+  "version": "14.36.0",
   "sideEffects": false,
   "type": "module",
   "peerDependencies": {
-    "@dereekb/llm": "14.35.1",
-    "@dereekb/model": "14.35.1",
-    "@dereekb/util": "14.35.1",
-    "@dereekb/util/fetch": "14.35.1",
+    "@dereekb/llm": "14.36.0",
+    "@dereekb/model": "14.36.0",
+    "@dereekb/util": "14.36.0",
+    "@dereekb/util/fetch": "14.36.0",
     "openai": "^7.74.0"
   }
 }

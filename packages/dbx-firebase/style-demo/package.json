@@ -1,14 +1,14 @@
 {
   "name": "@dereekb/dbx-firebase/style-demo",
-  "version": "14.35.1",
+  "version": "14.36.0",
   "sideEffects": false,
   "peerDependencies": {
     "@angular/common": "22.3.3",
     "@angular/core": "22.3.3",
     "@angular/material": "^22.3.3",
-    "@dereekb/dbx-firebase": "14.35.1",
-    "@dereekb/dbx-web": "14.35.1",
-    "@dereekb/util": "14.35.1",
-    "@dereekb/vitest": "14.35.1"
+    "@dereekb/dbx-firebase": "14.36.0",
+    "@dereekb/dbx-web": "14.36.0",
+    "@dereekb/util": "14.36.0",
+    "@dereekb/vitest": "14.36.0"
   }
 }

@@ -1,6 +1,6 @@
 {
   "name": "@dereekb/dbx-cli-generate-firestore-indexes",
-  "version": "14.35.1",
+  "version": "14.36.0",
   "sideEffects": false,
   "private": true,
   "type": "module",
@@ -8,6 +8,6 @@
     "eslint": "10.17.0"
   },
   "peerDependencies": {
-    "@dereekb/dbx-cli": "14.35.1"
+    "@dereekb/dbx-cli": "14.36.0"
   }
 }

@@ -1,3 +1,48 @@
+# [14.36.0](https://github.com/dereekb/dbx-components/compare/v14.35.1-dev...v14.36.0) (2026-12-23)
+
+### Bug Fixes
+
+- **dbx-cli:** lint-cache finds inferred-only lint targets ([80098c07](https://github.com/dereekb/dbx-components/commit/80098c07740a2d5ef9555a439881119922b31232))
+- **dbx-components-cli:** align the API and firebase templates with demo ([a493d092](https://github.com/dereekb/dbx-components/commit/a493d092f90817fd5cbb41aa13a3e23ce4e19214))
+- **dbx-components-cli:** replace the temporary password at onboarding ([25cb6c2d](https://github.com/dereekb/dbx-components/commit/25cb6c2dfce3fd72af1bff44448e8fa1e79d3593))
+- **dbx-components-cli:** scaffold an API that loads, with working rules ([df33b471](https://github.com/dereekb/dbx-components/commit/df33b47129fd84a9765800cf535599bd1c93175c))
+- **dbx-components-cli:** scaffold projects that work on Nx 24 ([a3cab9d5](https://github.com/dereekb/dbx-components/commit/a3cab9d5b4f06a6df89870bee6436efa1349f512))
+- **dbx-core:** treat an authRoles string as one role ([f1e55e0b](https://github.com/dereekb/dbx-components/commit/f1e55e0be150065282c635fc6c87dc1c2f9fd862))
+- **demo-cli:** bundle npm deps so commands start in 1 s, not 4 s ([8c69f936](https://github.com/dereekb/dbx-components/commit/8c69f93610c4fa5de9ba8931e8934e074a55eeb6))
+- **env:** load stale eslint plugin bundles during graph construction ([e167a7d3](https://github.com/dereekb/dbx-components/commit/e167a7d3516895404135a3f09e78c394aaaf7468))
+- **env:** never deploy a dev value for a random secret ([813cdd73](https://github.com/dereekb/dbx-components/commit/813cdd733dd7ca82114c50ef94d8e4a4da6f1463))
+- **firebase-server:** sign the size limit into upload URLs ([8f7c0331](https://github.com/dereekb/dbx-components/commit/8f7c0331cea8d1392a92ec8249a0bd56d5d5d3ce))
+- **firebase-server:** skip the Nest boot during function discovery ([ac560e3b](https://github.com/dereekb/dbx-components/commit/ac560e3bc58b0b9755093cfe8f97b938aa5cf995))
+- **firebase:** keep the dev function and scheduler off in production ([38ffe3ae](https://github.com/dereekb/dbx-components/commit/38ffe3ae710148f8a606fce09dcb8f451105413a))
+- **nestjs:** fail closed on a bad Vapi webhook verification config ([179ced04](https://github.com/dereekb/dbx-components/commit/179ced044ad8ff5a1181c92f4836121dd4111a18))
+- **openrouter:** compile template scripts with native AsyncFunction ([2abdeac2](https://github.com/dereekb/dbx-components/commit/2abdeac2fa1655abadacafdd7fe19eebd58d98d6))
+
+### Build System
+
+- **demo-api:** land session e711a91b local setup changes ([24e90aed](https://github.com/dereekb/dbx-components/commit/24e90aedb01501a6036db4d9d9ac031a92f424c7))
+- **demo-api:** load local secrets through SecretSpec ([f8c72289](https://github.com/dereekb/dbx-components/commit/f8c7228960c36f05f23c3fe736ebbb8a41f5d45a))
+- **gitignore:** ignore .tmp/ at every depth; untrack token caches ([c0fcd994](https://github.com/dereekb/dbx-components/commit/c0fcd994f077ca4d1207e08dad7fa77e9bbfbe7a))
+- lint fix + mcp regeneration + firestore indexes + peer dep sync ([221996ab](https://github.com/dereekb/dbx-components/commit/221996abb2fae32b8c394800e834f3c0aed6a654))
+- move node to 24.15; test week codes across a year boundary ([d72a6abf](https://github.com/dereekb/dbx-components/commit/d72a6abf6c6cda848dc994c4a581eb3787c50659))
+
+### Continuous Integration
+
+- **npm:** publish through npm trusted publishing ([a624c3c5](https://github.com/dereekb/dbx-components/commit/a624c3c507da10535088a309150d5104dafc7ce5))
+- **npm:** run publish-to-npm in the npm-publish context ([af2e99bc](https://github.com/dereekb/dbx-components/commit/af2e99bcc09d8ef7b7ad919a050d5c9a84fb6a31))
+
+### Features
+
+- **comfyui:** add the @dereekb/comfyui package ([e816d6da](https://github.com/dereekb/dbx-components/commit/e816d6da2b6f28be79caffa0fd11b9b36f856f7d))
+- **dbx-cli:** ship dbx-cli-publish-npm for downstream apps ([452fdaa9](https://github.com/dereekb/dbx-components/commit/452fdaa929be4b1adaa261cb995c08b5358daa8a))
+- **dbx-components-cli:** write only the env keys a scaffold uses ([fae1c9be](https://github.com/dereekb/dbx-components/commit/fae1c9bece4e98479f12957e840e652100c53fcc))
+- **dbx-firebase:** add NoteTree stores and secret guestbook notes demo ([e32ab3e7](https://github.com/dereekb/dbx-components/commit/e32ab3e7e35cfebfade65c8d53e8d06c9b90b58d))
+- **demo:** wire NoteTree into demo-firebase, demo-api and rules ([88bb2803](https://github.com/dereekb/dbx-components/commit/88bb2803e1544084efc90208337799897bd14d5c))
+- **firebase:** add NoteTree model for sparse access-controlled notes ([46a84b67](https://github.com/dereekb/dbx-components/commit/46a84b676ac8621118ecd634b4a81ae18fd7fc43))
+- **firebase:** lint upload initializers without an uploadPolicy ([788584ef](https://github.com/dereekb/dbx-components/commit/788584ef31bb044febffcd2a79f75008eea25355))
+- **llm:** add thinking-disabled reasoning-off encoding ([dbb5f076](https://github.com/dereekb/dbx-components/commit/dbb5f076f99b4f5a2b94b400135306fc661df8a2))
+- **services:** declare what breaks when a key is missing ([0617d940](https://github.com/dereekb/dbx-components/commit/0617d940317af4a6ea8636cf325696a5aec8d01c))
+- **twitch:** add the @dereekb/twitch package ([53c80cb9](https://github.com/dereekb/dbx-components/commit/53c80cb9665c1119b3b5b7753c448332de431aa1))
+
 ## [14.35.1](https://github.com/dereekb/dbx-components/compare/v14.35.0-dev...v14.35.1) (2026-12-17)
 
 ### Bug Fixes
