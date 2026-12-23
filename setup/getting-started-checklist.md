@@ -12,7 +12,7 @@ Those systems are:
 `.env` lists only the keys this project's modules read. You do not need a real value for each one before you start:
 
 - **Dev and test values** go in `.env.local`, which is gitignored. A `placeholder` is fine until you use the feature that needs the key.
-- **Deploy values** go in your CI environment when you first deploy. `make-env.js` names every key that still holds `placeholder`.
+- **Deploy values** go in your CI environment when you first deploy. `make-env.js` names every key that still needs one.
 - **New services** bring their own keys: `dbx-components-cli setup addon` and the scripts in `scripts/` add theirs to `.env`. If you wire a service by hand, add its keys to `.env` yourself.
 
 One key needs a real value before the API starts: the `oidc` add-on's `OIDC_JWKS_ENCRYPTION_SECRET`. Create one for local dev with:
@@ -20,6 +20,8 @@ One key needs a real value before the API starts: the `oidc` add-on's `OIDC_JWKS
 ```
 echo "OIDC_JWKS_ENCRYPTION_SECRET=$(openssl rand -hex 32)" >> .env.local
 ```
+
+That value is for this machine only. Staging and prod each need their own: create one with `openssl rand -hex 32` and set it in your CI environment as `OIDC_JWKS_ENCRYPTION_SECRET_STAGING` or `OIDC_JWKS_ENCRYPTION_SECRET_PROD`. For random secrets like this one, `make-env.js` ignores the plain key and stops the build when the suffixed one is missing. Keep the value once the app is deployed: a new one cannot read the signing keys stored with the old one.
 
 If you use dbx-claude, run `dbx-components-cli setup addon dbx-claude`. It writes `.dbx-claude/services.json`, the list of services each app uses. `dbx-claude services status` then says which missing values stop the app, and `dbx-claude services status --environment prod` lists what a deploy needs. The `project-env-setup` ref explains the rest: `dbx-claude ref project-env-setup`.
 

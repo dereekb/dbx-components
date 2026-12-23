@@ -43,9 +43,7 @@ const ROOT_LEVEL_FILES: readonly { readonly archivePath: string; readonly dest: 
  */
 function specifierEnvFileHeader(specifier: string): string {
   const upperSpecifier = specifier.toUpperCase();
-  return [`# Public, non-secret ${specifier} values only (KEY=value). This file is committed, and the deploy copies it beside the`, `# generated .env, where the Firebase CLI loads it last: a key here replaces the CI value. Secrets go in your CI`, `# environment as KEY_${upperSpecifier} (or KEY), never here.`, ''].join(
-    '\n'
-  );
+  return [`# Public, non-secret ${specifier} values only (KEY=value). This file is committed, and the deploy copies it beside the`, `# generated .env, where the Firebase CLI loads it last: a key here replaces the CI value. Secrets go in your CI`, `# environment as KEY_${upperSpecifier}, never here.`, ''].join('\n');
 }
 
 /**

@@ -79,6 +79,12 @@
         "cache-strategy": "content"
       }
     },
+    "test": {
+      "inputs": ["...", "{workspaceRoot}/make-env.js", "{workspaceRoot}/packages/*/services/*.json"],
+      "metadata": {
+        "description": "make-env.spec.ts reads the workspace's make-env.js and every package's service definitions. Both are outside this project, so without these inputs a change to one would reuse a cached pass."
+      }
+    },
     "ci-publish-npmjs": {
       "executor": "nx:run-commands",
       "options": {

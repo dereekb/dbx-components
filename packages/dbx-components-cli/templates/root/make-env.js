@@ -21,6 +21,9 @@
  * Never put a secret in .env.<specifier>: the deploy copies it beside the generated .env and the Firebase CLI loads
  * it last, so its value would replace the environment's. This tool refuses a key there that contradicts a
  * KEY_<SPECIFIER> value from the environment.
+ *
+ * The random secrets (generatedSecretKeys below) are stricter. A staging or prod build takes them only from
+ * KEY_<SPECIFIER>, and throws when that is missing: their plain key holds a dev value.
  */
 const fs = require('fs');
 const { parse, stringify } = require('envfile');
@@ -30,9 +33,19 @@ const specifier = process.argv[2] || 'test';
 const envSpecifierType = new String(specifier).toUpperCase(); // Also use this to find variables. Always lowercase
 const envSpecifierTypeLower = envSpecifierType.toLowerCase();
 const envSpecifierSeparator = '_';
+const isDeployedSpecifier = envSpecifierTypeLower === 'staging' || envSpecifierTypeLower === 'prod';
 
 const keysToIgnoreFromTemplate = ['PUT_YOUR_REAL_SECRETS_INTO_ENV_SECRET', 'THIS_FILE_IS_COMMITTED_TO_GITHUB']; // these keys are ignored
 const keysToIgnore = new Set(keysToIgnoreFromTemplate);
+
+// Random secrets that each deployed environment needs its own value for. Their plain key holds a dev value: this
+// machine's, from .env.local, or one committed in .env. Nx loads both files into process.env, so a staging or prod build
+// takes these only from KEY_STAGING / KEY_PROD. Add your app's own random secrets here.
+const generatedSecretKeys = new Set(['OIDC_JWKS_ENCRYPTION_SECRET', 'USER_EXTERNAL_CONNECTION_ENCRYPTION_SECRET', 'USER_EXTERNAL_CONNECTION_STATE_SECRET', 'ZOHO_ACCESS_TOKEN_ENCRYPTION_SECRET', 'OPENROUTER_TEMPLATE_APPROVAL_SECRET']);
+
+function isSuffixedOnlyKey(key) {
+  return isDeployedSpecifier && generatedSecretKeys.has(key);
+}
 
 // An empty value is NEVER allowed, in any file this tool reads or in the env it generates.
 //
@@ -119,8 +132,9 @@ Object.keys(template)
 function copyToEnvFromProcessEnv(key, defaultValue = '') {
   const envSpecificKey = `${key}${envSpecifierSeparator}${envSpecifierType}`; // MY_ENV_VARIABLE_TEST
   const envSpecificKeyLower = `${key}${envSpecifierSeparator}${envSpecifierTypeLower}`; // MY_ENV_VARIABLE_test
+  const sharedValue = isSuffixedOnlyKey(key) ? undefined : process.env[key] || specifierTemplateOverrides[key];
 
-  env[key] = process.env[envSpecificKey] || process.env[envSpecificKeyLower] || process.env[key] || specifierTemplateOverrides[key] || defaultValue;
+  env[key] = process.env[envSpecificKey] || process.env[envSpecificKeyLower] || sharedValue || defaultValue;
 }
 
 function initWithProcessEnv(defaultValue, keysSource = env) {
@@ -142,7 +156,10 @@ function assertHasNoPlaceholderValues(defaultValue, ignoreKeys = new Set()) {
 
   // throw error with all failed keys.
   if (keysWithPlaceholderValues.length) {
-    throw new Error(`The ${keysWithPlaceholderValues.length} environment variable(s) ${keysWithPlaceholderValues.map((x) => `"${x}"`).join(', ')} each had a placeholder value set. Ensure each exists in the environment.`);
+    const suffixedKeys = keysWithPlaceholderValues.filter((key) => isSuffixedOnlyKey(key)).map((key) => `"${key}${envSpecifierSeparator}${envSpecifierType}"`);
+    const suffixedKeysNote = suffixedKeys.length ? ` Set ${suffixedKeys.join(', ')} for the generated secrets: their plain keys hold dev values, which are never deployed. If ${envSpecifierTypeLower} already runs on a value, set that one: a new one breaks the data stored with it.` : '';
+
+    throw new Error(`The ${keysWithPlaceholderValues.length} environment variable(s) ${keysWithPlaceholderValues.map((x) => `"${x}"`).join(', ')} each had a placeholder value set. Ensure each exists in the environment.${suffixedKeysNote}`);
   }
 }
 
@@ -190,7 +207,7 @@ copyToEnvFromProcessEnv('MAILGUN_DOMAIN', defaultPlaceholderValue);
 assertHasNoEmptyValues('the generated env', env);
 
 // Check there are no placeholder values remaining when targeting either staging or prod.
-if (envSpecifierTypeLower === 'staging' || envSpecifierTypeLower === 'prod') {
+if (isDeployedSpecifier) {
   assertHasNoPlaceholderValues(defaultPlaceholderValue);
 }
 
