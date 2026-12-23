@@ -3,7 +3,7 @@ import { type ApplicationConfig, inject, type Injector, provideAppInitializer, p
 import { MatIconRegistry } from '@angular/material/icon';
 import { Category, provideUIRouter, type StatesModule, type UIRouter } from '@uirouter/angular';
 import { environment } from './environments/environment';
-import { type AuthTransitionHookOptions, DBX_KNOWN_APP_CONTEXT_STATES, enableHasAuthRoleHook, enableHasAuthStateHook, enableIsLoggedInHook, provideDbxAppAuth, provideDbxAppContextState, provideDbxAppEnvironment, provideDbxStorage, provideDbxUIRouterService } from '@dereekb/dbx-core';
+import { type AuthTransitionHookOptions, DBX_KNOWN_APP_CONTEXT_STATES, enableHasAuthRoleHook, enableHasAuthStateHook, enableIsLoggedInHook, provideDbxAppAuth, provideDbxAppContextState, provideDbxAppEnvironment, provideDbxAssetLoader, provideDbxStorage, provideDbxUIRouterService } from '@dereekb/dbx-core';
 import { DbxFirebaseAnalyticsUserSource, type DbxFirebaseAuthServiceDelegate, type DbxFirebaseModelTypesServiceConfig, type DbxFirebaseModelTypesServiceEntry, defaultDbxFirebaseAuthServiceDelegateWithClaimsService, provideDbxFirebase, provideDbxFirebaseLogin } from '@dereekb/dbx-firebase';
 import { provideDbxModelService, provideDbxRouterWebUiRouterProviderConfig, provideDbxScreenMediaService, provideDbxStyleService } from '@dereekb/dbx-web';
 import { type FirestoreContext, appNotificationTemplateTypeInfoRecordService } from '@dereekb/firebase';
@@ -132,6 +132,7 @@ export const appConfig: ApplicationConfig = {
     provideDbxAppContextState(),
     provideDbxUIRouterService(),
     provideDbxStorage(),
+    provideDbxAssetLoader(),
     provideDbxAppAuth({
       dbxAppAuthRoutes: {
         loginRef: { ref: 'auth.login' },

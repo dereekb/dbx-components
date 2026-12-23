@@ -265,7 +265,7 @@ export const RULE_CATALOG: readonly RuleEntry[] = [
     title: "A handler is wired in the API app's verb-map but no",
     whatItFlags: "A handler is wired in the API app's verb-map but no\n`<model>.api.ts` in any component declares this CRUD entry.",
     whenItApplies: "Every cell of the app's verb-map that is not declared by an upstream `*ModelCrudFunctionsConfig`.",
-    whenItDoesNotApply: 'Handlers exposed by an upstream `@dereekb/*` package whose api file lives outside the scanned component dirs.',
+    whenItDoesNotApply: "Handlers for calls an upstream `@dereekb/*` package declares, when the component's `package.json` lists that package or its `src/lib/functions.ts` imports it. The package is read from the workspace source or from `node_modules`.",
     canonicalFix: 'Either remove the orphan handler entry, or add the missing CRUD declaration to the matching `<model>.api.ts` so the surface is documented.',
     seeAlso: [
       {

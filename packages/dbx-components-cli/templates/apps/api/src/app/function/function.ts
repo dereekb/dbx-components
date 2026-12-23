@@ -15,13 +15,17 @@ import {
   type OnCallUpdateModelMap,
   type OnCallDeleteModelMap,
   type OnCallDeleteModelFunction,
+  type OnCallQueryModelFunction,
+  type OnCallQueryModelMap,
+  type OnCallInvokeModelFunction,
+  type OnCallInvokeModelMap,
   onScheduleHandlerWithNestApplicationFactory,
   onScheduleHandlerWithNestContextFactory,
   type OnScheduleWithNestContext,
   type OnCallDevelopmentFunction,
   type OnCallDevelopmentFunctionMap
 } from '@dereekb/firebase-server';
-import { type OnCallCreateModelResult } from '@dereekb/firebase';
+import { type OnCallCreateModelResult, type OnCallQueryModelRequestParams } from '@dereekb/firebase';
 import { APP_CODE_PREFIXFirebaseServerActionsContext, ExampleServerActions, ProfileServerActions, APP_CODE_PREFIXApiAuthService } from '../common';
 import { NotificationInitServerActions, NotificationServerActions, StorageFileServerActions, StorageFileInitServerActions } from '@dereekb/firebase-server/model';
 import { runNamedAsyncTasksFunction } from '@dereekb/util';
@@ -98,6 +102,12 @@ export type APP_CODE_PREFIXOnCallUpdateModelMap = OnCallUpdateModelMap<APP_CODE_
 
 export type APP_CODE_PREFIXDeleteModelFunction<I, O = void> = OnCallDeleteModelFunction<APP_CODE_PREFIXApiNestContext, I, O>;
 export type APP_CODE_PREFIXOnCallDeleteModelMap = OnCallDeleteModelMap<APP_CODE_PREFIXApiNestContext, APP_CODE_PREFIXFirebaseModelTypes>;
+
+export type APP_CODE_PREFIXQueryModelFunction<I extends OnCallQueryModelRequestParams, O> = OnCallQueryModelFunction<APP_CODE_PREFIXApiNestContext, I, O>;
+export type APP_CODE_PREFIXOnCallQueryModelMap = OnCallQueryModelMap<APP_CODE_PREFIXApiNestContext, APP_CODE_PREFIXFirebaseModelTypes>;
+
+export type APP_CODE_PREFIXInvokeModelFunction<I, O = unknown> = OnCallInvokeModelFunction<APP_CODE_PREFIXApiNestContext, I, O>;
+export type APP_CODE_PREFIXOnCallInvokeModelMap = OnCallInvokeModelMap<APP_CODE_PREFIXApiNestContext, APP_CODE_PREFIXFirebaseModelTypes>;
 
 // MARK: Schedule Functions
 export type APP_CODE_PREFIXScheduleFunction = OnScheduleWithNestContext<APP_CODE_PREFIXApiNestContext>;

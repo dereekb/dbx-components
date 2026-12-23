@@ -9,4 +9,4 @@ import { type OnCallModelConfig } from '@dereekb/firebase-server';
  * add-on's `server/model/model.module.ts`), which gates every OIDC call path —
  * dispatch, `/get` direct reads, and MCP — uniformly.
  */
-export const APP_CODE_PREFIX_CAMELCallModelConfig: OnCallModelConfig = {};
+export const APP_CODE_PREFIX_CAPS_CALL_MODEL_CONFIG: OnCallModelConfig = {};

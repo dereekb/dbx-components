@@ -1,8 +1,18 @@
 import { assertIsAdminInRequest, withApiDetails } from '@dereekb/firebase-server';
 import { type APP_CODE_PREFIXCreateModelFunction } from '../function';
-import { type CreateStorageFileParams, type InitializeAllStorageFilesFromUploadsParams, type InitializeAllStorageFilesFromUploadsResult, type InitializeStorageFileFromUploadParams, onCallCreateModelResultWithDocs } from '@dereekb/firebase';
+import {
+  type CreateStorageFileParams,
+  type InitializeAllStorageFilesFromUploadsParams,
+  type InitializeAllStorageFilesFromUploadsResult,
+  type InitializeStorageFileFromUploadParams,
+  createStorageFileParamsType,
+  initializeAllStorageFilesFromUploadsParamsType,
+  initializeStorageFileFromUploadParamsType,
+  onCallCreateModelResultWithDocs
+} from '@dereekb/firebase';
 
 export const storageFileCreate: APP_CODE_PREFIXCreateModelFunction<CreateStorageFileParams> = withApiDetails({
+  inputType: createStorageFileParamsType,
   fn: async (request) => {
     const { nest, data } = request;
 
@@ -15,7 +25,12 @@ export const storageFileCreate: APP_CODE_PREFIXCreateModelFunction<CreateStorage
   }
 });
 
-export const storageFileInitializeFromUpload: APP_CODE_PREFIXCreateModelFunction<InitializeStorageFileFromUploadParams> = withApiDetails({
+export const storageFileFromUpload: APP_CODE_PREFIXCreateModelFunction<InitializeStorageFileFromUploadParams> = withApiDetails({
+  inputType: initializeStorageFileFromUploadParamsType,
+  mcp: {
+    // Destructive: replaces the resume / slot file and flags the previous one for delete.
+    destructive: true
+  },
   fn: async (request) => {
     const { nest, data } = request;
 
@@ -29,7 +44,12 @@ export const storageFileInitializeFromUpload: APP_CODE_PREFIXCreateModelFunction
   }
 });
 
-export const storageFileInitializeAllFromUploads: APP_CODE_PREFIXCreateModelFunction<InitializeAllStorageFilesFromUploadsParams, InitializeAllStorageFilesFromUploadsResult> = withApiDetails({
+export const storageFileAllFromUpload: APP_CODE_PREFIXCreateModelFunction<InitializeAllStorageFilesFromUploadsParams, InitializeAllStorageFilesFromUploadsResult> = withApiDetails({
+  inputType: initializeAllStorageFilesFromUploadsParamsType,
+  mcp: {
+    // Destructive: the admin bulk form of fromUpload, which replaces files.
+    destructive: true
+  },
   fn: async (request) => {
     const { nest, data } = request;
 

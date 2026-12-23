@@ -18,16 +18,16 @@
  * bug and patched a different subset of it.
  */
 
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-// Imported by relative path rather than through `@dereekb/dbx-cli/validate`. That
-// barrel transitively reaches `@dereekb/dbx-cli/manifest-extract`, which imports the
-// bare `@dereekb/dbx-cli` specifier — and `packages/dbx-cli/package.json` declares no
-// root export, so it does not resolve under this project's vitest. (The same chain is
-// why `src/cli.spec.ts` currently fails to load.) The `workspace-validate` cluster
-// itself depends on nothing outside `_core`, so reaching it directly is sound.
+// Imported by relative path rather than through `@dereekb/dbx-cli/validate`, so only the
+// clusters under test load instead of the whole validate barrel.
+import { inspectAppAssets, validateAppAssets } from '../../../../dbx-cli/validate/src/lib/dbx-asset-validate-app/index.js';
+import { validateAppModelApi } from '../../../../dbx-cli/validate/src/lib/model-api-validate-app/index.js';
+import { inspectFolder as inspectModelFolder, validateModelFolders } from '../../../../dbx-cli/validate/src/lib/model-validate-folder/index.js';
+import { inspectFolder as inspectSystemFolder, validateSystemFolders } from '../../../../dbx-cli/validate/src/lib/system-m-validate-folder/index.js';
 import { inspectWorkspace, validateWorkspace, type ValidationResult } from '../../../../dbx-cli/validate/src/lib/workspace-validate/index.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { templateArchiveFromDirectory } from './archive.js';
@@ -124,5 +124,89 @@ describe('api main template', () => {
   it('enables the dev function outside production only', () => {
     const main = readFileSync(join(TEMPLATES_DIR, 'apps', 'api', 'src', 'main.ts'), 'utf-8');
     expect(main).toMatch(/firebaseServerDevFunctions\(\{[^}]*\benabled: !environment\.production,/);
+  });
+});
+
+describe('api crud functions template', () => {
+  const FUNCTION_DIR = join(TEMPLATES_DIR, 'apps', 'api', 'src', 'app', 'function');
+  const MODEL_HANDLER_EXPORT = /^export const (\w+): APP_CODE_PREFIX(?:Create|Read|Update|Delete|Query|Invoke)ModelFunction</gm;
+
+  // A handler that is exported but never added to a map still compiles, so nothing else would notice it.
+  it('wires every model handler the template ships', () => {
+    const crudFunctions = readFileSync(join(FUNCTION_DIR, 'model', 'crud.functions.ts'), 'utf-8');
+    const handlers = readdirSync(FUNCTION_DIR, { recursive: true, encoding: 'utf-8' })
+      .filter((path) => path.endsWith('.ts') && !path.endsWith('.spec.ts'))
+      .flatMap((path) => [...readFileSync(join(FUNCTION_DIR, path), 'utf-8').matchAll(MODEL_HANDLER_EXPORT)].map((x) => x[1]));
+
+    expect(handlers).toContain('notificationUserUpdate');
+    expect(handlers.filter((name) => !new RegExp(`: ${name}\\b`).test(crudFunctions))).toEqual([]);
+  });
+});
+
+describe('api, app and firebase templates — app validation', () => {
+  const FIREBASE_PACKAGE_MODEL_DIR = join(PACKAGE_ROOT, '..', 'firebase', 'src', 'lib', 'model');
+  // The folders `dbx_app_validate` checks with the model-folder rules; it checks the others with their own cluster.
+  const MODEL_FOLDERS = ['example', 'profile'];
+
+  let workspaceRoot: string;
+  let componentDir: string;
+  let apiDir: string;
+  let webDir: string;
+
+  beforeAll(() => {
+    workspaceRoot = mkdtempSync(join(tmpdir(), 'dbx-templates-app-validate-'));
+    const naming = deriveSetupNaming({ firebaseProjectId: 'demoapp', projectName: 'demo', codePrefix: 'demo', emulatorBasePort: 9100 });
+    const tokens = buildSetupTokenTable(naming);
+    const archive = templateArchiveFromDirectory(TEMPLATES_DIR);
+    componentDir = naming.firebaseComponentsFolder;
+    apiDir = naming.apiAppFolder;
+    webDir = naming.angularAppFolder;
+
+    for (const [subtree, destFolder] of [
+      ['components/firebase', componentDir],
+      ['apps/api', apiDir],
+      ['apps/app', webDir]
+    ]) {
+      applyScaffoldPlan({ archive, plan: buildScaffoldPlan({ archive, subtree, destRoot: join(workspaceRoot, destFolder), tokens }) });
+    }
+
+    writeFileSync(join(workspaceRoot, 'tsconfig.base.json'), JSON.stringify({ compilerOptions: { paths: { [naming.firebaseComponentsName]: [`${componentDir}/src/index.ts`] } } }));
+
+    // Stands in for the installed `@dereekb/firebase`, which ships each api file as a declaration.
+    for (const path of readdirSync(FIREBASE_PACKAGE_MODEL_DIR, { recursive: true, encoding: 'utf-8' })) {
+      if (path.endsWith('.api.ts')) {
+        cpSync(join(FIREBASE_PACKAGE_MODEL_DIR, path), join(workspaceRoot, 'node_modules/@dereekb/firebase/src/lib/model', path.replace(/\.ts$/, '.d.ts')));
+      }
+    }
+  });
+
+  afterAll(() => {
+    rmSync(workspaceRoot, { recursive: true, force: true });
+  });
+
+  it('has no model api errors', async () => {
+    const report = await validateAppModelApi({ componentAbs: join(workspaceRoot, componentDir), componentDir, apiAbs: join(workspaceRoot, apiDir), apiDir });
+
+    // A storageFile match proves the installed declarations were read, so an empty error list is not vacuous.
+    expect(report.entries.find((x) => x.model === 'storageFile' && x.verb === 'create' && x.specifier === 'fromUpload')).toMatchObject({ declared: {}, handler: { handlerName: 'storageFileFromUpload' } });
+    expect(report.issues.filter((x) => x.severity === 'error').map((x) => `${x.code} — ${x.message}`)).toEqual([]);
+  });
+
+  it('has no model folder errors', async () => {
+    const inspections = await Promise.all(MODEL_FOLDERS.map((name) => inspectModelFolder(join(workspaceRoot, componentDir, 'src/lib/model', name))));
+    const errors = validateModelFolders(inspections).violations.filter((x) => x.severity === 'error');
+    expect(errors.map((x) => `${x.code} — ${x.message}`)).toEqual([]);
+  });
+
+  it('has no system folder errors', async () => {
+    const inspection = await inspectSystemFolder(join(workspaceRoot, componentDir, 'src/lib/model/system'));
+    const errors = validateSystemFolders([inspection]).violations.filter((x) => x.severity === 'error');
+    expect(errors.map((x) => `${x.code} — ${x.message}`)).toEqual([]);
+  });
+
+  it('has no asset errors', async () => {
+    const inspection = await inspectAppAssets(join(workspaceRoot, componentDir), join(workspaceRoot, webDir));
+    const errors = validateAppAssets(inspection, { componentDir, apiDir: webDir }).violations.filter((x) => x.severity === 'error');
+    expect(errors.map((x) => `${x.code} — ${x.message}`)).toEqual([]);
   });
 });

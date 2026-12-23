@@ -20,7 +20,13 @@ export const profileFunctionTypeConfigMap: FirebaseFunctionTypeConfigMap<Profile
 export type ProfileModelCrudFunctionsConfig = {
   profile: {
     update: {
+      /**
+       * Updates the user's profile.
+       */
       _: UpdateProfileParams;
+      /**
+       * Finishes onboarding: creates the user's profile if it is missing, then gives them the onboarded and signed terms of service roles.
+       */
       onboard: [FinishOnboardingProfileParams, boolean];
     };
   };
