@@ -3,6 +3,7 @@
   "title": "Mailgun",
   "kind": "external",
   "purpose": "Transactional email through the Mailgun API.",
+  "feature": "sending email",
   "configure": "Import MailgunServiceModule from @dereekb/nestjs/mailgun (mailgunServiceConfigFactory). NODE_ENV=test forces the sandbox pair and suppresses sends; USE_MAILGUN_SANDBOX=true forces the sandbox pair elsewhere.",
   "refs": ["dbx__guide__add-integration", "dbx-api-backend"],
   "keywords": ["mailgun", "email", "transactional email"],
@@ -21,9 +22,20 @@
         {
           "entry": "@dereekb/nestjs/mailgun",
           "symbol": "mailgunServiceConfigFactory",
-          "file": "mailgun/src/lib/mailgun.service.module.ts"
+          "file": "mailgun/src/lib/mailgun.service.module.ts",
+          "module": "MailgunServiceModule"
         }
       ],
+      "whenMissing": {
+        "unset": {
+          "test": "none",
+          "*": "boot"
+        },
+        "placeholder": "feature"
+      },
+      "source": {
+        "kind": "console"
+      },
       "notes": "The sandbox pair replaces it under test. Dev sends for real, so a placeholder only breaks a send."
     },
     {
@@ -39,9 +51,20 @@
         {
           "entry": "@dereekb/nestjs/mailgun",
           "symbol": "mailgunServiceConfigFactory",
-          "file": "mailgun/src/lib/mailgun.service.module.ts"
+          "file": "mailgun/src/lib/mailgun.service.module.ts",
+          "module": "MailgunServiceModule"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": {
+          "test": "none",
+          "*": "boot"
+        },
+        "placeholder": "feature"
+      },
+      "source": {
+        "kind": "console"
+      }
     },
     {
       "key": "MAILGUN_SANDBOX_API_KEY",
@@ -57,9 +80,22 @@
         {
           "entry": "@dereekb/nestjs/mailgun",
           "symbol": "mailgunServiceConfigFactory",
-          "file": "mailgun/src/lib/mailgun.service.module.ts"
+          "file": "mailgun/src/lib/mailgun.service.module.ts",
+          "module": "MailgunServiceModule"
         }
       ],
+      "whenMissing": {
+        "unset": {
+          "test": "boot",
+          "*": "none"
+        },
+        "placeholder": "feature"
+      },
+      "feature": "sending email from the sandbox domain",
+      "source": {
+        "kind": "console"
+      },
+      "logs": ["no environment variables for the sandbox"],
       "notes": "Read when NODE_ENV=test or USE_MAILGUN_SANDBOX=true; boot throws when it is unset or empty. Any non-empty value boots (tests never send). The .env template lacks it, so CI test runs need it from a CI variable."
     },
     {
@@ -76,9 +112,21 @@
         {
           "entry": "@dereekb/nestjs/mailgun",
           "symbol": "mailgunServiceConfigFactory",
-          "file": "mailgun/src/lib/mailgun.service.module.ts"
+          "file": "mailgun/src/lib/mailgun.service.module.ts",
+          "module": "MailgunServiceModule"
         }
       ],
+      "whenMissing": {
+        "unset": {
+          "test": "boot",
+          "*": "none"
+        },
+        "placeholder": "feature"
+      },
+      "feature": "sending email from the sandbox domain",
+      "source": {
+        "kind": "console"
+      },
       "notes": "Same rules as MAILGUN_SANDBOX_API_KEY."
     },
     {
@@ -96,9 +144,14 @@
         {
           "entry": "@dereekb/nestjs/mailgun",
           "symbol": "mailgunServiceConfigFactory",
-          "file": "mailgun/src/lib/mailgun.service.module.ts"
+          "file": "mailgun/src/lib/mailgun.service.module.ts",
+          "module": "MailgunServiceModule"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "none"
+      }
     },
     {
       "key": "MAILGUN_SENDER_EMAIL",
@@ -112,9 +165,17 @@
         {
           "entry": "@dereekb/nestjs/mailgun",
           "symbol": "mailgunServiceConfigFactory",
-          "file": "mailgun/src/lib/mailgun.service.module.ts"
+          "file": "mailgun/src/lib/mailgun.service.module.ts",
+          "module": "MailgunServiceModule"
         }
       ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "source": {
+        "kind": "project"
+      },
       "notes": "Asserted at boot in every environment."
     },
     {
@@ -126,9 +187,14 @@
         {
           "entry": "@dereekb/nestjs/mailgun",
           "symbol": "mailgunServiceConfigFactory",
-          "file": "mailgun/src/lib/mailgun.service.module.ts"
+          "file": "mailgun/src/lib/mailgun.service.module.ts",
+          "module": "MailgunServiceModule"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "none"
+      }
     },
     {
       "key": "CLIENT_APP_URL",
@@ -141,9 +207,20 @@
         {
           "entry": "@dereekb/nestjs/mailgun",
           "symbol": "mailgunServiceConfigFactory",
-          "file": "mailgun/src/lib/mailgun.service.module.ts"
+          "file": "mailgun/src/lib/mailgun.service.module.ts",
+          "module": "MailgunServiceModule"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "empty": "boot",
+        "placeholder": "feature"
+      },
+      "feature": "links in email",
+      "source": {
+        "kind": "project"
+      },
+      "logs": ["No client url specified"],
       "notes": "Falls back to the resolved Mailgun domain (the sandbox domain under the sandbox)."
     },
     {
@@ -160,9 +237,14 @@
         {
           "entry": "@dereekb/nestjs/mailgun",
           "symbol": "mailgunServiceConfigFactory",
-          "file": "mailgun/src/lib/mailgun.service.module.ts"
+          "file": "mailgun/src/lib/mailgun.service.module.ts",
+          "module": "MailgunServiceModule"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "none"
+      },
       "notes": "Only matters under test."
     },
     {
@@ -175,9 +257,14 @@
         {
           "entry": "@dereekb/nestjs/mailgun",
           "symbol": "mailgunServiceConfigFactory",
-          "file": "mailgun/src/lib/mailgun.service.module.ts"
+          "file": "mailgun/src/lib/mailgun.service.module.ts",
+          "module": "MailgunServiceModule"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
       "notes": "Mailgun's default when unset."
     },
     {
@@ -189,9 +276,14 @@
         {
           "entry": "@dereekb/nestjs/mailgun",
           "symbol": "mailgunServiceConfigFactory",
-          "file": "mailgun/src/lib/mailgun.service.module.ts"
+          "file": "mailgun/src/lib/mailgun.service.module.ts",
+          "module": "MailgunServiceModule"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      }
     },
     {
       "key": "MAILGUN_USERNAME",
@@ -203,9 +295,16 @@
         {
           "entry": "@dereekb/nestjs/mailgun",
           "symbol": "mailgunServiceConfigFactory",
-          "file": "mailgun/src/lib/mailgun.service.module.ts"
+          "file": "mailgun/src/lib/mailgun.service.module.ts",
+          "module": "MailgunServiceModule"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "empty": "boot",
+        "placeholder": "feature"
+      },
+      "logs": ["No mailgun username specified"]
     }
   ]
 }

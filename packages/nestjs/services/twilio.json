@@ -3,6 +3,7 @@
   "title": "Twilio",
   "kind": "external",
   "purpose": "SMS sending, Twilio Verify codes and the Twilio webhook receiver.",
+  "feature": "sending text messages",
   "links": {
     "console": "https://console.twilio.com/"
   },
@@ -14,12 +15,14 @@
       "id": "auth",
       "oneOf": [["TWILIO_AUTH_TOKEN"], ["TWILIO_API_KEY_SID", "TWILIO_API_KEY_SECRET"]],
       "in": ["staging", "prod"],
+      "whenMissing": "boot",
       "description": "The client authenticates with the account auth token or an API key pair (twilio.config.ts)."
     },
     {
       "id": "sender",
       "oneOf": [["TWILIO_MESSAGING_SERVICE_SID"], ["TWILIO_PHONE_NUMBER"]],
       "in": ["staging", "prod"],
+      "whenMissing": "boot",
       "description": "Messages go out through a Messaging Service or from a phone number (twilio.config.ts)."
     },
     {
@@ -42,10 +45,49 @@
         {
           "entry": "@dereekb/nestjs/twilio",
           "symbol": "twilioServiceConfigFactory",
-          "file": "twilio/src/lib/twilio.module.ts"
+          "file": "twilio/src/lib/twilio.module.ts",
+          "module": "appTwilioModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "TwilioModule",
+          "file": "twilio/src/lib/twilio.module.ts",
+          "module": "TwilioModule"
+        },
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "appTwilioVerifyModuleMetadata",
+          "file": "twilio/src/lib/verify/verify.module.ts",
+          "module": "appTwilioVerifyModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "TwilioVerifyModule",
+          "file": "twilio/src/lib/verify/verify.module.ts",
+          "module": "TwilioVerifyModule"
+        },
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "appTwilioLookupModuleMetadata",
+          "file": "twilio/src/lib/lookup/lookup.module.ts",
+          "module": "appTwilioLookupModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "TwilioLookupModule",
+          "file": "twilio/src/lib/lookup/lookup.module.ts",
+          "module": "TwilioLookupModule"
         }
       ],
-      "notes": "Boot rejects only unset or empty (twilio.config.ts); a placeholder boots and sends are skipped."
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "source": {
+        "kind": "console",
+        "url": "https://console.twilio.com/"
+      },
+      "notes": "Boot rejects only unset or empty (twilio.config.ts). A placeholder starts the app, but a send then fails (\"accountSid must start with AC\") unless TWILIO_SANDBOX is true. isUsableTwilioServiceConfig() tells an app whether it can send."
     },
     {
       "key": "TWILIO_AUTH_TOKEN",
@@ -56,14 +98,60 @@
         {
           "entry": "@dereekb/nestjs/twilio",
           "symbol": "twilioServiceConfigFactory",
-          "file": "twilio/src/lib/twilio.module.ts"
+          "file": "twilio/src/lib/twilio.module.ts",
+          "module": "appTwilioModuleMetadata"
         },
         {
           "entry": "@dereekb/nestjs/twilio",
           "symbol": "twilioWebhookServiceConfigFactory",
-          "file": "twilio/src/lib/webhook/webhook.twilio.module.ts"
+          "file": "twilio/src/lib/webhook/webhook.twilio.module.ts",
+          "module": "appTwilioWebhookModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "TwilioModule",
+          "file": "twilio/src/lib/twilio.module.ts",
+          "module": "TwilioModule"
+        },
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "appTwilioVerifyModuleMetadata",
+          "file": "twilio/src/lib/verify/verify.module.ts",
+          "module": "appTwilioVerifyModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "TwilioVerifyModule",
+          "file": "twilio/src/lib/verify/verify.module.ts",
+          "module": "TwilioVerifyModule"
+        },
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "appTwilioLookupModuleMetadata",
+          "file": "twilio/src/lib/lookup/lookup.module.ts",
+          "module": "appTwilioLookupModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "TwilioLookupModule",
+          "file": "twilio/src/lib/lookup/lookup.module.ts",
+          "module": "TwilioLookupModule"
+        },
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "TwilioWebhookModule",
+          "file": "twilio/src/lib/webhook/webhook.twilio.module.ts",
+          "module": "TwilioWebhookModule"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
+      "source": {
+        "kind": "console",
+        "url": "https://console.twilio.com/"
+      },
       "notes": "Member of the auth and webhook-auth groups."
     },
     {
@@ -75,9 +163,48 @@
         {
           "entry": "@dereekb/nestjs/twilio",
           "symbol": "twilioServiceConfigFactory",
-          "file": "twilio/src/lib/twilio.module.ts"
+          "file": "twilio/src/lib/twilio.module.ts",
+          "module": "appTwilioModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "TwilioModule",
+          "file": "twilio/src/lib/twilio.module.ts",
+          "module": "TwilioModule"
+        },
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "appTwilioVerifyModuleMetadata",
+          "file": "twilio/src/lib/verify/verify.module.ts",
+          "module": "appTwilioVerifyModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "TwilioVerifyModule",
+          "file": "twilio/src/lib/verify/verify.module.ts",
+          "module": "TwilioVerifyModule"
+        },
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "appTwilioLookupModuleMetadata",
+          "file": "twilio/src/lib/lookup/lookup.module.ts",
+          "module": "appTwilioLookupModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "TwilioLookupModule",
+          "file": "twilio/src/lib/lookup/lookup.module.ts",
+          "module": "TwilioLookupModule"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
+      "source": {
+        "kind": "console",
+        "url": "https://console.twilio.com/"
+      },
       "notes": "Member of the auth group."
     },
     {
@@ -89,9 +216,48 @@
         {
           "entry": "@dereekb/nestjs/twilio",
           "symbol": "twilioServiceConfigFactory",
-          "file": "twilio/src/lib/twilio.module.ts"
+          "file": "twilio/src/lib/twilio.module.ts",
+          "module": "appTwilioModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "TwilioModule",
+          "file": "twilio/src/lib/twilio.module.ts",
+          "module": "TwilioModule"
+        },
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "appTwilioVerifyModuleMetadata",
+          "file": "twilio/src/lib/verify/verify.module.ts",
+          "module": "appTwilioVerifyModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "TwilioVerifyModule",
+          "file": "twilio/src/lib/verify/verify.module.ts",
+          "module": "TwilioVerifyModule"
+        },
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "appTwilioLookupModuleMetadata",
+          "file": "twilio/src/lib/lookup/lookup.module.ts",
+          "module": "appTwilioLookupModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "TwilioLookupModule",
+          "file": "twilio/src/lib/lookup/lookup.module.ts",
+          "module": "TwilioLookupModule"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
+      "source": {
+        "kind": "console",
+        "url": "https://console.twilio.com/"
+      },
       "notes": "Member of the auth group."
     },
     {
@@ -103,9 +269,48 @@
         {
           "entry": "@dereekb/nestjs/twilio",
           "symbol": "twilioServiceConfigFactory",
-          "file": "twilio/src/lib/twilio.module.ts"
+          "file": "twilio/src/lib/twilio.module.ts",
+          "module": "appTwilioModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "TwilioModule",
+          "file": "twilio/src/lib/twilio.module.ts",
+          "module": "TwilioModule"
+        },
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "appTwilioVerifyModuleMetadata",
+          "file": "twilio/src/lib/verify/verify.module.ts",
+          "module": "appTwilioVerifyModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "TwilioVerifyModule",
+          "file": "twilio/src/lib/verify/verify.module.ts",
+          "module": "TwilioVerifyModule"
+        },
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "appTwilioLookupModuleMetadata",
+          "file": "twilio/src/lib/lookup/lookup.module.ts",
+          "module": "appTwilioLookupModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "TwilioLookupModule",
+          "file": "twilio/src/lib/lookup/lookup.module.ts",
+          "module": "TwilioLookupModule"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
+      "source": {
+        "kind": "console",
+        "url": "https://console.twilio.com/"
+      },
       "notes": "Member of the sender group."
     },
     {
@@ -117,9 +322,48 @@
         {
           "entry": "@dereekb/nestjs/twilio",
           "symbol": "twilioServiceConfigFactory",
-          "file": "twilio/src/lib/twilio.module.ts"
+          "file": "twilio/src/lib/twilio.module.ts",
+          "module": "appTwilioModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "TwilioModule",
+          "file": "twilio/src/lib/twilio.module.ts",
+          "module": "TwilioModule"
+        },
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "appTwilioVerifyModuleMetadata",
+          "file": "twilio/src/lib/verify/verify.module.ts",
+          "module": "appTwilioVerifyModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "TwilioVerifyModule",
+          "file": "twilio/src/lib/verify/verify.module.ts",
+          "module": "TwilioVerifyModule"
+        },
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "appTwilioLookupModuleMetadata",
+          "file": "twilio/src/lib/lookup/lookup.module.ts",
+          "module": "appTwilioLookupModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "TwilioLookupModule",
+          "file": "twilio/src/lib/lookup/lookup.module.ts",
+          "module": "TwilioLookupModule"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
+      "source": {
+        "kind": "console",
+        "url": "https://console.twilio.com/"
+      },
       "notes": "Member of the sender group."
     },
     {
@@ -134,9 +378,14 @@
         {
           "entry": "@dereekb/nestjs/twilio",
           "symbol": "twilioServiceConfigFactory",
-          "file": "twilio/src/lib/twilio.module.ts"
+          "file": "twilio/src/lib/twilio.module.ts",
+          "module": "appTwilioModuleMetadata"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "none"
+      }
     },
     {
       "key": "TWILIO_VERIFY_SERVICE_SID",
@@ -150,9 +399,25 @@
         {
           "entry": "@dereekb/nestjs/twilio",
           "symbol": "twilioVerifyServiceConfigFactory",
-          "file": "twilio/src/lib/verify/verify.module.ts"
+          "file": "twilio/src/lib/verify/verify.module.ts",
+          "module": "appTwilioVerifyModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "TwilioVerifyModule",
+          "file": "twilio/src/lib/verify/verify.module.ts",
+          "module": "TwilioVerifyModule"
         }
       ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "feature": "sending Twilio Verify codes",
+      "source": {
+        "kind": "console",
+        "url": "https://console.twilio.com/"
+      },
       "notes": "Needed only when the Verify module is wired."
     },
     {
@@ -166,10 +431,30 @@
         {
           "entry": "@dereekb/nestjs/twilio",
           "symbol": "twilioWebhookServiceConfigFactory",
-          "file": "twilio/src/lib/webhook/webhook.twilio.module.ts"
+          "file": "twilio/src/lib/webhook/webhook.twilio.module.ts",
+          "module": "appTwilioWebhookModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/nestjs/twilio",
+          "symbol": "TwilioWebhookModule",
+          "file": "twilio/src/lib/webhook/webhook.twilio.module.ts",
+          "module": "TwilioWebhookModule"
         }
       ],
-      "notes": "Member of the webhook-auth group."
+      "whenMissing": {
+        "unset": {
+          "dev": "boot",
+          "prod": "none"
+        },
+        "placeholder": "feature"
+      },
+      "feature": "receiving Twilio webhooks",
+      "source": {
+        "kind": "console",
+        "url": "https://console.twilio.com/"
+      },
+      "logs": ["TwilioWebhookService: authToken is required"],
+      "notes": "Member of the webhook-auth group. With neither it nor TWILIO_AUTH_TOKEN set, the webhook module stops the app. A blank value hides a placeholder TWILIO_AUTH_TOKEN, so delete the line instead."
     },
     {
       "key": "TWILIO_WEBHOOK_SKIP_VERIFY",
@@ -183,9 +468,14 @@
         {
           "entry": "@dereekb/nestjs/twilio",
           "symbol": "twilioWebhookServiceConfigFactory",
-          "file": "twilio/src/lib/webhook/webhook.twilio.module.ts"
+          "file": "twilio/src/lib/webhook/webhook.twilio.module.ts",
+          "module": "appTwilioWebhookModuleMetadata"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "none"
+      },
       "notes": "Never true in prod."
     }
   ]

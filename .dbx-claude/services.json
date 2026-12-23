@@ -59,7 +59,7 @@
           "service": "trello",
           "items": ["TRELLO_OAUTH_CLIENT_ID", "TRELLO_OAUTH_CLIENT_SECRET"],
           "wiredAt": "apps/demo-api/src/app/api/trello/trello.oauth.module.ts",
-          "note": "appTrelloOAuthModuleMetadata only; TrelloModule and TrelloWebhookModule are not wired."
+          "note": "appTrelloOAuthModuleMetadata only; appTrelloModuleMetadata and TrelloWebhookModule are not wired."
         },
         { "service": "microsoft", "wiredAt": "apps/demo-api/src/app/api/microsoft/microsoft.oauth.module.ts" },
         { "service": "mailgun", "wiredAt": "apps/demo-api/src/app/common/firebase/auth.module.ts", "note": "MailgunServiceModule, imported by auth.module.ts and action.module.ts." },
@@ -218,6 +218,7 @@
           "format": "boolean",
           "default": false,
           "readBy": [{ "file": "apps/demo-api/src/app/common/model/notification/notification.send.service.ts" }],
+          "whenMissing": { "unset": "none", "placeholder": "none" },
           "notes": "Skipped under NODE_ENV=test."
         },
         {
@@ -228,6 +229,7 @@
           "format": "boolean",
           "default": false,
           "readBy": [{ "file": "apps/demo-api/src/app/common/model/notification/notification.send.service.ts" }],
+          "whenMissing": { "unset": "none", "placeholder": "none" },
           "notes": "Skipped under NODE_ENV=test."
         }
       ]
@@ -245,6 +247,8 @@
           "secret": false,
           "required": { "dev": "optional", "test": "unused", "prod": "optional" },
           "readBy": [{ "file": "apps/demo-api/src/app/api/oidc/oidc.module.ts" }],
+          "whenMissing": { "unset": { "dev": "none", "prod": "feature" }, "placeholder": "feature" },
+          "feature": "signing in with the demo CLI",
           "notes": "Dev provisions a client automatically; unset in prod disables the CLI client."
         },
         {
@@ -254,6 +258,8 @@
           "required": { "dev": "optional", "test": "unused", "prod": "optional" },
           "format": "list",
           "readBy": [{ "file": "apps/demo-api/src/app/server/externaltoken/externaltoken.module.ts" }],
+          "whenMissing": { "unset": { "dev": "none", "prod": "feature" }, "placeholder": "feature" },
+          "feature": "minting external-connection tokens",
           "notes": "Unset in prod denies the token mint."
         }
       ]

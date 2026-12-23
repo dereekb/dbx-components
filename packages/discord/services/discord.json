@@ -20,9 +20,20 @@
         {
           "entry": "@dereekb/discord/nestjs",
           "symbol": "discordOAuthServiceConfigFactory",
-          "file": "nestjs/src/lib/oauth/oauth.config.ts"
+          "file": "nestjs/src/lib/oauth/oauth.config.ts",
+          "module": "appDiscordOAuthModuleMetadata"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "feature": "connecting Discord accounts",
+      "source": {
+        "kind": "oauth-app",
+        "url": "https://discord.com/developers/applications",
+        "note": "callback: <appOAuthUrl or appUrl>/oauth/discord/callback"
+      }
     },
     {
       "key": "DISCORD_CLIENT_SECRET",
@@ -37,9 +48,20 @@
         {
           "entry": "@dereekb/discord/nestjs",
           "symbol": "discordOAuthServiceConfigFactory",
-          "file": "nestjs/src/lib/oauth/oauth.config.ts"
+          "file": "nestjs/src/lib/oauth/oauth.config.ts",
+          "module": "appDiscordOAuthModuleMetadata"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "feature": "connecting Discord accounts",
+      "source": {
+        "kind": "oauth-app",
+        "url": "https://discord.com/developers/applications",
+        "note": "callback: <appOAuthUrl or appUrl>/oauth/discord/callback"
+      }
     },
     {
       "key": "DISCORD_BOT_TOKEN",
@@ -53,9 +75,26 @@
         {
           "entry": "@dereekb/discord/nestjs",
           "symbol": "discordServiceConfigFactory",
-          "file": "nestjs/src/lib/discord/discord.module.ts"
+          "file": "nestjs/src/lib/discord/discord.module.ts",
+          "module": "DiscordModule"
+        },
+        {
+          "entry": "@dereekb/discord/nestjs",
+          "symbol": "appDiscordModuleMetadata",
+          "file": "nestjs/src/lib/discord/discord.module.ts",
+          "module": "appDiscordModuleMetadata"
         }
       ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "feature": "running the Discord bot",
+      "source": {
+        "kind": "console",
+        "url": "https://discord.com/developers/applications"
+      },
+      "logs": ["No Discord bot token specified"],
       "notes": "Boot rejects unset or empty; the template placeholder (or NODE_ENV=test) turns auto-login off."
     },
     {
@@ -72,9 +111,20 @@
         {
           "entry": "@dereekb/discord/nestjs",
           "symbol": "discordWebhookServiceConfigFactory",
-          "file": "nestjs/src/lib/webhook/webhook.discord.module.ts"
+          "file": "nestjs/src/lib/webhook/webhook.discord.module.ts",
+          "module": "DiscordWebhookModule"
         }
       ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "boot"
+      },
+      "feature": "receiving Discord interactions",
+      "source": {
+        "kind": "console",
+        "url": "https://discord.com/developers/applications"
+      },
+      "logs": ["No Discord public key specified", "Discord public key is not available or is invalid"],
       "notes": "Boot rejects anything but 64 hex characters (webhook.discord.config.ts); the template ships a well-formed dummy, so dev and test boot. A public key."
     },
     {
@@ -92,6 +142,10 @@
           "file": "nestjs/src/lib/discord/discord.api.spec.ts"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "none"
+      },
       "notes": "Exactly true (1 does not work)."
     },
     {
@@ -107,6 +161,10 @@
           "file": "nestjs/src/lib/discord/discord.api.spec.client.ts"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
       "notes": "Falls back to the first guild text channel."
     }
   ]

@@ -3,6 +3,7 @@
   "title": "LLM provider selection",
   "kind": "internal",
   "purpose": "Which LLM provider and models @dereekb/llm uses, and the switches of its live test lane.",
+  "feature": "choosing LLM providers and models",
   "configure": "@dereekb/llm/node reads DEFAULT_LLM_ENV_NAMES through firstLlmEnvValue; blank counts as unset, and a host may rename every name. It never reads OPENAI_ORG_ID / OPENAI_PROJECT_ID. @dereekb/llm/test's makeLlmLiveLane reads DEFAULT_LLM_LIVE_LANE_ENV_NAMES.",
   "keywords": ["llm", "llm provider", "model tiers"],
   "alsoReads": ["OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENROUTER_API_KEY", "OPENROUTER_SERVER_URL", "OPENROUTER_BASE_URL"],
@@ -19,6 +20,10 @@
           "file": "node/src/lib/llm.node.provider.ts"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
       "notes": "An unknown id throws."
     },
     {
@@ -32,6 +37,10 @@
           "file": "node/src/lib/llm.node.model.config.file.ts"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
       "notes": "An explicit missing path fails."
     },
     {
@@ -44,7 +53,11 @@
           "entry": "@dereekb/llm/node",
           "file": "node/src/lib/llm.node.model.profile.ts"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      }
     },
     {
       "key": "LLM_MODEL_TIERS",
@@ -57,6 +70,10 @@
           "file": "node/src/lib/llm.node.model.profile.ts"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
       "format": "json"
     },
     {
@@ -69,7 +86,11 @@
           "entry": "@dereekb/llm/node",
           "file": "node/src/lib/llm.node.model.profile.ts"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      }
     },
     {
       "key": "LLM_MODEL_STRONG",
@@ -81,7 +102,11 @@
           "entry": "@dereekb/llm/node",
           "file": "node/src/lib/llm.node.model.profile.ts"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      }
     },
     {
       "key": "LLM_DEFAULT_TIER",
@@ -93,7 +118,11 @@
           "entry": "@dereekb/llm/node",
           "file": "node/src/lib/llm.node.model.profile.ts"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      }
     },
     {
       "key": "LLM_DECODE_RETRY_TIER",
@@ -105,7 +134,11 @@
           "entry": "@dereekb/llm/node",
           "file": "node/src/lib/llm.node.model.profile.ts"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      }
     },
     {
       "key": "LLM_CRAFT_NOTES_DIR",
@@ -117,7 +150,11 @@
           "entry": "@dereekb/llm/node",
           "file": "node/src/lib/llm.node.craft.notes.ts"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      }
     },
     {
       "key": "LLM_OPENAI_TOKEN_LIMIT_PARAM",
@@ -130,6 +167,10 @@
           "file": "node/src/lib/llm.node.provider.ts"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "none"
+      },
       "notes": "A bad value is ignored."
     },
     {
@@ -143,6 +184,10 @@
           "file": "node/src/lib/llm.node.provider.ts"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "none"
+      },
       "notes": "A bad value is ignored."
     },
     {
@@ -156,6 +201,10 @@
           "file": "node/src/lib/llm.node.provider.ts"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "none"
+      },
       "format": "boolean"
     },
     {
@@ -172,6 +221,10 @@
           "file": "test/src/lib/llm.test.lane.ts"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
       "notes": "Only the live lane reads it."
     },
     {
@@ -188,6 +241,10 @@
           "file": "test/src/lib/llm.test.lane.ts"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "none"
+      },
       "format": "boolean",
       "tags": ["test-gate"],
       "notes": "When off, live specs skip and global setup clears the provider keys."
@@ -206,6 +263,10 @@
           "file": "test/src/lib/llm.test.lane.ts"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "none"
+      },
       "format": "boolean",
       "tags": ["test-gate"],
       "notes": "Also deletes stale verdicts."
@@ -224,6 +285,10 @@
           "file": "test/src/lib/llm.test.lane.ts"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "none"
+      },
       "format": "boolean",
       "tags": ["test-gate"]
     },
@@ -305,6 +370,10 @@
           "file": "test/src/lib/llm.test.lane.ts"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "none"
+      },
       "format": "number",
       "default": 0.9
     }

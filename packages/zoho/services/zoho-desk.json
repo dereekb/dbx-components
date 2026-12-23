@@ -3,6 +3,7 @@
   "title": "Zoho Desk",
   "kind": "external",
   "purpose": "The Zoho Desk API (tickets, contacts, agents).",
+  "feature": "calling Zoho Desk",
   "configure": "appZohoDeskModuleMetadata from @dereekb/zoho/nestjs. Each key reads ZOHO_DESK_<KEY>, else the shared ZOHO_<KEY> (zohoConfigServiceReaderFunction). It also needs a module that provides ZohoAccountsAccessTokenCacheService.",
   "refs": ["zoho-cli"],
   "keywords": ["zoho desk", "help desk"],
@@ -18,9 +19,16 @@
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoDeskServiceConfigFactory",
-          "file": "nestjs/src/lib/desk/desk.module.ts"
+          "file": "nestjs/src/lib/desk/desk.module.ts",
+          "module": "appZohoDeskModuleMetadata"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "empty": "boot",
+        "placeholder": "boot"
+      },
+      "standIn": "sandbox",
       "notes": "sandbox and production both map to the production host, so another region needs a URL."
     },
     {
@@ -33,14 +41,28 @@
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoDeskAccountServiceConfigFactory",
-          "file": "nestjs/src/lib/desk/desk.module.ts"
+          "file": "nestjs/src/lib/desk/desk.module.ts",
+          "module": "appZohoDeskModuleMetadata"
         },
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoAccountsServiceConfigFromConfigService",
-          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+          "file": "nestjs/src/lib/accounts/accounts.config.ts",
+          "module": "appZohoDeskModuleMetadata"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": {
+          "dev": "boot",
+          "prod": "none"
+        },
+        "empty": "boot",
+        "placeholder": "boot"
+      },
+      "source": {
+        "kind": "project",
+        "note": "the region of the Zoho account (us, eu, in, au, jp, uk, ca, sa) or a URL; the shared ZOHO_ACCOUNTS_URL works too"
+      }
     },
     {
       "key": "ZOHO_DESK_ACCOUNTS_REFRESH_TOKEN",
@@ -52,14 +74,21 @@
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoDeskAccountServiceConfigFactory",
-          "file": "nestjs/src/lib/desk/desk.module.ts"
+          "file": "nestjs/src/lib/desk/desk.module.ts",
+          "module": "appZohoDeskModuleMetadata"
         },
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoAccountsServiceConfigFromConfigService",
-          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+          "file": "nestjs/src/lib/accounts/accounts.config.ts",
+          "module": "appZohoDeskModuleMetadata"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "empty": "boot",
+        "placeholder": "feature"
+      }
     },
     {
       "key": "ZOHO_DESK_ACCOUNTS_CLIENT_ID",
@@ -71,14 +100,21 @@
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoDeskAccountServiceConfigFactory",
-          "file": "nestjs/src/lib/desk/desk.module.ts"
+          "file": "nestjs/src/lib/desk/desk.module.ts",
+          "module": "appZohoDeskModuleMetadata"
         },
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoAccountsServiceConfigFromConfigService",
-          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+          "file": "nestjs/src/lib/accounts/accounts.config.ts",
+          "module": "appZohoDeskModuleMetadata"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "empty": "boot",
+        "placeholder": "feature"
+      }
     },
     {
       "key": "ZOHO_DESK_ACCOUNTS_CLIENT_SECRET",
@@ -90,14 +126,21 @@
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoDeskAccountServiceConfigFactory",
-          "file": "nestjs/src/lib/desk/desk.module.ts"
+          "file": "nestjs/src/lib/desk/desk.module.ts",
+          "module": "appZohoDeskModuleMetadata"
         },
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoAccountsServiceConfigFromConfigService",
-          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+          "file": "nestjs/src/lib/accounts/accounts.config.ts",
+          "module": "appZohoDeskModuleMetadata"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "empty": "boot",
+        "placeholder": "feature"
+      }
     },
     {
       "key": "ZOHO_DESK_ORG_ID",
@@ -112,9 +155,18 @@
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoDeskServiceConfigFactory",
-          "file": "nestjs/src/lib/desk/desk.module.ts"
+          "file": "nestjs/src/lib/desk/desk.module.ts",
+          "module": "appZohoDeskModuleMetadata"
         }
       ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "source": {
+        "kind": "console"
+      },
+      "logs": ["No Zoho Desk orgId specified"],
       "notes": "Required by desk.config.ts."
     }
   ]

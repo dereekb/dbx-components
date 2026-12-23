@@ -3,6 +3,7 @@
   "title": "Zoho CRM",
   "kind": "external",
   "purpose": "The Zoho CRM API (records, notes, tags, emails).",
+  "feature": "calling Zoho CRM",
   "configure": "appZohoCrmModuleMetadata from @dereekb/zoho/nestjs. Each key reads ZOHO_CRM_<KEY>, else the shared ZOHO_<KEY> (zohoConfigServiceReaderFunction). It also needs a module that provides ZohoAccountsAccessTokenCacheService.",
   "refs": ["zoho-cli"],
   "keywords": ["zoho crm", "crm"],
@@ -18,9 +19,16 @@
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoCrmServiceConfigFactory",
-          "file": "nestjs/src/lib/crm/crm.module.ts"
+          "file": "nestjs/src/lib/crm/crm.module.ts",
+          "module": "appZohoCrmModuleMetadata"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "empty": "boot",
+        "placeholder": "boot"
+      },
+      "standIn": "sandbox",
       "notes": "Accepts sandbox, production or a URL."
     },
     {
@@ -33,14 +41,28 @@
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoCrmAccountServiceConfigFactory",
-          "file": "nestjs/src/lib/crm/crm.module.ts"
+          "file": "nestjs/src/lib/crm/crm.module.ts",
+          "module": "appZohoCrmModuleMetadata"
         },
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoAccountsServiceConfigFromConfigService",
-          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+          "file": "nestjs/src/lib/accounts/accounts.config.ts",
+          "module": "appZohoCrmModuleMetadata"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": {
+          "dev": "boot",
+          "prod": "none"
+        },
+        "empty": "boot",
+        "placeholder": "boot"
+      },
+      "source": {
+        "kind": "project",
+        "note": "the region of the Zoho account (us, eu, in, au, jp, uk, ca, sa) or a URL; the shared ZOHO_ACCOUNTS_URL works too"
+      }
     },
     {
       "key": "ZOHO_CRM_ACCOUNTS_REFRESH_TOKEN",
@@ -52,14 +74,21 @@
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoCrmAccountServiceConfigFactory",
-          "file": "nestjs/src/lib/crm/crm.module.ts"
+          "file": "nestjs/src/lib/crm/crm.module.ts",
+          "module": "appZohoCrmModuleMetadata"
         },
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoAccountsServiceConfigFromConfigService",
-          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+          "file": "nestjs/src/lib/accounts/accounts.config.ts",
+          "module": "appZohoCrmModuleMetadata"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "empty": "boot",
+        "placeholder": "feature"
+      }
     },
     {
       "key": "ZOHO_CRM_ACCOUNTS_CLIENT_ID",
@@ -71,14 +100,21 @@
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoCrmAccountServiceConfigFactory",
-          "file": "nestjs/src/lib/crm/crm.module.ts"
+          "file": "nestjs/src/lib/crm/crm.module.ts",
+          "module": "appZohoCrmModuleMetadata"
         },
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoAccountsServiceConfigFromConfigService",
-          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+          "file": "nestjs/src/lib/accounts/accounts.config.ts",
+          "module": "appZohoCrmModuleMetadata"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "empty": "boot",
+        "placeholder": "feature"
+      }
     },
     {
       "key": "ZOHO_CRM_ACCOUNTS_CLIENT_SECRET",
@@ -90,14 +126,21 @@
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoCrmAccountServiceConfigFactory",
-          "file": "nestjs/src/lib/crm/crm.module.ts"
+          "file": "nestjs/src/lib/crm/crm.module.ts",
+          "module": "appZohoCrmModuleMetadata"
         },
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoAccountsServiceConfigFromConfigService",
-          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+          "file": "nestjs/src/lib/accounts/accounts.config.ts",
+          "module": "appZohoCrmModuleMetadata"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "empty": "boot",
+        "placeholder": "feature"
+      }
     }
   ]
 }

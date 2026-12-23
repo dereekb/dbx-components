@@ -3,6 +3,7 @@
   "title": "Zoho Recruit",
   "kind": "external",
   "purpose": "The Zoho Recruit API (candidates, job openings, notes, tags).",
+  "feature": "calling Zoho Recruit",
   "links": {
     "docs": "https://www.zoho.com/recruit/developer-guide/apiv2/oauth-overview.html"
   },
@@ -21,9 +22,16 @@
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoRecruitServiceConfigFactory",
-          "file": "nestjs/src/lib/recruit/recruit.module.ts"
+          "file": "nestjs/src/lib/recruit/recruit.module.ts",
+          "module": "appZohoRecruitModuleMetadata"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "empty": "boot",
+        "placeholder": "boot"
+      },
+      "standIn": "sandbox",
       "notes": "Accepts sandbox, production or a URL."
     },
     {
@@ -36,14 +44,28 @@
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoRecruitAccountServiceConfigFactory",
-          "file": "nestjs/src/lib/recruit/recruit.module.ts"
+          "file": "nestjs/src/lib/recruit/recruit.module.ts",
+          "module": "appZohoRecruitModuleMetadata"
         },
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoAccountsServiceConfigFromConfigService",
-          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+          "file": "nestjs/src/lib/accounts/accounts.config.ts",
+          "module": "appZohoRecruitModuleMetadata"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": {
+          "dev": "boot",
+          "prod": "none"
+        },
+        "empty": "boot",
+        "placeholder": "boot"
+      },
+      "source": {
+        "kind": "project",
+        "note": "the region of the Zoho account (us, eu, in, au, jp, uk, ca, sa) or a URL; the shared ZOHO_ACCOUNTS_URL works too"
+      }
     },
     {
       "key": "ZOHO_RECRUIT_ACCOUNTS_REFRESH_TOKEN",
@@ -55,14 +77,21 @@
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoRecruitAccountServiceConfigFactory",
-          "file": "nestjs/src/lib/recruit/recruit.module.ts"
+          "file": "nestjs/src/lib/recruit/recruit.module.ts",
+          "module": "appZohoRecruitModuleMetadata"
         },
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoAccountsServiceConfigFromConfigService",
-          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+          "file": "nestjs/src/lib/accounts/accounts.config.ts",
+          "module": "appZohoRecruitModuleMetadata"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "empty": "boot",
+        "placeholder": "feature"
+      }
     },
     {
       "key": "ZOHO_RECRUIT_ACCOUNTS_CLIENT_ID",
@@ -74,14 +103,21 @@
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoRecruitAccountServiceConfigFactory",
-          "file": "nestjs/src/lib/recruit/recruit.module.ts"
+          "file": "nestjs/src/lib/recruit/recruit.module.ts",
+          "module": "appZohoRecruitModuleMetadata"
         },
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoAccountsServiceConfigFromConfigService",
-          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+          "file": "nestjs/src/lib/accounts/accounts.config.ts",
+          "module": "appZohoRecruitModuleMetadata"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "empty": "boot",
+        "placeholder": "feature"
+      }
     },
     {
       "key": "ZOHO_RECRUIT_ACCOUNTS_CLIENT_SECRET",
@@ -93,14 +129,21 @@
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoRecruitAccountServiceConfigFactory",
-          "file": "nestjs/src/lib/recruit/recruit.module.ts"
+          "file": "nestjs/src/lib/recruit/recruit.module.ts",
+          "module": "appZohoRecruitModuleMetadata"
         },
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoAccountsServiceConfigFromConfigService",
-          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+          "file": "nestjs/src/lib/accounts/accounts.config.ts",
+          "module": "appZohoRecruitModuleMetadata"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "empty": "boot",
+        "placeholder": "feature"
+      }
     }
   ]
 }

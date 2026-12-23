@@ -3,6 +3,7 @@
   "title": "Zoho Accounts (OAuth)",
   "kind": "external",
   "purpose": "Zoho OAuth: the per-user connect flow, and the refresh-token credentials the Zoho product modules share.",
+  "feature": "connecting to Zoho",
   "links": {
     "console": "https://api-console.zoho.com/"
   },
@@ -24,15 +25,50 @@
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoAccountsOAuthServiceConfigFactory",
-          "file": "nestjs/src/lib/accounts/accounts.oauth.config.ts"
+          "file": "nestjs/src/lib/accounts/accounts.oauth.config.ts",
+          "module": "appZohoAccountsOAuthModuleMetadata"
         },
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoAccountsServiceConfigFromConfigService",
-          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+          "file": "nestjs/src/lib/accounts/accounts.config.ts",
+          "module": "appZohoCrmModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "appZohoRecruitModuleMetadata",
+          "file": "nestjs/src/lib/recruit/recruit.module.ts",
+          "module": "appZohoRecruitModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "appZohoDeskModuleMetadata",
+          "file": "nestjs/src/lib/desk/desk.module.ts",
+          "module": "appZohoDeskModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "appZohoSignModuleMetadata",
+          "file": "nestjs/src/lib/sign/sign.module.ts",
+          "module": "appZohoSignModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "appZohoAnalyticsModuleMetadata",
+          "file": "nestjs/src/lib/analytics/analytics.module.ts",
+          "module": "appZohoAnalyticsModuleMetadata"
         }
       ],
-      "notes": "A region key (us, eu, in, au, jp, uk, ca, sa) or a URL. Per-user OAuth defaults to us; the product path has no default."
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "boot"
+      },
+      "source": {
+        "kind": "project",
+        "note": "the region of the Zoho account (us, eu, in, au, jp, uk, ca, sa) or a URL"
+      },
+      "logs": ["zohoAccounts.apiUrl is required"],
+      "notes": "A region key (us, eu, in, au, jp, uk, ca, sa) or a URL. Per-user OAuth defaults to us; the product path has no default, so a product module stops the app when neither this nor its ZOHO_<PRODUCT>_ACCOUNTS_URL is set."
     },
     {
       "key": "ZOHO_ACCOUNTS_CLIENT_ID",
@@ -47,14 +83,50 @@
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoAccountsOAuthServiceConfigFactory",
-          "file": "nestjs/src/lib/accounts/accounts.oauth.config.ts"
+          "file": "nestjs/src/lib/accounts/accounts.oauth.config.ts",
+          "module": "appZohoAccountsOAuthModuleMetadata"
         },
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoAccountsServiceConfigFromConfigService",
-          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+          "file": "nestjs/src/lib/accounts/accounts.config.ts",
+          "module": "appZohoCrmModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "appZohoRecruitModuleMetadata",
+          "file": "nestjs/src/lib/recruit/recruit.module.ts",
+          "module": "appZohoRecruitModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "appZohoDeskModuleMetadata",
+          "file": "nestjs/src/lib/desk/desk.module.ts",
+          "module": "appZohoDeskModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "appZohoSignModuleMetadata",
+          "file": "nestjs/src/lib/sign/sign.module.ts",
+          "module": "appZohoSignModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "appZohoAnalyticsModuleMetadata",
+          "file": "nestjs/src/lib/analytics/analytics.module.ts",
+          "module": "appZohoAnalyticsModuleMetadata"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "source": {
+        "kind": "oauth-app",
+        "url": "https://api-console.zoho.com/",
+        "note": "callback: <appOAuthUrl or appUrl>/oauth/zoho/callback"
+      },
+      "logs": ["zohoAccounts.clientId is required"]
     },
     {
       "key": "ZOHO_ACCOUNTS_CLIENT_SECRET",
@@ -69,15 +141,51 @@
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoAccountsOAuthServiceConfigFactory",
-          "file": "nestjs/src/lib/accounts/accounts.oauth.config.ts"
+          "file": "nestjs/src/lib/accounts/accounts.oauth.config.ts",
+          "module": "appZohoAccountsOAuthModuleMetadata"
         },
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoAccountsServiceConfigFromConfigService",
-          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+          "file": "nestjs/src/lib/accounts/accounts.config.ts",
+          "module": "appZohoCrmModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "appZohoRecruitModuleMetadata",
+          "file": "nestjs/src/lib/recruit/recruit.module.ts",
+          "module": "appZohoRecruitModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "appZohoDeskModuleMetadata",
+          "file": "nestjs/src/lib/desk/desk.module.ts",
+          "module": "appZohoDeskModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "appZohoSignModuleMetadata",
+          "file": "nestjs/src/lib/sign/sign.module.ts",
+          "module": "appZohoSignModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "appZohoAnalyticsModuleMetadata",
+          "file": "nestjs/src/lib/analytics/analytics.module.ts",
+          "module": "appZohoAnalyticsModuleMetadata"
         }
       ],
-      "notes": "Required by per-user OAuth (accounts.oauth.config.ts); the product path does not check it."
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "source": {
+        "kind": "oauth-app",
+        "url": "https://api-console.zoho.com/",
+        "note": "callback: <appOAuthUrl or appUrl>/oauth/zoho/callback"
+      },
+      "logs": ["ZohoAccountsConfig missing clientSecret"],
+      "notes": "Required by per-user OAuth (accounts.oauth.config.ts) and by the product modules (zohoAccountsFactory)."
     },
     {
       "key": "ZOHO_ACCOUNTS_REFRESH_TOKEN",
@@ -91,9 +199,44 @@
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoAccountsServiceConfigFromConfigService",
-          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+          "file": "nestjs/src/lib/accounts/accounts.config.ts",
+          "module": "appZohoCrmModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "appZohoRecruitModuleMetadata",
+          "file": "nestjs/src/lib/recruit/recruit.module.ts",
+          "module": "appZohoRecruitModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "appZohoDeskModuleMetadata",
+          "file": "nestjs/src/lib/desk/desk.module.ts",
+          "module": "appZohoDeskModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "appZohoSignModuleMetadata",
+          "file": "nestjs/src/lib/sign/sign.module.ts",
+          "module": "appZohoSignModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "appZohoAnalyticsModuleMetadata",
+          "file": "nestjs/src/lib/analytics/analytics.module.ts",
+          "module": "appZohoAnalyticsModuleMetadata"
         }
       ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "feature": "calling the Zoho product APIs",
+      "source": {
+        "kind": "console",
+        "url": "https://api-console.zoho.com/"
+      },
+      "logs": ["zohoAccounts.refreshToken is required"],
       "notes": "Product modules only; per-user OAuth never reads it."
     },
     {
@@ -108,9 +251,45 @@
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoConfigServiceReaderFunction",
-          "file": "nestjs/src/lib/zoho.config.ts"
+          "file": "nestjs/src/lib/zoho.config.ts",
+          "module": "appZohoCrmModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "appZohoRecruitModuleMetadata",
+          "file": "nestjs/src/lib/recruit/recruit.module.ts",
+          "module": "appZohoRecruitModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "appZohoDeskModuleMetadata",
+          "file": "nestjs/src/lib/desk/desk.module.ts",
+          "module": "appZohoDeskModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "appZohoSignModuleMetadata",
+          "file": "nestjs/src/lib/sign/sign.module.ts",
+          "module": "appZohoSignModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "appZohoAnalyticsModuleMetadata",
+          "file": "nestjs/src/lib/analytics/analytics.module.ts",
+          "module": "appZohoAnalyticsModuleMetadata"
         }
       ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "boot"
+      },
+      "standIn": "sandbox",
+      "feature": "calling the Zoho product APIs",
+      "source": {
+        "kind": "project",
+        "note": "sandbox, production or a URL"
+      },
+      "logs": ["No Zoho API url or type specified"],
       "notes": "sandbox, production or a URL; product modules only."
     },
     {
@@ -122,9 +301,24 @@
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoConfigServiceReaderFunction",
-          "file": "nestjs/src/lib/zoho.config.ts"
+          "file": "nestjs/src/lib/zoho.config.ts",
+          "module": "appZohoDeskModuleMetadata"
+        },
+        {
+          "entry": "@dereekb/zoho/nestjs",
+          "symbol": "appZohoAnalyticsModuleMetadata",
+          "file": "nestjs/src/lib/analytics/analytics.module.ts",
+          "module": "appZohoAnalyticsModuleMetadata"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
+      "feature": "calling Zoho Desk and Zoho Analytics",
+      "source": {
+        "kind": "console"
+      }
     }
   ]
 }

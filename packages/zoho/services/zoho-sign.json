@@ -3,6 +3,7 @@
   "title": "Zoho Sign",
   "kind": "external",
   "purpose": "The Zoho Sign API (signature requests and templates), and the Zoho Sign webhook receiver.",
+  "feature": "calling Zoho Sign",
   "configure": "appZohoSignModuleMetadata from @dereekb/zoho/nestjs. Each key reads ZOHO_SIGN_<KEY>, else the shared ZOHO_<KEY> (zohoConfigServiceReaderFunction). It also needs a module that provides ZohoAccountsAccessTokenCacheService.",
   "refs": ["zoho-cli"],
   "keywords": ["zoho sign", "e-signature"],
@@ -18,9 +19,16 @@
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoSignServiceConfigFactory",
-          "file": "nestjs/src/lib/sign/sign.module.ts"
+          "file": "nestjs/src/lib/sign/sign.module.ts",
+          "module": "appZohoSignModuleMetadata"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "empty": "boot",
+        "placeholder": "boot"
+      },
+      "standIn": "sandbox",
       "notes": "Accepts sandbox, production or a URL."
     },
     {
@@ -33,14 +41,28 @@
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoSignAccountServiceConfigFactory",
-          "file": "nestjs/src/lib/sign/sign.module.ts"
+          "file": "nestjs/src/lib/sign/sign.module.ts",
+          "module": "appZohoSignModuleMetadata"
         },
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoAccountsServiceConfigFromConfigService",
-          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+          "file": "nestjs/src/lib/accounts/accounts.config.ts",
+          "module": "appZohoSignModuleMetadata"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": {
+          "dev": "boot",
+          "prod": "none"
+        },
+        "empty": "boot",
+        "placeholder": "boot"
+      },
+      "source": {
+        "kind": "project",
+        "note": "the region of the Zoho account (us, eu, in, au, jp, uk, ca, sa) or a URL; the shared ZOHO_ACCOUNTS_URL works too"
+      }
     },
     {
       "key": "ZOHO_SIGN_ACCOUNTS_REFRESH_TOKEN",
@@ -52,14 +74,21 @@
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoSignAccountServiceConfigFactory",
-          "file": "nestjs/src/lib/sign/sign.module.ts"
+          "file": "nestjs/src/lib/sign/sign.module.ts",
+          "module": "appZohoSignModuleMetadata"
         },
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoAccountsServiceConfigFromConfigService",
-          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+          "file": "nestjs/src/lib/accounts/accounts.config.ts",
+          "module": "appZohoSignModuleMetadata"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "empty": "boot",
+        "placeholder": "feature"
+      }
     },
     {
       "key": "ZOHO_SIGN_ACCOUNTS_CLIENT_ID",
@@ -71,14 +100,21 @@
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoSignAccountServiceConfigFactory",
-          "file": "nestjs/src/lib/sign/sign.module.ts"
+          "file": "nestjs/src/lib/sign/sign.module.ts",
+          "module": "appZohoSignModuleMetadata"
         },
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoAccountsServiceConfigFromConfigService",
-          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+          "file": "nestjs/src/lib/accounts/accounts.config.ts",
+          "module": "appZohoSignModuleMetadata"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "empty": "boot",
+        "placeholder": "feature"
+      }
     },
     {
       "key": "ZOHO_SIGN_ACCOUNTS_CLIENT_SECRET",
@@ -90,14 +126,21 @@
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoSignAccountServiceConfigFactory",
-          "file": "nestjs/src/lib/sign/sign.module.ts"
+          "file": "nestjs/src/lib/sign/sign.module.ts",
+          "module": "appZohoSignModuleMetadata"
         },
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoAccountsServiceConfigFromConfigService",
-          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+          "file": "nestjs/src/lib/accounts/accounts.config.ts",
+          "module": "appZohoSignModuleMetadata"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "empty": "boot",
+        "placeholder": "feature"
+      }
     },
     {
       "key": "ZOHO_SIGN_WEBHOOK_SECRET_TOKEN",
@@ -112,9 +155,19 @@
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoSignWebhookServiceConfigFactory",
-          "file": "nestjs/src/lib/sign/webhook/webhook.zoho.sign.module.ts"
+          "file": "nestjs/src/lib/sign/webhook/webhook.zoho.sign.module.ts",
+          "module": "ZohoSignWebhookModule"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "feature": "receiving Zoho Sign webhooks",
+      "source": {
+        "kind": "console"
+      },
+      "logs": ["No Zoho Sign webhook secret specified"]
     }
   ]
 }

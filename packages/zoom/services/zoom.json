@@ -3,6 +3,7 @@
   "title": "Zoom",
   "kind": "external",
   "purpose": "The Zoom API through a Server-to-Server OAuth app, and the Zoom webhook receiver.",
+  "feature": "calling Zoom",
   "links": {
     "console": "https://marketplace.zoom.us/"
   },
@@ -23,9 +24,19 @@
         {
           "entry": "@dereekb/zoom/nestjs",
           "symbol": "readZoomOAuthServiceConfigFromConfigService",
-          "file": "nestjs/src/lib/oauth/oauth.config.ts"
+          "file": "nestjs/src/lib/oauth/oauth.config.ts",
+          "module": "appZoomOAuthModuleMetadata"
         }
       ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "source": {
+        "kind": "oauth-app",
+        "url": "https://marketplace.zoom.us/"
+      },
+      "logs": ["zoomOAuth.accountId is required"],
       "notes": "getOrThrow at boot."
     },
     {
@@ -41,9 +52,19 @@
         {
           "entry": "@dereekb/zoom/nestjs",
           "symbol": "readZoomOAuthServiceConfigFromConfigService",
-          "file": "nestjs/src/lib/oauth/oauth.config.ts"
+          "file": "nestjs/src/lib/oauth/oauth.config.ts",
+          "module": "appZoomOAuthModuleMetadata"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "source": {
+        "kind": "oauth-app",
+        "url": "https://marketplace.zoom.us/"
+      },
+      "logs": ["zoomOAuth.clientId is required"]
     },
     {
       "key": "ZOOM_CLIENT_SECRET",
@@ -58,9 +79,19 @@
         {
           "entry": "@dereekb/zoom/nestjs",
           "symbol": "readZoomOAuthServiceConfigFromConfigService",
-          "file": "nestjs/src/lib/oauth/oauth.config.ts"
+          "file": "nestjs/src/lib/oauth/oauth.config.ts",
+          "module": "appZoomOAuthModuleMetadata"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "source": {
+        "kind": "oauth-app",
+        "url": "https://marketplace.zoom.us/"
+      },
+      "logs": ["zoomOAuth.clientSecret is required"]
     },
     {
       "key": "ZOOM_SECRET_TOKEN",
@@ -75,9 +106,20 @@
         {
           "entry": "@dereekb/zoom/nestjs",
           "symbol": "zoomWebhookServiceConfigFactory",
-          "file": "nestjs/src/lib/webhook/webhook.zoom.module.ts"
+          "file": "nestjs/src/lib/webhook/webhook.zoom.module.ts",
+          "module": "ZoomWebhookModule"
         }
       ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "feature": "receiving Zoom webhooks",
+      "source": {
+        "kind": "console",
+        "url": "https://marketplace.zoom.us/"
+      },
+      "logs": ["No zoom secret token specified"],
       "notes": "No prefix support."
     }
   ]

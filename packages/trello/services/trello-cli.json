@@ -24,6 +24,10 @@
           "file": "cli/src/lib/config/cli.config.ts"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
       "notes": "Default ~/.trello-cli."
     },
     {
@@ -41,6 +45,10 @@
           "file": "cli/src/lib/middleware/auth.middleware.ts"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
       "notes": "Used after --board and the config's default board."
     },
     {
@@ -58,6 +66,10 @@
           "file": "cli/src/lib/config/cli.config.ts"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
       "notes": "The name derives from the binary, via @dereekb/dbx-cli token sources."
     },
     {
@@ -74,7 +86,11 @@
           "entry": "@dereekb/trello/cli",
           "file": "cli/src/lib/config/cli.config.ts"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      }
     },
     {
       "key": "TRELLO_CLI_EXTENSIONS",
@@ -91,6 +107,10 @@
           "file": "cli/src/lib/cli.ts"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
       "notes": "Read by the @dereekb/dbx-cli plugin loader (prefix TRELLO_CLI)."
     },
     {
@@ -108,6 +128,10 @@
           "file": "cli/src/lib/cli.ts"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "none"
+      },
       "format": "boolean",
       "notes": "--no-extensions writes it."
     }

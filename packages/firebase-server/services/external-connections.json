@@ -3,6 +3,7 @@
   "title": "User external connections",
   "kind": "internal",
   "purpose": "Encrypted storage of the OAuth tokens users connect from external services, and the OAuth state of the connect flow.",
+  "feature": "connecting external accounts",
   "configure": "The user external connection module from @dereekb/firebase-server/model (userExternalConnectionModuleConfigFactory).",
   "refs": ["dbx-external-connection", "external-connection-token"],
   "keywords": ["external connection", "oauth tokens", "connect flow"],
@@ -21,10 +22,25 @@
         {
           "entry": "@dereekb/firebase-server/model",
           "symbol": "userExternalConnectionModuleConfigFactory",
-          "file": "model/src/lib/userexternalconnection/userexternalconnection.module.ts"
+          "file": "model/src/lib/userexternalconnection/userexternalconnection.module.ts",
+          "module": "appUserExternalConnectionModuleMetadata"
         }
       ],
-      "notes": "Also derives the uecd data key. Rejects the template placeholder outside tests."
+      "whenMissing": {
+        "unset": {
+          "test": "none",
+          "*": "boot"
+        },
+        "placeholder": {
+          "test": "none",
+          "*": "boot"
+        }
+      },
+      "source": {
+        "kind": "generate",
+        "note": "64 hex characters: openssl rand -hex 32"
+      },
+      "notes": "Also derives the uecd data key. Rejects the template placeholder outside tests. A new value makes the stored tokens unreadable."
     },
     {
       "key": "USER_EXTERNAL_CONNECTION_STATE_SECRET",
@@ -39,9 +55,24 @@
       "readBy": [
         {
           "entry": "@dereekb/firebase-server/model",
-          "file": "model/src/lib/userexternalconnection/oauth/userexternalconnection.oauth.state.ts"
+          "file": "model/src/lib/userexternalconnection/oauth/userexternalconnection.oauth.state.ts",
+          "module": "appUserExternalConnectionModuleMetadata"
         }
       ],
+      "whenMissing": {
+        "unset": {
+          "test": "none",
+          "*": "boot"
+        },
+        "placeholder": {
+          "test": "none",
+          "*": "boot"
+        }
+      },
+      "source": {
+        "kind": "generate",
+        "note": "64 hex characters: openssl rand -hex 32"
+      },
       "notes": "Rejects the template placeholder outside tests."
     }
   ]

@@ -3,6 +3,7 @@
   "title": "OpenRouter",
   "kind": "external",
   "purpose": "LLM calls through the OpenRouter API, and the OpenRouter webhook receiver.",
+  "feature": "calling OpenRouter",
   "configure": "OpenRouterModule (openRouterServiceConfigFactory) and OpenRouterWebhookModule (openRouterWebhookServiceConfigFactory) from @dereekb/nestjs/openrouter.",
   "refs": ["dbx-openrouter-template"],
   "keywords": ["openrouter", "llm", "openrouter webhook"],
@@ -19,9 +20,18 @@
         {
           "entry": "@dereekb/nestjs/openrouter",
           "symbol": "openRouterServiceConfigFactory",
-          "file": "openrouter/src/lib/openrouter.module.ts"
+          "file": "openrouter/src/lib/openrouter.module.ts",
+          "module": "OpenRouterModule"
         }
       ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "source": {
+        "kind": "console"
+      },
+      "logs": ["No OpenRouter API key specified"],
       "notes": "Boot throws without it (openrouter.config.ts). @dereekb/llm and the @dereekb/openrouter live specs also read it."
     },
     {
@@ -35,9 +45,14 @@
         {
           "entry": "@dereekb/nestjs/openrouter",
           "symbol": "openRouterServiceConfigFactory",
-          "file": "openrouter/src/lib/openrouter.module.ts"
+          "file": "openrouter/src/lib/openrouter.module.ts",
+          "module": "OpenRouterModule"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "boot"
+      }
     },
     {
       "key": "OPENROUTER_BASE_URL",
@@ -49,10 +64,16 @@
         {
           "entry": "@dereekb/nestjs/openrouter",
           "symbol": "openRouterServiceConfigFactory",
-          "file": "openrouter/src/lib/openrouter.module.ts"
+          "file": "openrouter/src/lib/openrouter.module.ts",
+          "module": "OpenRouterModule"
         }
       ],
-      "notes": "The SDK default applies when both URL keys are unset."
+      "whenMissing": {
+        "unset": "none",
+        "empty": "boot",
+        "placeholder": "boot"
+      },
+      "notes": "The SDK default applies when both URL keys are unset. The SDK also reads this key itself and rejects a blank or non-URL value."
     },
     {
       "key": "OPENROUTER_WEBHOOK_SECRET_TOKEN",
@@ -67,9 +88,19 @@
         {
           "entry": "@dereekb/nestjs/openrouter",
           "symbol": "openRouterWebhookServiceConfigFactory",
-          "file": "openrouter/src/lib/webhook/webhook.openrouter.module.ts"
+          "file": "openrouter/src/lib/webhook/webhook.openrouter.module.ts",
+          "module": "OpenRouterWebhookModule"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "feature": "receiving OpenRouter webhooks",
+      "source": {
+        "kind": "console"
+      },
+      "logs": ["No OpenRouter webhook secret specified"]
     },
     {
       "key": "OPENROUTER_WEBHOOK_HEADER",
@@ -82,9 +113,16 @@
         {
           "entry": "@dereekb/nestjs/openrouter",
           "symbol": "openRouterWebhookServiceConfigFactory",
-          "file": "openrouter/src/lib/webhook/webhook.openrouter.module.ts"
+          "file": "openrouter/src/lib/webhook/webhook.openrouter.module.ts",
+          "module": "OpenRouterWebhookModule"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
+      "feature": "receiving OpenRouter webhooks",
+      "notes": "Leave it unset rather than a stand-in: a wrong header name rejects every webhook."
     },
     {
       "key": "OPENROUTER_WEBHOOK_SCHEME",
@@ -97,9 +135,16 @@
         {
           "entry": "@dereekb/nestjs/openrouter",
           "symbol": "openRouterWebhookServiceConfigFactory",
-          "file": "openrouter/src/lib/webhook/webhook.openrouter.module.ts"
+          "file": "openrouter/src/lib/webhook/webhook.openrouter.module.ts",
+          "module": "OpenRouterWebhookModule"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
+      "feature": "receiving OpenRouter webhooks",
+      "notes": "Leave it unset rather than a stand-in: a wrong scheme rejects every webhook."
     }
   ]
 }

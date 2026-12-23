@@ -3,7 +3,7 @@
   "title": "Trello",
   "kind": "external",
   "purpose": "The Trello API (an API key and token), Trello OAuth for the per-user connect flow, and the Trello webhook receiver.",
-  "configure": "TrelloModule / appTrelloModuleMetadata (trelloServiceConfigFactory), appTrelloOAuthModuleMetadata (trelloOAuthServiceConfigFactory) and TrelloWebhookModule (trelloWebhookServiceConfigFactory) from @dereekb/trello/nestjs.",
+  "configure": "appTrelloModuleMetadata (trelloServiceConfigFactory), appTrelloOAuthModuleMetadata (trelloOAuthServiceConfigFactory) and TrelloWebhookModule (trelloWebhookServiceConfigFactory) from @dereekb/trello/nestjs.",
   "refs": ["trello-cli", "dbx-external-connection"],
   "keywords": ["trello", "boards", "trello webhook"],
   "items": [
@@ -19,9 +19,20 @@
         {
           "entry": "@dereekb/trello/nestjs",
           "symbol": "trelloServiceConfigFactory",
-          "file": "nestjs/src/lib/trello/trello.module.ts"
+          "file": "nestjs/src/lib/trello/trello.module.ts",
+          "module": "appTrelloModuleMetadata"
         }
       ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "feature": "calling Trello with the app's own key",
+      "source": {
+        "kind": "console",
+        "url": "https://trello.com/power-ups/admin"
+      },
+      "logs": ["No Trello API key specified"],
       "notes": "Needed unless an access-token or provider config is used (trello.config.ts); trello-cli also reads it."
     },
     {
@@ -36,9 +47,20 @@
         {
           "entry": "@dereekb/trello/nestjs",
           "symbol": "trelloServiceConfigFactory",
-          "file": "nestjs/src/lib/trello/trello.module.ts"
+          "file": "nestjs/src/lib/trello/trello.module.ts",
+          "module": "appTrelloModuleMetadata"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "feature": "calling Trello with the app's own key",
+      "source": {
+        "kind": "console",
+        "url": "https://trello.com/power-ups/admin"
+      },
+      "logs": ["No Trello API token specified"]
     },
     {
       "key": "TRELLO_OAUTH_CLIENT_ID",
@@ -53,9 +75,20 @@
         {
           "entry": "@dereekb/trello/nestjs",
           "symbol": "trelloOAuthServiceConfigFactory",
-          "file": "nestjs/src/lib/oauth/oauth.config.ts"
+          "file": "nestjs/src/lib/oauth/oauth.config.ts",
+          "module": "appTrelloOAuthModuleMetadata"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "feature": "connecting Trello accounts",
+      "source": {
+        "kind": "oauth-app",
+        "url": "https://trello.com/apps/admin",
+        "note": "callback: <appOAuthUrl or appUrl>/oauth/trello/callback"
+      }
     },
     {
       "key": "TRELLO_OAUTH_CLIENT_SECRET",
@@ -70,9 +103,20 @@
         {
           "entry": "@dereekb/trello/nestjs",
           "symbol": "trelloOAuthServiceConfigFactory",
-          "file": "nestjs/src/lib/oauth/oauth.config.ts"
+          "file": "nestjs/src/lib/oauth/oauth.config.ts",
+          "module": "appTrelloOAuthModuleMetadata"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "feature": "connecting Trello accounts",
+      "source": {
+        "kind": "oauth-app",
+        "url": "https://trello.com/apps/admin",
+        "note": "callback: <appOAuthUrl or appUrl>/oauth/trello/callback"
+      }
     },
     {
       "key": "TRELLO_APP_SECRET",
@@ -87,9 +131,20 @@
         {
           "entry": "@dereekb/trello/nestjs",
           "symbol": "trelloWebhookServiceConfigFactory",
-          "file": "nestjs/src/lib/webhook/webhook.trello.module.ts"
+          "file": "nestjs/src/lib/webhook/webhook.trello.module.ts",
+          "module": "TrelloWebhookModule"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "feature": "receiving Trello webhooks",
+      "source": {
+        "kind": "console",
+        "url": "https://trello.com/power-ups/admin"
+      },
+      "logs": ["No Trello app secret specified"]
     },
     {
       "key": "TRELLO_WEBHOOK_CALLBACK_URL",
@@ -105,9 +160,19 @@
         {
           "entry": "@dereekb/trello/nestjs",
           "symbol": "trelloWebhookServiceConfigFactory",
-          "file": "nestjs/src/lib/webhook/webhook.trello.module.ts"
+          "file": "nestjs/src/lib/webhook/webhook.trello.module.ts",
+          "module": "TrelloWebhookModule"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "feature": "receiving Trello webhooks",
+      "source": {
+        "kind": "project"
+      },
+      "logs": ["No Trello webhook callback URL specified"]
     },
     {
       "key": "TRELLO_TEST_BOARD_ID",
@@ -123,6 +188,10 @@
           "file": "nestjs/src/lib/trello/trello.api.spec.ts"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
       "notes": "Gates only the boards block."
     }
   ]

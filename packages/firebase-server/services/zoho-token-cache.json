@@ -3,6 +3,7 @@
   "title": "Zoho access token cache",
   "kind": "internal",
   "purpose": "Caches Zoho access tokens in Firestore, encrypted.",
+  "feature": "caching Zoho access tokens",
   "configure": "The Zoho accounts Firebase module from @dereekb/firebase-server/zoho (zohoAccessTokenEncryptionSecretFactory).",
   "refs": ["zoho-cli"],
   "keywords": ["zoho", "token cache"],
@@ -22,10 +23,31 @@
         {
           "entry": "@dereekb/firebase-server/zoho",
           "symbol": "zohoAccessTokenEncryptionSecretFactory",
-          "file": "zoho/src/lib/zoho.accounts.firebase.module.ts"
+          "file": "zoho/src/lib/zoho.accounts.firebase.module.ts",
+          "module": "zohoAccessTokenEncryptionSecretFactory"
+        },
+        {
+          "entry": "@dereekb/firebase-server/zoho",
+          "symbol": "zohoAccessTokenSystemStatePrivateConverterEntry",
+          "file": "zoho/src/lib/zoho.accounts.firebase.module.ts",
+          "module": "zohoAccessTokenSystemStatePrivateConverterEntry"
         }
       ],
-      "notes": "Rejects the template placeholder outside tests."
+      "whenMissing": {
+        "unset": {
+          "test": "none",
+          "*": "boot"
+        },
+        "placeholder": {
+          "test": "none",
+          "*": "boot"
+        }
+      },
+      "source": {
+        "kind": "generate",
+        "note": "64 hex characters: openssl rand -hex 32"
+      },
+      "notes": "Rejects the template placeholder outside tests. An app that reads the key with its own factory follows that factory."
     }
   ]
 }

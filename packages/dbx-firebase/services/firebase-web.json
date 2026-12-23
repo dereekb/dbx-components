@@ -17,10 +17,22 @@
         {
           "entry": "@dereekb/dbx-firebase",
           "symbol": "DbxFirebaseEnvironmentOptions",
-          "file": "src/lib/firebase/firebase.options.environment.ts"
+          "file": "src/lib/firebase/firebase.options.environment.ts",
+          "module": "provideDbxFirebase"
         }
       ],
-      "notes": "Public by design."
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "feature": "reaching the real Firebase project",
+      "source": {
+        "kind": "console",
+        "url": "https://console.firebase.google.com/",
+        "note": "Project settings, Your apps"
+      },
+      "logs": ["Firebase: Error (auth/invalid-api-key)"],
+      "notes": "Public by design. Any non-empty value works with the emulators."
     },
     {
       "key": "firebase.authDomain",
@@ -32,9 +44,20 @@
         {
           "entry": "@dereekb/dbx-firebase",
           "symbol": "DbxFirebaseEnvironmentOptions",
-          "file": "src/lib/firebase/firebase.options.environment.ts"
+          "file": "src/lib/firebase/firebase.options.environment.ts",
+          "module": "provideDbxFirebase"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "feature",
+        "placeholder": "feature"
+      },
+      "feature": "popup and redirect sign-in",
+      "source": {
+        "kind": "console",
+        "url": "https://console.firebase.google.com/",
+        "note": "Project settings, Your apps"
+      }
     },
     {
       "key": "firebase.projectId",
@@ -46,9 +69,22 @@
         {
           "entry": "@dereekb/dbx-firebase",
           "symbol": "DbxFirebaseEnvironmentOptions",
-          "file": "src/lib/firebase/firebase.options.environment.ts"
+          "file": "src/lib/firebase/firebase.options.environment.ts",
+          "module": "provideDbxFirebase"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "boot",
+        "empty": "feature",
+        "placeholder": "feature"
+      },
+      "feature": "reaching the real Firebase project",
+      "source": {
+        "kind": "console",
+        "url": "https://console.firebase.google.com/",
+        "note": "Project settings, Your apps"
+      },
+      "logs": ["\"projectId\" not provided in firebase.initializeApp"]
     },
     {
       "key": "firebase.appId",
@@ -60,9 +96,20 @@
         {
           "entry": "@dereekb/dbx-firebase",
           "symbol": "DbxFirebaseEnvironmentOptions",
-          "file": "src/lib/firebase/firebase.options.environment.ts"
+          "file": "src/lib/firebase/firebase.options.environment.ts",
+          "module": "provideDbxFirebase"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "feature",
+        "placeholder": "feature"
+      },
+      "feature": "App Check and push notifications",
+      "source": {
+        "kind": "console",
+        "url": "https://console.firebase.google.com/",
+        "note": "Project settings, Your apps"
+      }
     },
     {
       "key": "firebase.storageBucket",
@@ -74,9 +121,20 @@
         {
           "entry": "@dereekb/dbx-firebase",
           "symbol": "DbxFirebaseEnvironmentOptions",
-          "file": "src/lib/firebase/firebase.options.environment.ts"
+          "file": "src/lib/firebase/firebase.options.environment.ts",
+          "module": "provideDbxFirebase"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "feature",
+        "placeholder": "feature"
+      },
+      "feature": "file uploads and downloads",
+      "source": {
+        "kind": "console",
+        "url": "https://console.firebase.google.com/",
+        "note": "Project settings, Your apps"
+      }
     },
     {
       "key": "firebase.messagingSenderId",
@@ -88,9 +146,20 @@
         {
           "entry": "@dereekb/dbx-firebase",
           "symbol": "DbxFirebaseEnvironmentOptions",
-          "file": "src/lib/firebase/firebase.options.environment.ts"
+          "file": "src/lib/firebase/firebase.options.environment.ts",
+          "module": "provideDbxFirebase"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "feature",
+        "placeholder": "feature"
+      },
+      "feature": "push notifications",
+      "source": {
+        "kind": "console",
+        "url": "https://console.firebase.google.com/",
+        "note": "Project settings, Your apps"
+      }
     },
     {
       "key": "firebase.measurementId",
@@ -102,9 +171,15 @@
         {
           "entry": "@dereekb/dbx-firebase",
           "symbol": "DbxFirebaseEnvironmentOptions",
-          "file": "src/lib/firebase/firebase.options.environment.ts"
+          "file": "src/lib/firebase/firebase.options.environment.ts",
+          "module": "provideDbxFirebase"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "none"
+      },
+      "notes": "Nothing in @dereekb/dbx-firebase reads it."
     },
     {
       "key": "firebase.databaseURL",
@@ -117,9 +192,15 @@
         {
           "entry": "@dereekb/dbx-firebase",
           "symbol": "DbxFirebaseEnvironmentOptions",
-          "file": "src/lib/firebase/firebase.options.environment.ts"
+          "file": "src/lib/firebase/firebase.options.environment.ts",
+          "module": "provideDbxFirebase"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "none"
+      },
+      "notes": "Nothing in @dereekb/dbx-firebase reads it."
     },
     {
       "key": "firebase.vapidKey",
@@ -131,9 +212,20 @@
         {
           "entry": "@dereekb/dbx-firebase",
           "symbol": "DbxFirebaseEnvironmentOptions",
-          "file": "src/lib/firebase/firebase.options.environment.ts"
+          "file": "src/lib/firebase/firebase.options.environment.ts",
+          "module": "provideDbxFirebase"
         }
       ],
+      "whenMissing": {
+        "unset": "feature",
+        "placeholder": "feature"
+      },
+      "feature": "push notifications",
+      "source": {
+        "kind": "console",
+        "url": "https://console.firebase.google.com/",
+        "note": "Project settings, Cloud Messaging"
+      },
       "refs": ["dbx-push-notifications"],
       "notes": "Needed when push is on."
     },
@@ -147,9 +239,25 @@
         {
           "entry": "@dereekb/dbx-firebase",
           "symbol": "DbxFirebaseEnvironmentOptions",
-          "file": "src/lib/firebase/firebase.options.environment.ts"
+          "file": "src/lib/firebase/firebase.options.environment.ts",
+          "module": "provideDbxFirebase"
         }
       ],
+      "whenMissing": {
+        "unset": {
+          "dev": "none",
+          "prod": "feature"
+        },
+        "placeholder": {
+          "dev": "none",
+          "prod": "feature"
+        }
+      },
+      "feature": "App Check",
+      "source": {
+        "kind": "console",
+        "url": "https://www.google.com/recaptcha/admin"
+      },
       "notes": "Needed when App Check is enforced."
     },
     {
@@ -162,10 +270,20 @@
         {
           "entry": "@dereekb/dbx-firebase",
           "symbol": "DbxFirebaseEnvironmentOptions",
-          "file": "src/lib/firebase/firebase.options.environment.ts"
+          "file": "src/lib/firebase/firebase.options.environment.ts",
+          "module": "provideDbxFirebase"
         }
       ],
-      "notes": "From firebase.json in dev; prod sets useEmulators to false."
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "feature": "using the emulators",
+      "source": {
+        "kind": "project",
+        "note": "the ports in firebase.json"
+      },
+      "notes": "From firebase.json in dev; prod sets useEmulators to false. An object with no emulator entries starts the app against the real project."
     },
     {
       "key": "firebase.enabledLoginMethods",
@@ -177,9 +295,18 @@
         {
           "entry": "@dereekb/dbx-firebase",
           "symbol": "DbxFirebaseEnvironmentOptions",
-          "file": "src/lib/firebase/firebase.options.environment.ts"
+          "file": "src/lib/firebase/firebase.options.environment.ts",
+          "module": "provideDbxFirebase"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "feature",
+        "placeholder": "feature"
+      },
+      "feature": "signing in",
+      "source": {
+        "kind": "project"
+      }
     },
     {
       "key": "firebase.firestorePersistence",
@@ -194,9 +321,14 @@
         {
           "entry": "@dereekb/dbx-firebase",
           "symbol": "DbxFirebaseEnvironmentOptions",
-          "file": "src/lib/firebase/firebase.options.environment.ts"
+          "file": "src/lib/firebase/firebase.options.environment.ts",
+          "module": "provideDbxFirebase"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "none"
+      }
     }
   ]
 }

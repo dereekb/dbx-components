@@ -3,6 +3,7 @@
   "title": "@dereekb/openrouter live specs",
   "kind": "internal",
   "purpose": "Switches and model choices for the specs that call OpenRouter for real.",
+  "feature": "running the live OpenRouter specs",
   "configure": "describeIfEnvFlag('OPENROUTER_LIVE_SPECS') from @dereekb/util/test gates the live blocks, in this package and in apps that reuse the switch. The API key alone never enables them.",
   "refs": ["dbx-openrouter-template"],
   "tags": ["test-gate"],
@@ -36,6 +37,10 @@
           "file": "firebase-server/src/lib/openrouter.runtask.emulator.spec.ts"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "none"
+      },
       "notes": "Accepts 1 or true."
     },
     {
@@ -55,6 +60,10 @@
           "file": "firebase-server/src/lib/openrouter.runtask.emulator.spec.ts"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
       "notes": "The specs default to a free model constant; an app may also read it at runtime (its uses entry says where)."
     },
     {
@@ -74,6 +83,10 @@
           "file": "src/lib/openrouter.template.review.spike.spec.ts"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
       "notes": "The specs default to a free model constant; an app may also read it at runtime."
     },
     {
@@ -88,7 +101,11 @@
           "entry": "@dereekb/openrouter",
           "file": "src/lib/openrouter.filesearch.spike.spec.ts"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      }
     },
     {
       "key": "OPENROUTER_FILE_SEARCH_VECTOR_STORE_ID",
@@ -103,6 +120,10 @@
           "file": "src/lib/openrouter.filesearch.spike.spec.ts"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
       "notes": "Without it the probe uses a fake id and the end-to-end assertion skips."
     }
   ]

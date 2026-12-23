@@ -3,6 +3,7 @@
   "title": "Segment (server)",
   "kind": "external",
   "purpose": "Server-side analytics events sent to Segment.",
+  "feature": "sending analytics to Segment",
   "configure": "SegmentServiceModule from @dereekb/analytics/nestjs (segmentServiceConfigFactory). @dereekb/firebase-server wraps it for the API app (src/lib/nest/analytics/providers/segment.analytics.module.ts).",
   "refs": ["dbx-api-backend"],
   "keywords": ["segment", "analytics", "server analytics"],
@@ -19,9 +20,23 @@
         {
           "entry": "@dereekb/analytics/nestjs",
           "symbol": "segmentServiceConfigFactory",
-          "file": "nestjs/src/lib/segment/segment.module.ts"
+          "file": "nestjs/src/lib/segment/segment.module.ts",
+          "module": "SegmentServiceModule"
+        },
+        {
+          "entry": "@dereekb/firebase-server",
+          "symbol": "FirebaseServerAnalyticsSegmentModule",
+          "module": "FirebaseServerAnalyticsSegmentModule"
         }
       ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "source": {
+        "kind": "console"
+      },
+      "logs": ["No Segment write key specified"],
       "notes": "Asserted at boot even in log-only mode and under test (segment.config.ts); the template placeholder satisfies dev and test."
     },
     {
@@ -35,9 +50,19 @@
         {
           "entry": "@dereekb/analytics/nestjs",
           "symbol": "segmentServiceConfigFactory",
-          "file": "nestjs/src/lib/segment/segment.module.ts"
+          "file": "nestjs/src/lib/segment/segment.module.ts",
+          "module": "SegmentServiceModule"
+        },
+        {
+          "entry": "@dereekb/firebase-server",
+          "symbol": "FirebaseServerAnalyticsSegmentModule",
+          "module": "FirebaseServerAnalyticsSegmentModule"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "none"
+      },
       "notes": "Forced on under test."
     }
   ]
