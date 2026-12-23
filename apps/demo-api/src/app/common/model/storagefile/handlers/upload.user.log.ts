@@ -1,7 +1,7 @@
 import { ALL_USER_UPLOADS_FOLDER_PATH, createStorageFileDocumentPairFactory, determineByFilePath, determineUserByUserUploadsFolderWrapperFunction, type FirebaseAuthUserId, StorageFileCreationType } from '@dereekb/firebase';
 import { type StorageFileInitializeFromUploadServiceInitializer, type StorageFileInitializeFromUploadServiceInitializerInput, type StorageFileInitializeFromUploadServiceInitializerResult } from '@dereekb/firebase-server/model';
 import { type SlashPathPathMatcherPath } from '@dereekb/util';
-import { USER_LOG_FILE_PURPOSE, USER_LOG_FILE_UPLOADED_FILE_TYPE_IDENTIFIER, USER_LOG_FILE_UPLOADS_FOLDER_NAME, userLogFileGroupIds, userLogFileStoragePath } from 'demo-firebase';
+import { USER_LOG_FILE_PURPOSE, USER_LOG_FILE_UPLOAD_POLICY, USER_LOG_FILE_UPLOADED_FILE_TYPE_IDENTIFIER, USER_LOG_FILE_UPLOADS_FOLDER_NAME, userLogFileGroupIds, userLogFileStoragePath } from 'demo-firebase';
 import { type DemoFirebaseServerActionsContext } from '../../../firebase/action.context';
 
 /**
@@ -40,6 +40,7 @@ export function makeUserLogFileUploadInitializer(context: DemoFirebaseServerActi
 
   const userLogFileInitializer: StorageFileInitializeFromUploadServiceInitializer = {
     type: USER_LOG_FILE_UPLOADED_FILE_TYPE_IDENTIFIER,
+    uploadPolicy: USER_LOG_FILE_UPLOAD_POLICY,
     initialize: async function (input: StorageFileInitializeFromUploadServiceInitializerInput): Promise<StorageFileInitializeFromUploadServiceInitializerResult> {
       const { file } = input.fileDetailsAccessor.getPathDetails();
       const userId = input.determinerResult.user as FirebaseAuthUserId;

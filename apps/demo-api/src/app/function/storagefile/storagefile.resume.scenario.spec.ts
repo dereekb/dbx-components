@@ -3,11 +3,22 @@ import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
 import { assertSnapshotData } from '@dereekb/firebase-server';
 import { describeCallableRequestTest, expectFailAssertHttpErrorServerErrorCode } from '@dereekb/firebase-server/test';
 import { describeIfEnvFlag, expectFail, itShouldFail } from '@dereekb/util/test';
-import { type CreateStorageFileSignedUploadUrlParams, type CreateStorageFileSignedUploadUrlResult, type NotificationKey, type StorageFileDocument, StorageFileProcessingState, StorageFileState, type StoragePath, onCallCreateModelParams, storageFileIdentity } from '@dereekb/firebase';
+import {
+  type CreateStorageFileSignedUploadUrlParams,
+  type CreateStorageFileSignedUploadUrlResult,
+  type NotificationKey,
+  type StorageFileDocument,
+  StorageFileProcessingState,
+  StorageFileState,
+  type StoragePath,
+  onCallCreateModelParams,
+  storageFileIdentity,
+  UPLOADED_FILE_INITIALIZATION_FAILED_ERROR_CODE
+} from '@dereekb/firebase';
 import { type OpenRouterPromptKey } from '@dereekb/openrouter';
 import { OpenRouterRunTaskState, openRouterPromptVersionId } from '@dereekb/openrouter/firebase';
 import { openRouterRunTaskSweep } from '@dereekb/openrouter/firebase-server';
-import { DEMO_RESUME_CHECK_PROMPT_KEY, DEMO_RESUME_CHECK_PROMPT_VERSION, ProfileResumeState, USER_RESUME_FILE_PURPOSE, type UserResumeFileMetadata, userResumeFileUploadsFilePath } from 'demo-firebase';
+import { DEMO_RESUME_CHECK_PROMPT_KEY, DEMO_RESUME_CHECK_PROMPT_VERSION, ProfileResumeState, USER_RESUME_FILE_PURPOSE, USER_RESUME_FILE_UPLOADS_MAX_FILE_SIZE_BYTES, type UserResumeFileMetadata, userResumeFileUploadsFilePath } from 'demo-firebase';
 import { demoResumeCheckRunTaskKey } from '../../common/model/notification/handlers/storagefile/task.handler.storagefile.resume';
 import { demoApiFunctionContextFactory, demoAuthorizedUserAdminContext, demoProfileContext } from '../../../test/fixture';
 import { demoCallModel } from '../model/crud.functions';
@@ -206,6 +217,18 @@ demoApiFunctionContextFactory((f) => {
             // gap that used to leave the store permanently one deploy behind the code.
             const firstVersion = await f.demoFirestoreCollections.openRouterPromptVersionCollectionFactory(promptDocument).documentAccessor().loadDocumentForId(openRouterPromptVersionId(1)).snapshotData();
             expect(firstVersion).toBeUndefined();
+          });
+
+          it('should refuse and delete a stored file over the upload policy size limit', async () => {
+            // The admin upload skips storage.rules, as a signed upload url does. The bytes are a valid PDF header
+            // plus padding, so only the size can be the reason for the refusal.
+            const file = f.storageContext.file(userResumeFileUploadsFilePath(au.uid));
+            await file.upload(Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(USER_RESUME_FILE_UPLOADS_MAX_FILE_SIZE_BYTES)]), { contentType: 'application/pdf' });
+
+            const initialize = await f.storageFileServerActions.initializeStorageFileFromUpload({ bucketId: file.storagePath.bucketId, pathString: file.storagePath.pathString });
+            await expect(initialize()).rejects.toMatchObject({ details: { code: UPLOADED_FILE_INITIALIZATION_FAILED_ERROR_CODE } });
+
+            expect(await file.exists()).toBe(false);
           });
 
           it('should enqueue an OpenRouterRunTask carrying only the object path', async () => {

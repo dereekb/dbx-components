@@ -16,9 +16,11 @@ import {
   USER_AVATAR_IMAGE_HEIGHT,
   USER_AVATAR_IMAGE_WIDTH,
   USER_AVATAR_PURPOSE,
+  USER_AVATAR_UPLOAD_POLICY,
   USER_AVATAR_UPLOADED_FILE_TYPE_IDENTIFIER,
   USER_AVATAR_UPLOADS_FILE_NAME,
   USER_TEST_FILE_PURPOSE,
+  USER_TEST_FILE_UPLOAD_POLICY,
   USER_TEST_FILE_UPLOADED_FILE_TYPE_IDENTIFIER,
   USER_TEST_FILE_UPLOADS_FOLDER_NAME,
   userAvatarFileGroupIds,
@@ -70,6 +72,7 @@ export function demoStorageFileUploadServiceFactory(demoFirebaseServerActionsCon
 
   const userTestFileInitializer: StorageFileInitializeFromUploadServiceInitializer = {
     type: USER_TEST_FILE_UPLOADED_FILE_TYPE_IDENTIFIER,
+    uploadPolicy: USER_TEST_FILE_UPLOAD_POLICY,
     initialize: async function (input: StorageFileInitializeFromUploadServiceInitializerInput): Promise<StorageFileInitializeFromUploadServiceInitializerResult> {
       const { file } = input.fileDetailsAccessor.getPathDetails();
 
@@ -105,6 +108,7 @@ export function demoStorageFileUploadServiceFactory(demoFirebaseServerActionsCon
 
   const userTestAvatarInitializer: StorageFileInitializeFromUploadServiceInitializer = {
     type: USER_AVATAR_UPLOADED_FILE_TYPE_IDENTIFIER,
+    uploadPolicy: USER_AVATAR_UPLOAD_POLICY,
     initialize: async function (input: StorageFileInitializeFromUploadServiceInitializerInput): Promise<StorageFileInitializeFromUploadServiceInitializerResult> {
       const userId = input.determinerResult.user as FirebaseAuthUserId;
 

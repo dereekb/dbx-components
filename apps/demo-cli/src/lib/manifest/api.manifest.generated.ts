@@ -1247,7 +1247,12 @@ export const DEMO_CLI_API_MANIFEST: CliApiManifest = [
         typeText: 'Maybe<SlashPathFile>',
         description: "Filename to place inside the policy's upload folder. Required when the\npolicy has `requiresFilenameInput: true`. Sanitized server-side — must not\ncontain `/`, `..`, or NUL bytes; capped at\n{@link CREATE_STORAGE_FILE_SIGNED_UPLOAD_URL_MAX_FILENAME_LENGTH} chars."
       },
-      { name: 'fileSizeBytes', typeText: 'number', description: "Client-declared size in bytes for the upload. Validated against the\npolicy's `maxFileSizeBytes` cap. The storage rules independently enforce\nthe same cap via `request.resource.size`." },
+      {
+        name: 'fileSizeBytes',
+        typeText: 'number',
+        description:
+          "Client-declared size in bytes for the upload. Validated against the\npolicy's `maxFileSizeBytes` cap before the URL is signed.\n\nThis value is only a declaration. The cap on the bytes that are actually\nsent comes from the signed `x-goog-content-length-range` header in\n{@link CreateStorageFileSignedUploadUrlResult.requiredHeaders}. A signed\nURL bypasses `storage.rules`, so the rules do not check its size."
+      },
       {
         name: 'expiresInMs',
         typeText: 'Maybe<Milliseconds>',
@@ -1262,8 +1267,13 @@ export const DEMO_CLI_API_MANIFEST: CliApiManifest = [
       { name: 'uploadUrl', typeText: 'string', description: 'Short-lived, content-type-pinned PUT URL.' },
       { name: 'uploadPath', typeText: 'SlashPath', description: 'The full storage path the URL writes to (inside `/uploads/u/{uid}/...`).\nReturned so the caller can confirm where the file landed.' },
       { name: 'expiresAt', typeText: 'UnixDateTimeMillisecondsNumber', description: 'Unix millisecond timestamp at which the URL expires.' },
-      { name: 'requiredHeaders', typeText: 'Readonly<Record<string, string>>', description: 'Headers the caller MUST send on the PUT for the signature to validate.\nAt minimum, the `content-type` matches the signed value.' },
-      { name: 'maxFileSizeBytes', typeText: 'number', description: "Echo of the policy's `maxFileSizeBytes` cap, for caller-side validation." },
+      {
+        name: 'requiredHeaders',
+        typeText: 'Readonly<Record<string, string>>',
+        description:
+          "Headers the caller MUST send on the PUT. Send every entry with its exact\nvalue: each one is part of the signature, so a PUT that leaves one out or\nchanges it is refused.\n\nContains `content-type` and {@link SIGNED_UPLOAD_URL_CONTENT_LENGTH_RANGE_HEADER},\nwhich caps the size of the upload at {@link maxFileSizeBytes}.\n\nA browser client also needs the bucket's CORS configuration to list these\nheaders under `responseHeader`, or the preflight request fails."
+      },
+      { name: 'maxFileSizeBytes', typeText: 'number', description: "Echo of the policy's `maxFileSizeBytes` cap, for caller-side validation.\nIt is the upper end of the signed size range in {@link requiredHeaders}." },
       { name: 'purpose', typeText: 'StorageFilePurpose', description: 'The resolved {@link StorageFilePurpose}.' }
     ]
   },

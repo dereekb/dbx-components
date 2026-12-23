@@ -8,7 +8,7 @@ import {
   storageFileInitializeFromUploadServiceInitializerResultPermanentFailure
 } from '@dereekb/firebase-server/model';
 import { type APP_CODE_PREFIXFirebaseServerActionsContext } from '../../firebase/action.context';
-import { makeUserAvatarFileStoragePath, USER_AVATAR_IMAGE_HEIGHT, USER_AVATAR_IMAGE_WIDTH, USER_AVATAR_PURPOSE, USER_AVATAR_UPLOADED_FILE_TYPE_IDENTIFIER, USER_AVATAR_UPLOADS_FILE_NAME } from 'FIREBASE_COMPONENTS_NAME';
+import { makeUserAvatarFileStoragePath, USER_AVATAR_IMAGE_HEIGHT, USER_AVATAR_IMAGE_WIDTH, USER_AVATAR_PURPOSE, USER_AVATAR_UPLOAD_POLICY, USER_AVATAR_UPLOADED_FILE_TYPE_IDENTIFIER, USER_AVATAR_UPLOADS_FILE_NAME } from 'FIREBASE_COMPONENTS_NAME';
 import { ALL_USER_UPLOADS_FOLDER_PATH, createStorageFileDocumentPairFactory, determineByFilePath, determineUserByUserUploadsFolderWrapperFunction, type FirebaseAuthUserId, StorageFileCreationType } from '@dereekb/firebase';
 import { mimeTypeForImageFileExtension, type SlashPathPathMatcherPath } from '@dereekb/util';
 import sharp from 'sharp';
@@ -36,6 +36,7 @@ export function APP_CODE_PREFIX_CAMELStorageFileUploadServiceFactory(APP_CODE_PR
 
   const userTestAvatarInitializer: StorageFileInitializeFromUploadServiceInitializer = {
     type: USER_AVATAR_UPLOADED_FILE_TYPE_IDENTIFIER,
+    uploadPolicy: USER_AVATAR_UPLOAD_POLICY,
     initialize: async function (input: StorageFileInitializeFromUploadServiceInitializerInput): Promise<StorageFileInitializeFromUploadServiceInitializerResult> {
       const userId = input.determinerResult.user as FirebaseAuthUserId;
 
