@@ -12,14 +12,15 @@ The job asks npm about every package before it publishes the first one. If npm w
 
 ### Setting it up
 
-1. In CircleCI, open **Org → Contexts** and create a context named `npm-publish`. It needs no variables. Add this expression restriction: `pipeline.git.branch == "main" and not job.ssh.enabled`. npm can check the project but not the branch, so this is what keeps other branches from publishing.
-2. At most 48 hours before a release is published, tell npm to trust the job. npm drops a setup that has not published by then. Copy the command from the log of the last `publish-to-npm` job, or fill in the ids here. It needs npm 11.15 or later (`npm --version`) and two-factor authentication on your npm account.
+1. The CircleCI context `npm-publish` exists, and `publish-to-npm` uses it. It has no variables, only this expression restriction: `pipeline.git.branch == "main" and not job.ssh.enabled`. npm can check the project but not the branch, so this is what keeps other branches from publishing.
+2. At most 48 hours before a release is published, tell npm to trust the job. npm drops a setup that has not published by then. It needs npm 11.15 or later (`npm --version`) and two-factor authentication on your npm account.
 
    ```sh
    npm login
    for file in $(grep -l '"ci-publish-npmjs"' packages/*/project.json); do
      npm trust circleci "$(node -p "require('./${file%project.json}package.json').name")" \
-       --org-id <id> --project-id <id> --pipeline-definition-id <id> --context-id <id> \
+       --org-id 6656afb9-a079-407f-8808-df7152ebd615 --project-id 5df23ed4-02df-4fca-a115-e15a8ad99579 \
+       --pipeline-definition-id bbbd51ff-3349-4577-8014-615083d7d3c7 --context-id c8e1b44a-10e9-400f-ae8b-63d9cebb9829 \
        --vcs-origin github.com/dereekb/dbx-components --allow-publish --yes
      sleep 2
    done
@@ -27,12 +28,7 @@ The job asks npm about every package before it publishes the first one. If npm w
 
    For the first package npm opens a two-factor prompt. Choose to skip it for the next 5 minutes, and the rest go through.
 
-   | id | where it is in CircleCI |
-   |---|---|
-   | organization | Org → Overview |
-   | project | Project Settings → Overview |
-   | pipeline definition | Project Settings → Project Setup |
-   | context | Org → Contexts → `npm-publish` |
+   The pipeline definition is the GitHub App one, which is what runs releases. The project also has an OAuth one that npm does not need.
 
 3. Approve `hold-publish-npm`. The log starts with how many packages npm trusts the job for.
 4. When that is all of them, delete `NPM_TOKEN` from the CircleCI project and from npmjs.com. npm plans to turn off tokens that publish directly on 2027-02-28.

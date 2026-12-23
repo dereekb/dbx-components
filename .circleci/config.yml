@@ -535,6 +535,8 @@ workflows:
             branches:
               only: main
       - publish-to-npm:
+          # npm trusts this context's id, see .circleci/NOTES.md
+          context: npm-publish
           requires:
             - build
             - hold-publish-npm
