@@ -1,15 +1,16 @@
 /**
- * Runs publish-npm.mjs in a throwaway workspace against a stub registry, with the real npm. Nothing else runs the script before a
- * release does.
+ * Runs the built dbx-cli-publish-npm in a throwaway workspace against a stub registry, with the real npm. Nothing else runs it
+ * before a release does.
  */
 import { execFile } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
+import { createServer, type Server } from 'node:http';
+import { type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-const SCRIPT_PATH = resolve(import.meta.dirname, 'publish-npm.mjs');
+const SCRIPT_PATH = resolve(import.meta.dirname, '../../../../dist/packages/dbx-cli/publish-npm/main.js');
 
 const VERSION = '1.1.0';
 const NPM_TOKEN = 'npm_stubtoken';
@@ -24,31 +25,67 @@ const CLAIMS = {
 
 const ID_TOKEN = `header.${Buffer.from(JSON.stringify(CLAIMS)).toString('base64url')}.signature`;
 
-describe('publish-npm.mjs', () => {
-  let root;
-  let server;
+interface StubNpm {
+  readonly versions: Record<string, string[]>;
+  trusted: string[];
+  token: string;
+  published: string[];
+  /**
+   * A version npm has but does not list yet.
+   */
+  unlisted?: string;
+  /**
+   * A package whose next publish fails.
+   */
+  failOnce?: string;
+}
+
+interface StubRequest {
+  readonly method: string;
+  readonly path: string;
+  readonly token: string;
+  readonly body: string;
+}
+
+interface WritePackageConfig {
+  readonly needs?: readonly string[];
+  readonly version?: string;
+  readonly packagesDir?: string;
+  readonly distDir?: string;
+}
+
+interface PublishConfig {
+  readonly npmToken?: string;
+  readonly idToken?: string;
+  readonly args?: readonly string[];
+}
+
+// each test runs npm several times
+describe('dbx-cli-publish-npm', { timeout: 60_000 }, () => {
+  let root: string;
+  let server: Server;
 
   /**
-   * What the stub registry knows. `unlisted` is a version npm has but does not list yet, `failOnce` a package whose next publish fails.
+   * What the stub registry knows.
    */
-  let npm;
+  let npm: StubNpm;
 
-  function write(path, value, mode) {
+  function write(path: string, value: unknown, mode?: number) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), typeof value === 'string' ? value : JSON.stringify(value), { mode });
   }
 
-  function writePackage(name, { needs = [], version = VERSION } = {}) {
-    write(`packages/${name}/project.json`, { name, targets: { 'ci-publish-npmjs': {} } });
-    write(`dist/packages/${name}/package.json`, { name: `@acme/${name}`, version, peerDependencies: Object.fromEntries(needs.map((x) => [`@acme/${x}`, VERSION])) });
+  function writePackage(name: string, { needs = [], version = VERSION, packagesDir = 'packages', distDir = 'dist/packages' }: WritePackageConfig = {}) {
+    write(`${packagesDir}/${name}/project.json`, { name, targets: { 'ci-publish-npmjs': {} } });
+    write(`${distDir}/${name}/package.json`, { name: `@acme/${name}`, version, peerDependencies: Object.fromEntries(needs.map((x) => [`@acme/${x}`, VERSION])) });
   }
 
-  function answer(method, path, token, body) {
+  function answer({ method, path, token, body }: StubRequest): [number, unknown] {
     const [, name, spec] = path.match(/^(@[^/]+\/[^/]+)(?:\/(.+))?$/) ?? [];
     const trustName = path.match(/^-\/npm\/v1\/oidc\/token\/exchange\/package\/(.+)$/)?.[1];
-    const versions = npm.versions[name];
+    const versions: string[] | undefined = npm.versions[name];
     const listed = versions?.filter((x) => `${name}@${x}` !== npm.unlisted);
-    let result = [404, { error: 'not found' }];
+    let result: [number, unknown] = [404, { error: 'not found' }];
 
     if (trustName) {
       result = npm.trusted.includes(trustName) && token === ID_TOKEN ? [201, { token: `oidc:${trustName}` }] : [401, { message: 'unauthorized' }];
@@ -60,7 +97,7 @@ describe('publish-npm.mjs', () => {
       if (versions?.includes(version)) {
         result = [403, { error: `You cannot publish over the previously published versions: ${version}.` }];
       } else if (npm.failOnce === name) {
-        npm.failOnce = undefined;
+        delete npm.failOnce;
         result = [500, { error: 'internal error' }];
       } else {
         npm.versions[name] = [...(versions ?? []), version];
@@ -81,13 +118,13 @@ describe('publish-npm.mjs', () => {
    *
    * @returns The exit code, what was published in this run, in order, and the output.
    */
-  async function publish({ npmToken, idToken = ID_TOKEN } = {}) {
-    const registry = `http://127.0.0.1:${server.address().port}/`;
+  async function publish({ npmToken, idToken = ID_TOKEN, args = [] }: PublishConfig = {}) {
+    const registry = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
     write('home/.npmrc', `fetch-retries=0\n${npmToken ? `${registry.replace('http:', '')}:_authToken=${npmToken}\n` : ''}`);
     npm.published = [];
 
-    const env = { PATH: `${join(root, 'bin')}:${process.env.PATH}`, HOME: join(root, 'home'), CIRCLECI: 'true', NPM_ID_TOKEN: idToken, npm_config_registry: registry, ...(npmToken ? { NPM_TOKEN: npmToken } : {}) };
-    const { code, output } = await new Promise((done) => execFile(process.execPath, [SCRIPT_PATH], { cwd: root, env }, (error, stdout, stderr) => done({ code: error?.code ?? 0, output: `${stdout}${stderr}` })));
+    const env = { PATH: `${join(root, 'bin')}:${process.env['PATH']}`, HOME: join(root, 'home'), CIRCLECI: 'true', NPM_ID_TOKEN: idToken, npm_config_registry: registry, ...(npmToken ? { NPM_TOKEN: npmToken } : {}) };
+    const { code, output } = await new Promise<{ code: unknown; output: string }>((done) => execFile(process.execPath, [SCRIPT_PATH, ...args], { cwd: root, env }, (error, stdout, stderr) => done({ code: error?.code ?? 0, output: `${stdout}${stderr}` })));
 
     for (const secret of [ID_TOKEN, NPM_TOKEN, 'oidc:@']) {
       expect(output).not.toContain(secret);
@@ -98,7 +135,7 @@ describe('publish-npm.mjs', () => {
 
   beforeEach(async () => {
     root = mkdtempSync(join(tmpdir(), 'publish-npm-'));
-    npm = { versions: { '@acme/a': ['1.0.0'], '@acme/b': ['1.0.0'], '@acme/c': ['1.0.0'] }, trusted: ['@acme/a', '@acme/b', '@acme/c'], token: NPM_TOKEN };
+    npm = { versions: { '@acme/a': ['1.0.0'], '@acme/b': ['1.0.0'], '@acme/c': ['1.0.0'] }, trusted: ['@acme/a', '@acme/b', '@acme/c'], token: NPM_TOKEN, published: [] };
 
     write('package.json', { version: VERSION });
     writePackage('a', { needs: ['c'] });
@@ -109,15 +146,15 @@ describe('publish-npm.mjs', () => {
     write('bin/npx', `#!/bin/sh\ncd "${root}/dist/packages/\${3%%:*}" && exec npm publish --access public --tag latest\n`, 0o755);
 
     server = createServer((request, response) => {
-      const chunks = [];
+      const chunks: Buffer[] = [];
       request.on('data', (chunk) => chunks.push(chunk));
       request.on('end', () => {
-        const [status, body] = answer(request.method, decodeURIComponent(request.url.slice(1)), request.headers.authorization?.replace('Bearer ', ''), Buffer.concat(chunks).toString());
+        const [status, body] = answer({ method: request.method ?? 'GET', path: decodeURIComponent((request.url ?? '/').slice(1)), token: (request.headers.authorization ?? '').replace('Bearer ', ''), body: Buffer.concat(chunks).toString() });
         response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
       });
     });
 
-    await new Promise((done) => server.listen(0, '127.0.0.1', done));
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   });
 
   afterEach(() => {
@@ -199,6 +236,43 @@ describe('publish-npm.mjs', () => {
     writePackage('b', { version: '1.0.5' });
 
     const { code, published } = await publish();
+    expect(published).toEqual([]);
+    expect(code).toBe(1);
+  });
+
+  it('publishes from the folders and the version file it is given', async () => {
+    rmSync(join(root, 'packages'), { recursive: true });
+    rmSync(join(root, 'dist'), { recursive: true });
+    write('package.json', { version: '0.0.0' });
+    write('release.json', { version: VERSION });
+    writePackage('a', { needs: ['b'], packagesDir: 'components', distDir: 'out/libs' });
+    writePackage('b', { packagesDir: 'components', distDir: 'out/libs' });
+    write('bin/npx', `#!/bin/sh\ncd "${root}/out/libs/\${3%%:*}" && exec npm publish --access public --tag latest\n`, 0o755);
+
+    const { code, published } = await publish({ args: ['--packages-dir=components', '--dist-dir=out/libs', '--version-file=release.json'] });
+    expect(published).toEqual(['@acme/b oidc', '@acme/a oidc']);
+    expect(code).toBe(0);
+  });
+
+  it('looks for the builds in dist/<packages-dir> by default', async () => {
+    writePackage('b', { packagesDir: 'components', distDir: 'dist/components', version: '1.0.5' });
+
+    const { code, output } = await publish({ args: ['--packages-dir=components'] });
+    expect(output).toContain('dist/components/b is version 1.0.5');
+    expect(code).toBe(1);
+  });
+
+  it('fails when no project has the publish target', async () => {
+    write('components/internal/project.json', { name: 'internal', targets: {} });
+
+    const { code, output, published } = await publish({ args: ['--packages-dir=components'] });
+    expect(published).toEqual([]);
+    expect(output).toContain('--packages-dir');
+    expect(code).toBe(1);
+  });
+
+  it('publishes nothing when it does not know an option', async () => {
+    const { code, published } = await publish({ args: ['--package-dir=components'] });
     expect(published).toEqual([]);
     expect(code).toBe(1);
   });

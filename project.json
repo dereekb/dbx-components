@@ -141,20 +141,10 @@
       "executor": "nx:run-commands",
       "cache": false,
       "metadata": {
-        "description": "Publishes every package that has a `ci-publish-npmjs` target, dependencies first. Only CircleCI runs this: on a machine that is logged in to npm it publishes for real."
+        "description": "Publishes every package that has a `ci-publish-npmjs` target, dependencies first, with the `dbx-cli-publish-npm` this workspace just built (packages/dbx-cli/publish-npm). Only CircleCI runs this: on a machine that is logged in to npm it publishes for real."
       },
       "options": {
-        "command": "node tools/scripts/publish-npm.mjs"
-      }
-    },
-    "test-publish-npm": {
-      "executor": "nx:run-commands",
-      "cache": false,
-      "metadata": {
-        "description": "Runs tools/scripts/publish-npm.mjs against a stub registry."
-      },
-      "options": {
-        "command": "npx vitest run --root tools/scripts"
+        "command": "node dist/packages/dbx-cli/publish-npm/main.js"
       }
     },
     "update-peer-deps": {

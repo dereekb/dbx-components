@@ -154,9 +154,6 @@ jobs:
       - run:
           name: run dbx-components-cli tests
           command: npx nx test dbx-components-cli
-      - run:
-          name: run npm publish script tests
-          command: npx nx run workspace:test-publish-npm
       - store_test_results:
           path: ~/code/.reports/junit
   # Runs tests for the Angular/dbx projects

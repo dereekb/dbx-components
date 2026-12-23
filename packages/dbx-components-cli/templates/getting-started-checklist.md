@@ -154,7 +154,17 @@ Also confirm the API itself is enabled — a 403 on the enablement check can mas
 that it isn't: `gcloud services enable firestore.googleapis.com --project=<project-id>`.
 
 ### Publishing to npm
-Only if you publish packages to npm. npm trusts the CircleCI job itself, so there is no token to store. Follow [CircleCI's guide](https://circleci.com/docs/guides/deploy/deploy-to-npm-registry/) for each package, at most 48 hours before its first publish: npm drops a setup that has not published by then.
+Only if you publish packages to npm. If you do not, remove the `publish-to-npm` job and the `publish` workflow from `.circleci/config.yml`.
+
+npm trusts the CircleCI job itself, so there is no token to store:
+
+1. Run `npm install --save-dev @dereekb/dbx-cli`, at the version of your other `@dereekb/*` packages. The publish job runs its `dbx-cli-publish-npm` command.
+2. Add a `ci-publish-npmjs` target to each package in `components/` that you publish.
+3. In CircleCI, create a context named `npm-publish` with no variables and this expression restriction: `pipeline.git.branch == "main" and not job.ssh.enabled`. npm cannot check the branch, so this is what keeps other branches from publishing.
+4. Run the publish job. It publishes nothing yet, and prints the commands that make npm trust it.
+5. Run those commands on your machine, then choose **Rerun workflow from failed** within 48 hours. npm drops a setup that has not published by then.
+
+The full guide, with the target to copy, is `node_modules/@dereekb/dbx-cli/refs/npm-publish/REF.md`.
 
 ## Mailgun
 If you plan on sending emails, this project is setup to use Mailgun out of the box. You'll need to create a new Mailgun domain and configure that.

@@ -257,18 +257,16 @@ jobs:
       # - run:
       #     name: Run lint fix to update any npm dependencies in the projects before building
       #     command: ./lint-fix-all.sh || true # ignore error
-      # NOTE: npm can potentially have issues with showing the newest package if a required dependency isn't available when published.
-      # If your packages depend on each other, publish them in dependency order instead of using run-many.
-      # Example sequential publishing:
-      # - run: npx nx run package-a:ci-publish-npmjs && npx nx run package-b:ci-publish-npmjs
-      # SETUP REQUIRED - On npmjs.com, make this CircleCI project the trusted publisher of each package. A package has to exist on npm first.
-      # https://circleci.com/docs/guides/deploy/deploy-to-npm-registry/
+      # Publishes every package in components/ that has a `ci-publish-npmjs` target, dependencies first. It asks npm about all of them
+      # before it publishes the first one, and skips versions that are already on npm, so a failed job can be rerun.
+      # SETUP REQUIRED - Install @dereekb/dbx-cli, then follow node_modules/@dereekb/dbx-cli/refs/npm-publish/REF.md.
       - run:
           name: publish all packages to npm
           command: |
             # CircleCI does not mask this token, so never print it
             export NPM_ID_TOKEN=$(circleci run oidc get --claims '{"aud": "npm:registry.npmjs.org"}')
-            npx nx run-many -t ci-publish-npmjs
+            # --no: never download a package of this name while the token is set
+            npx --no -- dbx-cli-publish-npm --packages-dir=components
 # --- WORKFLOWS ---
 workflows:
   version: 2
@@ -317,6 +315,9 @@ workflows:
             branches:
               only: main
       - publish-to-npm:
+          # SETUP REQUIRED - Create this CircleCI context and restrict it to main. npm cannot check the branch, so without the
+          # restriction any branch could publish.
+          context: npm-publish
           requires:
             - build
             - hold-publish-npm

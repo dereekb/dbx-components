@@ -6,6 +6,8 @@ https://circleci.com/docs/2.0/add-ssh-key/
 
 `publish-to-npm` runs after you approve `hold-publish-npm`. It publishes every package that has a `ci-publish-npmjs` target, dependencies first.
 
+It runs `dbx-cli-publish-npm` (`packages/dbx-cli/publish-npm`) from the `dist` folder this workspace just built, not the released one. Downstream apps run the released one, and their setup guide is `packages/dbx-cli/refs/npm-publish/REF.md`. The ids below are only for this repo.
+
 npm trusts the job itself ([trusted publishing](https://docs.npmjs.com/trusted-publishers)), so there is no token to store or renew. npm keeps that trust per package.
 
 The job asks npm about every package before it publishes the first one. If npm would refuse one, it publishes nothing and prints the commands that fix it. Run them on your machine, then choose **Rerun workflow from failed**. Do the same when a publish fails part way: a rerun skips what is already on npm. Do not use **Rerun job with SSH**, because npm refuses those.

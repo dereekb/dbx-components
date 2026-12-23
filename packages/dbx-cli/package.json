@@ -11,7 +11,8 @@
     "dbx-cli-generate-mcp-manifest": "generate-mcp-manifest/main.js",
     "dbx-cli-generate-notification-manifest": "generate-notification-manifest/main.js",
     "dbx-cli-generate-route-manifest": "generate-route-manifest/main.js",
-    "dbx-cli-lint-cache": "lint-cache/main.js"
+    "dbx-cli-lint-cache": "lint-cache/main.js",
+    "dbx-cli-publish-npm": "publish-npm/main.js"
   },
   "exports": {
     "./eslint": {
@@ -53,6 +54,9 @@
       "import": "./model-test/index.esm.js",
       "default": "./model-test/index.esm.js"
     },
+    "./publish-npm": {
+      "default": "./publish-npm/main.js"
+    },
     "./route": {
       "types": "./route/index.d.ts",
       "import": "./route/index.esm.js",
@@ -69,6 +73,21 @@
   },
   "dbxClaude": {
     "refs": [
+      {
+        "name": "npm-publish",
+        "triggers": [
+          {
+            "words": [
+              "dbx-cli-publish-npm",
+              "ci-publish-npmjs",
+              "publish-to-npm",
+              "npm trust",
+              "trusted publishing",
+              "NPM_ID_TOKEN"
+            ]
+          }
+        ]
+      },
       {
         "name": "package-refs",
         "triggers": [

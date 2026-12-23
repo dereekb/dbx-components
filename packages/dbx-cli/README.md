@@ -1117,3 +1117,11 @@ symlink that leaves the folder is an error: the generator exits 1 and deletes an
 List it in both `build.dependsOn` and `serve.dependsOn`: unlike the notification manifest, the server reads this one at
 runtime. Never point `docsRoot` at (or under) the download module's `secureAssetsRoot`, or every doc could be minted as a
 signed download regardless of its audience.
+
+---
+
+## Publishing to npm from CircleCI
+
+`dbx-cli-publish-npm` publishes every package that has a `ci-publish-npmjs` target through npm trusted publishing. It asks npm
+about all of them before it publishes the first one, publishes dependencies first, and can be rerun. Options and setup:
+[refs/npm-publish/REF.md](./refs/npm-publish/REF.md).
