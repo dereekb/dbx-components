@@ -15,7 +15,7 @@ service firebase.storage {
 
       // MARK: Avatar
       match /avatar.img {
-        allow write: if isUploadUser() || userClaimsIsSysAdmin() && isAllowedAvatarSize();
+        allow write: if (isUploadUser() || userClaimsIsSysAdmin()) && isAllowedAvatarSize();
       }
 
       function isUploadUser() {

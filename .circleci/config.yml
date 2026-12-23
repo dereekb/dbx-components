@@ -337,6 +337,10 @@ jobs:
             - run:
                 name: Try build
                 command: cd ~/setup-test/myproject && npx -y nx build myproject && npx -y nx build myproject-api
+            # `firebase deploy` and the emulators load the bundle like this to list its functions. No other step loads it: the specs import the source.
+            - run:
+                name: Load the built API
+                command: cd ~/setup-test/myproject/dist/apps/myproject-api && GCLOUD_PROJECT=demo-setup-test FUNCTIONS_CONTROL_API=true FUNCTIONS_MANIFEST_OUTPUT_PATH=/tmp/myproject-functions.json ../../../node_modules/.bin/firebase-functions
             # Nothing else runs the scaffolded lint targets. --fix for the same reason as setup init's final block.
             - run:
                 name: Try lint

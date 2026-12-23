@@ -22,8 +22,12 @@ import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync }
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { lowercaseFirstLetter } from '@dereekb/util';
 // Imported by relative path rather than through `@dereekb/dbx-cli/validate`, so only the
 // clusters under test load instead of the whole validate barrel.
+import { generateFirestoreIndexesJson } from '../../../../dbx-cli/firestore-indexes/src/firestore-indexes-generate.js';
+import { toModelFirebaseIndexEntryInfo } from '../../../../dbx-cli/firestore-indexes/src/model-firebase-index-runtime.js';
+import { type ModelFirebaseIndexManifest } from '../../../../dbx-cli/firestore-indexes/src/model-firebase-index-schema.js';
 import { inspectAppAssets, validateAppAssets } from '../../../../dbx-cli/validate/src/lib/dbx-asset-validate-app/index.js';
 import { validateAppModelApi } from '../../../../dbx-cli/validate/src/lib/model-api-validate-app/index.js';
 import { inspectFolder as inspectModelFolder, validateModelFolders } from '../../../../dbx-cli/validate/src/lib/model-validate-folder/index.js';
@@ -37,6 +41,7 @@ import { buildSetupTokenTable } from './tokens.js';
 
 const PACKAGE_ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', '..');
 const TEMPLATES_DIR = join(PACKAGE_ROOT, 'templates');
+const FRAMEWORK_INDEX_MANIFEST = join(PACKAGE_ROOT, '..', 'dbx-cli', 'generated', 'dereekb-firebase.model-firebase-index.mcp.generated.json');
 
 /**
  * Template subtrees materialized into the fixture workspace, paired with the
@@ -61,12 +66,17 @@ describe('scaffold templates — workspace convention audit', () => {
     for (const { subtree, destKey } of SCAFFOLDED_SUBTREES) {
       applyScaffoldPlan({ archive, plan: buildScaffoldPlan({ archive, subtree, destRoot: join(workspaceRoot, naming[destKey]), tokens }) });
     }
-    // The root project + firebase.json come from the `root` module rather than a
-    // subtree, so they are named explicitly. firebase.json in particular has to
-    // land, or the `hosting:<target>` rule silently checks nothing.
+    // The root project, firebase.json and the CircleCI config come from the `root` module
+    // rather than a subtree, so they are named explicitly. firebase.json in particular has to
+    // land, or the `hosting:<target>` rule silently checks nothing. The CircleCI config has to
+    // land for a job that runs a missing target to be reported.
     applyScaffoldPlan({
       archive,
-      plan: [archiveScaffoldEntry({ archivePath: 'project.template.json', destPath: join(workspaceRoot, 'project.json'), tokens }), archiveScaffoldEntry({ archivePath: 'firebase.json', destPath: join(workspaceRoot, 'firebase.json'), tokens })]
+      plan: [
+        archiveScaffoldEntry({ archivePath: 'project.template.json', destPath: join(workspaceRoot, 'project.json'), tokens }),
+        archiveScaffoldEntry({ archivePath: 'firebase.json', destPath: join(workspaceRoot, 'firebase.json'), tokens }),
+        archiveScaffoldEntry({ archivePath: '.circleci/config.yml', destPath: join(workspaceRoot, '.circleci', 'config.yml'), tokens })
+      ]
     });
     writeFileSync(join(workspaceRoot, 'nx.json'), JSON.stringify({ workspaceLayout: { appsDir: 'apps', libsDir: 'components' } }, null, 2));
 
@@ -116,6 +126,29 @@ describe('api project template continuous targets', () => {
       .filter(([, target]) => target.continuous === true && target.executor !== 'nx:run-commands' && target.cache !== false)
       .map(([name]) => name);
     expect(cachedContinuous).toEqual([]);
+  });
+});
+
+describe('api project template build targets', () => {
+  // firebase-admin 14 has no default export, so main.ts's default import throws on load in a CommonJS bundle.
+  // The build still passes, and no spec loads the bundle.
+  it('builds ESM, with build-watch mirroring build-base', () => {
+    const { targets } = JSON.parse(readFileSync(join(TEMPLATES_DIR, 'apps', 'api', 'project.template.json'), 'utf-8')) as { targets: Record<string, { options: Record<string, unknown> }> };
+    expect(targets['build-base'].options['format']).toEqual(['esm']);
+    expect(targets['build-watch'].options).toEqual({ ...targets['build-base'].options, watch: true });
+  });
+});
+
+describe('firestore indexes template', () => {
+  // The emulators do not enforce indexes, so a missing one only shows up as a failed query in a deployed project.
+  it('ships the indexes the registered framework models need', () => {
+    const service = readFileSync(join(TEMPLATES_DIR, 'components', 'firebase', 'src', 'lib', 'model', 'service.ts'), 'utf-8');
+    const registered = new Set([...service.matchAll(/^ {2}(\w+): \w+FirebaseModelServiceFactory\b/gm)].map((x) => x[1]));
+    const manifest = JSON.parse(readFileSync(FRAMEWORK_INDEX_MANIFEST, 'utf-8')) as ModelFirebaseIndexManifest;
+    const entries = manifest.entries.filter((entry) => registered.has(lowercaseFirstLetter(entry.model))).map(toModelFirebaseIndexEntryInfo);
+
+    expect(registered).toContain('notification');
+    expect(JSON.parse(readFileSync(join(TEMPLATES_DIR, 'firestore.indexes.json'), 'utf-8'))).toEqual(generateFirestoreIndexesJson({ entries }).json);
   });
 });
 

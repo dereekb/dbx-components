@@ -52,10 +52,28 @@
         "command": "npx firebase --project=default deploy --only firestore:rules,storage"
       }
     },
-    "ci-deploy-firebase-rules": {
+    "ci-deploy-firebase-rules-staging": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "npx firebase --project=default deploy --only firestore:rules,storage"
+        "command": "npx firebase --project=staging deploy --only firestore:rules,storage"
+      }
+    },
+    "ci-deploy-firebase-indexes-staging": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "npx firebase --project=staging --non-interactive deploy --only firestore:indexes"
+      }
+    },
+    "ci-deploy-firebase-rules-prod": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "npx firebase --project=prod deploy --only firestore:rules,storage"
+      }
+    },
+    "ci-deploy-firebase-indexes-prod": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "npx firebase --project=prod --non-interactive deploy --only firestore:indexes"
       }
     }
   }
