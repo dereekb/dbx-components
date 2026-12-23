@@ -2,6 +2,8 @@ import {
   type DownloadStorageFileParams,
   downloadStorageFileParamsType,
   type DownloadStorageFileResult,
+  FIREBASE_AUTH_PASSWORD_MAX_LENGTH,
+  FIREBASE_AUTH_PASSWORD_MIN_LENGTH,
   type FirebaseFunctionTypeConfigMap,
   type InferredTargetModelParams,
   inferredTargetModelParamsType,
@@ -12,7 +14,7 @@ import {
   callModelFirebaseFunctionMapFactory
 } from '@dereekb/firebase';
 import { type Type } from 'arktype';
-import { type Maybe, type Milliseconds } from '@dereekb/util';
+import { type Maybe, type Milliseconds, type PasswordString } from '@dereekb/util';
 import { ARKTYPE_DATE_DTO_TYPE, clearable } from '@dereekb/model';
 import { type ProfileTypes } from './profile';
 
@@ -135,9 +137,25 @@ export const updateProfileParamsType = inferredTargetModelParamsType.merge({
   'bio?': clearable(`string > 0 & string <= ${PROFILE_BIO_MAX_LENGTH}`)
 }) as Type<UpdateProfileParams>;
 
-export interface FinishOnboardingProfileParams extends InferredTargetModelParams {}
+/**
+ * Params for finishing onboarding.
+ */
+export interface FinishOnboardingProfileParams extends InferredTargetModelParams {
+  /**
+   * The user's own password, which replaces the temporary one their account was created with.
+   *
+   * Required when the account was created for the user, so it still has its setup claims. Refused for everyone else.
+   *
+   * Firebase ends the user's sessions when a password changes. After the call succeeds, sign in again with the new
+   * password (for example with `reauthenticateWithCredential()`) before refreshing the token. Refreshing alone works on
+   * the Auth emulator but signs the user out in production.
+   */
+  readonly newPassword?: Maybe<PasswordString>;
+}
 
-export const finishOnboardingProfileParamsType = inferredTargetModelParamsType as Type<FinishOnboardingProfileParams>;
+export const finishOnboardingProfileParamsType = inferredTargetModelParamsType.merge({
+  'newPassword?': clearable(`string >= ${FIREBASE_AUTH_PASSWORD_MIN_LENGTH} & string <= ${FIREBASE_AUTH_PASSWORD_MAX_LENGTH}`)
+}) as Type<FinishOnboardingProfileParams>;
 
 /**
  * Params for initiating or completing a password reset for the current user's profile.
@@ -223,6 +241,9 @@ export type ProfileModelCrudFunctionsConfig = {
        *
        * Initializes the profile document if it does not exist, then grants the
        * `onboarded` and `tos-signed` auth roles. Returns `true` on success.
+       *
+       * An account created for the user must send `newPassword`, which replaces its
+       * temporary password. Anyone else must not send one.
        */
       onboard: [FinishOnboardingProfileParams, boolean];
       /**

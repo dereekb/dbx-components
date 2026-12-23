@@ -1142,7 +1142,17 @@ export const DEMO_CLI_API_MANIFEST: CliApiManifest = [
     resultTypeName: 'boolean',
     groupName: 'Profile',
     sourceFile: 'components/demo-firebase/src/lib/model/profile/profile.api.ts',
-    description: 'Marks onboarding complete for the current user.\n\nInitializes the profile document if it does not exist, then grants the\n`onboarded` and `tos-signed` auth roles. Returns `true` on success.'
+    description:
+      'Marks onboarding complete for the current user.\n\nInitializes the profile document if it does not exist, then grants the\n`onboarded` and `tos-signed` auth roles. Returns `true` on success.\n\nAn account created for the user must send `newPassword`, which replaces its\ntemporary password. Anyone else must not send one.',
+    paramsTypeDescription: 'Params for finishing onboarding.',
+    paramsFields: [
+      {
+        name: 'newPassword',
+        typeText: 'Maybe<PasswordString>',
+        description:
+          "The user's own password, which replaces the temporary one their account was created with.\n\nRequired when the account was created for the user, so it still has its setup claims. Refused for everyone else.\n\nFirebase ends the user's sessions when a password changes. After the call succeeds, sign in again with the new\npassword (for example with `reauthenticateWithCredential()`) before refreshing the token. Refreshing alone works on\nthe Auth emulator but signs the user out in production."
+      }
+    ]
   },
   {
     model: 'profile',

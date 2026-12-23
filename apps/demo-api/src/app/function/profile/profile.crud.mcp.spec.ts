@@ -1,5 +1,5 @@
 import { type DemoApiFunctionContextFixture, demoApiFunctionContextFactory, demoAuthorizedUserContext } from '../../../test/fixture';
-import { callMcpMethod } from '../../../test/mcp';
+import { callMcpMethod, mcpCompactToolNames } from '../../../test/mcp';
 
 vi.setConfig({ hookTimeout: 30000, testTimeout: 30000 });
 
@@ -16,6 +16,15 @@ demoApiFunctionContextFactory((f: DemoApiFunctionContextFixture) => {
         const text = (result.content[0] as { readonly text: string }).text;
         expect(text).toContain('One or more data/form validation errors occurred.');
         expect(text).toContain('key');
+      });
+
+      it('refuses a call that sets newPassword through the write tool, naming the param', async () => {
+        const result = await callMcpMethod({ f, u, kind: 'write', method: 'profile.update.onboard', params: { newPassword: 'theirOwnPassword1!' } });
+
+        expect(result.isError).toBe(true);
+        const text = (result.content[0] as { readonly text: string }).text;
+        expect(text).toContain('`newPassword`');
+        expect(text).toContain(mcpCompactToolNames(f).destructive);
       });
     });
   });
