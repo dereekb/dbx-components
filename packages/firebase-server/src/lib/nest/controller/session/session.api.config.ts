@@ -97,7 +97,8 @@ export abstract class SessionApiModuleConfig {
    * `appId` the browser client initializes with — the attestation must match an app the project's
    * App Check enforcement recognizes.
    *
-   * When unset, no App Check token is minted and the response's `appCheckToken` is omitted.
+   * When unset, no App Check token is minted and the response's `appCheckToken` is omitted. A deployed
+   * server warns about that at boot.
    */
   readonly appCheckAppId?: string;
   /**

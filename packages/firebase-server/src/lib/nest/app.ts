@@ -1,4 +1,4 @@
-import { type ClassType, type Getter, asArray, asGetter, makeGetter } from '@dereekb/util';
+import { type CachedGetter, type ClassType, type Getter, asArray, asGetter, cachedGetter } from '@dereekb/util';
 import { type INestApplication, type INestApplicationContext, type NestApplicationOptions } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { ExpressAdapter } from '@nestjs/platform-express';
@@ -21,6 +21,13 @@ export interface NestServer {
 export type NestAppPromiseGetter = Getter<Promise<INestApplicationContext>>;
 
 /**
+ * A {@link NestServer} whose getter also tells whether the Nest app was ever created.
+ */
+interface CachedNestServer extends NestServer {
+  readonly nest: CachedGetter<Promise<INestApplication>>;
+}
+
+/**
  * Manages the lifecycle of a NestJS server instance for Firebase Cloud Functions.
  *
  * Caches the server per Firebase app name so repeated invocations reuse the same instance.
@@ -34,10 +41,13 @@ export interface NestServerInstance<T> {
    * Initializes and returns the Nest Server.
    *
    * If already initialized the server will not be initialized again.
+   *
+   * The Nest app is created right away, except while the Firebase CLI is only listing the app's functions
+   * (`FUNCTIONS_CONTROL_API=true`, on a deploy or an emulator start). There it is created by the first `nest()` call.
    */
   initNestServer(firebaseApp: App, env?: NestFirebaseServerEnvironmentConfig): NestServer;
   /**
-   * Terminates the nest server for the input app.
+   * Terminates the nest server for the input app. An app that was never created is not created just to be closed.
    *
    * @param firebaseApp
    */
@@ -100,7 +110,7 @@ export interface NestFirebaseServerEnvironmentConfig {
  */
 export function nestServerInstance<T>(config: NestServerInstanceConfig<T>): NestServerInstance<T> {
   const { moduleClass, configureNestServerInstance } = config;
-  const serversCache = new Map<string, NestServer>();
+  const serversCache = new Map<string, CachedNestServer>();
 
   const initNestServer = (firebaseApp: App, env?: NestFirebaseServerEnvironmentConfig): NestServer => {
     const appName = firebaseApp.name;
@@ -140,12 +150,21 @@ export function nestServerInstance<T>(config: NestServerInstanceConfig<T>): Nest
         return nestApp.init();
       };
 
-      const nest: Promise<INestApplication> = createNestServer(server).catch((err) => {
-        console.error('Nest failed startup.', err);
-        throw err;
-      });
+      const nest = cachedGetter<Promise<INestApplication>>(() =>
+        createNestServer(server).catch((err) => {
+          console.error('Nest failed startup.', err);
+          throw err;
+        })
+      );
 
-      nestServer = { server, nest: makeGetter(nest) };
+      // The Firebase CLI sets FUNCTIONS_CONTROL_API=true on the process that only lists the app's functions. That process
+      // may be missing the app's env values and serves no requests, so it only gets an app if something calls nest().
+      // Every other process needs the app now: onRequest({}, server) never calls nest(), so the server would have no routes.
+      if (process.env['FUNCTIONS_CONTROL_API'] !== 'true') {
+        void nest();
+      }
+
+      nestServer = { server, nest };
       serversCache.set(appName, nestServer);
     }
 
@@ -157,13 +176,14 @@ export function nestServerInstance<T>(config: NestServerInstanceConfig<T>): Nest
     const nestServer = serversCache.get(appName);
     let removed: Promise<boolean>;
 
-    if (nestServer) {
+    if (nestServer?.nest.used()) {
       removed = nestServer.nest().then((x) => {
         serversCache.delete(appName);
         return x.close().then(() => true);
       });
     } else {
-      removed = Promise.resolve(false);
+      // no app was created, so there is nothing to close
+      removed = Promise.resolve(serversCache.delete(appName));
     }
 
     return removed;

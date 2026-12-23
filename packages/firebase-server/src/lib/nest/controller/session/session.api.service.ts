@@ -6,6 +6,7 @@ import { type ISO8601DateString, type Maybe, type Milliseconds } from '@dereekb/
 import { type FirebaseAuthUserId } from '@dereekb/firebase';
 import { FIREBASE_APP_TOKEN } from '../../firebase/firebase.module';
 import { forbiddenError, unauthenticatedError } from '../../../function/error';
+import { FirebaseServerEnvService } from '../../../env/env.service';
 import { type FirebaseServerAuthData } from '../auth.context.server';
 import { assertEndpointOidcScope, oidcScopesFromRequestAuth } from '../api.scope';
 import { oidcSessionExpiresAtFromRequestAuth } from '../api.session-expiry';
@@ -102,7 +103,8 @@ export class FirestoreSessionApiService {
   private readonly _config: Maybe<SessionApiModuleConfig>;
   private readonly _adminPredicate: Maybe<FirestoreSessionAdminPredicate>;
 
-  constructor(@Inject(FIREBASE_APP_TOKEN) app: App, @Optional() @Inject(SessionApiModuleConfig) config?: SessionApiModuleConfig, @Optional() @Inject(FIRESTORE_SESSION_ADMIN_PREDICATE) adminPredicate?: FirestoreSessionAdminPredicate) {
+  // eslint-disable-next-line @typescript-eslint/max-params -- NestJS DI requires individual constructor parameters
+  constructor(@Inject(FIREBASE_APP_TOKEN) app: App, @Optional() @Inject(SessionApiModuleConfig) config?: SessionApiModuleConfig, @Optional() @Inject(FIRESTORE_SESSION_ADMIN_PREDICATE) adminPredicate?: FirestoreSessionAdminPredicate, @Optional() @Inject(FirebaseServerEnvService) envService?: FirebaseServerEnvService) {
     this._app = app;
     this._config = config;
     this._adminPredicate = adminPredicate;
@@ -111,7 +113,8 @@ export class FirestoreSessionApiService {
       this._logger.warn(`No ${FIRESTORE_SESSION_ADMIN_PREDICATE} provided — ${FIRESTORE_SESSION_API_PATH} will reject every caller. Provide one from the session module's dependency module.`);
     }
 
-    if (!config?.appCheckAppId) {
+    // expected outside production, where nothing verifies App Check. Without an env service the environment is unknown, so warn.
+    if (!config?.appCheckAppId && envService?.isProduction !== false) {
       this._logger.warn(`No SessionApiModuleConfig.appCheckAppId configured — ${FIRESTORE_SESSION_API_PATH} will issue sessions without an App Check attestation. Direct Firestore access will be rejected wherever App Check is enforced.`);
     }
   }
