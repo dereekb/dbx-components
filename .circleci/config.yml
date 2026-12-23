@@ -5,7 +5,7 @@ defaults: &defaults
   working_directory: ~/code # "code" is our working directory
   resource_class: large
   docker:
-    - image: cimg/node:24.13
+    - image: cimg/node:24.15
 
 # The Nx environment every job shares, merged into each job's `environment` with `<<: *nx_env`.
 nx_env: &nx_env
@@ -179,7 +179,7 @@ jobs:
           command: npx nx test dbx-form
       - store_test_results:
           path: ~/code/.reports/junit/
-  # Runs tests for nestjs and standalone API integration packages (zoho, zoom, calcom, discord)
+  # Runs tests for nestjs and standalone API integration packages (zoho, zoom, calcom, discord, twitch, comfyui)
   test-with-node-nestjs:
     <<: *defaults
     environment:
@@ -206,6 +206,12 @@ jobs:
       - run:
           name: run trello tests
           command: npx nx run-all-tests trello
+      - run:
+          name: run twitch tests
+          command: npx nx run-all-tests twitch
+      - run:
+          name: run comfyui tests
+          command: npx nx run-all-tests comfyui
       - run:
           name: run microsoft tests
           command: npx nx run-all-tests microsoft
@@ -270,6 +276,9 @@ jobs:
       - run:
           name: run zoho-cli integration tests
           command: bash packages/zoho/cli/test/test-cli.sh
+      - run:
+          name: check demo-cli startup budget
+          command: npx nx run demo-cli:check-startup
   # Scaffolds a throwaway project with `dbx-components-cli setup init`, then builds and tests it.
   # This is the end-to-end check on the setup templates + module pipeline: it proves a freshly
   # scaffolded project compiles and its tests pass against the packages built by the `build` job.
@@ -331,6 +340,14 @@ jobs:
             - run:
                 name: Try build
                 command: cd ~/setup-test/myproject && npx -y nx build myproject && npx -y nx build myproject-api
+            # `firebase deploy` and the emulators load the bundle like this to list its functions. No other step loads it: the specs import the source.
+            - run:
+                name: Load the built API
+                command: cd ~/setup-test/myproject/dist/apps/myproject-api && GCLOUD_PROJECT=demo-setup-test FUNCTIONS_CONTROL_API=true FUNCTIONS_MANIFEST_OUTPUT_PATH=/tmp/myproject-functions.json ../../../node_modules/.bin/firebase-functions
+            # Nothing else runs the scaffolded lint targets. --fix for the same reason as setup init's final block.
+            - run:
+                name: Try lint
+                command: cd ~/setup-test/myproject && npx nx run-many --exclude=workspace -t lint --fix
             - run:
                 name: Run tests
                 command: cd ~/setup-test/myproject && npx nx test myproject-components && npx firebase --project=default emulators:exec --only auth,firestore,storage 'npx nx run-tests myproject-firebase' && npx nx test myproject && npx firebase --project=default emulators:exec --only auth,firestore,storage 'npx nx run-tests myproject-api'
@@ -430,6 +447,7 @@ jobs:
           name: deploy updated rules
           command: npx nx run workspace:ci-deploy-firebase-rules
   # Publishes content to npm. This should occur after running a release.
+  # npm trusts this job directly, see .circleci/NOTES.md. NPM_TOKEN is only for packages npm does not trust it for yet.
   publish-to-npm:
     <<: *defaults
     environment:
@@ -440,11 +458,17 @@ jobs:
           at: ~/code
       - run:
           name: configure npmrc / npm login
-          command: echo "//registry.npmjs.org/:_authToken=$NPM_TOKEN" > ~/.npmrc
+          command: |
+            if [ -n "$NPM_TOKEN" ]; then
+              echo "//registry.npmjs.org/:_authToken=$NPM_TOKEN" > ~/.npmrc
+            fi
       # publishes all packages to npm in dependency order
       - run:
           name: publish all packages to npm
-          command: npx nx run workspace:ci-publish-npmjs-all
+          command: |
+            # CircleCI does not mask this token, so never print it
+            export NPM_ID_TOKEN=$(circleci run oidc get --claims '{"aud": "npm:registry.npmjs.org"}')
+            npx nx run workspace:ci-publish-npmjs-all
 # --- WORKFLOWS ---
 workflows:
   version: 2
@@ -508,6 +532,8 @@ workflows:
             branches:
               only: main
       - publish-to-npm:
+          # npm trusts this context's id, see .circleci/NOTES.md
+          context: npm-publish
           requires:
             - build
             - hold-publish-npm

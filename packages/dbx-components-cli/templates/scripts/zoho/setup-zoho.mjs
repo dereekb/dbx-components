@@ -158,6 +158,11 @@ function importPathFor(className) {
 }
 
 async function patchApiModule(apiModulePath, classNames) {
+  if (!existsSync(apiModulePath)) {
+    const modules = classNames.map((name) => `${name} (./api/${importPathFor(name).slice(2)})`).join(' and ');
+    return { changed: false, reason: `file does not exist; import ${modules} in app.module.ts by hand` };
+  }
+
   const original = await readFile(apiModulePath, 'utf8');
   const missing = classNames.filter((name) => !original.includes(`import { ${name} }`));
   const lines = original.split('\n');
@@ -265,6 +270,39 @@ async function appendMissingEnvKeys(envPath, envBlock) {
   return result;
 }
 
+// MARK: services.json
+// The services each app uses, which `dbx-claude services status` checks the env files against. Only a project with the
+// dbx-claude add-on has it.
+const SERVICES_FILE = join('.dbx-claude', 'services.json');
+
+async function declareZohoServices(projectRoot, apiAppName, products) {
+  const servicesPath = join(projectRoot, SERVICES_FILE);
+  let result;
+
+  if (!existsSync(servicesPath)) {
+    result = { added: [], reason: 'the project has no dbx-claude add-on' };
+  } else {
+    const servicesFile = JSON.parse(await readFile(servicesPath, 'utf8'));
+    const uses = servicesFile.consumers?.[apiAppName]?.uses;
+
+    if (Array.isArray(uses)) {
+      const declared = new Set(uses.map((use) => (typeof use === 'string' ? use : use.service)));
+      const added = products.map((product) => `zoho-${product}`).filter((service) => !declared.has(service));
+
+      if (added.length > 0) {
+        uses.push(...added.map((service) => ({ service, wiredAt: `apps/${apiAppName}/src/app/api/zoho/zoho.module.ts` })));
+        await writeFile(servicesPath, `${JSON.stringify(servicesFile, null, 2)}\n`, 'utf8');
+      }
+
+      result = { added, reason: 'it already declares them' };
+    } else {
+      result = { added: [], reason: `it has no "${apiAppName}" entry; add ${products.map((product) => `zoho-${product}`).join(', ')} by hand` };
+    }
+  }
+
+  return result;
+}
+
 // MARK: Main
 async function main() {
   const args = parseArgs(process.argv);
@@ -357,6 +395,9 @@ async function main() {
   }
 
   console.log('  .env.staging / .env.prod untouched (committed overlays never hold Zoho credentials)');
+
+  const servicesResult = await declareZohoServices(config.projectRoot, apiAppName, products);
+  console.log(servicesResult.added.length > 0 ? `  added to ${SERVICES_FILE}: ${servicesResult.added.join(', ')}` : `  ${SERVICES_FILE} unchanged (${servicesResult.reason})`);
 
   console.log('\nDone. Next steps:');
   console.log('  1. Set a real value for every Zoho key in .env that holds `placeholder`: in .env.local (gitignored) for local');

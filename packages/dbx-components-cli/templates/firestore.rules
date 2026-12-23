@@ -2,9 +2,28 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    match /example/{example} {
-      allow read: if true;
-      allow list: if false;
+    // Each model is matched by the short collection name in its firestoreModelIdentity() call, e.g. `pr` for Profile.
+    // A collection with no match block is closed to every client. Writes go through the API, which bypasses these rules.
+    // Every matching `allow` counts, so `allow list: if false` takes nothing away from `allow read`. Grant `get` and `list` separately.
+
+    // MARK: Utilities
+    function userClaimsIsSysAdmin() {
+      return request.auth.token.keys().hasAll(["a"]) && request.auth.token.a == 1;
+    }
+
+    // MARK: Profile
+    match /pr/{profile} {
+      // Compares the path, not the document, so a profile that does not exist yet reads as missing instead of denied.
+      allow get: if request.auth.uid == profile || userClaimsIsSysAdmin();
+      allow list: if userClaimsIsSysAdmin();
+
+      // No block for /prp (ProfilePrivate) on purpose: only the server reads it.
+    }
+
+    // MARK: Example
+    match /ex/{example} {
+      allow get: if request.auth.uid == example || userClaimsIsSysAdmin();
+      allow list: if userClaimsIsSysAdmin();
     }
 
   }

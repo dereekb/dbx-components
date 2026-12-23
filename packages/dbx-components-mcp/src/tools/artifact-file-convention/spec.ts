@@ -69,6 +69,7 @@ const STORAGEFILE_PURPOSE: FileConventionSpec = {
         '- `<Name>ProcessingSubtaskMetadata` interface extending `StorageFileProcessingSubtaskMetadata` (skip if no processing).',
         '- `<camelName>FileGroupIds(userId)` or `<camelName>StorageFileGroupIds(userId)` returning `StorageFileGroupId[]`.',
         '- Path-builder helpers: `<camelName>UploadsFilePath(userId)`, `make<Name>FileStoragePath(userId)`.',
+        '- `<NAME>_UPLOAD_POLICY: StorageFilePurposeUploadPolicy` — also listed in `STORAGE_FILE_PURPOSE_UPLOAD_POLICIES`.',
         '',
         '**Barrel:** Re-export from `<componentDir>/src/lib/model/storagefile/index.ts`.'
       ].join('\n')
@@ -123,6 +124,7 @@ const STORAGEFILE_UPLOAD_HANDLER: FileConventionSpec = {
         '',
         'The factory should declare one `StorageFileInitializeFromUploadServiceInitializer` per upload-type identifier it owns, each with:',
         '- `type` — the `<NAME>_UPLOADED_FILE_TYPE_IDENTIFIER` constant from the component.',
+        "- `uploadPolicy` — the purpose's `<NAME>_UPLOAD_POLICY`, or `null` when no limit is wanted or `initialize` checks the size itself.",
         '- `initialize` — async function that processes the uploaded file (`fileDetailsAccessor.loadFileBytes()`, transforms, `storageService.file(path).upload(...)`, then `createStorageFileDocumentPair({...})`).',
         '- `determiner` — typically built via `determineUserByUserUploadsFolderWrapperFunction(determineByFilePath({...}))`.'
       ].join('\n')

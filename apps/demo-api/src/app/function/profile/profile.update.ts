@@ -18,7 +18,7 @@ import {
 } from 'demo-firebase';
 import { type DemoUpdateModelFunction } from '../function.context';
 import { profileForUserRequest } from './profile.util';
-import { userHasNoProfileError } from '../../common';
+import { profileOnboardNewPasswordNotAllowedError, profileOnboardNewPasswordRequiredError, userHasNoProfileError } from '../../common';
 import { AUTH_ONBOARDED_ROLE, AUTH_TOS_SIGNED_ROLE } from '@dereekb/util';
 import { type FirebaseAuthError, FIREBASE_AUTH_USER_NOT_FOUND_ERROR, firestoreModelKey } from '@dereekb/firebase';
 import { catchAndThrowPasswordResetServerErrors, type FirebaseServerUserPasswordResetOobCode, isAdminInRequest, withApiDetails } from '@dereekb/firebase-server';
@@ -49,21 +49,52 @@ export const profileUpdateUsername: DemoUpdateModelFunction<SetProfileUsernamePa
   }
 });
 
+/**
+ * Finishes onboarding for the current user.
+ *
+ * An account created for someone (`newUser().initializeNewUser()`) starts with a temporary 6-digit password, which is also
+ * stored in its setup claims. That user has to choose their own password here.
+ *
+ * Someone who signed themselves up has no setup claims. They onboard without a password, and one is never accepted from
+ * them: otherwise any signed-in session could change the account's password.
+ */
 export const profileUpdateOnboard: DemoUpdateModelFunction<FinishOnboardingProfileParams, boolean> = withApiDetails({
   inputType: finishOnboardingProfileParamsType,
   mcp: {
-    // Additive: creates the profile if missing and adds roles; safe to repeat.
-    destructive: false
+    // Additive: creates the profile if missing and adds roles. Only `newPassword` overwrites something.
+    destructive: false,
+    escalatingParams: { newPassword: { destructive: true } }
   },
   fn: async (request) => {
-    const { nest, auth, data: _data } = request;
+    const { nest, auth, data } = request;
+    const { newPassword } = data;
     const uid = auth.uid;
+    const newUserService = nest.authService.newUser();
 
-    if (uid) {
-      await nest.profileActions.initProfileForUid(uid);
+    // Read the stored claims, not the caller's token: a token issued before onboarding still carries the setup claim.
+    const setupDetails = await newUserService.loadSetupDetails(uid);
+
+    if (setupDetails) {
+      if (!newPassword || newPassword === setupDetails.claims.setupPassword) {
+        throw profileOnboardNewPasswordRequiredError();
+      }
+    } else if (newPassword) {
+      throw profileOnboardNewPasswordNotAllowedError();
+    }
+
+    await nest.profileActions.initProfileForUid(uid);
+
+    // A user context caches the record it loaded, so each step below uses a new one.
+    if (newPassword) {
+      await nest.authService.userContext(uid).setPassword(newPassword);
     }
 
     await nest.authService.userContext(uid).addRoles([AUTH_ONBOARDED_ROLE, AUTH_TOS_SIGNED_ROLE]);
+
+    if (setupDetails) {
+      // Last, so a failure above leaves the setup pending and the user can submit again.
+      await newUserService.markUserSetupAsComplete(uid);
+    }
 
     return true;
   }

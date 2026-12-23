@@ -3,6 +3,7 @@ import { demoApiFunctionContextFactory, demoAuthorizedUserAdminContext, demoAuth
 import { demoCallModel } from '../model/crud.functions';
 import {
   USER_AVATAR_PURPOSE,
+  USER_AVATAR_UPLOADS_MAX_FILE_SIZE_BYTES,
   USER_TEST_FILE_PURPOSE,
   USER_TEST_FILE_PURPOSE_PART_A_SUBTASK,
   USER_TEST_FILE_PURPOSE_PART_B_SUBTASK,
@@ -1247,9 +1248,12 @@ demoApiFunctionContextFactory((f) => {
               expect(result.uploadUrl).toBeDefined();
               expect(result.uploadUrl.length).toBeGreaterThan(0);
               expect(result.uploadPath).toBe(userAvatarUploadsFilePath(au.uid));
-              expect(result.requiredHeaders['content-type']).toBe('image/jpeg');
+              expect(result.requiredHeaders).toEqual({
+                'content-type': 'image/jpeg',
+                'x-goog-content-length-range': `0,${USER_AVATAR_UPLOADS_MAX_FILE_SIZE_BYTES}`
+              });
               expect(result.purpose).toBe(USER_AVATAR_PURPOSE);
-              expect(result.maxFileSizeBytes).toBeGreaterThan(0);
+              expect(result.maxFileSizeBytes).toBe(USER_AVATAR_UPLOADS_MAX_FILE_SIZE_BYTES);
               expect(result.expiresAt).toBeGreaterThan(Date.now());
             });
 

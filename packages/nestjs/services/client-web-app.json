@@ -3,6 +3,7 @@
   "title": "Client web app URL",
   "kind": "internal",
   "purpose": "The URL of the client web app that the API links back to.",
+  "feature": "linking to the web app",
   "configure": "Import ClientAppModule from @dereekb/nestjs (clientAppConfigFactory); it asserts the key whenever it is wired.",
   "refs": ["dbx-api-backend"],
   "keywords": ["client app url", "web app url"],
@@ -17,9 +18,18 @@
         {
           "entry": "@dereekb/nestjs",
           "symbol": "clientAppConfigFactory",
-          "file": "src/lib/module/client/client.module.ts"
+          "file": "src/lib/module/client/client.module.ts",
+          "module": "ClientAppModule"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "source": {
+        "kind": "project"
+      },
+      "logs": ["No client app url specified"]
     }
   ]
 }

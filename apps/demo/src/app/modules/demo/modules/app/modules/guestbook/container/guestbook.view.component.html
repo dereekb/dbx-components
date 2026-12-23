@@ -29,6 +29,8 @@
         </div>
       </div>
       <div class="guestbook-view-content" demoGuestbookEntryCollection [constraints]="entryConstraints" dbxFirebaseCollectionChange="auto">
+        <mat-divider></mat-divider>
+        <app-guestbook-notes></app-guestbook-notes>
         @if (guestbookEntry.exists$ | async) {
           <mat-divider></mat-divider>
           <app-guestbook-album></app-guestbook-album>

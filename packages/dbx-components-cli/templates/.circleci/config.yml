@@ -16,7 +16,7 @@ defaults: &defaults
   working_directory: ~/code # "code" is our working directory
   resource_class: large
   docker:
-    - image: cimg/node:24.13
+    - image: cimg/node:24.15
 
 parameters:
   run_build:
@@ -204,6 +204,10 @@ jobs:
           name: decode firebase secrets
           command: echo $FIREBASE_SECRETS_BASE64_staging | base64 -d > ~/code/firebase-secrets.json
       - run:
+          # First, because indexes build in the background. This only adds indexes: removing one takes a manual run with --force.
+          name: deploy updated indexes
+          command: npx nx run workspace:ci-deploy-firebase-indexes-staging
+      - run:
           # NOTE: this uses make-env.js to produce a .env file that is uploaded. Ensure CircleCI has all required variables before release.
           name: deploy api to Firebase Functions staging
           command: npx nx run API_APP_NAME:ci-deploy-staging
@@ -226,6 +230,10 @@ jobs:
           name: decode firebase secrets
           command: echo $FIREBASE_SECRETS_BASE64_prod | base64 -d > ~/code/firebase-secrets.json
       - run:
+          # First, because indexes build in the background. This only adds indexes: removing one takes a manual run with --force.
+          name: deploy updated indexes
+          command: npx nx run workspace:ci-deploy-firebase-indexes-prod
+      - run:
           # NOTE: this uses make-env.js to produce a .env file that is uploaded. Ensure CircleCI has all required variables before release.
           name: deploy api to Firebase Functions production
           command: npx nx run API_APP_NAME:ci-deploy-prod
@@ -245,19 +253,20 @@ jobs:
       - checkout
       - attach_workspace:
           at: ~/code
-      # SETUP REQUIRED - Add your NPM token under the variable NPM_TOKEN on CircleCI for CircleCI to use.
-      - run:
-          name: configure npmrc / npm login
-          command: echo "//registry.npmjs.org/:_authToken=$NPM_TOKEN" > ~/.npmrc
       # OPTIONAL: Run lint fix to update any npm dependencies in the projects before publishing
       # - run:
       #     name: Run lint fix to update any npm dependencies in the projects before building
       #     command: ./lint-fix-all.sh || true # ignore error
-      # NOTE: npm can potentially have issues with showing the newest package if a required dependency isn't available when published.
-      # If your packages depend on each other, publish them in dependency order instead of using run-many.
-      # Example sequential publishing:
-      # - run: npx nx run package-a:ci-publish-npmjs && npx nx run package-b:ci-publish-npmjs
-      - run: npx nx run-many -t ci-publish-npmjs
+      # Publishes every package in components/ that has a `ci-publish-npmjs` target, dependencies first. It asks npm about all of them
+      # before it publishes the first one, and skips versions that are already on npm, so a failed job can be rerun.
+      # SETUP REQUIRED - Install @dereekb/dbx-cli, then follow node_modules/@dereekb/dbx-cli/refs/npm-publish/REF.md.
+      - run:
+          name: publish all packages to npm
+          command: |
+            # CircleCI does not mask this token, so never print it
+            export NPM_ID_TOKEN=$(circleci run oidc get --claims '{"aud": "npm:registry.npmjs.org"}')
+            # --no: never download a package of this name while the token is set
+            npx --no -- dbx-cli-publish-npm --packages-dir=components
 # --- WORKFLOWS ---
 workflows:
   version: 2
@@ -306,6 +315,9 @@ workflows:
             branches:
               only: main
       - publish-to-npm:
+          # SETUP REQUIRED - Create this CircleCI context and restrict it to main. npm cannot check the branch, so without the
+          # restriction any branch could publish.
+          context: npm-publish
           requires:
             - build
             - hold-publish-npm

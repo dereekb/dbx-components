@@ -1,3 +1,4 @@
+import { isNotBlankString } from '@dereekb/util';
 import { type VapiApiWebhookEventVerificationConfig } from './webhook.vapiai.verify';
 
 export const VAPI_AI_WEBHOOK_SECRET_TOKEN_ENV_VAR = 'VAPI_AI_WEBHOOK_SECRET_TOKEN';
@@ -14,7 +15,7 @@ export abstract class VapiAiWebhookServiceConfig {
   readonly webhookConfig!: VapiAiWebhookConfig;
 
   static assertValidConfig(config: VapiAiWebhookServiceConfig) {
-    if (!config.webhookConfig.secret && !config.webhookConfig.hmacSecret) {
+    if (!isNotBlankString(config.webhookConfig.secret) && !isNotBlankString(config.webhookConfig.hmacSecret)) {
       throw new Error('No Vapi.ai webhook secret token specified.');
     }
   }

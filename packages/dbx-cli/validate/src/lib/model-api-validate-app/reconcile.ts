@@ -29,7 +29,13 @@ interface CellKey {
   readonly specifier: string | undefined;
 }
 
-function keyOf(cell: CellKey): string {
+/**
+ * Builds the key that pairs a declaration with the handler wired for it.
+ *
+ * @param cell - The model, verb and specifier of a declaration or handler.
+ * @returns The key shared by both sides of the same CRUD cell.
+ */
+export function keyOf(cell: CellKey): string {
   return `${cell.model}|${cell.verb}|${cell.specifier ?? '__none__'}`;
 }
 

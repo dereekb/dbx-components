@@ -156,6 +156,11 @@ describe('makeLlmOpenAiStrategy()', () => {
     expect(nested.bodies[0]?.reasoning).toEqual({ enabled: false });
     expect(nested.bodies[0]).not.toHaveProperty('reasoning_effort');
 
+    const thinking = makeFakeClient();
+    await makeLlmOpenAiStrategy({ client: thinking.client, defaultModel: 'gpt-4o', reasoningOffEncoding: 'thinking-disabled' }).complete({ prompt: 'hi', capability: 'X', reasoning: { enabled: false } });
+    expect((thinking.bodies[0] as { thinking?: unknown }).thinking).toEqual({ type: 'disabled' });
+    expect(thinking.bodies[0]).not.toHaveProperty('reasoning_effort');
+
     const explicitDefault = makeFakeClient();
     await makeLlmOpenAiStrategy({ client: explicitDefault.client, defaultModel: 'gpt-4o', reasoningOffEncoding: DEFAULT_LLM_REASONING_OFF_ENCODING }).complete({ prompt: 'hi', capability: 'X', reasoning: { enabled: false } });
     expect(explicitDefault.bodies[0]?.reasoning_effort).toBe('none');

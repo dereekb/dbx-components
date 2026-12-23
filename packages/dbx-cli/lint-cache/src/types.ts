@@ -3,9 +3,9 @@ import type { Maybe } from '@dereekb/util';
 /**
  * The lint engines this cache can be built from.
  *
- * `eslint` runs the explicit `lint` target that 90 project.json files declare;
- * `oxlint` runs the `oxlint` target inferred by the `@nx/oxlint` plugin. The two
- * are deliberately additive tiers rather than alternatives — see the
+ * `eslint` runs the `lint` target inferred by `@nx/eslint/plugin`; `oxlint` runs
+ * the `oxlint` target inferred by `@nx/oxlint`. The two are deliberately additive
+ * tiers rather than alternatives — see the
  * `adopt-the-nx-oxlint-plugin` plan (§2.3) for the tier boundary.
  */
 export type LintCacheLinter = 'eslint' | 'oxlint';
@@ -15,27 +15,12 @@ export const LINT_CACHE_LINTERS: readonly LintCacheLinter[] = ['eslint', 'oxlint
 export const DEFAULT_LINT_CACHE_LINTER: LintCacheLinter = 'eslint';
 
 /**
- * The Nx target each linter is driven through. `eslint` uses the explicit
- * `@nx/eslint:lint` target; `oxlint` uses the target name pinned for the
- * `@nx/oxlint` plugin in `nx.json`.
+ * The Nx target each linter is driven through: the `targetName` its plugin is
+ * registered with in `nx.json`.
  */
 export const LINT_CACHE_LINTER_TARGET_NAMES: Readonly<Record<LintCacheLinter, string>> = {
   eslint: 'lint',
   oxlint: 'oxlint'
-};
-
-/**
- * Whether each linter's target is *inferred* by an Nx plugin rather than declared
- * in `project.json`.
- *
- * An inferred target exists only in the Nx project graph, so project discovery has
- * to ask Nx for it instead of reading files off disk. This is flagged per linter
- * rather than guessed at (e.g. from "no project declared it") so discovery never
- * fires an unexpected `nx show projects` subprocess for the declared case.
- */
-export const LINT_CACHE_LINTER_TARGET_IS_INFERRED: Readonly<Record<LintCacheLinter, boolean>> = {
-  eslint: false,
-  oxlint: true
 };
 
 export interface LintCacheMessage {

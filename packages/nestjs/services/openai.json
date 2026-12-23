@@ -3,6 +3,7 @@
   "title": "OpenAI",
   "kind": "external",
   "purpose": "The OpenAI API client and the OpenAI webhook receiver.",
+  "feature": "calling OpenAI",
   "configure": "OpenAIModule (openAIServiceConfigFactory) and OpenAIWebhookModule (openAIWebhookServiceConfigFactory) from @dereekb/nestjs/openai. Boot asserts the key, org id and project id (openai.config.ts).",
   "refs": ["dbx__guide__add-integration", "dbx-api-backend"],
   "keywords": ["openai", "gpt", "openai webhook"],
@@ -19,9 +20,24 @@
         {
           "entry": "@dereekb/nestjs/openai",
           "symbol": "openAIServiceConfigFactory",
-          "file": "openai/src/lib/openai.module.ts"
+          "file": "openai/src/lib/openai.module.ts",
+          "module": "OpenAIModule"
+        },
+        {
+          "entry": "@dereekb/nestjs/openai",
+          "symbol": "OpenAIWebhookModule",
+          "file": "openai/src/lib/webhook/webhook.openai.module.ts",
+          "module": "OpenAIWebhookModule"
         }
       ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "source": {
+        "kind": "console"
+      },
+      "logs": ["No OpenAI API key specified"],
       "notes": "@dereekb/llm also reads it (alsoReads)."
     },
     {
@@ -36,9 +52,24 @@
         {
           "entry": "@dereekb/nestjs/openai",
           "symbol": "openAIServiceConfigFactory",
-          "file": "openai/src/lib/openai.module.ts"
+          "file": "openai/src/lib/openai.module.ts",
+          "module": "OpenAIModule"
+        },
+        {
+          "entry": "@dereekb/nestjs/openai",
+          "symbol": "OpenAIWebhookModule",
+          "file": "openai/src/lib/webhook/webhook.openai.module.ts",
+          "module": "OpenAIWebhookModule"
         }
       ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "source": {
+        "kind": "console"
+      },
+      "logs": ["No OpenAI organization specified"],
       "notes": "Constant OPENAI_ORGANIZATION_ID_ENV_VAR."
     },
     {
@@ -53,9 +84,24 @@
         {
           "entry": "@dereekb/nestjs/openai",
           "symbol": "openAIServiceConfigFactory",
-          "file": "openai/src/lib/openai.module.ts"
+          "file": "openai/src/lib/openai.module.ts",
+          "module": "OpenAIModule"
+        },
+        {
+          "entry": "@dereekb/nestjs/openai",
+          "symbol": "OpenAIWebhookModule",
+          "file": "openai/src/lib/webhook/webhook.openai.module.ts",
+          "module": "OpenAIWebhookModule"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "source": {
+        "kind": "console"
+      },
+      "logs": ["No OpenAI project specified"]
     },
     {
       "key": "OPENAI_BASE_URL",
@@ -67,9 +113,20 @@
         {
           "entry": "@dereekb/nestjs/openai",
           "symbol": "openAIServiceConfigFactory",
-          "file": "openai/src/lib/openai.module.ts"
+          "file": "openai/src/lib/openai.module.ts",
+          "module": "OpenAIModule"
+        },
+        {
+          "entry": "@dereekb/nestjs/openai",
+          "symbol": "OpenAIWebhookModule",
+          "file": "openai/src/lib/webhook/webhook.openai.module.ts",
+          "module": "OpenAIWebhookModule"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
       "notes": "OpenAI's default when unset; @dereekb/llm also reads it."
     },
     {
@@ -85,9 +142,19 @@
         {
           "entry": "@dereekb/nestjs/openai",
           "symbol": "openAIWebhookServiceConfigFactory",
-          "file": "openai/src/lib/webhook/webhook.openai.module.ts"
+          "file": "openai/src/lib/webhook/webhook.openai.module.ts",
+          "module": "OpenAIWebhookModule"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "feature": "receiving OpenAI webhooks",
+      "source": {
+        "kind": "console"
+      },
+      "logs": ["No OpenAI webhook secret specified"]
     }
   ]
 }

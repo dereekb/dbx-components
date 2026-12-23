@@ -1,18 +1,18 @@
 {
   "name": "@dereekb/trello/cli",
-  "version": "14.35.1",
+  "version": "14.36.0",
   "sideEffects": false,
   "type": "module",
   "peerDependencies": {
-    "@dereekb/date": "14.35.1",
-    "@dereekb/dbx-cli": "14.35.1",
-    "@dereekb/firebase": "14.35.1",
-    "@dereekb/model": "14.35.1",
-    "@dereekb/oauth-resource": "14.35.1",
-    "@dereekb/rxjs": "14.35.1",
-    "@dereekb/trello": "14.35.1",
-    "@dereekb/trello/node": "14.35.1",
-    "@dereekb/util": "14.35.1",
+    "@dereekb/date": "14.36.0",
+    "@dereekb/dbx-cli": "14.36.0",
+    "@dereekb/firebase": "14.36.0",
+    "@dereekb/model": "14.36.0",
+    "@dereekb/oauth-resource": "14.36.0",
+    "@dereekb/rxjs": "14.36.0",
+    "@dereekb/trello": "14.36.0",
+    "@dereekb/trello/node": "14.36.0",
+    "@dereekb/util": "14.36.0",
     "yargs": "^18.2.1"
   },
   "devDependencies": {

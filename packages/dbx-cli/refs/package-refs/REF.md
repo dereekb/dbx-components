@@ -193,13 +193,15 @@ package root declares for all its subpath entry points (`@dereekb/nestjs/stripe`
   "refs": ["dbx-api-backend"], "keywords": ["stripe", "payments"],
   "items": [{ "key": "STRIPE_SECRET", "description": "Stripe secret API key.", "secret": true,
     "required": { "dev": "optional", "prod": "required" },
-    "readBy": [{ "entry": "@dereekb/nestjs/stripe", "symbol": "stripeServiceConfigFactory", "file": "stripe/src/lib/stripe.module.ts" }] }]
+    "readBy": [{ "entry": "@dereekb/nestjs/stripe", "symbol": "stripeServiceConfigFactory", "file": "stripe/src/lib/stripe.module.ts", "module": "StripeWebhookModule" }],
+    "whenMissing": { "unset": "boot", "placeholder": "feature" } }]
 }
 ```
 
 **Definition fields.** Required: `id`, `title`, `kind` (`external | internal | platform`), `purpose`,
 `items`. Optional: `links` (`docs | console | status`, https only), `configure`, `refs`, `keywords`,
-`tags`, `dependsOn` (service ids implied when this one is used), `requirements`, `alsoReads`, `notes`.
+`tags`, `dependsOn` (service ids implied when this one is used), `requirements`, `alsoReads`,
+`feature`, `notes`.
 An unknown field is dropped with an `unknown-field` finding.
 
 **Item fields.** Required: `key`, `description`, `required`. `key` is `^[A-Z_][A-Z0-9_]*$` on the
@@ -207,8 +209,8 @@ An unknown field is dropped with an `unknown-field` finding.
 Optional: `secret`, `default`, `fallback` (a key of the same surface), `format` (`string | url |
 boolean | number | hex64 | enum | list | json`; `values` only with `enum`), `providedBy`
 (`developer | platform`), `status` (`active | unread | deprecated`; `replacedBy` only with
-`deprecated`), `readBy` (`[{ entry?, symbol?, file? }]`, `file` package-relative, no line number),
-`tags`, `refs`, `notes`.
+`deprecated`), `readBy` (`[{ entry?, symbol?, file?, module? }]`, `file` package-relative, no line
+number), `whenMissing`, `standIn`, `feature`, `source`, `logs`, `tags`, `refs`, `notes`.
 
 - **`required`** is `required | optional | unused`, or a map of `dev | test | staging | prod | *`.
   A map falls back `test → dev`, `staging → prod`, then `*`, then `unused`; write `test` only when it
@@ -220,6 +222,21 @@ boolean | number | hex64 | enum | list | json`; `values` only with `enum`), `pro
   alternatives of this service's own keys; the members are individually `optional`.
 - **`alsoReads`**: every key has exactly one owning service. Another service whose code reads it
   lists it in `alsoReads`; declaring it twice raises `key-collision`, across surfaces too.
+- **`whenMissing`**: what the reading code does without a usable value, per state (`unset`, `empty`,
+  `placeholder`): `boot` (the app does not start), `feature` (only the feature fails) or `none`, or a
+  map like `required`'s. `empty` defaults to `unset`; `placeholder` also covers a malformed value. It
+  is separate from `required`: a key can be `optional` in dev and still stop the app when it is unset.
+  Start the module in each state to find out. A `requirements` group takes one effect, and its first
+  alternative must start every app that uses the service, because the suggested fix uses it.
+- **`readBy[].module`**: the module class or `app…ModuleMetadata` helper whose import makes an app
+  read the key. Name one on every NestJS and web reader, and add a reader for each module that imports
+  the reading one. If one is missing, `services status` can report a needed key as unused.
+- **`standIn`**: a non-secret value that starts the app where `placeholder` does not (`sandbox`).
+  Never a value that can be right in prod: status treats a stand-in as missing there.
+- **`feature`**: what the real value turns on ("calling Stripe"). **`source`**: where it comes from,
+  `{ kind, url?, note? }`; `kind` is `generate | console | oauth-app | project | deploy`.
+- **`logs`**: exact fragments of the startup error (12+ characters, with a space), only when the
+  message does not name the key.
 
 **Conventions.**
 - `required` means the consumer fails unless a real value is set; the `.env` template placeholder
@@ -228,8 +245,8 @@ boolean | number | hex64 | enum | list | json`; `values` only with `enum`), `pro
   "prod": "required" }`; a spec-only switch is `{ "test": "optional" }`.
 - `refs` must resolve in every downstream project: bundled dbx-claude refs or `@dereekb` package
   refs. A project-only ref goes in that project's `extends: true` entry.
-- `links` only where the package's own docs already cite the URL. `default` only for stable code
-  literals.
+- `links` and `source.url` only where the package's own docs already cite the URL. `default` only for
+  stable code literals.
 
 **Names only.** Never a value: no example key, token or id. A key-shaped literal in any text field
 rejects the whole file (`secret-literal`).
@@ -245,7 +262,8 @@ ng-packagr resolves `input` from the `ng-package.json` folder, so Angular packag
 
 **Verify.** `dbx-claude services check` shows no `undeclared-key` for the package's keys and no
 `invalid-definition`, `id-mismatch`, `missing-service-file` or `key-collision`;
-`dbx-claude services show <id>` reads right. After a build, `dist/packages/<pkg>/services/<id>.json`
+`dbx-claude services show <id>` reads right, and `dbx-claude services status` marks none of the
+package's keys as "not declared". After a build, `dist/packages/<pkg>/services/<id>.json`
 exists and the dist `package.json` keeps `dbxClaude.services`.
 
 ## Moving a bundled dbx-claude ref into its package
@@ -268,4 +286,5 @@ exists and the dist `package.json` keeps `dbxClaude.services`.
 - [ ] After a build: `dist/packages/<pkg>/refs/<name>/REF.md` exists and `<cli> docs` lists it
 - [ ] Services: `services/<id>.json` per service the code reads, ids in `dbxClaude.services`
 - [ ] Services: the rollup asset `{ glob: '*.json', input: 'packages/<pkg>/services', output: 'services' }` (ng-packagr: `input: "services"` in `ng-package.json`)
+- [ ] Services: `whenMissing` on every item and `readBy[].module` on every NestJS / web reader; `dbx-claude services status` marks none of the package's keys as "not declared"
 - [ ] Services: a clean `dbx-claude services check`, and after a build `dist/packages/<pkg>/services/<id>.json` exists

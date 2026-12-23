@@ -1,0 +1,75 @@
+{
+  "name": "twitch-cli",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "packages/twitch/cli/src",
+  "projectType": "library",
+  "tags": [],
+  "targets": {
+    "build-base": {
+      "dependsOn": [
+        {
+          "projects": ["twitch"],
+          "target": "build-base"
+        },
+        {
+          "projects": ["date", "dbx-cli", "util"],
+          "target": "build"
+        }
+      ],
+      "executor": "@nx/esbuild:esbuild",
+      "outputs": ["{options.outputPath}"],
+      "defaultConfiguration": "production",
+      "metadata": {
+        "description": "An explicit edge to twitch:build-base, NOT `^build`: `^build` here would resolve to twitch:build, which depends on this very target -- a hard cycle. Cross-family deps are spelled as the other family's ROOT `build`. twitch-cli ships as a self-contained bundle and must never import @dereekb/twitch/nestjs or @nestjs/* (eslint no-restricted-imports enforces it)."
+      },
+      "options": {
+        "outputPath": "dist/packages/twitch/cli",
+        "main": "packages/twitch/cli/src/index.ts",
+        "tsConfig": "packages/twitch/cli/tsconfig.lib.json",
+        "format": ["esm"],
+        "platform": "node",
+        "target": "node20",
+        "bundle": true,
+        "thirdParty": false,
+        "skipTypeCheck": true,
+        "declaration": false,
+        "esbuildOptions": {
+          "banner": {
+            "js": "#!/usr/bin/env node\nimport { createRequire as __createRequire } from 'node:module';\nconst require = __createRequire(import.meta.url);"
+          }
+        },
+        "assets": [
+          {
+            "glob": "LICENSE",
+            "input": ".",
+            "output": "."
+          }
+        ]
+      },
+      "configurations": {
+        "production": {
+          "minify": true,
+          "sourcemap": false
+        }
+      }
+    },
+    "lint": {
+      "cache": false,
+      "inputs": [
+        "default",
+        "{workspaceRoot}/eslint.config.mjs",
+        "{workspaceRoot}/eslint.config.angular.mjs",
+        "{workspaceRoot}/eslint.config.library.mjs",
+        "{workspaceRoot}/eslint.plugins.mjs",
+        {
+          "externalDependencies": ["eslint"]
+        }
+      ],
+      "options": {
+        "cache": true,
+        "cache-location": ".cache/eslint/twitch-cli",
+        "cache-strategy": "content"
+      }
+    }
+  }
+}

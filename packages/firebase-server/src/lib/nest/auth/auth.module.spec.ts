@@ -1,8 +1,7 @@
 import { FIREBASE_SERVER_AUTH_CLAIMS_SETUP_LAST_COM_DATE_KEY, FIREBASE_SERVER_AUTH_CLAIMS_SETUP_PASSWORD_KEY, FIREBASE_AUTH_INVALID_PHONE_NUMBER_ERROR, FIREBASE_AUTH_PHONE_NUMBER_ALREADY_EXISTS_ERROR } from '@dereekb/firebase';
 import { itShouldFail, expectFail, expectFailAssertErrorType } from '@dereekb/util/test';
 import { type AuthData } from '../../type';
-import { type DecodedIdToken } from 'firebase-admin/auth';
-import { type Auth, type UserRecord } from 'firebase-admin/auth';
+import { type DecodedIdToken, type Auth, type UserRecord } from 'firebase-admin/auth';
 import { Module } from '@nestjs/common';
 import { firebaseServerAuthModuleMetadata } from './auth.module';
 import { authorizedUserContextFactory, firebaseAdminFunctionNestContextFactory, initFirebaseServerAdminTestEnvironment } from '@dereekb/firebase-server/test';

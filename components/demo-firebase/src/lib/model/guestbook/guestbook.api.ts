@@ -106,6 +106,22 @@ export interface PublishGuestbookParams extends TargetModelParams {}
 
 export const publishGuestbookParamsType = targetModelParamsType as Type<PublishGuestbookParams>;
 
+/**
+ * Parameters for the `guestbook / update / setLocked` call. Locks or unlocks the targeted guestbook.
+ *
+ * @dbxModelApiParams
+ */
+export interface SetGuestbookLockedParams extends TargetModelParams {
+  /**
+   * Whether the guestbook should be locked.
+   */
+  readonly locked: boolean;
+}
+
+export const setGuestbookLockedParamsType = targetModelParamsType.merge({
+  locked: 'boolean'
+}) as Type<SetGuestbookLockedParams>;
+
 export interface SubscribeToGuestbookNotificationsParams extends AbstractSubscribeToNotificationBoxParams {}
 
 export const subscribeToGuestbookNotificationsParamsType = abstractSubscribeToNotificationBoxParamsType as Type<SubscribeToGuestbookNotificationsParams>;
@@ -250,6 +266,12 @@ export type GuestbookModelCrudFunctionsConfig = {
        */
       subscribeToNotifications: SubscribeToGuestbookNotificationsParams;
       publish: PublishGuestbookParams;
+      /**
+       * Locks or unlocks the guestbook targeted by `key`. Only its creator or an admin may call it.
+       *
+       * A locked guestbook refuses new entries and publishing, and freezes the moderation notes on its entries.
+       */
+      setLocked: SetGuestbookLockedParams;
     };
     query: [QueryGuestbooksParams, OnCallQueryModelResult<Guestbook>];
   };
@@ -291,7 +313,7 @@ export type GuestbookModelCrudFunctionsConfig = {
 };
 
 export const guestbookModelCrudFunctionsConfig: ModelFirebaseCrudFunctionConfigMap<GuestbookModelCrudFunctionsConfig, GuestbookTypes> = {
-  guestbook: ['create', 'update:subscribeToNotifications,publish', 'query'],
+  guestbook: ['create', 'update:subscribeToNotifications,publish,setLocked' as any, 'query'], // use "any" once typescript complains about combinations
   guestbookEntry: ['update:insert,like', 'delete', 'query:_,entries', 'invoke:allPublishedEntries,entryDetails']
 };
 
@@ -303,6 +325,7 @@ export abstract class GuestbookFunctions implements ModelFirebaseFunctionMap<Gue
     updateGuestbook: {
       subscribeToNotifications: ModelFirebaseCrudFunction<SubscribeToGuestbookNotificationsParams>;
       publish: ModelFirebaseCrudFunction<PublishGuestbookParams>;
+      setLocked: ModelFirebaseCrudFunction<SetGuestbookLockedParams>;
     };
     queryGuestbook: ModelFirebaseQueryFunction<QueryGuestbooksParams, OnCallQueryModelResult<Guestbook>>;
   };

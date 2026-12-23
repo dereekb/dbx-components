@@ -21,7 +21,8 @@ export const { exampleSchedule } = allScheduledFunctions;
 
 // Admin/Developer Functions
 export const { dev } = firebaseServerDevFunctions({
-  enabled: true,
+  // `dev` accepts any signed-in user and runs the scheduled functions, so deployed builds get a stub that answers `unavailable`
+  enabled: !environment.production,
   nest,
   developerFunctionsMap: DEMO_DEVELOPMENT_FUNCTION_MAP,
   onCallFactory: onCallWithDemoNestContext,

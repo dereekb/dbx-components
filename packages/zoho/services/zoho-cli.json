@@ -57,7 +57,11 @@
           "entry": "@dereekb/zoho/cli",
           "file": "cli/src/lib/config/cli.config.ts"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      }
     },
     {
       "key": "ZOHO_CLI_TOKEN_SOURCE",
@@ -73,7 +77,11 @@
           "entry": "@dereekb/zoho/cli",
           "file": "cli/src/lib/config/cli.config.ts"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      }
     }
   ]
 }

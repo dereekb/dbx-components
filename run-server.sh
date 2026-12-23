@@ -1,4 +1,9 @@
 #!/bin/bash
+# Re-run once through the secrets launcher, which reads secretspec.toml on the host. See tools/scripts/with-secrets.mjs.
+if [ -z "${SECRETS_ENV_NAMES+x}" ]; then
+  exec node "$(dirname "$0")/tools/scripts/with-secrets.mjs" -- bash "$0" "$@"
+fi
+
 echo "Running server in docker container with emulators... This server will not rebuild on changes."
 echo "Building demo-api..."
 npx nx build demo-api
@@ -13,4 +18,10 @@ echo "Running demo-api..."
 # max 999,999,999. POSIX sh arithmetic, no bashisms.
 NX_INVOCATION_ROOT_PID="$(( ($(date +%s) % 10000000) * 100 + $$ % 100 ))"
 
-docker compose run --rm --service-ports -e NX_INVOCATION_ROOT_PID="$NX_INVOCATION_ROOT_PID" demo-api-server npx nx run-emulators demo-api
+SECRET_ENV_ARGS=()
+
+for VAR_NAME in $SECRETS_ENV_NAMES; do
+  SECRET_ENV_ARGS+=(-e "$VAR_NAME")
+done
+
+docker compose run --rm --service-ports -e NX_INVOCATION_ROOT_PID="$NX_INVOCATION_ROOT_PID" "${SECRET_ENV_ARGS[@]}" demo-api-server npx nx run-emulators demo-api

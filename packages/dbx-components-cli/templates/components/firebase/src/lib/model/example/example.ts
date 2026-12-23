@@ -1,6 +1,11 @@
 import { type GrantedReadRole } from '@dereekb/model';
 import { firestoreModelIdentity, type CollectionReference, AbstractFirestoreDocument, snapshotConverterFunctions, firestoreString, type FirestoreCollection, type UserRelatedById, type FirestoreContext } from '@dereekb/firebase';
 
+/**
+ * Firestore collections of the example model group.
+ *
+ * @dbxModelGroup Example
+ */
 export interface ExampleFirestoreCollections {
   exampleCollection: ExampleFirestoreCollection;
 }
@@ -10,6 +15,11 @@ export type ExampleTypes = typeof exampleIdentity;
 // MARK: Example
 export const exampleIdentity = firestoreModelIdentity('example', 'ex');
 
+/**
+ * Example model, keyed by the user's uid.
+ *
+ * @dbxModel
+ */
 export interface Example extends UserRelatedById {
   /**
    * Unique username.

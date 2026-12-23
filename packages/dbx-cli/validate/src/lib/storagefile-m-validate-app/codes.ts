@@ -115,6 +115,20 @@ export enum StorageFileMValidateAppCode {
   STORAGEFILE_UPLOAD_INITIALIZER_ORPHAN = 'STORAGEFILE_UPLOAD_INITIALIZER_ORPHAN',
 
   /**
+   * An upload initializer has no `uploadPolicy`.
+   *
+   * The upload service then does no size check and passes a file of any size
+   * to `initialize()`.
+   *
+   * @dbxRuleSeverity warning
+   * @dbxRuleApplies Every `StorageFileInitializeFromUploadServiceInitializer` literal that leaves `uploadPolicy` out or sets it to `undefined`.
+   * @dbxRuleNotApplies Initializers with `uploadPolicy: null` (no limit is wanted, or `initialize()` checks the size itself), and literals with a spread that may set it.
+   * @dbxRuleFix Set `uploadPolicy` to the purpose's `<NAME>_UPLOAD_POLICY`, or to `null` to opt out.
+   * @dbxRuleSeeAlso artifact:storagefile-upload-handler
+   */
+  STORAGEFILE_UPLOAD_INITIALIZER_POLICY_MISSING = 'STORAGEFILE_UPLOAD_INITIALIZER_POLICY_MISSING',
+
+  /**
    * A `type:` constant is declared and referenced by an initializer, but
    * the initializer's binding name doesn't match any element of the
    * `initializer` array — usually a rename drift.

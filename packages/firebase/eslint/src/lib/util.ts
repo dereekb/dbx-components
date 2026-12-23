@@ -487,7 +487,7 @@ export function isEmptyOrAbsentInputGeneric(typeRef: AstNode, typeName: string):
  * @param key - The property `key` node.
  * @returns The key name, or null for computed/non-static keys.
  */
-function propertyKeyName(key: AstNode): Maybe<string> {
+export function propertyKeyName(key: AstNode): Maybe<string> {
   let result: Maybe<string> = null;
   if (key?.type === 'Identifier') {
     result = key.name;
@@ -498,6 +498,18 @@ function propertyKeyName(key: AstNode): Maybe<string> {
 }
 
 /**
+ * Finds the own (non-computed) property with the given name in an `ObjectExpression`.
+ *
+ * @param objExpr - The `ObjectExpression` node.
+ * @param propName - The property name to look for.
+ * @returns The matching `Property` node, or undefined when the literal has none.
+ */
+export function objectExpressionProperty(objExpr: AstNode, propName: string): Maybe<AstNode> {
+  const properties: AstNode[] = objExpr?.properties ?? [];
+  return properties.find((p) => p.type === 'Property' && !p.computed && propertyKeyName(p.key) === propName);
+}
+
+/**
  * Returns true when an `ObjectExpression` has an own (non-computed) property with the given name.
  *
  * @param objExpr - The `ObjectExpression` node.
@@ -505,8 +517,7 @@ function propertyKeyName(key: AstNode): Maybe<string> {
  * @returns True when a matching property is present.
  */
 export function objectExpressionHasProperty(objExpr: AstNode, propName: string): boolean {
-  const properties: AstNode[] = objExpr?.properties ?? [];
-  return properties.some((p) => p.type === 'Property' && !p.computed && propertyKeyName(p.key) === propName);
+  return objectExpressionProperty(objExpr, propName) != null;
 }
 
 /**

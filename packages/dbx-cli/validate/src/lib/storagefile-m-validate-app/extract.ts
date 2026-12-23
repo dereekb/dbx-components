@@ -29,6 +29,7 @@ import {
   getPropertyInitializer,
   readCalleeName,
   readIdentifierProperty,
+  readStaticProperty,
   readStringLiteralInitializer,
   typeAnnotationText,
   unwrapAsExpressions,
@@ -222,9 +223,11 @@ function extractUploadInitializerEntries(sources: readonly SourceFile[]): readon
       if (!obj) continue;
       const typeIdent = readIdentifierProperty(obj, 'type');
       if (!typeIdent) continue;
+      const uploadPolicy = readStaticProperty(obj, 'uploadPolicy');
       out.push({
         typeIdentifier: typeIdent,
         bindingName: decl.getName(),
+        hasUploadPolicy: uploadPolicy.kind === 'found' ? uploadPolicy.value.getText() !== 'undefined' : uploadPolicy.kind === 'unknown',
         sourceFile: rel,
         line: decl.getStartLineNumber()
       });

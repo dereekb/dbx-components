@@ -4,6 +4,7 @@ import importPlugin from 'eslint-plugin-import-x';
 import jsdocPlugin from 'eslint-plugin-jsdoc';
 import sonarjsPlugin from 'eslint-plugin-sonarjs';
 import unicornPlugin from 'eslint-plugin-unicorn';
+import * as jsoncParser from 'jsonc-eslint-parser';
 import { NESTJS_ESLINT_PLUGIN } from '@dereekb/nestjs/eslint';
 import { DBX_WEB_ESLINT_PLUGIN } from '@dereekb/dbx-web/eslint';
 import { UTIL_ESLINT_PLUGIN } from '@dereekb/util/eslint';
@@ -16,7 +17,7 @@ export default [
   ...nx.configs['flat/typescript'],
   ...nx.configs['flat/javascript'],
   {
-    ignores: ['**/dist', '**/vitest.config.*.timestamp*']
+    ignores: ['**/dist', '**/vitest.config.*.timestamp*', '**/segment.js'] // segment.js is vendored
   },
   {
     plugins: {
@@ -210,7 +211,9 @@ export default [
   },
   {
     files: ['{package,project}.json'],
-    parser: 'jsonc-eslint-parser',
+    languageOptions: {
+      parser: jsoncParser
+    },
     rules: {
       '@nx/dependency-checks': [
         'error',
@@ -261,6 +264,7 @@ export default [
       'dereekb-firebase/require-firestore-constraint-type-parameter': 'warn', // require a generic on `@dereekb/firebase` field-path constraint factories (`where<Model>`, `orderBy<Model>`) so TypeScript validates the field path against the model
       'dereekb-firebase/require-api-details-for-crud-function': 'warn', // require CRUD function declarations (`On(?:Call)?<Verb>ModelFunction` or app-side aliases ending with `<Verb>ModelFunction`) to be wrapped in `withApiDetails(...)` — handlers without the wrapper attach no `_apiDetails` metadata and silently fail to surface in the MCP manifest built by `packages/firebase-server-mcp`
       'dereekb-firebase/require-storagefile-policy-matches-rules': 'warn', // cross-check STORAGE_FILE_PURPOSE_UPLOAD_POLICIES entries against the workspace `storage.rules` — each policy's `maxFileSizeBytes` and `allowedMimeTypes` must match the paired `// Mirrors STORAGE_FILE_PURPOSE_UPLOAD_POLICIES[<KEY>]` rule block so signed-upload URLs never sign a request the bucket then rejects
+      'dereekb-firebase/require-upload-policy-for-storagefile-initializer': 'error', // require `uploadPolicy` on StorageFile upload initializers: without it, the upload service passes a file of any size to `initialize()`. Opt out with `uploadPolicy: null`
       'dereekb-firebase/require-dbx-model-service-factory-tag': 'warn', // dbx-components-mcp model registry: require `@dbxModelServiceFactory <modelType>` JSDoc on every `firebaseModelServiceFactory(...)` export so the MCP catalog can join factory metadata onto model entries
       'dereekb-firebase/require-service-factory-for-dbx-model': 'warn', // dbx-components-mcp model registry: cross-file check that every `@dbxModel`-marked interface has a matching `@dbxModelServiceFactory <modelType>` declaration somewhere in the workspace
       'dereekb-firebase/require-dbx-model-companion-tags': 'warn' // dbx-components-mcp model registry: enforce @dbxModel marker semantics, archetype/aggregatesFrom/compositeKey formats
@@ -279,7 +283,7 @@ export default [
           // Models intentionally registered without a matching `firestore.rules` block
           // (treated as system-admin-only via the model service layer until a customer-facing
           // permission story is needed). Shrink as `firestore.rules` is filled in.
-          allowedMissingCollectionNames: ['systemState', 'notificationLoggedEventDay', 'notificationLoggedEventDayPage', 'notificationTaskBot']
+          allowedMissingCollectionNames: ['systemState', 'profilePrivate', 'notificationLoggedEventDay', 'notificationLoggedEventDayPage', 'notificationTaskBot']
         }
       ]
     }

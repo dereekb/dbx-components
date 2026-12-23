@@ -1,0 +1,112 @@
+{
+  "name": "comfyui",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "packages/comfyui/src",
+  "projectType": "library",
+  "tags": ["publishable"],
+  "implicitDependencies": ["!comfyui-test"],
+  "targets": {
+    "build": {
+      "executor": "nx:run-commands",
+      "outputs": ["{workspaceRoot}/dist/packages/comfyui"],
+      "inputs": [
+        "production",
+        "^production",
+        {
+          "input": "production",
+          "projects": ["comfyui-test"]
+        }
+      ],
+      "dependsOn": [
+        "build-base",
+        {
+          "projects": ["comfyui-test"],
+          "target": "build-base"
+        }
+      ],
+      "metadata": {
+        "description": "The nested case. dist/packages/comfyui is ONE npm package with 2 entry points (root, /test): comfyui-test compiles INTO this directory and is named by this package's own dist `exports`. So this target is the sole deliverable and the sole owner of the directory, and the child deliberately has no `build` of its own. The finalize stays this target's own command, so it runs after both entry points are built -- dependsOn does not order its own entries."
+      },
+      "options": {
+        "color": true,
+        "command": "node tools/scripts/finalize-esm-exports.mjs dist/packages/comfyui"
+      }
+    },
+    "build-base": {
+      "dependsOn": ["^build"],
+      "metadata": {
+        "description": "`^build`, NOT the `^build-base` @nx/rollup/plugin infers, as in every sibling. This package imports no other @dereekb/* package (see its eslint.config.mjs), so today the edge is empty."
+      }
+    },
+    "lint": {
+      "cache": false,
+      "inputs": [
+        "default",
+        "{workspaceRoot}/eslint.config.mjs",
+        "{workspaceRoot}/eslint.config.angular.mjs",
+        "{workspaceRoot}/eslint.config.library.mjs",
+        "{workspaceRoot}/eslint.plugins.mjs",
+        {
+          "externalDependencies": ["eslint"]
+        }
+      ],
+      "options": {
+        "cache": true,
+        "cache-location": ".cache/eslint/comfyui",
+        "cache-strategy": "content"
+      }
+    },
+    "run-all-tests": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          {
+            "description": "run comfyui tests",
+            "command": "npx nx test comfyui"
+          },
+          {
+            "description": "run comfyui-test tests",
+            "command": "npx nx test comfyui-test"
+          }
+        ],
+        "color": true,
+        "parallel": false
+      }
+    },
+    "ci-publish-npmjs": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "cd ./dist/packages/comfyui && npm publish --access public --tag latest"
+      }
+    },
+    "test": {
+      "inputs": [
+        "...",
+        {
+          "input": "production",
+          "projects": ["comfyui-test"]
+        }
+      ]
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "default",
+        "^production",
+        {
+          "input": "production",
+          "projects": ["comfyui-test"]
+        }
+      ],
+      "outputs": [],
+      "metadata": {
+        "description": "Type-checks the comfyui specs, including the type-level spec of the fetch seam. Vitest strips types, so without this target a type error in a spec passes lint, tests and build. Run by the dbx-claude test and commit gate; never part of build."
+      },
+      "options": {
+        "command": "npx tsc -p packages/comfyui/tsconfig.spec.json --noEmit",
+        "cwd": "{workspaceRoot}"
+      }
+    }
+  }
+}

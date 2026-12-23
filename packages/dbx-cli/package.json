@@ -1,6 +1,6 @@
 {
   "name": "@dereekb/dbx-cli",
-  "version": "14.35.1",
+  "version": "14.36.0",
   "type": "module",
   "sideEffects": false,
   "bin": {
@@ -11,7 +11,8 @@
     "dbx-cli-generate-mcp-manifest": "generate-mcp-manifest/main.js",
     "dbx-cli-generate-notification-manifest": "generate-notification-manifest/main.js",
     "dbx-cli-generate-route-manifest": "generate-route-manifest/main.js",
-    "dbx-cli-lint-cache": "lint-cache/main.js"
+    "dbx-cli-lint-cache": "lint-cache/main.js",
+    "dbx-cli-publish-npm": "publish-npm/main.js"
   },
   "exports": {
     "./eslint": {
@@ -53,6 +54,9 @@
       "import": "./model-test/index.esm.js",
       "default": "./model-test/index.esm.js"
     },
+    "./publish-npm": {
+      "default": "./publish-npm/main.js"
+    },
     "./route": {
       "types": "./route/index.d.ts",
       "import": "./route/index.esm.js",
@@ -69,6 +73,21 @@
   },
   "dbxClaude": {
     "refs": [
+      {
+        "name": "npm-publish",
+        "triggers": [
+          {
+            "words": [
+              "dbx-cli-publish-npm",
+              "ci-publish-npmjs",
+              "publish-to-npm",
+              "npm trust",
+              "trusted publishing",
+              "NPM_ID_TOKEN"
+            ]
+          }
+        ]
+      },
       {
         "name": "package-refs",
         "triggers": [
@@ -101,12 +120,12 @@
     ]
   },
   "peerDependencies": {
-    "@dereekb/date": "14.35.1",
-    "@dereekb/firebase": "14.35.1",
-    "@dereekb/model": "14.35.1",
-    "@dereekb/nestjs": "14.35.1",
-    "@dereekb/oauth-resource": "14.35.1",
-    "@dereekb/util": "14.35.1",
+    "@dereekb/date": "14.36.0",
+    "@dereekb/firebase": "14.36.0",
+    "@dereekb/model": "14.36.0",
+    "@dereekb/nestjs": "14.36.0",
+    "@dereekb/oauth-resource": "14.36.0",
+    "@dereekb/util": "14.36.0",
     "@nestjs/common": "^12.6.3",
     "arktype": "^2.2.10",
     "firebase": "^13.5.1",

@@ -12,6 +12,9 @@ import { cacheFileName, DEFAULT_LINT_CACHE_LINTER, LINT_CACHE_LINTER_TARGET_NAME
 export interface BuildOptions {
   readonly project: string;
   readonly workspaceRoot: string;
+  /**
+   * Absolute path of the directory the cache files are written into.
+   */
   readonly outputDir: string;
   readonly nxArgs: Maybe<readonly string[]>;
   readonly fix: boolean;
@@ -89,13 +92,13 @@ interface NormalizedResult {
  * JSON cache containing every message, per-rule summaries, and per-file summaries.
  *
  * Subsequent `query` invocations read this cache without re-running the linter.
- * Using Nx's target (rather than the ESLint/oxlint APIs directly) keeps the call
- * compatible with the workspace-specific flat-config compatibility shims the
- * ESLint executor applies internally, and with the per-project `--ignore-pattern`
- * set that `@nx/oxlint` computes for nested project roots.
+ * Using Nx's target (rather than the ESLint/oxlint APIs directly) keeps each
+ * project's own options (its cache location, `args`, or a `command` override) and
+ * the per-project `--ignore-pattern` set that `@nx/oxlint` computes for nested
+ * project roots.
  *
- * The two engines differ in how a machine-readable result is obtained: the ESLint
- * executor writes it to `--output-file`, while oxlint has no such flag and must be
+ * The two engines differ in how a machine-readable result is obtained: ESLint
+ * writes it to `--output-file`, while oxlint has no such flag and must be
  * scraped from stdout alongside Nx's own banner. That difference is confined to
  * {@link spawnLintTarget} and the two adapters below.
  *
@@ -111,8 +114,10 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
   }
 
   if (!existsSync(opts.outputDir)) mkdirSync(opts.outputDir, { recursive: true });
+  // Absolute, because ESLint resolves `--output-file` from the directory Nx runs the target in: the project root,
+  // unless the plugin is registered with `cwd: "workspaceRoot"`. Keep the name random: on a cache hit Nx does not
+  // restore an output at an absolute path, so a repeated name could find no file.
   const tmpFile = join(opts.outputDir, `.tmp-${randomUUID()}.json`);
-  const tmpFileRel = relative(opts.workspaceRoot, tmpFile);
 
   let normalized: NormalizedResult;
   try {
@@ -120,7 +125,7 @@ export async function runBuild(opts: BuildOptions): Promise<BuildResult> {
       workspaceRoot: opts.workspaceRoot,
       project: opts.project,
       targetName,
-      outputFile: linter === 'eslint' ? tmpFileRel : null,
+      outputFile: linter === 'eslint' ? tmpFile : null,
       fix: opts.fix,
       extraArgs: opts.nxArgs ?? []
     });
@@ -188,7 +193,7 @@ interface SpawnLintTargetOptions {
   readonly project: string;
   readonly targetName: string;
   /**
-   * Workspace-relative path passed as `--output-file`, or `null` for a linter that has no such flag.
+   * Absolute path passed as `--output-file`, or `null` for a linter that has no such flag.
    */
   readonly outputFile: Maybe<string>;
   readonly fix: boolean;
@@ -307,7 +312,7 @@ function buildCache(input: BuildCacheInput): LintCache {
     .map(([filePath, v]) => ({ filePath, errors: v.errors, warnings: v.warnings }))
     .sort((a, b) => b.errors + b.warnings - (a.errors + a.warnings) || a.filePath.localeCompare(b.filePath));
 
-  const linterVersion = input.linter === 'eslint' ? 'nx-lint-executor' : 'nx-oxlint-target';
+  const linterVersion = input.linter === 'eslint' ? 'nx-eslint-target' : 'nx-oxlint-target';
 
   return {
     schemaVersion: 2,

@@ -3,14 +3,16 @@
   "title": "Cal.com",
   "kind": "external",
   "purpose": "Scheduling through the Cal.com API (an API key or OAuth), the per-user connect flow, and the Cal.com webhook receiver.",
+  "feature": "calling Cal.com",
   "configure": "appCalcomOAuthModuleMetadata (calcomOAuthServiceConfigFactory), appCalcomModuleMetadata and CalcomWebhookModule (calcomWebhookServiceConfigFactory) from @dereekb/calcom/nestjs.",
   "refs": ["dbx-external-connection"],
   "keywords": ["calcom", "cal.com", "scheduling"],
   "requirements": [
     {
       "id": "auth",
-      "oneOf": [["CALCOM_API_KEY"], ["CALCOM_CLIENT_ID", "CALCOM_CLIENT_SECRET"]],
+      "oneOf": [["CALCOM_CLIENT_ID", "CALCOM_CLIENT_SECRET"], ["CALCOM_API_KEY"]],
       "in": ["staging", "prod"],
+      "whenMissing": "boot",
       "description": "The client authenticates with an API key or the OAuth client pair (oauth.config.ts)."
     }
   ],
@@ -24,9 +26,18 @@
         {
           "entry": "@dereekb/calcom/nestjs",
           "symbol": "calcomOAuthServiceConfigFactory",
-          "file": "nestjs/src/lib/oauth/oauth.config.ts"
+          "file": "nestjs/src/lib/oauth/oauth.config.ts",
+          "module": "appCalcomOAuthModuleMetadata"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
+      "source": {
+        "kind": "console"
+      },
+      "logs": ["requires either apiKey or clientId+clientSecret"],
       "notes": "Member of the auth group. It wins over the client pair, with a warning when a refresh token is also set."
     },
     {
@@ -39,10 +50,20 @@
         {
           "entry": "@dereekb/calcom/nestjs",
           "symbol": "calcomOAuthServiceConfigFactory",
-          "file": "nestjs/src/lib/oauth/oauth.config.ts"
+          "file": "nestjs/src/lib/oauth/oauth.config.ts",
+          "module": "appCalcomUserExternalConnectionOAuthModuleMetadata"
         }
       ],
-      "notes": "Member of the auth group; the per-user connect flow needs the client pair."
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "feature": "connecting Cal.com accounts",
+      "source": {
+        "kind": "oauth-app",
+        "note": "callback: <appOAuthUrl or appUrl>/oauth/calcom/callback"
+      },
+      "notes": "Member of the auth group. An app with the per-user connect module does not start without it, even when CALCOM_API_KEY is set; without that module an API key is enough, which is why the reader names the connect module."
     },
     {
       "key": "CALCOM_CLIENT_SECRET",
@@ -54,9 +75,19 @@
         {
           "entry": "@dereekb/calcom/nestjs",
           "symbol": "calcomOAuthServiceConfigFactory",
-          "file": "nestjs/src/lib/oauth/oauth.config.ts"
+          "file": "nestjs/src/lib/oauth/oauth.config.ts",
+          "module": "appCalcomOAuthModuleMetadata"
         }
       ],
+      "whenMissing": {
+        "unset": "feature",
+        "placeholder": "feature"
+      },
+      "feature": "connecting Cal.com accounts",
+      "source": {
+        "kind": "oauth-app",
+        "note": "callback: <appOAuthUrl or appUrl>/oauth/calcom/callback"
+      },
       "notes": "Member of the auth group."
     },
     {
@@ -69,9 +100,18 @@
         {
           "entry": "@dereekb/calcom/nestjs",
           "symbol": "calcomOAuthServiceConfigFactory",
-          "file": "nestjs/src/lib/oauth/oauth.config.ts"
+          "file": "nestjs/src/lib/oauth/oauth.config.ts",
+          "module": "appCalcomOAuthModuleMetadata"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "feature",
+        "placeholder": "feature"
+      },
+      "feature": "calling Cal.com without an API key",
+      "source": {
+        "kind": "oauth-app"
+      }
     },
     {
       "key": "CALCOM_WEBHOOK_SECRET",
@@ -86,9 +126,25 @@
         {
           "entry": "@dereekb/calcom/nestjs",
           "symbol": "calcomWebhookServiceConfigFactory",
-          "file": "nestjs/src/lib/webhook/webhook.calcom.module.ts"
+          "file": "nestjs/src/lib/webhook/webhook.calcom.module.ts",
+          "module": "CalcomWebhookModule"
+        },
+        {
+          "entry": "@dereekb/calcom/nestjs",
+          "symbol": "appCalcomWebhookModuleMetadata",
+          "file": "nestjs/src/lib/webhook/webhook.calcom.module.ts",
+          "module": "appCalcomWebhookModuleMetadata"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "feature": "receiving Cal.com webhooks",
+      "source": {
+        "kind": "console"
+      },
+      "logs": ["No Cal.com webhook secret specified"]
     }
   ]
 }

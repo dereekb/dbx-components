@@ -1,6 +1,6 @@
 {
   "name": "@dereekb/dbx-components",
-  "version": "14.35.1",
+  "version": "14.36.0",
   "license": "MIT",
   "scripts": {
     "postinstall": "{ [ -f .env.local ] || { rm -rf .env.local && : > .env.local; }; } && if [ \"$IS_DOCKER_INSTALL\" = \"true\" ]; then echo skipping peer dep sync in docker; else echo syncing peer deps && node ./tools/scripts/sync-peer-deps.mjs --skip-internal > /dev/null 2>&1; fi",
@@ -50,6 +50,10 @@
     "@openrouter/agent": "^1.3.2",
     "@openrouter/sdk": "^1.5.225",
     "@placemarkio/geo-viewport": "^1.0.2",
+    "@twurple/api": "^8.2.0",
+    "@twurple/auth": "^8.2.0",
+    "@twurple/eventsub-base": "^8.2.0",
+    "@twurple/eventsub-ws": "^8.2.0",
     "@typeform/api-client": "^2.10.5",
     "@uirouter/angular": "22.0.0",
     "@uirouter/core": "^6.1.2",
@@ -190,6 +194,7 @@
     "postcss-url": "10.1.4",
     "resize-observer-polyfill": "1.5.1",
     "rollup-plugin-visualizer": "^7.3.0",
+    "secretspec": "0.22.0",
     "semver": "^7.8.6",
     "supertest": "^7.3.2",
     "swc-loader": "^0.2.7",

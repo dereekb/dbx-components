@@ -3,6 +3,7 @@
   "title": "Typeform",
   "kind": "external",
   "purpose": "The Typeform API client and the Typeform webhook receiver.",
+  "feature": "calling Typeform",
   "configure": "TypeformModule (typeFormServiceConfigFactory; note the capital F) and TypeformWebhookModule (typeFormWebhookServiceConfigFactory) from @dereekb/nestjs/typeform.",
   "refs": ["dbx__guide__add-integration", "dbx-api-backend"],
   "keywords": ["typeform", "forms", "typeform webhook"],
@@ -19,9 +20,18 @@
         {
           "entry": "@dereekb/nestjs/typeform",
           "symbol": "typeFormServiceConfigFactory",
-          "file": "typeform/src/lib/typeform.module.ts"
+          "file": "typeform/src/lib/typeform.module.ts",
+          "module": "TypeformModule"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "source": {
+        "kind": "console"
+      },
+      "logs": ["No Typeform token specified"]
     },
     {
       "key": "TYPEFORM_BASE_URL",
@@ -33,9 +43,15 @@
         {
           "entry": "@dereekb/nestjs/typeform",
           "symbol": "typeFormServiceConfigFactory",
-          "file": "typeform/src/lib/typeform.module.ts"
+          "file": "typeform/src/lib/typeform.module.ts",
+          "module": "TypeformModule"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "none"
+      },
+      "notes": "Has no effect yet: the module passes baseURL, but the Typeform SDK reads apiBaseUrl."
     },
     {
       "key": "TYPEFORM_WEBHOOK_SECRET_TOKEN",
@@ -50,9 +66,19 @@
         {
           "entry": "@dereekb/nestjs/typeform",
           "symbol": "typeFormWebhookServiceConfigFactory",
-          "file": "typeform/src/lib/webhook/webhook.typeform.module.ts"
+          "file": "typeform/src/lib/webhook/webhook.typeform.module.ts",
+          "module": "TypeformWebhookModule"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "feature": "receiving Typeform webhooks",
+      "source": {
+        "kind": "console"
+      },
+      "logs": ["No Typeform webhook secret specified"]
     }
   ]
 }

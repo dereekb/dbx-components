@@ -11,6 +11,7 @@ import {
   type StorageFileInitializeFromUploadResultType,
   storageFilePurposeAndUserQuery,
   type StorageFilePurposeAndUserQueryInput,
+  type StorageFilePurposeUploadPolicy,
   type StoragePath,
   type StoragePathRef,
   type StoredFileReader,
@@ -22,6 +23,7 @@ import {
 import { type ArrayOrValue, asArray, asDecisionFunction, type AsyncDecisionFunction, type Maybe, pushItemOrArrayItemsIntoArray } from '@dereekb/util';
 import { type StorageFileInitializeFromUploadInput, type StorageFileInitializeFromUploadResult, type StorageFileInitializeFromUploadService } from './storagefile.upload.service';
 import { markStorageFileForDeleteTemplate, queryAndFlagStorageFilesForDelete } from './storagefile.util';
+import { uploadedFileTooLargeError } from './storagefile.error';
 import { type FirebaseServerStorageService } from '@dereekb/firebase-server';
 
 /**
@@ -149,6 +151,21 @@ export interface StorageFileInitializeFromUploadServiceInitializer {
    */
   readonly determiner?: Maybe<UploadedFileTypeDeterminer>;
   /**
+   * The upload policy of the files this initializer handles.
+   *
+   * When set, the size of the stored file is read from its metadata and compared with the policy's
+   * `maxFileSizeBytes` before `initialize()` is called. A larger file is a permanent failure: it is
+   * never loaded, and the upload is deleted.
+   *
+   * Set this for any initializer that loads the file. It applies to every file that reaches the
+   * uploads folder, not only to those sent through a signed upload url.
+   *
+   * Set it to `null` to state that no limit is wanted, or that `initialize()` checks the size itself.
+   * The `dereekb-firebase/require-upload-policy-for-storagefile-initializer` lint rule reports an
+   * initializer that leaves it out.
+   */
+  readonly uploadPolicy?: Maybe<Pick<StorageFilePurposeUploadPolicy, 'maxFileSizeBytes'>>;
+  /**
    * Handles the initialization of the StorageFileDocument from the uploaded file.
    */
   readonly initialize: StorageFileInitializeFromUploadServiceInitializerFunction;
@@ -201,9 +218,10 @@ export interface StorageFileInitializeFromUploadServiceConfig {
  * upload processing pipeline. When a file is uploaded:
  *
  * 1. The combined determiner identifies the file type
- * 2. The corresponding initializer processes the file (copies, creates Firestore document, etc.)
- * 3. The created file is linked back to the StorageFile document via custom metadata
- * 4. Optionally, previous files for the same purpose/user are flagged for deletion
+ * 2. If the corresponding initializer has an `uploadPolicy`, a file over the policy's size limit is refused
+ * 3. The initializer processes the file (copies, creates Firestore document, etc.)
+ * 4. The created file is linked back to the StorageFile document via custom metadata
+ * 5. Optionally, previous files for the same purpose/user are flagged for deletion
  *
  * @param config - Service configuration including determiners, initializers, and storage references.
  * @returns A {@link StorageFileInitializeFromUploadService} with type detection and upload initialization.
@@ -216,6 +234,7 @@ export interface StorageFileInitializeFromUploadServiceConfig {
  *   initializer: [
  *     {
  *       type: 'image',
+ *       uploadPolicy: IMAGE_UPLOAD_POLICY,
  *       determiner: imageDeterminer,
  *       initialize: processImage
  *     }
@@ -274,6 +293,21 @@ export function storageFileInitializeFromUploadService(config: StorageFileInitia
     return determiner.determine(fileDetailsAccessor);
   }
 
+  async function initializeWithInitializer(initializer: StorageFileInitializeFromUploadServiceInitializer, input: StorageFileInitializeFromUploadServiceInitializerInput): Promise<StorageFileInitializeFromUploadServiceInitializerResult> {
+    const maxFileSizeBytes = initializer.uploadPolicy?.maxFileSizeBytes;
+    let tooLargeError: Maybe<unknown>;
+
+    if (maxFileSizeBytes != null) {
+      const { size } = await input.fileDetailsAccessor.loadFileMetadata();
+
+      if (size > maxFileSizeBytes) {
+        tooLargeError = uploadedFileTooLargeError(size, maxFileSizeBytes);
+      }
+    }
+
+    return tooLargeError == null ? initializer.initialize(input) : storageFileInitializeFromUploadServiceInitializerResultPermanentFailure(tooLargeError);
+  }
+
   return {
     checkFileIsAllowedToBeInitialized: inputCheckFileIsAllowedToBeInitialized ?? asDecisionFunction(true),
     determineUploadFileType,
@@ -294,7 +328,7 @@ export function storageFileInitializeFromUploadService(config: StorageFileInitia
         const initializer = initializers[determinerResult.type];
         if (initializer) {
           try {
-            const initializerResult = await initializer.initialize({ determinerResult, fileDetailsAccessor });
+            const initializerResult = await initializeWithInitializer(initializer, { determinerResult, fileDetailsAccessor });
 
             if ((initializerResult as StorageFileInitializeFromUploadServiceInitializerStorageFileErrorResult).error) {
               const { error, permanentFailure, createdFile } = initializerResult as StorageFileInitializeFromUploadServiceInitializerStorageFileErrorResult;

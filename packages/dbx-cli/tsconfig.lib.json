@@ -21,6 +21,7 @@
     "lint-cache/**",
     "model-size/**",
     "model-test/**",
+    "publish-npm/**",
     "validate/**",
     "**/*.spec.ts",
     "vite.config.ts",

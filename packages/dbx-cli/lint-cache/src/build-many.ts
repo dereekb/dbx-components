@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import type { Maybe } from '@dereekb/util';
 
 import { runBuild } from './build';
-import { listProjects, type ProjectInfo } from './project-lookup';
-import { DEFAULT_LINT_CACHE_LINTER, indexFileName, LINT_CACHE_LINTER_TARGET_IS_INFERRED, LINT_CACHE_LINTER_TARGET_NAMES, type LintCache, type LintCacheLinter } from './types';
+import { listProjects, resolveInferredTargets, type ProjectInfo } from './project-lookup';
+import { DEFAULT_LINT_CACHE_LINTER, indexFileName, LINT_CACHE_LINTER_TARGET_NAMES, type LintCache, type LintCacheLinter } from './types';
 
 interface LintCacheIndex {
   readonly schemaVersion: 1;
@@ -76,8 +76,10 @@ export interface BuildManyResult {
  */
 export async function runBuildMany(opts: BuildManyOptions): Promise<BuildManyResult> {
   const linter = opts.linter ?? DEFAULT_LINT_CACHE_LINTER;
-  const lintable = listProjects(opts.workspaceRoot, LINT_CACHE_LINTER_TARGET_NAMES[linter], { resolveInferredTargets: LINT_CACHE_LINTER_TARGET_IS_INFERRED[linter] }).filter((p) => p.hasLintTarget);
-  const targets = filterProjects({ projects: lintable, include: opts.include, exclude: opts.exclude });
+  const targetName = LINT_CACHE_LINTER_TARGET_NAMES[linter];
+  // Filtered before the inferred targets are resolved, so a run over projects that all declare the target never queries Nx.
+  const selected = filterProjects({ projects: listProjects(opts.workspaceRoot, targetName), include: opts.include, exclude: opts.exclude });
+  const targets = resolveInferredTargets(opts.workspaceRoot, targetName, selected).filter((p) => p.hasLintTarget);
 
   if (!existsSync(opts.outputDir)) mkdirSync(opts.outputDir, { recursive: true });
 

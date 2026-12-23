@@ -60,6 +60,10 @@ export interface LlmOpenAiReasoningParams {
    * aggregator proxying OpenRouter semantics behind an OpenAI-compatible path).
    */
   readonly reasoning?: LlmOpenAiNestedReasoning;
+  /**
+   * DeepSeek's native switch — sent only for the `'thinking-disabled'` OFF encoding.
+   */
+  readonly thinking?: { readonly type: 'disabled' };
 }
 
 /**
@@ -72,6 +76,7 @@ export const LLM_OPENAI_REASONING_OFF_PARAMS: Readonly<Record<LlmReasoningOffEnc
   'effort-none': { reasoning_effort: 'none' },
   'effort-minimal': { reasoning_effort: 'minimal' },
   'nested-disabled': { reasoning: { enabled: false } },
+  'thinking-disabled': { thinking: { type: 'disabled' } },
   omit: {}
 };
 

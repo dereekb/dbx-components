@@ -22,10 +22,8 @@
       }
     },
     "lint": {
-      "executor": "@nx/eslint:eslint",
-      "outputs": ["{options.outputFile}"],
       "options": {
-        "lintFilePatterns": ["FIREBASE_COMPONENTS_FOLDER/**/*.ts", "FIREBASE_COMPONENTS_FOLDER/package.json", "FIREBASE_COMPONENTS_FOLDER/project.json"]
+        "cache-location": ".cache/eslint/FIREBASE_COMPONENTS_NAME"
       }
     },
     "watch": {

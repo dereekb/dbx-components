@@ -10,7 +10,7 @@
  * list — never both (see tokens.ts).
  */
 
-import { mkdirSync, writeFileSync, chmodSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { type Maybe } from '@dereekb/util';
 import { type SetupToken, type SetupTokenTable } from './tokens.js';
@@ -43,6 +43,10 @@ export interface ScaffoldPlanEntry {
    * Ordered token list applied for text/exec entries (empty for binary).
    */
   readonly tokens: readonly SetupToken[];
+  /**
+   * Leaves the file alone when it already exists. For a file the project edits after setup.
+   */
+  readonly keepExisting?: Maybe<boolean>;
 }
 
 /**
@@ -54,10 +58,11 @@ export interface ScaffoldPlanEntry {
  * @param input.content - Literal file content.
  * @param input.mode - Optional materialization mode (defaults to `text`).
  * @param input.tokens - Optional tokens to apply to the literal content.
+ * @param input.keepExisting - Leaves the file alone when it already exists.
  * @returns A literal scaffold plan entry.
  */
-export function literalScaffoldEntry(input: { readonly destPath: string; readonly content: string; readonly mode?: Maybe<ScaffoldEntryMode>; readonly tokens?: Maybe<readonly SetupToken[]> }): ScaffoldPlanEntry {
-  return { destPath: input.destPath, literal: input.content, mode: input.mode ?? 'text', tokens: input.tokens ?? [] };
+export function literalScaffoldEntry(input: { readonly destPath: string; readonly content: string; readonly mode?: Maybe<ScaffoldEntryMode>; readonly tokens?: Maybe<readonly SetupToken[]>; readonly keepExisting?: Maybe<boolean> }): ScaffoldPlanEntry {
+  return { destPath: input.destPath, literal: input.content, mode: input.mode ?? 'text', tokens: input.tokens ?? [], keepExisting: input.keepExisting };
 }
 
 /**
@@ -209,6 +214,10 @@ export interface ScaffoldWriteResult {
    * `true` when the write was suppressed by `dryRun`.
    */
   readonly skipped: boolean;
+  /**
+   * `true` when the file already existed and its entry keeps existing files, so nothing was written.
+   */
+  readonly kept?: Maybe<boolean>;
 }
 
 /**
@@ -262,7 +271,8 @@ export function writeScaffoldFile(input: { readonly destPath: string; readonly d
 /**
  * Applies a scaffold plan, writing each entry (or computing the would-be writes
  * under `dryRun`). Missing archive entries are skipped silently — the plan is
- * built from the archive listing, so this only guards against a race.
+ * built from the archive listing, so this only guards against a race. A
+ * `keepExisting` entry whose file exists is reported as `kept` and not written.
  *
  * @param input - Archive, plan, and dry-run flag.
  * @returns One result per planned entry.
@@ -271,6 +281,11 @@ export function applyScaffoldPlan(input: ApplyScaffoldPlanInput): readonly Scaff
   const { archive, plan, dryRun } = input;
   const results: ScaffoldWriteResult[] = [];
   for (const entry of plan) {
+    if (entry.keepExisting && existsSync(entry.destPath)) {
+      results.push({ destPath: entry.destPath, mode: entry.mode, skipped: Boolean(dryRun), kept: true });
+      continue;
+    }
+
     let data: Maybe<string | Buffer>;
     if (entry.literal != null) {
       data = applyTokens(entry.literal, entry.tokens);

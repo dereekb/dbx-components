@@ -25,7 +25,7 @@ import { type Maybe } from '@dereekb/util';
  * `COMPOSER_NO_INTERACTION` alongside it, so dropping those two is enough to fail the check without
  * changing how child processes page their output.
  */
-export const AI_AGENT_DETECTION_ENV_KEYS: readonly string[] = ['CLAUDECODE', 'CLAUDE_CODE', 'OPENCODE', 'REPL_ID', 'GEMINI_CLI', 'CURSOR_TRACE_ID', 'COMPOSER_NO_INTERACTION'];
+export const AI_AGENT_DETECTION_ENV_KEYS: readonly string[] = ['CLAUDECODE', 'CLAUDE_CODE', 'OPENCODE', 'REPL_ID', 'GEMINI_CLI', 'CURSOR_TRACE_ID', 'COMPOSER_NO_INTERACTION', 'CODEX_THREAD_ID', 'SUPERSET_AGENT_ID', 'COPILOT_CLI', 'ANTIGRAVITY_AGENT'];
 
 /**
  * Builds the environment child processes run with: the current environment minus the

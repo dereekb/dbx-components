@@ -4,7 +4,8 @@
 /dist
 /tmp
 /out-tsc
-/.tmp
+# .tmp/ scratch at ANY depth (a package-relative cache, e.g. a cwd-relative token file, must never be committed)
+.tmp/
 /packages/**/dist/*
 
 # env
@@ -72,15 +73,11 @@ service_account.json
 
 # CI/Testing
 .reports/
-/.tmp
 vitest.config.*.timestamp*
 
 # Nx
 .nx
 .VSCodeCounter
-
-# Setup
-setup/.tmp
 
 .claude/worktrees
 .agents

@@ -30,6 +30,21 @@ npx nx run demo-cli:generate-firestore-query-manifest
 npx nx run demo-cli:generate-notification-manifest     # after touching the notification wiring
 ```
 
+### Startup budget
+
+```bash
+npx nx run demo-cli:check-startup
+```
+
+Builds the CLI, then fails when `demo-cli --version` costs more than 20x the CPU of a bare `node -e 0`,
+or when a package with a very large `exports` map is loaded from `node_modules`. `--version` needs no
+auth, network or manifest, so its cost is the floor under every other command. CI runs it in the
+`test-all-cli` job.
+
+The bundle sets `thirdParty: true` for this reason. With third-party packages left external the same
+command cost 47.7x a bare start (4.0 s of CPU) instead of 13.9x (1.1 s). See
+[Bundling an app CLI](../../packages/dbx-cli/README.md#bundling-an-app-cli).
+
 ## Wiring (`src/lib/firestore.ts` + `src/index.ts`)
 
 `DemoFirestoreCollections` is named in exactly one place:

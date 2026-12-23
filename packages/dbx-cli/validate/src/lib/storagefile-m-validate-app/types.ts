@@ -129,6 +129,10 @@ export interface ExtractedUploadInitializerEntry {
    * The variable name the initializer is bound to (best-effort).
    */
   readonly bindingName: string | undefined;
+  /**
+   * False when `uploadPolicy` is left out or `undefined`. `null`, or a spread that may set it, counts as set.
+   */
+  readonly hasUploadPolicy: boolean;
   readonly sourceFile: string;
   readonly line: number;
 }

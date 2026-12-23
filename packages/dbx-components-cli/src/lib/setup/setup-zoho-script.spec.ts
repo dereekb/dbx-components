@@ -7,15 +7,17 @@
  * - A per-product `ZOHO_<PRODUCT>_ACCOUNTS_*` key is never active in `.env`: the Zoho reader prefers it over the
  *   shared `ZOHO_ACCOUNTS_*` key (`??`) even while it holds `placeholder`.
  * - Keys are added one at a time, so no key is ever declared twice.
+ * - `.dbx-claude/services.json`, when the project has it, gets the selected products.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildSetupManifest, writeManifest } from './manifest.js';
 import { deriveSetupNaming } from './naming.js';
+import { SERVICES_FILE_PATH } from './services-file.js';
 import { DEFAULT_SETUP_CORE_VERSIONS } from './versions.js';
 
 const PACKAGE_ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', '..');
@@ -121,6 +123,30 @@ describe('scripts/zoho/setup-zoho.mjs', () => {
 
     expect(commentedOutZohoKeys(env)).toEqual([...productOverrideKeys('crm'), ...productOverrideKeys('recruit')]);
     expect(env.split(/\r?\n/).filter((line) => line === ENV_BLOCK_HEADER)).toHaveLength(1);
+  });
+
+  it('finishes and still adds the shared keys when the project has no api.module.ts', () => {
+    rmSync(join(apiDir, 'api.module.ts'));
+    runSetupZoho('recruit');
+
+    expect(activeKeys(readEnv())).toEqual(expect.arrayContaining(SHARED_KEYS));
+    expect(existsSync(join(projectRoot, SERVICES_FILE_PATH))).toBe(false);
+  });
+
+  it('declares each selected product once in services.json and keeps the other entries', () => {
+    const servicesPath = join(projectRoot, SERVICES_FILE_PATH);
+    const wiredAt = `apps/${MANIFEST.apps.api}/src/app/api/zoho/zoho.module.ts`;
+    const servicesFile = (uses: readonly unknown[]) => ({ version: 1, consumers: { [MANIFEST.apps.api]: { type: 'api', uses }, [MANIFEST.apps.angular]: { type: 'app', uses: ['firebase-web'] } } });
+    const readServices = () => JSON.parse(readFileSync(servicesPath, 'utf8')) as unknown;
+    mkdirSync(dirname(servicesPath), { recursive: true });
+    writeFileSync(servicesPath, JSON.stringify(servicesFile(['mailgun'])));
+
+    runSetupZoho('crm');
+    expect(readServices()).toEqual(servicesFile(['mailgun', { service: 'zoho-crm', wiredAt }]));
+
+    resetGenerated();
+    runSetupZoho('crm,sign');
+    expect(readServices()).toEqual(servicesFile(['mailgun', { service: 'zoho-crm', wiredAt }, { service: 'zoho-sign', wiredAt }]));
   });
 
   it('changes nothing when every key is already declared', () => {

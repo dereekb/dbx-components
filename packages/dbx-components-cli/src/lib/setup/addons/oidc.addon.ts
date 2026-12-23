@@ -16,6 +16,7 @@ import { applyOidcFirebaseJsonRewrites, applyOidcProxyEdits, buildProxyTarget, e
 import { ensureEnvVar, type EnvVarEditStatus } from '../env-edit.js';
 import { dbxAddonMarker, injectAll, type MarkerInjection, type SourceInjectionResult } from '../source-inject.js';
 import { manifestHasAddon } from '../manifest.js';
+import { declareApiService } from '../services-file.js';
 import { type AddonConfigureResult, type AddonContext, type AddonFileEditResult, type SetupAddon } from '../addon.js';
 
 const ADDON_ID = 'oidc';
@@ -222,6 +223,12 @@ function applyOidcFileEdits(context: AddonContext): readonly AddonFileEditResult
   const envPath = join(workspaceRoot, '.env');
   const envStatus = ensureEnvVar(envPath, { key: 'OIDC_JWKS_ENCRYPTION_SECRET', value: 'placeholder' }, { dryRun });
   results.push({ path: envPath, status: mapEnvEditStatus(envStatus.status) });
+
+  const servicesEdit = declareApiService(context, 'oidc-provider');
+
+  if (servicesEdit != null) {
+    results.push(servicesEdit);
+  }
 
   return results;
 }

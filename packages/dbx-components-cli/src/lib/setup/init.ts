@@ -23,8 +23,7 @@ import { API_MODULE, APP_COMPONENTS_MODULE, APP_MODULE, FIREBASE_COMPONENTS_MODU
  * `.verdaccio/` directory and the `verdaccio` dependency + `local-registry`
  * script), pins the dependency versions to the `@dereekb` peer ranges so the
  * reconcile `npm install` resolves, and declares the oxfmt `format` /
- * `format-check` scripts (the pinned Nx's built-in `nx format` cannot run
- * oxfmt). Run late so the generators cannot undo it.
+ * `format-check` scripts. Run late so the generators cannot undo it.
  *
  * @param context - The resolved setup context.
  */
@@ -191,9 +190,12 @@ export async function runSetupInit(context: SetupContext, flags: SetupInitFlags)
   }
   await commit('checkpoint: reconciled dependencies');
 
-  // 19. Final builds / tests / docker reset (skipped in ci-test / templates-only / when disabled).
+  // 19. Final lint / builds / tests / docker reset (skipped in ci-test / templates-only / when disabled).
+  //     Lint runs with --fix because the generated `components/<lib>/package.json` needs the `@nx/dependency-checks`
+  //     autofix; without it the first `nx lint` of a new project fails.
   if (!flags.templatesOnly && !flags.skipFinal && !versions.isCiTest) {
-    record('final: build + test + docker reset');
+    record('final: lint + build + test + docker reset');
+    await shell.run('npx', ['-y', `nx@${versions.core.nx}`, 'run-many', '--exclude=workspace', '-t', 'lint', '--fix'], { cwd, dryRun });
     await shell.run('npx', ['-y', `nx@${versions.core.nx}`, 'build', context.naming.angularAppName], { cwd, dryRun });
     await shell.run('npx', ['-y', `nx@${versions.core.nx}`, 'build', context.naming.apiAppName], { cwd, dryRun });
     await shell.run('npx', ['-y', `nx@${versions.core.nx}`, 'test', context.naming.angularAppName], { cwd, dryRun });

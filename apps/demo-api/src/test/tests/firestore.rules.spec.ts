@@ -1,4 +1,4 @@
-import { assertFails, assertSucceeds, describeNotificationRedirectEntryFirestoreRulesTests, firestoreRulesTestBuilder, readFirestoreRulesFile } from '@dereekb/firebase/test';
+import { assertFails, assertSucceeds, describeNoteTreeFirestoreRulesTests, describeNotificationRedirectEntryFirestoreRulesTests, firestoreRulesTestBuilder, readFirestoreRulesFile } from '@dereekb/firebase/test';
 import { collection, collectionGroup, doc, getDoc, getDocs, orderBy, query, setDoc, where } from 'firebase/firestore';
 
 const OWNER_UID = 'rulestestowner';
@@ -531,6 +531,21 @@ describe('firestore.rules', () => {
 
     // the demo rule lets any signed-in user open an unowned entry, and has no admin clause
     describeNotificationRedirectEntryFirestoreRulesTests({ f });
+
+    // the demo tree is owned by a guestbook, readable by the guestbook's creator, and grouped by the creator's profile key
+    describeNoteTreeFirestoreRulesTests({
+      f,
+      readableOwnerKey: 'gb/rulestestntreader',
+      unreadableOwnerKey: 'gb/rulestestntother',
+      subjectKeyForOwner: (ownerKey) => `${ownerKey}/gbe/rulestestntentry`,
+      seedAccessDocuments: async (firestore, { readerUid, otherUid }) => {
+        await setDoc(doc(firestore, 'gb', 'rulestestntreader'), { cby: readerUid, published: false, locked: false, name: 'rules test reader guestbook' });
+        await setDoc(doc(firestore, 'gb', 'rulestestntother'), { cby: otherUid, published: false, locked: false, name: 'rules test other guestbook' });
+      },
+      groupKeyForOwner: (ownerKey) => (ownerKey === 'gb/rulestestntreader' ? 'pr/rulestestntreader' : 'pr/rulestestntother'),
+      rejectedNoteTreeIds: ['gb', 'pr_rulestestntreader', 'gb_rulestestntreader_gbe_x'],
+      adminToken: { a: 1 }
+    });
 
     /**
      * The DYNAMIC oracle for the CLI query catalog's `reachability` verdict.

@@ -18,9 +18,14 @@
         {
           "entry": "@dereekb/firebase-server",
           "symbol": "FirebaseServerEnvironmentConfig",
-          "file": "src/lib/env/env.config.ts"
+          "file": "src/lib/env/env.config.ts",
+          "module": "nestServerInstance"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "none"
+      }
     },
     {
       "key": "appUrl",
@@ -33,9 +38,20 @@
         {
           "entry": "@dereekb/firebase-server",
           "symbol": "FirebaseServerEnvironmentConfig",
-          "file": "src/lib/env/env.config.ts"
+          "file": "src/lib/env/env.config.ts",
+          "module": "nestServerInstance"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "boot"
+      },
+      "feature": "OIDC sign-in and connecting external accounts",
+      "source": {
+        "kind": "project"
+      },
+      "logs": ["appUrl is required on the server environment config", "requires an appUrl on the server environment configuration"],
+      "notes": "Stops an app that has the OIDC module or a connect module; it must be an http(s) URL."
     },
     {
       "key": "staging",
@@ -48,9 +64,14 @@
         {
           "entry": "@dereekb/firebase-server",
           "symbol": "FirebaseServerEnvironmentConfig",
-          "file": "src/lib/env/env.config.ts"
+          "file": "src/lib/env/env.config.ts",
+          "module": "nestServerInstance"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "none"
+      }
     },
     {
       "key": "developerToolsEnabled",
@@ -63,9 +84,14 @@
         {
           "entry": "@dereekb/firebase-server",
           "symbol": "FirebaseServerEnvironmentConfig",
-          "file": "src/lib/env/env.config.ts"
+          "file": "src/lib/env/env.config.ts",
+          "module": "nestServerInstance"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "none"
+      }
     },
     {
       "key": "appApiUrl",
@@ -78,9 +104,15 @@
         {
           "entry": "@dereekb/firebase-server",
           "symbol": "FirebaseServerEnvironmentConfig",
-          "file": "src/lib/env/env.config.ts"
+          "file": "src/lib/env/env.config.ts",
+          "module": "nestServerInstance"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
+      "feature": "links to the API",
       "notes": "Computed from appUrl plus the API prefix."
     },
     {
@@ -90,15 +122,23 @@
       "secret": false,
       "required": "optional",
       "format": "url",
-      "fallback": "appApiUrl",
       "readBy": [
         {
           "entry": "@dereekb/firebase-server",
           "symbol": "FirebaseServerEnvironmentConfig",
-          "file": "src/lib/env/env.config.ts"
+          "file": "src/lib/env/env.config.ts",
+          "module": "nestServerInstance"
         }
       ],
-      "notes": "Falls back to appApiUrl, then appUrl; must match the web app's oidc.mcpUrl."
+      "whenMissing": {
+        "unset": "feature",
+        "placeholder": "boot"
+      },
+      "feature": "MCP client sign-in",
+      "source": {
+        "kind": "project"
+      },
+      "notes": "No fallback in the package: when unset, the API publishes no MCP sign-in metadata (an app's own MCP module may fall back to the API origin). Must match the web app's oidc.mcpUrl."
     },
     {
       "key": "appOAuthUrl",
@@ -112,9 +152,15 @@
         {
           "entry": "@dereekb/firebase-server",
           "symbol": "FirebaseServerEnvironmentConfig",
-          "file": "src/lib/env/env.config.ts"
+          "file": "src/lib/env/env.config.ts",
+          "module": "nestServerInstance"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "boot"
+      },
+      "feature": "connecting external accounts"
     },
     {
       "key": "appWebhookUrl",
@@ -127,9 +173,15 @@
         {
           "entry": "@dereekb/firebase-server",
           "symbol": "FirebaseServerEnvironmentConfig",
-          "file": "src/lib/env/env.config.ts"
+          "file": "src/lib/env/env.config.ts",
+          "module": "nestServerInstance"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
+      "feature": "building webhook URLs",
       "notes": "Twilio and other webhook URLs derive from it; localhost or disabled webhooks produce none."
     },
     {
@@ -143,9 +195,14 @@
         {
           "entry": "@dereekb/firebase-server",
           "symbol": "FirebaseServerEnvironmentConfig",
-          "file": "src/lib/env/env.config.ts"
+          "file": "src/lib/env/env.config.ts",
+          "module": "nestServerInstance"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "none"
+      }
     },
     {
       "key": "isWebhooksEnabled",
@@ -158,9 +215,14 @@
         {
           "entry": "@dereekb/firebase-server",
           "symbol": "FirebaseServerEnvironmentConfig",
-          "file": "src/lib/env/env.config.ts"
+          "file": "src/lib/env/env.config.ts",
+          "module": "nestServerInstance"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "none"
+      }
     }
   ]
 }

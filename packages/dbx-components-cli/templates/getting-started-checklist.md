@@ -8,6 +8,23 @@ Those systems are:
 - Firebase
 - Mailgun
 
+# Env Values
+`.env` lists only the keys this project's modules read. You do not need a real value for each one before you start:
+
+- **Dev and test values** go in `.env.local`, which is gitignored. A `placeholder` is fine until you use the feature that needs the key.
+- **Deploy values** go in your CI environment when you first deploy. `make-env.js` names every key that still needs one.
+- **New services** bring their own keys: `dbx-components-cli setup addon` and the scripts in `scripts/` add theirs to `.env`. If you wire a service by hand, add its keys to `.env` yourself.
+
+One key needs a real value before the API starts: the `oidc` add-on's `OIDC_JWKS_ENCRYPTION_SECRET`. Create one for local dev with:
+
+```
+echo "OIDC_JWKS_ENCRYPTION_SECRET=$(openssl rand -hex 32)" >> .env.local
+```
+
+That value is for this machine only. Staging and prod each need their own: create one with `openssl rand -hex 32` and set it in your CI environment as `OIDC_JWKS_ENCRYPTION_SECRET_STAGING` or `OIDC_JWKS_ENCRYPTION_SECRET_PROD`. For random secrets like this one, `make-env.js` ignores the plain key and stops the build when the suffixed one is missing. Keep the value once the app is deployed: a new one cannot read the signing keys stored with the old one.
+
+If you use dbx-claude, run `dbx-components-cli setup addon dbx-claude`. It writes `.dbx-claude/services.json`, the list of services each app uses. `dbx-claude services status` then says which missing values stop the app, and `dbx-claude services status --environment prod` lists what a deploy needs. The `project-env-setup` ref explains the rest: `dbx-claude ref project-env-setup`.
+
 # External System Setup
 ## GitHub
 You will need to create a github repo for your project. The instructions below assume github.
@@ -136,13 +153,23 @@ Repeat for `roles/clouddeploymentmanager.serviceAgent`,
 Also confirm the API itself is enabled — a 403 on the enablement check can mask
 that it isn't: `gcloud services enable firestore.googleapis.com --project=<project-id>`.
 
-### NPM_TOKEN
-This one is only necessary if you are deploying to NPM.
+### Publishing to npm
+Only if you publish packages to npm. If you do not, remove the `publish-to-npm` job and the `publish` workflow from `.circleci/config.yml`.
+
+npm trusts the CircleCI job itself, so there is no token to store:
+
+1. Run `npm install --save-dev @dereekb/dbx-cli`, at the version of your other `@dereekb/*` packages. The publish job runs its `dbx-cli-publish-npm` command.
+2. Add a `ci-publish-npmjs` target to each package in `components/` that you publish.
+3. In CircleCI, create a context named `npm-publish` with no variables and this expression restriction: `pipeline.git.branch == "main" and not job.ssh.enabled`. npm cannot check the branch, so this is what keeps other branches from publishing.
+4. Run the publish job. It publishes nothing yet, and prints the commands that make npm trust it.
+5. Run those commands on your machine, then choose **Rerun workflow from failed** within 48 hours. npm drops a setup that has not published by then.
+
+The full guide, with the target to copy, is `node_modules/@dereekb/dbx-cli/refs/npm-publish/REF.md`.
 
 ## Mailgun
 If you plan on sending emails, this project is setup to use Mailgun out of the box. You'll need to create a new Mailgun domain and configure that.
 
-Once emplete, update the `.env` file with the following:
+Once complete, update the `.env` file with the following:
 
 ```
 MAILGUN_SENDER_NAME=<sender name when sending emails>
@@ -158,7 +185,7 @@ MAILGUN_API_KEY=placeholder
 
 Leave these like this. `make-env.js` treats every key in `.env` as a deploy variable: a staging or prod build throws while any key still holds `placeholder` (or an empty value), so set each one in your CI environment before deploying.
 
-You'll then update the `.env.local` file with the following:
+`.env.local` already holds both sandbox keys as `placeholder`, which is enough to run the tests. To send real email in dev, put your sandbox values there and turn the sandbox on:
 
 ```
 MAILGUN_SANDBOX_API_KEY=<api key>
@@ -166,7 +193,7 @@ MAILGUN_SANDBOX_DOMAIN=<sandbox domain>
 USE_MAILGUN_SANDBOX=true
 ```
 
-Mailgun should be ready to go for tests now. For deploys, set the real `MAILGUN_API_KEY` and `MAILGUN_DOMAIN` in your CircleCI project environment variables (or another CI secret store). Use `MAILGUN_API_KEY_PROD` / `MAILGUN_API_KEY_STAGING` for a value that belongs to one environment only. Never put them in `.env.prod`.
+CI has no `.env.local`, so also add `MAILGUN_SANDBOX_API_KEY` and `MAILGUN_SANDBOX_DOMAIN` to your CI environment, or the API tests cannot start. Any value works. For deploys, set the real `MAILGUN_API_KEY` and `MAILGUN_DOMAIN` in your CircleCI project environment variables (or another CI secret store). Use `MAILGUN_API_KEY_PROD` / `MAILGUN_API_KEY_STAGING` for a value that belongs to one environment only. Never put them in `.env.prod`.
 
 `.env.prod` and `.env.staging` **are committed**. Put only public, non-secret per-environment values in them, such as `CLIENT_APP_URL` or `MAILGUN_SENDER_EMAIL`. The deploy copies `.env.<env>` beside the generated `.env`, and the Firebase CLI loads it last, so a key there replaces the CI value in the deployed functions. `make-env.js` refuses to build when a key in `.env.<env>` contradicts a `KEY_PROD` / `KEY_STAGING` value from the environment.
 

@@ -24,6 +24,8 @@ export interface ProvideDbxFirebaseDevelopmentConfig {
   /**
    * Whether or not the development module is currently enabled.
    *
+   * Defaults to false. Unless it is true, the development popup can't be opened and the scheduler never starts.
+   *
    * Corresponds to DEFAULT_FIREBASE_DEVELOPMENT_ENABLED_TOKEN.
    */
   readonly enabled?: boolean;
@@ -56,14 +58,13 @@ export function provideDbxFirebaseDevelopment(config: ProvideDbxFirebaseDevelopm
     // services
     DbxFirebaseDevelopmentService,
     DbxFirebaseDevelopmentSchedulerService,
-    DbxFirebaseDevelopmentWidgetService,
-    // service initialization
-    provideAppInitializer(() => {
-      const scheduler = inject(DbxFirebaseDevelopmentSchedulerService);
-      // initialize the scheduler
-      scheduler.init();
-    })
+    DbxFirebaseDevelopmentWidgetService
   ];
+
+  // The scheduler calls the `dev` function as soon as a user signs in, and then runs every scheduled function once a minute.
+  if (enabled) {
+    providers.push(provideAppInitializer(() => inject(DbxFirebaseDevelopmentSchedulerService).init()));
+  }
 
   return makeEnvironmentProviders(providers);
 }

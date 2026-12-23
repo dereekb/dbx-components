@@ -3,6 +3,7 @@
   "title": "Zoho Analytics",
   "kind": "external",
   "purpose": "The Zoho Analytics API (workspaces, views, data import and export).",
+  "feature": "calling Zoho Analytics",
   "links": {
     "docs": "https://www.zoho.com/analytics/api/v2/prerequisites.html"
   },
@@ -21,9 +22,16 @@
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoAnalyticsServiceConfigFactory",
-          "file": "nestjs/src/lib/analytics/analytics.module.ts"
+          "file": "nestjs/src/lib/analytics/analytics.module.ts",
+          "module": "appZohoAnalyticsModuleMetadata"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "empty": "boot",
+        "placeholder": "boot"
+      },
+      "standIn": "sandbox",
       "notes": "sandbox and production both map to the production host, so another region needs a URL."
     },
     {
@@ -36,14 +44,28 @@
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoAnalyticsAccountServiceConfigFactory",
-          "file": "nestjs/src/lib/analytics/analytics.module.ts"
+          "file": "nestjs/src/lib/analytics/analytics.module.ts",
+          "module": "appZohoAnalyticsModuleMetadata"
         },
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoAccountsServiceConfigFromConfigService",
-          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+          "file": "nestjs/src/lib/accounts/accounts.config.ts",
+          "module": "appZohoAnalyticsModuleMetadata"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": {
+          "dev": "boot",
+          "prod": "none"
+        },
+        "empty": "boot",
+        "placeholder": "boot"
+      },
+      "source": {
+        "kind": "project",
+        "note": "the region of the Zoho account (us, eu, in, au, jp, uk, ca, sa) or a URL; the shared ZOHO_ACCOUNTS_URL works too"
+      }
     },
     {
       "key": "ZOHO_ANALYTICS_ACCOUNTS_REFRESH_TOKEN",
@@ -55,14 +77,21 @@
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoAnalyticsAccountServiceConfigFactory",
-          "file": "nestjs/src/lib/analytics/analytics.module.ts"
+          "file": "nestjs/src/lib/analytics/analytics.module.ts",
+          "module": "appZohoAnalyticsModuleMetadata"
         },
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoAccountsServiceConfigFromConfigService",
-          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+          "file": "nestjs/src/lib/accounts/accounts.config.ts",
+          "module": "appZohoAnalyticsModuleMetadata"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "empty": "boot",
+        "placeholder": "feature"
+      }
     },
     {
       "key": "ZOHO_ANALYTICS_ACCOUNTS_CLIENT_ID",
@@ -74,14 +103,21 @@
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoAnalyticsAccountServiceConfigFactory",
-          "file": "nestjs/src/lib/analytics/analytics.module.ts"
+          "file": "nestjs/src/lib/analytics/analytics.module.ts",
+          "module": "appZohoAnalyticsModuleMetadata"
         },
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoAccountsServiceConfigFromConfigService",
-          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+          "file": "nestjs/src/lib/accounts/accounts.config.ts",
+          "module": "appZohoAnalyticsModuleMetadata"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "empty": "boot",
+        "placeholder": "feature"
+      }
     },
     {
       "key": "ZOHO_ANALYTICS_ACCOUNTS_CLIENT_SECRET",
@@ -93,14 +129,21 @@
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoAnalyticsAccountServiceConfigFactory",
-          "file": "nestjs/src/lib/analytics/analytics.module.ts"
+          "file": "nestjs/src/lib/analytics/analytics.module.ts",
+          "module": "appZohoAnalyticsModuleMetadata"
         },
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoAccountsServiceConfigFromConfigService",
-          "file": "nestjs/src/lib/accounts/accounts.config.ts"
+          "file": "nestjs/src/lib/accounts/accounts.config.ts",
+          "module": "appZohoAnalyticsModuleMetadata"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "empty": "boot",
+        "placeholder": "feature"
+      }
     },
     {
       "key": "ZOHO_ANALYTICS_ORG_ID",
@@ -112,9 +155,17 @@
         {
           "entry": "@dereekb/zoho/nestjs",
           "symbol": "zohoAnalyticsServiceConfigFactory",
-          "file": "nestjs/src/lib/analytics/analytics.module.ts"
+          "file": "nestjs/src/lib/analytics/analytics.module.ts",
+          "module": "appZohoAnalyticsModuleMetadata"
         }
       ],
+      "whenMissing": {
+        "unset": "feature",
+        "placeholder": "feature"
+      },
+      "source": {
+        "kind": "console"
+      },
       "notes": "Without it only GET /orgs works (error 8083)."
     },
     {
@@ -131,6 +182,10 @@
           "file": "nestjs/src/lib/analytics/analytics.api.live.spec.ts"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "none"
+      },
       "notes": "The live spec runs only when it, the org id and a refresh token are set; the template placeholder counts as unset."
     }
   ]

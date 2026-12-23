@@ -1,6 +1,7 @@
 import { LimitedMap, type Maybe } from '@dereekb/util';
 import { OpenRouterTemplateRenderError, type OpenRouterTemplateScriptPhase } from './openrouter.template';
 import { type OpenRouterTemplateScriptError, validateOpenRouterTemplateScript } from './openrouter.template.script';
+import { openRouterTemplateAsyncFunctionConstructor } from './openrouter.template.script.async';
 import { type OpenRouterTemplateTypeConfig } from './openrouter.template.type';
 
 /**
@@ -56,13 +57,6 @@ export interface CompileOpenRouterTemplateScriptConfig {
 }
 
 /**
- * The AsyncFunction constructor. Functions it builds never close over module scope.
- */
-const ASYNC_FUNCTION_CONSTRUCTOR = Object.getPrototypeOf(async function () {
-  /* empty */
-}).constructor as new (...args: string[]) => (context: object) => Promise<unknown>;
-
-/**
  * Compiled scripts, cached per type config identity and then by phase, output schema and code — at most
  * {@link OPENROUTER_TEMPLATE_COMPILED_SCRIPT_CACHE_MAX_SIZE} per type, least recently used dropped first.
  */
@@ -90,7 +84,8 @@ export function sanitizeOpenRouterTemplateScriptError(error: unknown): string {
  * Validates and compiles a template script.
  *
  * The script is re-validated with {@link validateOpenRouterTemplateScript} against the current type config every time it is
- * compiled, then built as `new AsyncFunction('context', "'use strict';\n" + code)`. There is no VM: the validator is the
+ * compiled, then built with the realm's native AsyncFunction constructor (see {@link openRouterTemplateAsyncFunctionConstructor}) as
+ * `new AsyncFunction('context', "'use strict';\n" + code)`. There is no VM: the validator is the
  * boundary, and the constructor's own parse is the final gate. Compiled functions are cached in-process.
  *
  * Verify a stored script's approval BEFORE compiling it.
@@ -125,7 +120,8 @@ export function compileOpenRouterTemplateScript(config: CompileOpenRouterTemplat
 
     try {
       // The validator above is the security boundary for this constructor; see validateOpenRouterTemplateScript.
-      fn = new ASYNC_FUNCTION_CONSTRUCTOR('context', `'use strict';\n${code}`); // NOSONAR typescript:S1523
+      const AsyncFunctionConstructor = openRouterTemplateAsyncFunctionConstructor();
+      fn = new AsyncFunctionConstructor('context', `'use strict';\n${code}`); // NOSONAR typescript:S1523
     } catch (e) {
       throw new OpenRouterTemplateScriptValidationError([{ message: `The script does not compile: ${sanitizeOpenRouterTemplateScriptError(e)}` }]);
     }

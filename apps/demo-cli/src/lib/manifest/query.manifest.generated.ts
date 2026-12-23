@@ -9,6 +9,13 @@ import {
   formSpacesDueForExpirationQuery,
   formSpacesForOwnerQuery,
   formSpacesQueuedForProcessingQuery,
+  noteTreeNotesForEventDateRangeQuery,
+  noteTreeNotesForPeriodAndTypeQuery,
+  noteTreeNotesForPeriodQuery,
+  noteTreeNotesForSubjectAndTypeQuery,
+  noteTreeNotesForSubjectQuery,
+  noteTreePeriodsForGroupAndPeriodQuery,
+  noteTreePeriodsForGroupQuery,
   notificationBoxesFlaggedForNeedsInitializationQuery,
   notificationBoxesFlaggedInvalidQuery,
   notificationLoggedEventDaysOlderThanQuery,
@@ -46,7 +53,7 @@ import { openRouterPromptsWithStateQuery, openRouterRunTasksExpiredQuery, openRo
 import { profileWithUsernameQuery, publishedGuestbookEntriesQuery, publishedGuestbooksQuery } from 'demo-firebase';
 import { type CliFirestoreQueryManifest, type CliGeneratedManifestStamp } from '@dereekb/dbx-cli';
 
-export const DEMO_CLI_FIRESTORE_QUERY_MANIFEST_STAMP: CliGeneratedManifestStamp = { generatorVersion: '14.35.0' };
+export const DEMO_CLI_FIRESTORE_QUERY_MANIFEST_STAMP: CliGeneratedManifestStamp = { generatorVersion: '14.35.1' };
 
 export const DEMO_CLI_FIRESTORE_QUERY_MANIFEST: CliFirestoreQueryManifest = [
   {
@@ -164,6 +171,141 @@ export const DEMO_CLI_FIRESTORE_QUERY_MANIFEST: CliFirestoreQueryManifest = [
     queryMode: 'model',
     rules: { list: 'allowed', collectionGroup: false },
     factory: formSpacesQueuedForProcessingQuery
+  },
+  {
+    slug: 'note-tree-notes-for-event-date-range-query',
+    name: 'noteTreeNotesForEventDateRangeQuery',
+    module: '@dereekb/firebase',
+    subpath: 'model/notetree/notetree.query',
+    model: 'NoteTreeNote',
+    collection: 'ntn',
+    isNested: true,
+    scope: 'COLLECTION',
+    signature: 'noteTreeNotesForEventDateRangeQuery(range: DateRange): FirestoreQueryConstraint[]',
+    params: [{ name: 'range', type: 'DateRange', description: '- The event date range. `start` is inclusive, `end` exclusive.', optional: false }],
+    description: 'Query constraints for the notes of a tree whose subject event date (`d`) falls in `[start, end)`, earliest first.\n\nLets a period view show "subjects happening this month" even though periods group subjects by creation date.',
+    category: 'lookup',
+    tags: ['lookup', 'notetreenote', 'note', 'tree', 'notes', 'for', 'event', 'date', 'range', 'query', 'notetreenotesforeventdaterangequery', 'constraints', 'whose', 'subject', 'falls', 'start', 'end', 'earliest', 'first'],
+    queryMode: 'parent-child',
+    rules: { list: 'allowed', collectionGroup: false, reason: 'nested-collection-scope', parentPaths: ['nt/{noteTree}'] },
+    factory: noteTreeNotesForEventDateRangeQuery
+  },
+  {
+    slug: 'note-tree-notes-for-period-and-type-query',
+    name: 'noteTreeNotesForPeriodAndTypeQuery',
+    module: '@dereekb/firebase',
+    subpath: 'model/notetree/notetree.query',
+    model: 'NoteTreeNote',
+    collection: 'ntn',
+    isNested: true,
+    scope: 'COLLECTION',
+    signature: 'noteTreeNotesForPeriodAndTypeQuery(periodCode: NoteTreePeriodCode, type: NoteTreeNoteTypeCode): FirestoreQueryConstraint[]',
+    params: [
+      { name: 'periodCode', type: 'NoteTreePeriodCode', description: '- The period code.', optional: false },
+      { name: 'type', type: 'NoteTreeNoteTypeCode', description: '- The note type code.', optional: false }
+    ],
+    description: 'Query constraints for the notes of one type indexed under one period of a tree, oldest first.',
+    category: 'lookup',
+    tags: ['lookup', 'notetreenote', 'note', 'tree', 'notes', 'for', 'period', 'and', 'type', 'query', 'notetreenotesforperiodandtypequery', 'constraints', 'one', 'indexed', 'under', 'oldest', 'first'],
+    queryMode: 'parent-child',
+    rules: { list: 'allowed', collectionGroup: false, reason: 'nested-collection-scope', parentPaths: ['nt/{noteTree}'] },
+    factory: noteTreeNotesForPeriodAndTypeQuery
+  },
+  {
+    slug: 'note-tree-notes-for-period-query',
+    name: 'noteTreeNotesForPeriodQuery',
+    module: '@dereekb/firebase',
+    subpath: 'model/notetree/notetree.query',
+    model: 'NoteTreeNote',
+    collection: 'ntn',
+    isNested: true,
+    scope: 'COLLECTION',
+    signature: 'noteTreeNotesForPeriodQuery(periodCode: NoteTreePeriodCode): FirestoreQueryConstraint[]',
+    params: [{ name: 'periodCode', type: 'NoteTreePeriodCode', description: '- The period code.', optional: false }],
+    description: 'Query constraints for every note indexed under one period of a tree, oldest first.',
+    category: 'lookup',
+    tags: ['lookup', 'notetreenote', 'note', 'tree', 'notes', 'for', 'period', 'query', 'notetreenotesforperiodquery', 'constraints', 'every', 'indexed', 'under', 'one', 'oldest', 'first'],
+    queryMode: 'parent-child',
+    rules: { list: 'allowed', collectionGroup: false, reason: 'nested-collection-scope', parentPaths: ['nt/{noteTree}'] },
+    factory: noteTreeNotesForPeriodQuery
+  },
+  {
+    slug: 'note-tree-notes-for-subject-and-type-query',
+    name: 'noteTreeNotesForSubjectAndTypeQuery',
+    module: '@dereekb/firebase',
+    subpath: 'model/notetree/notetree.query',
+    model: 'NoteTreeNote',
+    collection: 'ntn',
+    isNested: true,
+    scope: 'COLLECTION',
+    signature: 'noteTreeNotesForSubjectAndTypeQuery(subjectKey: NoteTreeSubjectKey, type: NoteTreeNoteTypeCode): FirestoreQueryConstraint[]',
+    params: [
+      { name: 'subjectKey', type: 'NoteTreeSubjectKey', description: "- The subject's model key.", optional: false },
+      { name: 'type', type: 'NoteTreeNoteTypeCode', description: '- The note type code.', optional: false }
+    ],
+    description: "Query constraints for the notes of one type on one subject in a tree, oldest first. A thread's notes, in order.",
+    category: 'lookup',
+    tags: ['lookup', 'notetreenote', 'note', 'tree', 'notes', 'for', 'subject', 'and', 'type', 'query', 'notetreenotesforsubjectandtypequery', 'constraints', 'one', 'oldest', 'first', 'thread', 'order'],
+    queryMode: 'parent-child',
+    rules: { list: 'allowed', collectionGroup: false, reason: 'nested-collection-scope', parentPaths: ['nt/{noteTree}'] },
+    factory: noteTreeNotesForSubjectAndTypeQuery
+  },
+  {
+    slug: 'note-tree-notes-for-subject-query',
+    name: 'noteTreeNotesForSubjectQuery',
+    module: '@dereekb/firebase',
+    subpath: 'model/notetree/notetree.query',
+    model: 'NoteTreeNote',
+    collection: 'ntn',
+    isNested: true,
+    scope: 'COLLECTION',
+    signature: 'noteTreeNotesForSubjectQuery(subjectKey: NoteTreeSubjectKey): FirestoreQueryConstraint[]',
+    params: [{ name: 'subjectKey', type: 'NoteTreeSubjectKey', description: "- The subject's model key.", optional: false }],
+    description: 'Query constraints for every note on one subject in a tree, oldest first.',
+    category: 'lookup',
+    tags: ['lookup', 'notetreenote', 'note', 'tree', 'notes', 'for', 'subject', 'query', 'notetreenotesforsubjectquery', 'constraints', 'every', 'one', 'oldest', 'first'],
+    queryMode: 'parent-child',
+    rules: { list: 'allowed', collectionGroup: false, reason: 'nested-collection-scope', parentPaths: ['nt/{noteTree}'] },
+    factory: noteTreeNotesForSubjectQuery
+  },
+  {
+    slug: 'note-tree-periods-for-group-and-period-query',
+    name: 'noteTreePeriodsForGroupAndPeriodQuery',
+    module: '@dereekb/firebase',
+    subpath: 'model/notetree/notetree.query',
+    model: 'NoteTreePeriod',
+    collection: 'ntp',
+    isNested: true,
+    scope: 'COLLECTION_GROUP',
+    signature: 'noteTreePeriodsForGroupAndPeriodQuery(groupKey: FirestoreModelKey, periodCode: NoteTreePeriodCode): FirestoreQueryConstraint[]',
+    params: [
+      { name: 'groupKey', type: 'FirestoreModelKey', description: "- The group key the app's `loadOwner` hook set on the trees.", optional: false },
+      { name: 'periodCode', type: 'NoteTreePeriodCode', description: '- The period code.', optional: false }
+    ],
+    description: 'Query constraints for the period docs of one period carrying a group key, across all trees. Run on the period collection group.',
+    category: 'lookup',
+    tags: ['lookup', 'notetreeperiod', 'note', 'tree', 'periods', 'for', 'group', 'and', 'period', 'query', 'notetreeperiodsforgroupandperiodquery', 'constraints', 'docs', 'one', 'carrying', 'key', 'across', 'all', 'trees'],
+    queryMode: 'model',
+    rules: { list: 'allowed', collectionGroup: true, parentPaths: ['nt/{noteTree}'] },
+    factory: noteTreePeriodsForGroupAndPeriodQuery
+  },
+  {
+    slug: 'note-tree-periods-for-group-query',
+    name: 'noteTreePeriodsForGroupQuery',
+    module: '@dereekb/firebase',
+    subpath: 'model/notetree/notetree.query',
+    model: 'NoteTreePeriod',
+    collection: 'ntp',
+    isNested: true,
+    scope: 'COLLECTION_GROUP',
+    signature: 'noteTreePeriodsForGroupQuery(groupKey: FirestoreModelKey): FirestoreQueryConstraint[]',
+    params: [{ name: 'groupKey', type: 'FirestoreModelKey', description: "- The group key the app's `loadOwner` hook set on the trees.", optional: false }],
+    description: 'Query constraints for every period doc carrying a group key, across all trees. Run on the period collection group.\n\nThe group-wide view above the owner: security rules can authorize the collection-group `list` from the `gk` equality filter.',
+    category: 'lookup',
+    tags: ['lookup', 'notetreeperiod', 'note', 'tree', 'periods', 'for', 'group', 'query', 'notetreeperiodsforgroupquery', 'period', 'constraints', 'every', 'doc', 'carrying', 'key', 'across', 'all', 'trees'],
+    queryMode: 'model',
+    rules: { list: 'allowed', collectionGroup: true, parentPaths: ['nt/{noteTree}'] },
+    factory: noteTreePeriodsForGroupQuery
   },
   {
     slug: 'notification-boxes-flagged-for-needs-initialization-query',

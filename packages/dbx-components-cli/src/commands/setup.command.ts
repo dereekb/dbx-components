@@ -11,6 +11,7 @@
  * whole ordered sequence.
  */
 
+import { relative } from 'node:path';
 import { type ArgumentsCamelCase, type Argv, type CommandModule } from 'yargs';
 import { runCommand } from '../lib/run.js';
 import { resolveSetupContext, type ResolveSetupContextInput } from '../lib/setup/resolve.js';
@@ -90,7 +91,7 @@ function toResolveInput(args: ArgumentsCamelCase<CommonSetupArgs>): ResolveSetup
 }
 
 /**
- * Renders a scaffold summary for a module run.
+ * Renders a scaffold summary for a module run: the files written, plus the existing files the scaffold kept.
  *
  * @param input - The summary inputs.
  * @param input.moduleId - The module id.
@@ -101,11 +102,19 @@ function toResolveInput(args: ArgumentsCamelCase<CommonSetupArgs>): ResolveSetup
  */
 function formatScaffoldSummary(input: { readonly moduleId: string; readonly results: readonly ScaffoldWriteResult[]; readonly context: SetupContext; readonly json: boolean }): string {
   const { moduleId, results, context, json } = input;
+  const files = results.filter((result) => !result.kept).map((result) => result.destPath);
+  const kept = results.filter((result) => result.kept).map((result) => result.destPath);
+  let summary: string;
+
   if (json) {
-    return JSON.stringify({ module: moduleId, dryRun: context.dryRun, files: results.map((result) => result.destPath) }, null, 2);
+    summary = JSON.stringify({ module: moduleId, dryRun: context.dryRun, files, kept }, null, 2);
+  } else {
+    const verb = context.dryRun ? 'would write' : 'wrote';
+    const keptSuffix = kept.length > 0 ? `, kept your ${kept.map((path) => relative(context.workspaceRoot, path)).join(', ')}` : '';
+    summary = `setup ${moduleId}: ${verb} ${files.length} file(s) to ${context.workspaceRoot}${keptSuffix}`;
   }
-  const verb = context.dryRun ? 'would write' : 'wrote';
-  return `setup ${moduleId}: ${verb} ${results.length} file(s) to ${context.workspaceRoot}`;
+
+  return summary;
 }
 
 /**
@@ -133,8 +142,7 @@ function moduleCommand(id: SetupModuleId): CommandModule<object, ModuleArgs> {
         if (args.templatesOnly) {
           results = runModuleScaffold(module, context);
         } else {
-          await runModulePhases(module, context, { skipGenerate: args.skipGenerate, skipInstall: args.skipInstall, skipScaffold: args.skipScaffold, skipConfigure: args.skipConfigure });
-          results = args.skipScaffold ? [] : module.buildScaffoldPlan(context).map((entry) => ({ destPath: entry.destPath, mode: entry.mode, skipped: context.dryRun }));
+          results = await runModulePhases(module, context, { skipGenerate: args.skipGenerate, skipInstall: args.skipInstall, skipScaffold: args.skipScaffold, skipConfigure: args.skipConfigure });
         }
         return formatScaffoldSummary({ moduleId: id, results, context, json: args.json });
       })
@@ -283,13 +291,13 @@ function addonCommand(id: SetupAddonId): CommandModule<object, AddonArgs> {
  */
 const addonGroupCommand: CommandModule = {
   command: 'addon <name>',
-  describe: 'Install an add-on (oidc, mcp) into an existing project.',
+  describe: `Install an add-on (${SETUP_ADDON_IDS.join(', ')}) into an existing project.`,
   builder: (yargs: Argv): Argv => {
     let next = yargs;
     for (const id of SETUP_ADDON_IDS) {
       next = next.command(addonCommand(id));
     }
-    return next.demandCommand(1, 'Specify an add-on (oidc, mcp).');
+    return next.demandCommand(1, `Specify an add-on (${SETUP_ADDON_IDS.join(', ')}).`);
   },
   handler: () => undefined
 };

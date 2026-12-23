@@ -427,6 +427,16 @@ export const DEFAULT_CREATE_STORAGE_FILE_SIGNED_UPLOAD_URL_EXPIRES_IN_MS: Millis
 export const CREATE_STORAGE_FILE_SIGNED_UPLOAD_URL_MAX_FILENAME_LENGTH = 200;
 
 /**
+ * Request header that limits the size of a signed upload.
+ *
+ * Its value is `<min>,<max>` in bytes. Cloud Storage accepts a PUT only when its content size is inside
+ * the range.
+ *
+ * See https://docs.cloud.google.com/storage/docs/xml-api/reference-headers#xgoogcontentlengthrange
+ */
+export const SIGNED_UPLOAD_URL_CONTENT_LENGTH_RANGE_HEADER = 'x-goog-content-length-range';
+
+/**
  * Parameters for creating a short-lived signed PUT URL for a StorageFile upload.
  *
  * The resulting URL is restricted to a specific {@link StorageFilePurpose}, MIME
@@ -459,8 +469,12 @@ export interface CreateStorageFileSignedUploadUrlParams {
   readonly filename?: Maybe<SlashPathFile>;
   /**
    * Client-declared size in bytes for the upload. Validated against the
-   * policy's `maxFileSizeBytes` cap. The storage rules independently enforce
-   * the same cap via `request.resource.size`.
+   * policy's `maxFileSizeBytes` cap before the URL is signed.
+   *
+   * This value is only a declaration. The cap on the bytes that are actually
+   * sent comes from the signed `x-goog-content-length-range` header in
+   * {@link CreateStorageFileSignedUploadUrlResult.requiredHeaders}. A signed
+   * URL bypasses `storage.rules`, so the rules do not check its size.
    */
   readonly fileSizeBytes: number;
   /**
@@ -523,12 +537,20 @@ export interface CreateStorageFileSignedUploadUrlResult extends OnCallCreateMode
    */
   readonly expiresAt: UnixDateTimeMillisecondsNumber;
   /**
-   * Headers the caller MUST send on the PUT for the signature to validate.
-   * At minimum, the `content-type` matches the signed value.
+   * Headers the caller MUST send on the PUT. Send every entry with its exact
+   * value: each one is part of the signature, so a PUT that leaves one out or
+   * changes it is refused.
+   *
+   * Contains `content-type` and {@link SIGNED_UPLOAD_URL_CONTENT_LENGTH_RANGE_HEADER},
+   * which caps the size of the upload at {@link maxFileSizeBytes}.
+   *
+   * A browser client also needs the bucket's CORS configuration to list these
+   * headers under `responseHeader`, or the preflight request fails.
    */
   readonly requiredHeaders: Readonly<Record<string, string>>;
   /**
    * Echo of the policy's `maxFileSizeBytes` cap, for caller-side validation.
+   * It is the upper end of the signed size range in {@link requiredHeaders}.
    */
   readonly maxFileSizeBytes: number;
   /**

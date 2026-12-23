@@ -1,5 +1,15 @@
 import { type EnvironmentProviders, makeEnvironmentProviders, type Provider } from '@angular/core';
-import { CalendarFirestoreCollections, clientFirebaseFirestoreContextFactory, type FirestoreContext, type FirestoreContextCacheFactory, FormSpaceFirestoreCollections, NotificationFirestoreCollections, StorageFileFirestoreCollections, SystemStateFirestoreCollections } from '@dereekb/firebase';
+import {
+  CalendarFirestoreCollections,
+  clientFirebaseFirestoreContextFactory,
+  type FirestoreContext,
+  type FirestoreContextCacheFactory,
+  FormSpaceFirestoreCollections,
+  NoteTreeFirestoreCollections,
+  NotificationFirestoreCollections,
+  StorageFileFirestoreCollections,
+  SystemStateFirestoreCollections
+} from '@dereekb/firebase';
 import { type Maybe, type ClassLikeType } from '@dereekb/util';
 import { DBX_FIRESTORE_CONTEXT_TOKEN } from './firebase.firestore';
 import { type Firestore } from 'firebase/firestore';
@@ -87,6 +97,21 @@ export function provideFormSpaceFirestoreCollections(appCollection: FormSpaceFir
 }
 
 /**
+ * Provider factory for the NoteTreeFirestoreCollections.
+ *
+ * @param appCollection - The app collection class to use.
+ * @returns Provider factory for the NoteTreeFirestoreCollections.
+ * @throws {Error} When `appCollection` does not expose a `noteTreeCollection`.
+ */
+export function provideNoteTreeFirestoreCollections(appCollection: NoteTreeFirestoreCollections): NoteTreeFirestoreCollections {
+  if (!appCollection.noteTreeCollection) {
+    throw new Error(`NoteTreeFirestoreCollections could not be provided using the app's app collection. Set provideNoteTreeFirestoreCollections to false in DbxFirebaseFirestoreCollectionModuleConfig to prevent auto-initialization, or update your app's collection class to implement NoteTreeFirestoreCollections.`);
+  }
+
+  return appCollection;
+}
+
+/**
  * Configuration for provideDbxFirestoreCollection().
  */
 export interface ProvideDbxFirebaseFirestoreCollectionConfig<T> {
@@ -128,6 +153,12 @@ export interface ProvideDbxFirebaseFirestoreCollectionConfig<T> {
    * False by default.
    */
   readonly provideFormSpaceFirestoreCollections?: boolean;
+  /**
+   * Whether or not to provide the NoteTreeFirestoreCollections.
+   *
+   * False by default.
+   */
+  readonly provideNoteTreeFirestoreCollections?: boolean;
   /**
    * Optional cache factory to enable collection-level caching.
    *
@@ -209,6 +240,14 @@ export function provideDbxFirestoreCollection<T>(config: ProvideDbxFirebaseFires
     providers.push({
       provide: FormSpaceFirestoreCollections,
       useFactory: provideFormSpaceFirestoreCollections,
+      deps: [config.appCollectionClass]
+    });
+  }
+
+  if (config.provideNoteTreeFirestoreCollections) {
+    providers.push({
+      provide: NoteTreeFirestoreCollections,
+      useFactory: provideNoteTreeFirestoreCollections,
       deps: [config.appCollectionClass]
     });
   }

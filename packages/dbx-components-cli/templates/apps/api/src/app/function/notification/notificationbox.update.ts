@@ -1,10 +1,15 @@
-import { type UpdateNotificationBoxParams, type UpdateNotificationBoxRecipientParams } from '@dereekb/firebase';
+import { type UpdateNotificationBoxParams, type UpdateNotificationBoxRecipientParams, updateNotificationBoxParamsType, updateNotificationBoxRecipientParamsType } from '@dereekb/firebase';
 import { withApiDetails } from '@dereekb/firebase-server';
 import { type APP_CODE_PREFIXUpdateModelFunction } from '../function';
 
-export const updateNotificationBox: APP_CODE_PREFIXUpdateModelFunction<UpdateNotificationBoxParams> = withApiDetails({
+export const notificationBoxUpdate: APP_CODE_PREFIXUpdateModelFunction<UpdateNotificationBoxParams> = withApiDetails({
+  inputType: updateNotificationBoxParamsType,
+  mcp: {
+    // Additive: the update action is a no-op placeholder.
+    destructive: false
+  },
   fn: async (request) => {
-    const { nest, auth, data } = request;
+    const { nest, data } = request;
 
     const updateNotificationBox = await nest.notificationActions.updateNotificationBox(data);
     const notificationBoxDocument = await nest.useModel('notificationBox', {
@@ -18,9 +23,10 @@ export const updateNotificationBox: APP_CODE_PREFIXUpdateModelFunction<UpdateNot
   }
 });
 
-export const updateNotificationBoxRecipient: APP_CODE_PREFIXUpdateModelFunction<UpdateNotificationBoxRecipientParams> = withApiDetails({
+export const notificationBoxRecipient: APP_CODE_PREFIXUpdateModelFunction<UpdateNotificationBoxRecipientParams> = withApiDetails({
+  inputType: updateNotificationBoxRecipientParamsType,
   fn: async (request) => {
-    const { nest, auth, data } = request;
+    const { nest, data } = request;
 
     const updateNotificationBoxRecipient = await nest.notificationActions.updateNotificationBoxRecipient(data);
     const notificationBoxDocument = await nest.useModel('notificationBox', {

@@ -14,6 +14,7 @@ import {
   type UpdateStorageFileParams,
   updateStorageFileParamsType,
   type NotificationFirestoreCollections,
+  SIGNED_UPLOAD_URL_CONTENT_LENGTH_RANGE_HEADER,
   UPLOADS_FOLDER_PATH,
   iterateStorageListFilesByEachFile,
   type FirebaseStorageAccessorFile,
@@ -337,12 +338,20 @@ function _resolveSignedUploadUrlFilenameOrThrow(policy: StorageFilePurposeUpload
 /**
  * Factory for the `createStorageFileSignedUploadUrl` action.
  *
- * Issues a short-lived, content-type-pinned signed PUT URL into the caller's
- * `/uploads/u/{uid}/...` namespace. The path, content-type, and size cap are
- * derived from the per-purpose policy resolved from the
- * `storageFileSignedUploadPolicies` registry on the context, so the URL can
- * only write to a location that both `storage.rules` and the
- * `StorageFileInitializeFromUploadService` initializer accept.
+ * Issues a short-lived signed PUT URL into the caller's `/uploads/u/{uid}/...`
+ * namespace. The path, content-type, and size cap are derived from the
+ * per-purpose policy resolved from the `storageFileSignedUploadPolicies`
+ * registry on the context, so the URL can only write to a location that the
+ * `StorageFileInitializeFromUploadService` initializer accepts.
+ *
+ * A signed URL bypasses `storage.rules`, so the limits have to be part of the
+ * signature. The content-type and an `x-goog-content-length-range` of 0 to the
+ * policy's `maxFileSizeBytes` are both signed, and Cloud Storage applies the
+ * range to the bytes it receives. `params.fileSizeBytes` is only what the caller
+ * declares: checking it here fails early, but does not limit the upload.
+ *
+ * The caller must send every header in `result.requiredHeaders`. A PUT that
+ * leaves out a signed header is refused.
  *
  * Minting a URL does NOT create a StorageFile document — `result.modelKeys` is
  * always empty. The document is created later by the upload-complete pipeline.
@@ -377,10 +386,12 @@ export function createStorageFileSignedUploadUrlFactory(context: StorageFileServ
         throw internalServerError('Signed url function appears to not be available.');
       }
 
+      const extensionHeaders = { [SIGNED_UPLOAD_URL_CONTENT_LENGTH_RANGE_HEADER]: `0,${policy.maxFileSizeBytes}` };
       const uploadUrl = await file.getSignedUrl({
         action: 'write',
         expiresIn: expiresInMs,
-        contentType
+        contentType,
+        extensionHeaders
       });
 
       return {
@@ -388,7 +399,7 @@ export function createStorageFileSignedUploadUrlFactory(context: StorageFileServ
         uploadUrl,
         uploadPath: pathString,
         expiresAt: expiresAtDate.getTime(),
-        requiredHeaders: { 'content-type': contentType },
+        requiredHeaders: { 'content-type': contentType, ...extensionHeaders },
         maxFileSizeBytes: policy.maxFileSizeBytes,
         purpose: policy.purpose
       };

@@ -851,6 +851,30 @@ await withCliInterruptSignal(async (signal) => {
   Ctrl+C exits immediately.
 - Keep output to counts, bytes and failure codes (`failedCodes`). Task `key`s are never printed.
 
+## Bundling an app CLI
+
+Set `thirdParty: true` on the CLI's `@nx/esbuild:esbuild` target, so its npm dependencies are inlined:
+
+```json
+"build": {
+  "executor": "@nx/esbuild:esbuild",
+  "options": { "bundle": true, "thirdParty": true, "format": ["esm"], "platform": "node", "external": ["class-validator", "class-transformer"] }
+}
+```
+
+With `thirdParty: false`, every command starts by importing them from `node_modules`, and `date-fns` (which
+`@dereekb/date` and `@dereekb/firebase` import) costs about 2 s of CPU by itself. Node 24 re-parses the owning
+package's `exports` map on each ESM resolve; `date-fns` 4 has a 138 KB map and a 304-module barrel. A CLI whose
+bundle has no bare `date-fns` import does not pay this.
+
+If esbuild then reports unresolved optional plugins of `oxfmt` (`@prettier/plugin-oxc`, `prettier-plugin-astro`, ...),
+add them to `external`. They are reached only through lazy `import()` for languages the CLI never formats.
+`apps/demo-cli/project.json` has the full list.
+
+`tools/scripts/check-cli-startup.mjs` in the dbx-components workspace is the guard: it runs `<cli> --version` and
+fails on a package with a very large `exports` map loaded from `node_modules`, or on startup CPU over 20x a bare
+`node -e 0`.
+
 ## Build-time API manifest
 
 `dbx-cli-firebase-api-manifest` writes the app's `api.manifest.generated.ts` during the build. It
@@ -1093,3 +1117,11 @@ symlink that leaves the folder is an error: the generator exits 1 and deletes an
 List it in both `build.dependsOn` and `serve.dependsOn`: unlike the notification manifest, the server reads this one at
 runtime. Never point `docsRoot` at (or under) the download module's `secureAssetsRoot`, or every doc could be minted as a
 signed download regardless of its audience.
+
+---
+
+## Publishing to npm from CircleCI
+
+`dbx-cli-publish-npm` publishes every package that has a `ci-publish-npmjs` target through npm trusted publishing. It asks npm
+about all of them before it publishes the first one, publishes dependencies first, and can be rerun. Options and setup:
+[refs/npm-publish/REF.md](./refs/npm-publish/REF.md).

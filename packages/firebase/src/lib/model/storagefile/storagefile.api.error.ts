@@ -25,6 +25,11 @@ export interface UploadedFileInitializationFailedErrorData {
 }
 
 /**
+ * The initialization error of an uploaded file that is larger than its upload policy allows.
+ */
+export const UPLOADED_FILE_TOO_LARGE_ERROR_CODE = 'UPLOADED_FILE_TOO_LARGE';
+
+/**
  * Thrown if the target uploaded file initialization was successful, but produced no new StorageFileDocument.
  */
 export const UPLOADED_FILE_INITIALIZATION_DISCARDED_ERROR_CODE = 'UPLOADED_FILE_INITIALIZATION_DISCARDED';

@@ -1,11 +1,11 @@
-import { mkdtempSync, readFileSync, statSync, existsSync } from 'node:fs';
+import { mkdtempSync, readFileSync, statSync, existsSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { templateArchiveFromDirectory } from './archive.js';
 import { deriveSetupNaming } from './naming.js';
 import { buildSetupTokenTable } from './tokens.js';
-import { buildScaffoldPlan, applyScaffoldPlan } from './scaffold.js';
+import { buildScaffoldPlan, applyScaffoldPlan, literalScaffoldEntry } from './scaffold.js';
 
 const TEMPLATES_DIR = resolve(__dirname, '../../../templates');
 const ARCHIVE = templateArchiveFromDirectory(TEMPLATES_DIR);
@@ -72,6 +72,18 @@ describe('applyScaffoldPlan', () => {
 
     const execMode = statSync(join(dest, 'exec-with-emulator.sh')).mode;
     expect(execMode & 0o111).toBeGreaterThan(0);
+  });
+
+  it('writes a keepExisting entry when the file is missing and keeps it when present', () => {
+    const destPath = join(tempDir(), '.env');
+    const plan = [literalScaffoldEntry({ destPath, content: 'KEY=template\n', keepExisting: true })];
+
+    expect(applyScaffoldPlan({ archive: ARCHIVE, plan })).toEqual([{ destPath, mode: 'text', skipped: false }]);
+    expect(readFileSync(destPath, 'utf8')).toBe('KEY=template\n');
+
+    writeFileSync(destPath, 'KEY=edited\n');
+    expect(applyScaffoldPlan({ archive: ARCHIVE, plan })).toEqual([{ destPath, mode: 'text', skipped: false, kept: true }]);
+    expect(readFileSync(destPath, 'utf8')).toBe('KEY=edited\n');
   });
 
   it('does not touch disk under dryRun', () => {

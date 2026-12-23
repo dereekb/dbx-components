@@ -3,6 +3,7 @@
   "title": "Stripe",
   "kind": "external",
   "purpose": "Payments: the Stripe API client and the Stripe webhook receiver.",
+  "feature": "calling Stripe",
   "configure": "Import StripeWebhookModule (it imports StripeModule) from @dereekb/nestjs/stripe in the API app module. Both read process.env through Nest's ConfigService (stripeServiceConfigFactory), which asserts both keys at boot.",
   "refs": ["dbx__guide__add-integration", "dbx-api-backend"],
   "keywords": ["stripe", "payments", "stripe webhook"],
@@ -19,9 +20,24 @@
         {
           "entry": "@dereekb/nestjs/stripe",
           "symbol": "stripeServiceConfigFactory",
-          "file": "stripe/src/lib/stripe.module.ts"
+          "file": "stripe/src/lib/stripe.module.ts",
+          "module": "StripeWebhookModule"
+        },
+        {
+          "entry": "@dereekb/nestjs/stripe",
+          "symbol": "StripeModule",
+          "file": "stripe/src/lib/stripe.module.ts",
+          "module": "StripeModule"
         }
       ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "source": {
+        "kind": "console"
+      },
+      "logs": ["No stripe secret specified"],
       "notes": "Boot checks presence only (stripe.config.ts), so the .env template placeholder boots dev and test."
     },
     {
@@ -37,9 +53,26 @@
         {
           "entry": "@dereekb/nestjs/stripe",
           "symbol": "stripeServiceConfigFactory",
-          "file": "stripe/src/lib/stripe.module.ts"
+          "file": "stripe/src/lib/stripe.module.ts",
+          "module": "StripeWebhookModule"
+        },
+        {
+          "entry": "@dereekb/nestjs/stripe",
+          "symbol": "StripeModule",
+          "file": "stripe/src/lib/stripe.module.ts",
+          "module": "StripeModule"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "feature": "receiving Stripe webhooks",
+      "source": {
+        "kind": "console"
+      },
+      "logs": ["No stripe webhook secret specified"],
+      "notes": "StripeModule asserts it too, so an app without the webhook module still needs some value."
     }
   ]
 }

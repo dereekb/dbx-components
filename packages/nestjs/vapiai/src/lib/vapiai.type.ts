@@ -15,7 +15,7 @@ export type VapiAiWebhookSecretToken = string;
  * Type of verification to use for validating webhook events.
  *
  * none:
- * - no verification is performed
+ * - no verification is performed, so anyone can send events. Only used when set explicitly.
  *
  * secret:
  * - uses the x-vapi-secret header to verify the webhook event by comparing it to the secret

@@ -5,7 +5,8 @@
  * CLI dependency.
  *
  * Covered edits:
- * - nx.json: `workspaceLayout`, `targetDefaults` (build-base / build / vitest), `tui`, `release`
+ * - nx.json: `workspaceLayout`, `targetDefaults` (build-base / build / vitest / lint), `plugins` (`@nx/eslint/plugin`),
+ *   `cacheDirectory`, `migrate`, `tui`, `release`
  * - firebase.json: `functions`, `firestore`, `emulators`
  * - tsconfig.base.json: `compilerOptions`
  * - api tsconfig.json: `compilerOptions.esModuleInterop = false`, `references` += `tsconfig.spec.json`
@@ -72,10 +73,50 @@ export const SETUP_NX_RELEASE_CONFIG: JsonObject = {
 };
 
 /**
+ * The plugin that infers every project's `lint` target. Nx 24 removed the `@nx/eslint:lint` executor, and Nx silently
+ * drops a project.json `lint` key that no plugin covers.
+ */
+const ESLINT_NX_PLUGIN = '@nx/eslint/plugin';
+
+/**
+ * An nx.json `plugins` entry: a bare plugin name, or an object with its options.
+ */
+type NxPluginEntry = string | JsonObject;
+
+/**
+ * Registers {@link ESLINT_NX_PLUGIN} for the whole apps and components folders. The generators add their own registration,
+ * so an existing entry is replaced rather than kept.
+ *
+ * `cwd: 'workspaceRoot'` runs ESLint from the root, because the lint-cache in `@dereekb/dbx-cli` passes a
+ * workspace-relative `--output-file`.
+ *
+ * @param plugins - The current nx.json `plugins`.
+ * @param naming - Derived naming (for the workspace layout dirs).
+ * @returns The plugins with exactly one ESLint registration, placed last.
+ */
+function withEslintPluginRegistration(plugins: Maybe<readonly NxPluginEntry[]>, naming: SetupNaming): readonly NxPluginEntry[] {
+  const isEslintPlugin = (entry: NxPluginEntry): boolean => (typeof entry === 'string' ? entry : entry['plugin']) === ESLINT_NX_PLUGIN;
+  const current = plugins ?? [];
+  const existing = current.find(isEslintPlugin);
+  const registration: JsonObject = {
+    ...(typeof existing === 'object' ? existing : undefined), // keeps a host's own `exclude`
+    plugin: ESLINT_NX_PLUGIN,
+    options: { cwd: 'workspaceRoot', targetName: 'lint' },
+    include: [`${naming.appsFolder}/**/*`, `${naming.componentsFolder}/**/*`]
+  };
+  return [...current.filter((entry) => !isEslintPlugin(entry)), registration];
+}
+
+/**
  * Applies the nx.json edits (script lines 244, 495-504), including the `release`
  * config `tools/scripts/release.mjs` needs. Also strips any `nxCloudId` left by
  * `create-nx-workspace` — the workspace is created with `--nxCloud=skip`, so the
  * project never connects to Nx Cloud.
+ *
+ * `cacheDirectory` is pinned because Nx 23.2+ otherwise keeps the cache and task DB in `~/.nx`, outside the checkout. The
+ * dev container only shares the checkout, so it would start with a cold cache on every launch.
+ *
+ * `migrate.createCommits` is off so `nx migrate` never commits by itself.
  *
  * @param nxJson - The parsed nx.json.
  * @param naming - Derived naming (for the workspace layout dirs).
@@ -86,7 +127,7 @@ export function applyNxJsonEdits(nxJson: JsonObject, naming: SetupNaming): JsonO
   targetDefaults['build-base'] = { cache: true };
   targetDefaults['build'] = { dependsOn: ['^build'], inputs: ['production', '^production'], cache: true };
   // Keyed by target name rather than by the `@nx/vitest:test` executor, which Nx
-  // deprecated for removal in v24. The scaffolded projects run vitest through
+  // 24 removed. The scaffolded projects run vitest through
   // `nx:run-commands` targets named `test` (and `run-tests` for emulator-wrapped
   // projects), so the defaults attach by name.
   const vitestTargetDefault = {
@@ -96,10 +137,16 @@ export function applyNxJsonEdits(nxJson: JsonObject, naming: SetupNaming): JsonO
   };
   targetDefaults['test'] = { ...vitestTargetDefault };
   targetDefaults['run-tests'] = { ...vitestTargetDefault };
+  // ESLint keeps its own cache, so Nx does not cache the target. The location is set per project here because the
+  // generated e2e project has no project.json template: without one, ESLint writes an unignored `.eslintcache` at the root.
+  targetDefaults['lint'] = { cache: false, options: { cache: true, 'cache-strategy': 'content', 'cache-location': '.cache/eslint/{projectName}' } };
   return {
     ...withoutKeys(nxJson, ['nxCloudId']),
     workspaceLayout: { appsDir: naming.appsFolder, libsDir: naming.componentsFolder },
     targetDefaults,
+    plugins: withEslintPluginRegistration(nxJson['plugins'] as Maybe<readonly NxPluginEntry[]>, naming),
+    cacheDirectory: '.nx/cache',
+    migrate: { ...(nxJson['migrate'] as JsonObject), createCommits: false },
     tui: { enabled: false },
     release: SETUP_NX_RELEASE_CONFIG
   };
@@ -127,10 +174,12 @@ const DBX_PEER_ALIGNED_ANGULAR_PACKAGES: readonly string[] = [
  * {@link DEFAULT_SETUP_CORE_VERSIONS}.`dbxComponents` release, so the reconcile `npm install`
  * resolves.
  *
- * The `@dereekb` Angular peers are exact versions rather than ranges (`"@angular/core": "22.1.4"`),
- * while `create-nx-workspace` scaffolds the framework packages as `~22.0.4` — a range that resolves
- * to a 22.0.x no `@dereekb` package accepts and that `@angular/build` rejects outright. So every
- * framework package is pinned onto the one patch the install phases use. The rest follow their own
+ * The `@dereekb` Angular peers are exact versions rather than ranges (`"@angular/core": "22.3.3"`),
+ * while `create-nx-workspace` scaffolds the framework packages as `~22.2.0` — a range that resolves
+ * to a 22.2.x no `@dereekb` package accepts. So every framework package is pinned onto the one patch
+ * the install phases use. That pin must not be on an older minor than the generated `@angular/build`:
+ * analogjs picks the build API it calls from the framework version, so a 22.1 framework beside a 22.2
+ * `@angular/build` fails every Angular suite on `Hash utility must be initialized`. The rest follow their own
  * exact peers: express 5 (`@dereekb/calcom` / `@dereekb/firebase-server`), typescript and
  * `@typescript-eslint` (the `@dereekb` eslint config packages the root `eslint.config.mjs` imports),
  * and analogjs (`@dereekb/vitest`).
@@ -147,17 +196,27 @@ export const DBX_PEER_ALIGNED_DEPENDENCY_VERSIONS: Readonly<Record<string, strin
   express: '^5.2.1',
   '@types/express': '^5.0.0',
   typescript: '6.0.3',
-  'typescript-eslint': '8.69.0',
-  '@typescript-eslint/parser': '8.69.0',
-  '@typescript-eslint/utils': '8.69.0',
-  '@analogjs/vite-plugin-angular': '~2.7.1',
-  '@analogjs/vitest-angular': '~2.7.1'
+  'typescript-eslint': '8.76.0',
+  '@typescript-eslint/parser': '8.76.0',
+  '@typescript-eslint/utils': '8.76.0',
+  '@analogjs/vite-plugin-angular': '~3.2.0',
+  '@analogjs/vitest-angular': '~3.2.0'
 };
 
 /**
+ * Aligned packages that a workspace needs in its own package.json even though the generators leave them out.
+ *
+ * `@dereekb/firebase` peers one exact `@typescript-eslint/parser`, but Nx 24 only declares `typescript-eslint`, by caret range.
+ * Without a pin, npm hoists the parser of whichever release is newest, `--force` keeps it, and a plain `npm ci` then rejects
+ * the lockfile.
+ */
+const DBX_PEER_ALIGNED_TYPESCRIPT_ESLINT_PACKAGES: readonly string[] = ['@typescript-eslint/parser'];
+
+/**
  * Pins the dependency versions in {@link DBX_PEER_ALIGNED_DEPENDENCY_VERSIONS} on
- * whichever `dependencies` / `devDependencies` section already declares them
- * (never adds a package that is not present). Pure. This replaces the `overrides`
+ * whichever `dependencies` / `devDependencies` section already declares them. A package that is not
+ * present is not added, except the {@link DBX_PEER_ALIGNED_TYPESCRIPT_ESLINT_PACKAGES} in the section that
+ * declares `typescript-eslint`. Pure. This replaces the `overrides`
  * block / `.npmrc legacy-peer-deps` workarounds — aligning the declared versions
  * with the `@dereekb` peers is the real fix.
  *
@@ -166,11 +225,13 @@ export const DBX_PEER_ALIGNED_DEPENDENCY_VERSIONS: Readonly<Record<string, strin
  */
 export function alignDbxPeerDependencies(pkg: JsonObject): JsonObject {
   const next: JsonObject = { ...pkg };
+  const isDeclared = (name: string): boolean => ['dependencies', 'devDependencies'].some((section) => (pkg[section] as Maybe<JsonObject>)?.[name] !== undefined);
   for (const section of ['dependencies', 'devDependencies']) {
     const deps = next[section];
     if (deps != null && typeof deps === 'object') {
       const updated: JsonObject = { ...(deps as JsonObject) };
-      for (const name of Object.keys(updated)) {
+      const missing = updated['typescript-eslint'] === undefined ? [] : DBX_PEER_ALIGNED_TYPESCRIPT_ESLINT_PACKAGES.filter((name) => !isDeclared(name));
+      for (const name of [...Object.keys(updated), ...missing]) {
         const pinned = DBX_PEER_ALIGNED_DEPENDENCY_VERSIONS[name];
         if (pinned !== undefined) {
           updated[name] = pinned;
@@ -208,11 +269,9 @@ export function removeVerdaccioFromPackageJson(pkg: JsonObject): JsonObject {
 
 /**
  * The `format` / `format-check` npm scripts that front the oxfmt formatter.
- * Nx only grew oxfmt support after the version this scaffolds onto — there, the
- * built-in `nx format:write` / `nx format:check` import prettier unconditionally
- * and fail without it — so a scaffolded oxfmt workspace needs its own entry
- * points. Mirrors the `format` / `format-check` nx targets in the root
- * `project.template.json`.
+ * They run oxfmt over the whole workspace, while `nx format:write` / `nx format:check`
+ * (which support oxfmt as of Nx 24) only cover the changed files by default. Mirrors
+ * the `format` / `format-check` nx targets in the root `project.template.json`.
  */
 export const OXFMT_PACKAGE_JSON_SCRIPTS: Readonly<Record<string, string>> = {
   format: 'oxfmt --write .',

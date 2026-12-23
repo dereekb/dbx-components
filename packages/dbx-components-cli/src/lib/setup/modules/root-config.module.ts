@@ -43,13 +43,20 @@ const ROOT_LEVEL_FILES: readonly { readonly archivePath: string; readonly dest: 
  */
 function specifierEnvFileHeader(specifier: string): string {
   const upperSpecifier = specifier.toUpperCase();
-  return [`# Public, non-secret ${specifier} values only (KEY=value). This file is committed, and the deploy copies it beside the`, `# generated .env, where the Firebase CLI loads it last: a key here replaces the CI value. Secrets go in your CI`, `# environment as KEY_${upperSpecifier} (or KEY), never here.`, ''].join(
-    '\n'
-  );
+  return [`# Public, non-secret ${specifier} values only (KEY=value). This file is committed, and the deploy copies it beside the`, `# generated .env, where the Firebase CLI loads it last: a key here replaces the CI value. Secrets go in your CI`, `# environment as KEY_${upperSpecifier}, never here.`, ''].join('\n');
 }
 
 /**
- * Builds the root scaffold plan.
+ * The starting `.env.local`. The API specs start the whole app, and under test Mailgun needs its sandbox keys. They never
+ * send, so a placeholder is enough.
+ */
+const LOCAL_ENV_FILE_CONTENT = ['# Local dev and test values. This file is gitignored: real secrets go here, never in .env.', '# The API tests cannot start without the Mailgun sandbox keys. They never send, so any value works.', 'MAILGUN_SANDBOX_API_KEY=placeholder', 'MAILGUN_SANDBOX_DOMAIN=placeholder', ''].join(
+  '\n'
+);
+
+/**
+ * Builds the root scaffold plan. The `.env*` files are written once: the project and its add-ons edit them after setup, so a
+ * re-run keeps them.
  *
  * @param context - The shared setup context.
  * @returns The plan entries.
@@ -59,14 +66,16 @@ function buildPlan(context: SetupContext): readonly ScaffoldPlanEntry[] {
 
   // The whole root/ subtree, minus the apps-demo files (owned by the app module), with the
   // test-demo-api.sh rename applied.
-  const rootSubtree = buildScaffoldPlan({ archive, subtree: 'root', destRoot: workspaceRoot, tokens, pathOverrides: new Map([['root/test-demo-api.sh', `test-${naming.apiAppName}.sh`]]) }).filter((entry) => !entry.archivePath?.startsWith('root/apps-demo/'));
+  const rootSubtree = buildScaffoldPlan({ archive, subtree: 'root', destRoot: workspaceRoot, tokens, pathOverrides: new Map([['root/test-demo-api.sh', `test-${naming.apiAppName}.sh`]]) })
+    .filter((entry) => !entry.archivePath?.startsWith('root/apps-demo/'))
+    .map((entry) => (entry.archivePath === 'root/.env' ? { ...entry, keepExisting: true } : entry));
 
   const topLevel = ROOT_LEVEL_FILES.map((file) => archiveScaffoldEntry({ archivePath: file.archivePath, destPath: join(workspaceRoot, file.dest), tokens, tokensOverride: file.noTokens ? [] : undefined }));
 
   const literals: readonly ScaffoldPlanEntry[] = [
-    literalScaffoldEntry({ destPath: join(workspaceRoot, '.env.local'), content: 'SECRETS=\n' }),
-    literalScaffoldEntry({ destPath: join(workspaceRoot, '.env.prod'), content: specifierEnvFileHeader('prod') }),
-    literalScaffoldEntry({ destPath: join(workspaceRoot, '.env.staging'), content: specifierEnvFileHeader('staging') })
+    literalScaffoldEntry({ destPath: join(workspaceRoot, '.env.local'), content: LOCAL_ENV_FILE_CONTENT, keepExisting: true }),
+    literalScaffoldEntry({ destPath: join(workspaceRoot, '.env.prod'), content: specifierEnvFileHeader('prod'), keepExisting: true }),
+    literalScaffoldEntry({ destPath: join(workspaceRoot, '.env.staging'), content: specifierEnvFileHeader('staging'), keepExisting: true })
   ];
 
   return [...rootSubtree, ...topLevel, ...literals];
@@ -98,14 +107,17 @@ export const ROOT_MODULE: SetupModule = {
 
     // husky / commitlint / oxfmt (script line 451) + husky init (457)
     //
-    // `eslint` rides along with the plugins rather than being installed on its own: the generators
-    // leave the workspace on the `^9.8.0` line `@nx/eslint` scaffolds, and `eslint-plugin-unicorn`
-    // peers `eslint >= 10.4`. Installed separately, this command would resolve against the declared
-    // v9 and fail with ERESOLVE; in the same command npm resolves the upgrade and the plugins together.
-    await shell.run('npm', ['install', '-D', 'husky', dep('oxfmt'), '@commitlint/cli', '@commitlint/config-angular', dep('eslint'), dep('eslint-plugin-import-x'), dep('eslint-plugin-unused-imports'), dep('eslint-plugin-jsdoc'), dep('eslint-plugin-sonarjs'), dep('eslint-plugin-unicorn')], {
-      cwd: workspaceRoot,
-      dryRun
-    });
+    // `eslint` rides along with the plugins rather than being installed on its own: `@nx/eslint`
+    // scaffolds `^10.0.0`, while `eslint-plugin-unicorn` peers `eslint >= 10.4`. In the same command
+    // npm resolves the pinned eslint and the plugins together.
+    await shell.run(
+      'npm',
+      ['install', '-D', 'husky', dep('oxfmt'), '@commitlint/cli', '@commitlint/config-angular', dep('eslint'), dep('eslint-plugin-import-x'), dep('eslint-import-resolver-typescript'), dep('eslint-plugin-unused-imports'), dep('eslint-plugin-jsdoc'), dep('eslint-plugin-sonarjs'), dep('eslint-plugin-unicorn')],
+      {
+        cwd: workspaceRoot,
+        dryRun
+      }
+    );
     await shell.run('npx', ['husky', 'init'], { cwd: workspaceRoot, dryRun });
 
     // tools/scripts/release.mjs imports these directly, so they must be declared

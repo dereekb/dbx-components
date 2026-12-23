@@ -248,6 +248,8 @@ Currently the emulators do not [shut down gracefully](https://github.com/firebas
 
 The CI is responsible for deployments. `nx make-env demo-api` writes `dist/apps/demo-api/.env` from the `.env` template. Every template key is resolved from the environment (`KEY_PROD`, `KEY_prod`, then `KEY`). Nx has already loaded the template into the environment, so a key CircleCI does not set keeps its template value, and a `placeholder` makes the build throw. It then copies `.env.prod` beside it. The Firebase CLI loads `.env` and then `.env.prod`, so a key in `.env.prod` wins over the CircleCI value. Keep only public values there (`CLIENT_APP_URL`, the Mailgun sender), never a secret.
 
+Random secrets such as `OIDC_JWKS_ENCRYPTION_SECRET` (`generatedSecretKeys` in `make-env.js`) are the exception. They are read only from `KEY_PROD` or `KEY_prod`, because their plain key holds a dev value from `.env.local` or `.env`, and the build throws when one is missing. If the deployed API already runs on a value, keep that value: stored data is encrypted or signed with it.
+
 These are deployed to cloud functions. Note that anyone with access to your Google Cloud Console can read the runtime variables.
 
 #### CORS Issue

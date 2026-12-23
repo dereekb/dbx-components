@@ -265,7 +265,7 @@ export const RULE_CATALOG: readonly RuleEntry[] = [
     title: "A handler is wired in the API app's verb-map but no",
     whatItFlags: "A handler is wired in the API app's verb-map but no\n`<model>.api.ts` in any component declares this CRUD entry.",
     whenItApplies: "Every cell of the app's verb-map that is not declared by an upstream `*ModelCrudFunctionsConfig`.",
-    whenItDoesNotApply: 'Handlers exposed by an upstream `@dereekb/*` package whose api file lives outside the scanned component dirs.',
+    whenItDoesNotApply: "Handlers for calls an upstream `@dereekb/*` package declares, when the component's `package.json` lists that package or its `src/lib/functions.ts` imports it. The package is read from the workspace source or from `node_modules`.",
     canonicalFix: 'Either remove the orphan handler entry, or add the missing CRUD declaration to the matching `<model>.api.ts` so the surface is documented.',
     seeAlso: [
       {
@@ -2978,6 +2978,22 @@ export const RULE_CATALOG: readonly RuleEntry[] = [
     whenItApplies: 'Every initializer literal seen in the API.',
     whenItDoesNotApply: 'When the type identifier is imported from `@dereekb/firebase`/`@dereekb/firebase-server` — those are auto-trusted.',
     canonicalFix: 'Either declare the missing constant in the component or remove the initializer.'
+  },
+  {
+    code: 'STORAGEFILE_UPLOAD_INITIALIZER_POLICY_MISSING',
+    source: 'dbx_storagefile_m_validate_app',
+    severity: 'warning',
+    title: 'An upload initializer has no `uploadPolicy`',
+    whatItFlags: 'An upload initializer has no `uploadPolicy`.\n\nThe upload service then does no size check and passes a file of any size\nto `initialize()`.',
+    whenItApplies: 'Every `StorageFileInitializeFromUploadServiceInitializer` literal that leaves `uploadPolicy` out or sets it to `undefined`.',
+    whenItDoesNotApply: 'Initializers with `uploadPolicy: null` (no limit is wanted, or `initialize()` checks the size itself), and literals with a spread that may set it.',
+    canonicalFix: "Set `uploadPolicy` to the purpose's `<NAME>_UPLOAD_POLICY`, or to `null` to opt out.",
+    seeAlso: [
+      {
+        kind: 'artifact',
+        target: 'storagefile-upload-handler'
+      }
+    ]
   },
   {
     code: 'STORAGEFILE_UPLOAD_SERVICE_FACTORY_MISSING',

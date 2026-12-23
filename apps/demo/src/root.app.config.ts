@@ -35,6 +35,7 @@ import {
   provideDbxFirebaseAuthImpersonation,
   provideDbxFirebaseExternalConnections,
   provideDbxFirebaseFormSpaceTypeConfigService,
+  provideDbxFirebaseNoteTreeConfigService,
   provideDbxFirebaseLogin
 } from '@dereekb/dbx-firebase';
 import {
@@ -83,6 +84,7 @@ import {
   DEMO_TRELLO_BOT_EXTERNAL_CONNECTION_PROVIDER_TYPE,
   demoUserExternalConnectionAdminRule,
   DEMO_FORM_SPACE_TYPE_CONFIG_SERVICE,
+  DEMO_NOTE_TREE_CONFIGS,
   ProfileFunctions,
   GUESTBOOK_ENTRY_CREATED_NOTIFICATION_TEMPLATE_TYPE,
   GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE
@@ -451,7 +453,8 @@ export const APP_CONFIG: ApplicationConfig = {
         provideNotificationFirestoreCollections: true,
         provideStorageFileFirestoreCollections: true,
         provideCalendarFirestoreCollections: true,
-        provideFormSpaceFirestoreCollections: true
+        provideFormSpaceFirestoreCollections: true,
+        provideNoteTreeFirestoreCollections: true
       },
       modelContextService: {
         dbxFirebaseModelContextServiceClass: DemoFirebaseContextService
@@ -536,6 +539,7 @@ export const APP_CONFIG: ApplicationConfig = {
     // The SAME registry demo-api's submit gate reads, so a step the UI checks off is a step the server
     // would not object to. Passing the resolved service rather than the configs array keeps it one registry.
     provideDbxFirebaseFormSpaceTypeConfigService({ service: DEMO_FORM_SPACE_TYPE_CONFIG_SERVICE }),
+    provideDbxFirebaseNoteTreeConfigService({ configs: DEMO_NOTE_TREE_CONFIGS }),
     // A sibling of provideDbxFirebase() because it needs an app-supplied provider catalog and depends
     // on provideDbxFirestoreCollection() having run.
     provideDbxFirebaseExternalConnections({

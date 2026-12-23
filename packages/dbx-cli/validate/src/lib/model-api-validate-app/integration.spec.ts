@@ -1,12 +1,14 @@
-import { resolve } from 'node:path';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { reconcile } from './reconcile.js';
 import { expectedHandlerNames } from './naming.js';
 import { validateAppModelApi, formatValidationAsMarkdown } from './index.js';
 import { collectTsFiles } from '../_core/_validate/inspect.js';
 import { extractHandlerEntriesFromFiles } from './extract-handlers.js';
-import type { HandlerMcpReadOnly } from './types.js';
+import type { HandlerMcpReadOnly, ValidateReport } from './types.js';
 
 const WORKSPACE_ROOT = resolve(fileURLToPath(import.meta.url), '../../../../../../..');
 const COMPONENT_DIR = 'components/demo-firebase';
@@ -91,6 +93,104 @@ describe('validateAppModelApi (demo-firebase + demo-api)', () => {
   });
 });
 
+describe('validateAppModelApi (downstream project with installed packages)', () => {
+  const DOWNSTREAM_COMPONENT_DIR = 'components/myapp-firebase';
+  const DOWNSTREAM_API_DIR = 'apps/myapp-api';
+
+  // Shaped like a scaffolded project: `paths` maps only its own library, the library's package.json lists no `@dereekb/*`
+  // package, and `@dereekb/firebase` is installed, so it ships declaration files.
+  const DOWNSTREAM_FILES: Readonly<Record<string, string>> = {
+    'tsconfig.base.json': JSON.stringify({ compilerOptions: { paths: { 'myapp-firebase': [`${DOWNSTREAM_COMPONENT_DIR}/src/index.ts`] } } }),
+    [`${DOWNSTREAM_COMPONENT_DIR}/package.json`]: JSON.stringify({ name: 'myapp-firebase', dependencies: { tslib: '^2.3.0' } }),
+    [`${DOWNSTREAM_COMPONENT_DIR}/src/lib/functions.ts`]: `import { storageFileFunctionMap, StorageFileFunctions } from '@dereekb/firebase';\n`,
+    'node_modules/@dereekb/firebase/src/lib/model/storagefile/storagefile.api.d.ts': `import { type ModelFirebaseCrudFunctionConfigMap } from '../../client';
+/**
+ * Parameters for creating a StorageFile.
+ */
+export interface CreateStorageFileParams {
+  readonly key?: string;
+}
+/**
+ * Parameters for deleting a StorageFile.
+ */
+export interface DeleteStorageFileParams {
+  readonly key: string;
+}
+export type StorageFileFunctionTypeMap = {};
+export type StorageFileModelCrudFunctionsConfig = {
+  readonly storageFile: {
+    readonly create: {
+      /**
+       * Creates a StorageFile.
+       */
+      _: CreateStorageFileParams;
+    };
+    /**
+     * Deletes a StorageFile.
+     */
+    readonly delete: DeleteStorageFileParams;
+  };
+};
+export declare const storageFileModelCrudFunctionsConfig: ModelFirebaseCrudFunctionConfigMap<StorageFileModelCrudFunctionsConfig, StorageFileTypes>;
+export declare const storageFileFunctionMap: import("../..").ModelFirebaseFunctionMapFactory<StorageFileFunctionTypeMap, StorageFileModelCrudFunctionsConfig>;
+`,
+    [`${DOWNSTREAM_API_DIR}/src/app/function/model/crud.functions.ts`]: `import { onCallCreateModel, onCallSpecifierHandler, type OnCallModelMap } from '@dereekb/firebase-server';
+import { storageFileCreate, storageFileCreateUndeclared } from '../storagefile/storagefile.create';
+
+export const MYAPP_CREATE_MODEL_MAP: MyappOnCallCreateModelMap = {
+  storageFile: onCallSpecifierHandler({
+    _: storageFileCreate,
+    undeclared: storageFileCreateUndeclared
+  })
+};
+
+export const MYAPP_CALL_MODEL_MAP: OnCallModelMap = {
+  create: onCallCreateModel(MYAPP_CREATE_MODEL_MAP)
+};
+`
+  };
+
+  let workspaceRoot: string;
+  let report: ValidateReport;
+
+  beforeAll(async () => {
+    workspaceRoot = await mkdtemp(join(tmpdir(), 'dbx-model-api-downstream-'));
+
+    for (const [path, text] of Object.entries(DOWNSTREAM_FILES)) {
+      const absPath = join(workspaceRoot, path);
+      await mkdir(dirname(absPath), { recursive: true });
+      await writeFile(absPath, text);
+    }
+
+    report = await validateAppModelApi({
+      componentAbs: join(workspaceRoot, DOWNSTREAM_COMPONENT_DIR),
+      componentDir: DOWNSTREAM_COMPONENT_DIR,
+      apiAbs: join(workspaceRoot, DOWNSTREAM_API_DIR),
+      apiDir: DOWNSTREAM_API_DIR
+    });
+  });
+
+  afterAll(async () => {
+    await rm(workspaceRoot, { recursive: true, force: true });
+  });
+
+  it('matches a wired handler with the installed declaration', () => {
+    const row = report.entries.find((e) => e.model === 'storageFile' && e.verb === 'create' && e.specifier === '_');
+    expect(row?.handler?.handlerName).toBe('storageFileCreate');
+    expect(row?.declared?.sourceFile).toBe('node_modules/@dereekb/firebase/src/lib/model/storagefile/storagefile.api.d.ts');
+    expect(row?.declared?.description).toBe('Creates a StorageFile.');
+  });
+
+  it('does not report an installed call the app leaves unwired', () => {
+    expect(report.entries.filter((e) => e.verb === 'delete')).toEqual([]);
+    expect(report.issues.filter((i) => i.code === 'MISSING_HANDLER')).toEqual([]);
+  });
+
+  it('keeps a handler no package declares as an orphan', () => {
+    expect(report.issues.map((i) => `${i.code} ${i.model}.${i.verb}.${i.specifier}`)).toEqual(['ORPHAN_HANDLER storageFile.create.undeclared']);
+  });
+});
+
 describe('HANDLER_MCP_READ_ONLY_UNSET (demo-firebase + demo-api)', () => {
   const HEALTH_CHECK_REL = 'src/app/function/notification/notificationuser.update.ts';
   const HEALTH_CHECK_HANDLER_DECLARATION = /^export const notificationUserHealthCheck(?:Autofix)?:/;
@@ -105,7 +205,7 @@ describe('HANDLER_MCP_READ_ONLY_UNSET (demo-firebase + demo-api)', () => {
     expect(invokes).toEqual(['guestbookEntry.allPublishedEntries: declared(true)', 'guestbookEntry.entryDetails: declared(true)', 'notificationUser.healthCheck: declared(false)', 'notificationUser.healthCheckAutofix: declared(false)', 'openRouterPrompt.previewTemplate: declared(true)']);
     expect(report.issues.filter((x) => x.code === 'HANDLER_MCP_READ_ONLY_UNSET')).toHaveLength(0);
     expect(report.warningCount).toBe(0);
-    expect(report.errorCount).toBe(11);
+    expect(report.errorCount).toBe(4);
     expect(formatValidationAsMarkdown(report)).not.toContain('MCP read/write classification not checked');
   });
 

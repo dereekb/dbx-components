@@ -36,7 +36,7 @@ export enum ModelApiValidateAppCode {
    *
    * @dbxRuleSeverity error
    * @dbxRuleApplies Every cell of the app's verb-map that is not declared by an upstream `*ModelCrudFunctionsConfig`.
-   * @dbxRuleNotApplies Handlers exposed by an upstream `@dereekb/*` package whose api file lives outside the scanned component dirs.
+   * @dbxRuleNotApplies Handlers for calls an upstream `@dereekb/*` package declares, when the component's `package.json` lists that package or its `src/lib/functions.ts` imports it. The package is read from the workspace source or from `node_modules`.
    * @dbxRuleFix Either remove the orphan handler entry, or add the missing CRUD declaration to the matching `<model>.api.ts` so the surface is documented.
    * @dbxRuleSeeAlso tool:dbx_model_api_list_app
    */

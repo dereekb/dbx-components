@@ -1,0 +1,71 @@
+{
+  "name": "dbx-cli-publish-npm",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "packages/dbx-cli/publish-npm/src",
+  "projectType": "application",
+  "tags": [],
+  "implicitDependencies": [],
+  "targets": {
+    "build-base": {
+      "executor": "@nx/esbuild:esbuild",
+      "outputs": ["{workspaceRoot}/dist/packages/dbx-cli/publish-npm"],
+      "defaultConfiguration": "production",
+      "dependsOn": [
+        {
+          "projects": ["dbx-cli"],
+          "target": "build-base"
+        }
+      ],
+      "metadata": {
+        "description": "An explicit edge to dbx-cli:build-base, NOT `^build`. This entry point compiles into the parent's dist directory, which `dbx-cli:build-base` deletes and rewrites (rollup `deleteOutputPath: true`), so it cannot run before the parent -- but the edge has to be spelled out, because `^build` here would resolve to dbx-cli:build, which depends on this very target: a hard cycle. Either the children get `^build` or the parent aggregates them, never both; aggregating keeps one writer per dist directory.  It imports nothing but Node builtins, so there is nothing else to order against."
+      },
+      "options": {
+        "outputPath": "dist/packages/dbx-cli/publish-npm",
+        "main": "packages/dbx-cli/publish-npm/src/main.ts",
+        "tsConfig": "packages/dbx-cli/publish-npm/tsconfig.tool.json",
+        "format": ["esm"],
+        "platform": "node",
+        "target": "node20",
+        "bundle": true,
+        "thirdParty": false,
+        "skipTypeCheck": false,
+        "declaration": false,
+        "esbuildOptions": {
+          "banner": {
+            "js": "#!/usr/bin/env node\nimport { createRequire as __createRequire } from 'node:module';\nconst require = __createRequire(import.meta.url);"
+          }
+        }
+      },
+      "configurations": {
+        "production": {
+          "minify": false,
+          "sourcemap": false
+        }
+      }
+    },
+    "test": {
+      "dependsOn": ["build-base"],
+      "metadata": {
+        "description": "The spec runs the built bundle, which is the file npm ships."
+      }
+    },
+    "lint": {
+      "cache": false,
+      "inputs": [
+        "default",
+        "{workspaceRoot}/eslint.config.mjs",
+        "{workspaceRoot}/eslint.config.angular.mjs",
+        "{workspaceRoot}/eslint.config.library.mjs",
+        "{workspaceRoot}/eslint.plugins.mjs",
+        {
+          "externalDependencies": ["eslint"]
+        }
+      ],
+      "options": {
+        "cache": true,
+        "cache-location": ".cache/eslint/dbx-cli-publish-npm",
+        "cache-strategy": "content"
+      }
+    }
+  }
+}

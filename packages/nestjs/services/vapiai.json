@@ -3,6 +3,7 @@
   "title": "Vapi",
   "kind": "external",
   "purpose": "Voice AI agents through the Vapi API, and the Vapi webhook receiver.",
+  "feature": "calling Vapi",
   "configure": "VapiAiModule (vapiaiServiceConfigFactory) and VapiAiWebhookModule (vapiaiWebhookServiceConfigFactory) from @dereekb/nestjs/vapiai. The webhook constants live in webhook.vapi.config.ts, which the barrel does not re-export.",
   "refs": ["dbx__guide__add-integration", "dbx-api-backend"],
   "keywords": ["vapi", "voice ai", "vapi webhook"],
@@ -11,6 +12,7 @@
       "id": "webhook",
       "oneOf": [["VAPI_AI_WEBHOOK_HMAC_SECRET_TOKEN"], ["VAPI_AI_WEBHOOK_SECRET_TOKEN"]],
       "in": ["staging", "prod"],
+      "whenMissing": "boot",
       "description": "The webhook verifies requests with the HMAC secret or the shared secret token."
     }
   ],
@@ -27,9 +29,19 @@
         {
           "entry": "@dereekb/nestjs/vapiai",
           "symbol": "vapiaiServiceConfigFactory",
-          "file": "vapiai/src/lib/vapiai.module.ts"
+          "file": "vapiai/src/lib/vapiai.module.ts",
+          "module": "VapiAiModule"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "source": {
+        "kind": "console",
+        "url": "https://dashboard.vapi.ai/"
+      },
+      "logs": ["No Vapi.ai secret/token specified"]
     },
     {
       "key": "VAPI_AI_WEBHOOK_HMAC_SECRET_TOKEN",
@@ -41,9 +53,20 @@
         {
           "entry": "@dereekb/nestjs/vapiai",
           "symbol": "vapiaiWebhookServiceConfigFactory",
-          "file": "vapiai/src/lib/webhook/webhook.vapiai.module.ts"
+          "file": "vapiai/src/lib/webhook/webhook.vapiai.module.ts",
+          "module": "VapiAiWebhookModule"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
+      "feature": "receiving Vapi webhooks",
+      "source": {
+        "kind": "project",
+        "note": "the same value as in the Vapi dashboard"
+      },
+      "logs": ["No Vapi.ai webhook secret token specified"],
       "notes": "Member of the webhook group."
     },
     {
@@ -56,10 +79,20 @@
         {
           "entry": "@dereekb/nestjs/vapiai",
           "symbol": "vapiaiWebhookServiceConfigFactory",
-          "file": "vapiai/src/lib/webhook/webhook.vapiai.module.ts"
+          "file": "vapiai/src/lib/webhook/webhook.vapiai.module.ts",
+          "module": "VapiAiWebhookModule"
         }
       ],
-      "notes": "Member of the webhook group."
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
+      "feature": "receiving Vapi webhooks",
+      "source": {
+        "kind": "project",
+        "note": "the same value as in the Vapi dashboard"
+      },
+      "notes": "Member of the webhook group. Required when the verification type is secret."
     },
     {
       "key": "VAPI_AI_WEBHOOK_SECRET_VERIFICATION_TYPE",
@@ -73,10 +106,16 @@
         {
           "entry": "@dereekb/nestjs/vapiai",
           "symbol": "vapiaiWebhookServiceConfigFactory",
-          "file": "vapiai/src/lib/webhook/webhook.vapiai.module.ts"
+          "file": "vapiai/src/lib/webhook/webhook.vapiai.module.ts",
+          "module": "VapiAiWebhookModule"
         }
       ],
-      "notes": "Defaults to hmac when the HMAC secret is set, else secret (webhook.vapiai.verify.ts)."
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "boot"
+      },
+      "feature": "receiving Vapi webhooks",
+      "notes": "Defaults to hmac when the HMAC secret is set, else secret (webhook.vapiai.verify.ts). The API does not start with an unknown value. The value none turns verification off."
     },
     {
       "key": "VAPI_AI_WEBHOOK_SIGNATURE_PREFIX",
@@ -88,9 +127,15 @@
         {
           "entry": "@dereekb/nestjs/vapiai",
           "symbol": "vapiaiWebhookServiceConfigFactory",
-          "file": "vapiai/src/lib/webhook/webhook.vapiai.module.ts"
+          "file": "vapiai/src/lib/webhook/webhook.vapiai.module.ts",
+          "module": "VapiAiWebhookModule"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
+      "feature": "receiving Vapi webhooks"
     }
   ]
 }

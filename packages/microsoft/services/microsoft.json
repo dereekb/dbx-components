@@ -3,6 +3,7 @@
   "title": "Microsoft Graph (Entra ID OAuth)",
   "kind": "external",
   "purpose": "Microsoft Graph through an Entra ID app registration, for the per-user connect flow.",
+  "feature": "connecting Microsoft accounts",
   "links": {
     "docs": "https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app",
     "console": "https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade"
@@ -24,9 +25,19 @@
         {
           "entry": "@dereekb/microsoft/nestjs",
           "symbol": "microsoftOAuthServiceConfigFactory",
-          "file": "nestjs/src/lib/oauth/oauth.config.ts"
+          "file": "nestjs/src/lib/oauth/oauth.config.ts",
+          "module": "appMicrosoftOAuthModuleMetadata"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "source": {
+        "kind": "oauth-app",
+        "url": "https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade",
+        "note": "callback: <appOAuthUrl or appUrl>/oauth/microsoft/callback"
+      }
     },
     {
       "key": "MICROSOFT_OAUTH_CLIENT_SECRET",
@@ -41,9 +52,19 @@
         {
           "entry": "@dereekb/microsoft/nestjs",
           "symbol": "microsoftOAuthServiceConfigFactory",
-          "file": "nestjs/src/lib/oauth/oauth.config.ts"
+          "file": "nestjs/src/lib/oauth/oauth.config.ts",
+          "module": "appMicrosoftOAuthModuleMetadata"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "source": {
+        "kind": "oauth-app",
+        "url": "https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade",
+        "note": "callback: <appOAuthUrl or appUrl>/oauth/microsoft/callback"
+      }
     },
     {
       "key": "MICROSOFT_OAUTH_TENANT",
@@ -58,9 +79,20 @@
         {
           "entry": "@dereekb/microsoft/nestjs",
           "symbol": "microsoftOAuthServiceConfigFactory",
-          "file": "nestjs/src/lib/oauth/oauth.config.ts"
+          "file": "nestjs/src/lib/oauth/oauth.config.ts",
+          "module": "appMicrosoftOAuthModuleMetadata"
         }
       ],
+      "whenMissing": {
+        "unset": "boot",
+        "placeholder": "feature"
+      },
+      "source": {
+        "kind": "oauth-app",
+        "url": "https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade",
+        "note": "callback: <appOAuthUrl or appUrl>/oauth/microsoft/callback"
+      },
+      "logs": ["is multi-tenant; only a single tenant id"],
       "notes": "A single tenant id; common and other multi-tenant values throw (oauth.config.ts)."
     }
   ]

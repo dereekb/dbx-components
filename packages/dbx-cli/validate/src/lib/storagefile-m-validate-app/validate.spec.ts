@@ -22,15 +22,18 @@ export function userAvatarFileGroupIds(userId: FirebaseAuthUserId): StorageFileG
 
 const API_UPLOAD_SERVICE = `import { type StorageFileInitializeFromUploadService, type StorageFileInitializeFromUploadServiceConfig, type StorageFileInitializeFromUploadServiceInitializer, storageFileInitializeFromUploadService } from '@dereekb/firebase-server/model';
 import { USER_AVATAR_UPLOADED_FILE_TYPE_IDENTIFIER, USER_TEST_FILE_UPLOADED_FILE_TYPE_IDENTIFIER } from 'demo-firebase';
+import { USER_AVATAR_UPLOAD_POLICY, USER_TEST_FILE_UPLOAD_POLICY } from 'demo-firebase';
 
 export function demoStorageFileUploadServiceFactory(context): StorageFileInitializeFromUploadService {
   const userTestFileInitializer: StorageFileInitializeFromUploadServiceInitializer = {
     type: USER_TEST_FILE_UPLOADED_FILE_TYPE_IDENTIFIER,
+    uploadPolicy: USER_TEST_FILE_UPLOAD_POLICY,
     initialize: async () => null,
     determiner: null
   };
   const userAvatarInitializer: StorageFileInitializeFromUploadServiceInitializer = {
     type: USER_AVATAR_UPLOADED_FILE_TYPE_IDENTIFIER,
+    uploadPolicy: USER_AVATAR_UPLOAD_POLICY,
     initialize: async () => null,
     determiner: null
   };
@@ -467,5 +470,29 @@ describe('validateAppStorageFiles — aliased and namespaced @dereekb factory ca
 
   it.each(pins)('does not resolve %s', (_label, modify, expectExtraction) => {
     expectExtraction(extractAppStorageFiles(inspectionWith(modify)));
+  });
+});
+
+describe('validateAppStorageFiles — upload initializer policy', () => {
+  function runWithPolicyLine(line: string): ReturnType<typeof validateAppStorageFiles> {
+    return runWith(({ api }) => replaceInFile({ files: api, relPath: UPLOAD_SERVICE_PATH, from: '    uploadPolicy: USER_AVATAR_UPLOAD_POLICY,\n', to: line }));
+  }
+
+  it.each([
+    ['left out', ''],
+    ['undefined', '    uploadPolicy: undefined,\n']
+  ])('warns when uploadPolicy is %s', (_label, line) => {
+    const result = runWithPolicyLine(line);
+    expect(result.errorCount).toBe(0);
+    expect(result.violations).toHaveLength(1);
+    expect(result.violations[0]).toMatchObject({ code: 'STORAGEFILE_UPLOAD_INITIALIZER_POLICY_MISSING', severity: 'warning', side: 'api', file: UPLOAD_SERVICE_PATH });
+    expect(result.violations[0].message).toContain('userAvatarInitializer');
+  });
+
+  it.each([
+    ['null', '    uploadPolicy: null,\n'],
+    ['possibly set by a spread', '    ...baseInitializer,\n']
+  ])('does not warn when uploadPolicy is %s', (_label, line) => {
+    expect(runWithPolicyLine(line).violations).toEqual([]);
   });
 });

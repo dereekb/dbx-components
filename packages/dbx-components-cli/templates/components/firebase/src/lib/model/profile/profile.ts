@@ -2,6 +2,7 @@ import {
   firestoreModelIdentity,
   type CollectionReference,
   AbstractFirestoreDocument,
+  AbstractFirestoreDocumentWithParent,
   snapshotConverterFunctions,
   firestoreString,
   firestoreDate,
@@ -17,6 +18,11 @@ import {
 } from '@dereekb/firebase';
 import { type GrantedReadRole } from '@dereekb/model';
 
+/**
+ * Firestore collections of the profile model group.
+ *
+ * @dbxModelGroup Profile
+ */
 export interface ProfileFirestoreCollections {
   profileCollection: ProfileFirestoreCollection;
   profilePrivateCollectionFactory: ProfilePrivateFirestoreCollectionFactory;
@@ -28,6 +34,12 @@ export type ProfileTypes = typeof profileIdentity | typeof profilePrivateIdentit
 // MARK: Profile
 export const profileIdentity = firestoreModelIdentity('profile', 'pr');
 
+/**
+ * A user's profile, keyed by the user's uid.
+ *
+ * @dbxModel
+ * @dbxModelRead owner
+ */
 export interface Profile extends UserRelated, UserRelatedById {
   /**
    * Unique username.
@@ -77,6 +89,12 @@ export function profileFirestoreCollection(firestoreContext: FirestoreContext): 
 // MARK: Profile Private
 export const profilePrivateIdentity = firestoreModelIdentity(profileIdentity, 'profilePrivate', 'prp');
 
+/**
+ * Private profile data. Read and written only by the server.
+ *
+ * @dbxModel
+ * @dbxModelServerOnly
+ */
 export interface ProfilePrivate {
   /**
    * Date the profile was created at.
@@ -86,7 +104,7 @@ export interface ProfilePrivate {
 
 export type ProfilePrivateRoles = 'owner' | GrantedReadRole;
 
-export class ProfilePrivateDocument extends AbstractFirestoreDocument<ProfilePrivate, ProfilePrivateDocument, typeof profilePrivateIdentity> {
+export class ProfilePrivateDocument extends AbstractFirestoreDocumentWithParent<Profile, ProfilePrivate, ProfilePrivateDocument, typeof profilePrivateIdentity> {
   get modelIdentity() {
     return profilePrivateIdentity;
   }
@@ -104,7 +122,7 @@ export function profilePrivateCollectionReferenceFactory(context: FirestoreConte
   };
 }
 
-export type ProfilePrivateFirestoreCollection = SingleItemFirestoreCollection<ProfilePrivate, Profile, ProfilePrivateDocument>;
+export type ProfilePrivateFirestoreCollection = SingleItemFirestoreCollection<ProfilePrivate, Profile, ProfilePrivateDocument, ProfileDocument>;
 export type ProfilePrivateFirestoreCollectionFactory = (parent: ProfileDocument) => ProfilePrivateFirestoreCollection;
 
 export function profilePrivateFirestoreCollectionFactory(firestoreContext: FirestoreContext): ProfilePrivateFirestoreCollectionFactory {

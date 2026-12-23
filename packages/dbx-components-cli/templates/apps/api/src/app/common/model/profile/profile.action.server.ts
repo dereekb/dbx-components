@@ -65,9 +65,7 @@ export function initProfileForUidFactory({ profileCollection: profileFirestoreCo
 }
 
 export function updateProfileFactory({ firebaseServerActionTransformFunctionFactory, profileCollection: profileFirestoreCollection }: ProfileServerActionsContext) {
-  return firebaseServerActionTransformFunctionFactory(updateProfileParamsType, async (params) => {
-    const {} = params;
-
+  return firebaseServerActionTransformFunctionFactory(updateProfileParamsType, async () => {
     return async (document: ProfileDocument) => {
       const documentRef = document.documentRef;
 

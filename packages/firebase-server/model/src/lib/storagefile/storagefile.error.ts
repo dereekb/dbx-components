@@ -13,6 +13,7 @@ import {
   UPLOADED_FILE_INITIALIZATION_DISCARDED_ERROR_CODE,
   UPLOADED_FILE_INITIALIZATION_FAILED_ERROR_CODE,
   UPLOADED_FILE_NOT_ALLOWED_TO_BE_INITIALIZED_ERROR_CODE,
+  UPLOADED_FILE_TOO_LARGE_ERROR_CODE,
   type UploadedFileInitializationFailedErrorData
 } from '@dereekb/firebase';
 import { internalServerError, preconditionConflictError } from '@dereekb/firebase-server';
@@ -78,6 +79,20 @@ export function uploadedFileInitializationFailedError(data: UploadedFileInitiali
     data: {
       resultType: data.resultType
     }
+  });
+}
+
+/**
+ * Creates an error indicating that the uploaded file is larger than its upload policy allows.
+ *
+ * @param fileSizeBytes - The size of the stored file.
+ * @param maxFileSizeBytes - The policy's limit.
+ * @returns A precondition-conflict HttpsError with the UPLOADED_FILE_TOO_LARGE error code.
+ */
+export function uploadedFileTooLargeError(fileSizeBytes: number, maxFileSizeBytes: number) {
+  return preconditionConflictError({
+    message: `The target uploaded file is ${fileSizeBytes} bytes, over the limit of ${maxFileSizeBytes} bytes.`,
+    code: UPLOADED_FILE_TOO_LARGE_ERROR_CODE
   });
 }
 

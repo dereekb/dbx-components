@@ -3,7 +3,7 @@ import { DEFAULT_LLM_REASONING_OFF_ENCODING, DEFAULT_LLM_TOKEN_LIMIT_PARAM, isLl
 
 describe('LLM_REASONING_OFF_ENCODINGS', () => {
   it('lists every encoding in message order', () => {
-    expect([...LLM_REASONING_OFF_ENCODINGS]).toEqual(['effort-none', 'effort-minimal', 'nested-disabled', 'omit']);
+    expect([...LLM_REASONING_OFF_ENCODINGS]).toEqual(['effort-none', 'effort-minimal', 'nested-disabled', 'thinking-disabled', 'omit']);
   });
 
   it('defaults to effort-none', () => {

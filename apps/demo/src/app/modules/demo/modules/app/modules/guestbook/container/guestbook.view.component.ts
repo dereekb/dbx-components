@@ -6,12 +6,13 @@ import { map } from 'rxjs';
 import { DemoGuestbookEntryCollectionStoreDirective, DemoGuestbookEntryDocumentStoreDirective, DemoGuestbookEntryListComponent, GuestbookDocumentStore, GuestbookEntryDocumentStore } from 'demo-components';
 import { DemoGuestbookAlbumComponent } from './guestbook.album.component';
 import { DemoGuestbookEntryPopupComponent } from './guestbook.entry.popup.component';
+import { DemoGuestbookNotesComponent } from './guestbook.notes.component';
 import { DbxButtonModule, DbxContentContainerDirective, DbxListEmptyContentComponent, DbxLoadingModule, DbxTwoBlockComponent } from '@dereekb/dbx-web';
 import { DbxRouteModelIdFromAuthUserIdDirective } from '@dereekb/dbx-core';
 import { AsyncPipe } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatDividerModule } from '@angular/material/divider';
-import { DbxFirebaseCollectionListDirective, type DbxFirebaseNotificationUserSettingsComponentConfig, DbxFirebaseNotificationUserSettingsDialogButtonComponent } from '@dereekb/dbx-firebase';
+import { DbxFirebaseCollectionChangeDirective, DbxFirebaseCollectionListDirective, type DbxFirebaseNotificationUserSettingsComponentConfig, DbxFirebaseNotificationUserSettingsDialogButtonComponent } from '@dereekb/dbx-firebase';
 import { publishedGuestbookEntriesQuery } from 'demo-firebase';
 
 @Component({
@@ -29,9 +30,11 @@ import { publishedGuestbookEntriesQuery } from 'demo-firebase';
     DemoGuestbookEntryListComponent,
     DemoGuestbookEntryCollectionStoreDirective,
     DbxFirebaseCollectionListDirective,
+    DbxFirebaseCollectionChangeDirective,
     MatDividerModule,
     DemoGuestbookAlbumComponent,
-    DbxFirebaseNotificationUserSettingsDialogButtonComponent
+    DbxFirebaseNotificationUserSettingsDialogButtonComponent,
+    DemoGuestbookNotesComponent
   ]
 })
 export class DemoGuestbookViewComponent implements OnDestroy {

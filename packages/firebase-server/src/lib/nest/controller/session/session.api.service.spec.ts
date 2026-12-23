@@ -1,9 +1,13 @@
-import { afterAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
+import { Logger, Module } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
 import { type App, deleteApp, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getAppCheck } from 'firebase-admin/app-check';
 import { type Maybe } from '@dereekb/util';
 import { FIRESTORE_SESSION_OIDC_SCOPE } from '@dereekb/firebase';
+import { type FirebaseServerEnvService } from '../../../env/env.service';
+import { buildNestServerRootModule } from '../../app.module';
 import { type FirebaseServerAuthData } from '../auth.context.server';
 import { MISSING_ENDPOINT_OIDC_SCOPE_ERROR_CODE } from '../api.scope';
 import { DBX_FIREBASE_SERVER_OIDC_SESSION_EXPIRES_AT_CLAIM } from '../api.session-expiry';
@@ -16,6 +20,7 @@ import {
   type SessionApiModuleConfig,
   firestoreSessionAppCheckTtlMillis
 } from './session.api.config';
+import { sessionApiModuleMetadata } from './session.api.module';
 import { FIRESTORE_SESSION_CALLER_EXPIRING_ERROR_CODE, FIRESTORE_SESSION_FORBIDDEN_ERROR_CODE, FirestoreSessionApiService } from './session.api.service';
 
 // MARK: Helpers
@@ -40,6 +45,7 @@ const MINUTE_MILLIS = 60 * 1000;
 interface MakeServiceInput {
   readonly config?: Maybe<SessionApiModuleConfig>;
   readonly adminPredicate?: Maybe<FirestoreSessionAdminPredicate>;
+  readonly envService?: Maybe<Pick<FirebaseServerEnvService, 'isProduction'>>;
   /**
    * The `ttlMillis` the stubbed App Check `createToken()` reports back. Defaults to the Admin SDK default.
    */
@@ -53,6 +59,12 @@ interface MakeServiceResult {
 }
 
 const testApps: App[] = [];
+
+@Module({})
+class TestSessionApiDependencyModule {}
+
+@Module(sessionApiModuleMetadata({ dependencyModule: TestSessionApiDependencyModule }))
+class TestSessionApiModule {}
 
 afterAll(async () => {
   await Promise.all(testApps.map((app) => deleteApp(app)));
@@ -68,7 +80,7 @@ function makeService(input: MakeServiceInput = {}): MakeServiceResult {
   vi.spyOn(getAuth(app), 'createCustomToken').mockImplementation(createCustomToken as any);
   vi.spyOn(getAppCheck(app), 'createToken').mockImplementation(createAppCheckToken as any);
 
-  const service = new FirestoreSessionApiService(app, input.config ?? undefined, input.adminPredicate ?? undefined);
+  const service = new FirestoreSessionApiService(app, input.config ?? undefined, input.adminPredicate ?? undefined, (input.envService as Maybe<FirebaseServerEnvService>) ?? undefined);
   return { service, createCustomToken, createAppCheckToken };
 }
 
@@ -101,6 +113,56 @@ describe('firestoreSessionAppCheckTtlMillis()', () => {
 });
 
 describe('FirestoreSessionApiService', () => {
+  describe('missing appCheckAppId warning', () => {
+    let warnSpy: MockInstance;
+
+    beforeEach(() => {
+      warnSpy = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      warnSpy.mockRestore();
+    });
+
+    function appCheckWarnings() {
+      return warnSpy.mock.calls.filter(([message]) => String(message).includes('appCheckAppId'));
+    }
+
+    it('should warn in production', () => {
+      makeService({ adminPredicate: () => true, envService: { isProduction: true } });
+      expect(appCheckWarnings()).toHaveLength(1);
+    });
+
+    it('should not warn in production when an appCheckAppId is configured', () => {
+      makeService({ adminPredicate: () => true, config: { appCheckAppId: TEST_APP_ID }, envService: { isProduction: true } });
+      expect(appCheckWarnings()).toHaveLength(0);
+    });
+
+    it('should not warn outside production, but still warn about a missing admin predicate', () => {
+      makeService({ envService: { isProduction: false } });
+      expect(appCheckWarnings()).toHaveLength(0);
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('should warn when there is no env service to say which environment this is', () => {
+      makeService({ adminPredicate: () => true });
+      expect(appCheckWarnings()).toHaveLength(1);
+    });
+
+    // The parameter is @Optional(), so a wiring mistake would only show as the warning coming back.
+    it('should be given the env service the root module provides', async () => {
+      const app = initializeApp({ projectId: 'session-api-service-spec' }, `session-api-service-spec-${testApps.length}`);
+      testApps.push(app);
+
+      const { rootModule } = buildNestServerRootModule({ modules: [TestSessionApiModule], firebaseAppGetter: () => app, envConfig: { production: false, appUrl: 'http://localhost:9010' } });
+      const nest = await Test.createTestingModule({ imports: [rootModule] }).compile();
+
+      expect(nest.get(FirestoreSessionApiService, { strict: false })).toBeDefined();
+      expect(appCheckWarnings()).toHaveLength(0);
+      await nest.close();
+    });
+  });
+
   describe('createFirestoreSession()', () => {
     it('should reject an unauthenticated caller', async () => {
       const { service, createCustomToken } = makeService({ adminPredicate: () => true });

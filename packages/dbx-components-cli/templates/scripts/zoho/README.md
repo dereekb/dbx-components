@@ -25,8 +25,9 @@ The script will:
    - `zoho.service.ts` — facade injecting the selected product APIs
    - `zoho.<product>.service.ts` — per-product domain service shell (one per selected product)
    - `zoho.sign.webhook.module.ts` — only if Sign is selected
-2. Patch `apps/<api-app>/src/app/api/api.module.ts` — add the aggregate module (and Sign webhook module) to its `imports` array
+2. Patch `apps/<api-app>/src/app/api/api.module.ts` — add the aggregate module (and Sign webhook module) to its `imports` array. If that file does not exist, the script names the modules to import in `app.module.ts` by hand.
 3. Add the Zoho keys the generated code reads to `.env` (see [Env keys](#env-keys)). It checks keys one at a time, so a key `.env` already declares (active or commented out) is never added twice. `.env.staging` and `.env.prod` are never touched.
+4. Declare the selected products in `.dbx-claude/services.json`, when the project has the dbx-claude add-on.
 
 After running, give every Zoho key in `.env` that holds `placeholder` a real value in `.env.local` and in your CI environment (see [Env keys](#env-keys)), then run `npx nx build <api-app>` to verify the generated code compiles.
 
@@ -39,8 +40,6 @@ After running, give every Zoho key in `.env` that holds `placeholder` a real val
 - `ZOHO_ACCOUNTS_URL` and `ZOHO_API_URL`.
 - The shared OAuth client: `ZOHO_ACCOUNTS_REFRESH_TOKEN`, `ZOHO_ACCOUNTS_CLIENT_ID` and `ZOHO_ACCOUNTS_CLIENT_SECRET`.
 - `ZOHO_SIGN_WEBHOOK_SECRET_TOKEN`, when Sign is selected.
-
-A project scaffolded by `dbx-components-cli setup` already declares all of them, so none is added there.
 
 **Commented-out keys:** the per-product OAuth client, `ZOHO_<PRODUCT>_ACCOUNTS_REFRESH_TOKEN`, `_CLIENT_ID` and `_CLIENT_SECRET`, for each selected product.
 
@@ -98,3 +97,4 @@ The same applies to any new `.mjs` files alongside `setup-zoho.mjs`.
 2. Import the shared helper: `import { readDbxSetup } from '../_lib/setup-config.mjs';`
 3. Add a bullet in `setup/setup-project-readme.md` under "Per-integration Setup Scripts".
 4. Add env keys to `.env` only, one key at a time as `setup-zoho.mjs` does. Never write `.env.staging` or `.env.prod`.
+5. Declare the service in `.dbx-claude/services.json` when that file exists, as `declareZohoServices` does.

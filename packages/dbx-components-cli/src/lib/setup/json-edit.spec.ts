@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { deriveSetupNaming } from './naming.js';
+import { DEFAULT_SETUP_CORE_VERSIONS } from './versions.js';
 import {
   addOxfmtScriptsToPackageJson,
   alignDbxPeerDependencies,
@@ -19,10 +20,13 @@ import {
   editJsonFileStatus,
   ensureMcpServerEntry,
   removeVerdaccioFromPackageJson,
+  DBX_PEER_ALIGNED_DEPENDENCY_VERSIONS,
   type JsonObject
 } from './json-edit.js';
 
 const NAMING = deriveSetupNaming({ firebaseProjectId: 'gethapierapp', projectName: 'gethapier', codePrefix: 'getHapier', emulatorBasePort: 9300 });
+
+const ESLINT_REGISTRATION: JsonObject = { plugin: '@nx/eslint/plugin', options: { cwd: 'workspaceRoot', targetName: 'lint' }, include: ['apps/**/*', 'components/**/*'] };
 
 describe('applyNxJsonEdits', () => {
   it('sets workspaceLayout, target defaults, and disables the TUI', () => {
@@ -44,6 +48,38 @@ describe('applyNxJsonEdits', () => {
   it('strips any nxCloudId left by create-nx-workspace', () => {
     const result = applyNxJsonEdits({ targetDefaults: {}, nxCloudId: '6a32ec6edb03481948b3fcf5' }, NAMING);
     expect(result['nxCloudId']).toBeUndefined();
+  });
+
+  it('sets the lint defaults, the cache directory, and turns off migrate commits', () => {
+    const result = applyNxJsonEdits({ migrate: { agentic: true, createCommits: true } }, NAMING);
+    expect((result['targetDefaults'] as JsonObject)['lint']).toEqual({ cache: false, options: { cache: true, 'cache-strategy': 'content', 'cache-location': '.cache/eslint/{projectName}' } });
+    expect(result['cacheDirectory']).toBe('.nx/cache');
+    expect(result['migrate']).toEqual({ agentic: true, createCommits: false });
+  });
+
+  it('registers the eslint plugin when there is none', () => {
+    expect(applyNxJsonEdits({}, NAMING)['plugins']).toEqual([ESLINT_REGISTRATION]);
+  });
+
+  it('replaces the registration the generators add and keeps the other plugins', () => {
+    const cypress = { plugin: '@nx/cypress/plugin', options: { targetName: 'e2e' } };
+    const result = applyNxJsonEdits({ plugins: ['@nx/oxlint', { plugin: '@nx/eslint/plugin', options: { targetName: 'lint' } }, cypress] }, NAMING);
+    expect(result['plugins']).toEqual(['@nx/oxlint', cypress, ESLINT_REGISTRATION]);
+  });
+
+  it('replaces a bare string registration', () => {
+    expect(applyNxJsonEdits({ plugins: ['@nx/eslint/plugin'] }, NAMING)['plugins']).toEqual([ESLINT_REGISTRATION]);
+  });
+
+  it('keeps an existing exclude on the eslint registration', () => {
+    const exclude = ['components/generated/**/*'];
+    const result = applyNxJsonEdits({ plugins: [{ plugin: '@nx/eslint/plugin', include: ['apps/one/**/*'], exclude }] }, NAMING);
+    expect(result['plugins']).toEqual([{ ...ESLINT_REGISTRATION, exclude }]);
+  });
+
+  it('changes nothing when applied twice', () => {
+    const once = applyNxJsonEdits({ plugins: [{ plugin: '@nx/eslint/plugin', options: { targetName: 'lint' } }], migrate: { agentic: true } }, NAMING);
+    expect(applyNxJsonEdits(once, NAMING)).toEqual(once);
   });
 });
 
@@ -86,20 +122,33 @@ describe('alignDbxPeerDependencies', () => {
     });
     const deps = result['dependencies'] as JsonObject;
     const dev = result['devDependencies'] as JsonObject;
-    expect(deps['@angular/core']).toBe('22.1.4');
-    expect(deps['@angular/common']).toBe('22.1.4');
+    expect(deps['@angular/core']).toBe(DEFAULT_SETUP_CORE_VERSIONS.angular);
+    expect(deps['@angular/common']).toBe(DEFAULT_SETUP_CORE_VERSIONS.angular);
     expect(deps['express']).toBe('^5.2.1');
     expect(deps['@dereekb/util']).toBe('^13.18.0'); // untouched
-    expect(dev['@angular/compiler-cli']).toBe('22.1.4');
+    expect(dev['@angular/compiler-cli']).toBe(DEFAULT_SETUP_CORE_VERSIONS.angular);
     expect(dev['@types/express']).toBe('^5.0.0');
-    expect(dev['typescript-eslint']).toBe('8.69.0');
-    expect(dev['@analogjs/vite-plugin-angular']).toBe('~2.7.1');
-    expect(dev['@analogjs/vitest-angular']).toBe('~2.7.1');
+    expect(dev['typescript-eslint']).toBe(DBX_PEER_ALIGNED_DEPENDENCY_VERSIONS['typescript-eslint']);
+    expect(dev['@analogjs/vite-plugin-angular']).toBe(DBX_PEER_ALIGNED_DEPENDENCY_VERSIONS['@analogjs/vite-plugin-angular']);
+    expect(dev['@analogjs/vitest-angular']).toBe(DBX_PEER_ALIGNED_DEPENDENCY_VERSIONS['@analogjs/vitest-angular']);
   });
 
   it('does not add a package that is not already declared', () => {
     const result = alignDbxPeerDependencies({ dependencies: { '@dereekb/util': '^13.18.0' } });
     expect(result['dependencies']).toEqual({ '@dereekb/util': '^13.18.0' });
+  });
+
+  it('declares the typescript-eslint parser beside typescript-eslint, where the generators leave it out', () => {
+    const parser = '@typescript-eslint/parser';
+    const pinned = DBX_PEER_ALIGNED_DEPENDENCY_VERSIONS[parser];
+    const added = alignDbxPeerDependencies({ dependencies: {}, devDependencies: { 'typescript-eslint': '^8.40.0' } });
+    expect((added['devDependencies'] as JsonObject)[parser]).toBe(pinned);
+    expect(added['dependencies']).toEqual({});
+    expect(alignDbxPeerDependencies(added)).toEqual(added);
+
+    const elsewhere = alignDbxPeerDependencies({ dependencies: { [parser]: '^8.40.0' }, devDependencies: { 'typescript-eslint': '^8.40.0' } });
+    expect((elsewhere['dependencies'] as JsonObject)[parser]).toBe(pinned);
+    expect((elsewhere['devDependencies'] as JsonObject)[parser]).toBeUndefined();
   });
 
   it('leaves the Angular build/devkit packages on their own line', () => {

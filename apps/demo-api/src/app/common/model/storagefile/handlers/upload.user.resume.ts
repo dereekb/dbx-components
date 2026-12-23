@@ -1,7 +1,7 @@
 import { ALL_USER_UPLOADS_FOLDER_PATH, createStorageFileDocumentPairFactory, determineByFilePath, determineUserByUserUploadsFolderWrapperFunction, type FirebaseAuthUserId, StorageFileCreationType } from '@dereekb/firebase';
 import { type StorageFileInitializeFromUploadServiceInitializer, type StorageFileInitializeFromUploadServiceInitializerInput, type StorageFileInitializeFromUploadServiceInitializerResult, storageFileInitializeFromUploadServiceInitializerResultPermanentFailure } from '@dereekb/firebase-server/model';
 import { type SlashPathPathMatcherPath } from '@dereekb/util';
-import { makeUserResumeFileStoragePath, type ProfileResume, ProfileResumeState, USER_RESUME_FILE_PURPOSE, USER_RESUME_FILE_UPLOADED_FILE_TYPE_IDENTIFIER, USER_RESUME_FILE_UPLOADS_FILE_NAME, userResumeFileGroupIds } from 'demo-firebase';
+import { makeUserResumeFileStoragePath, type ProfileResume, ProfileResumeState, USER_RESUME_FILE_PURPOSE, USER_RESUME_FILE_UPLOAD_POLICY, USER_RESUME_FILE_UPLOADED_FILE_TYPE_IDENTIFIER, USER_RESUME_FILE_UPLOADS_FILE_NAME, userResumeFileGroupIds } from 'demo-firebase';
 import { type DemoFirebaseServerActionsContext } from '../../../firebase/action.context';
 
 /**
@@ -48,6 +48,7 @@ export function makeUserResumeFileUploadInitializer(context: DemoFirebaseServerA
 
   const userResumeFileInitializer: StorageFileInitializeFromUploadServiceInitializer = {
     type: USER_RESUME_FILE_UPLOADED_FILE_TYPE_IDENTIFIER,
+    uploadPolicy: USER_RESUME_FILE_UPLOAD_POLICY,
     initialize: async function (input: StorageFileInitializeFromUploadServiceInitializerInput): Promise<StorageFileInitializeFromUploadServiceInitializerResult> {
       const userId = input.determinerResult.user as FirebaseAuthUserId;
 

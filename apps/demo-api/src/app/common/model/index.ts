@@ -1,6 +1,7 @@
 export * from './calendar';
 export * from './formspace';
 export * from './guestbook';
+export * from './notetree';
 export * from './notification';
 export * from './oidc';
 export * from './profile';

@@ -53,5 +53,10 @@ export const RESERVED_MODEL_FOLDERS: readonly ReservedModelFolder[] = [
     name: 'calendar',
     reason: 'Calendar is a canonical group from `@dereekb/firebase` with a richer layout than the base 5 files (type, expand, ics, processing, etc.); downstream projects extend rather than redeclare it.',
     recommendedTool: 'dbx_model_validate_folder'
+  },
+  {
+    name: 'notetree',
+    reason: 'NoteTree is a canonical group from `@dereekb/firebase` with a richer layout than the base 5 files (id, period codec, config, query, api); a downstream project only registers its own tree configs and does not redeclare the model.',
+    recommendedTool: 'dbx_model_validate_folder'
   }
 ];

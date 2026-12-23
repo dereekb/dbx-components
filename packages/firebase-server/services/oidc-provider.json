@@ -3,6 +3,7 @@
   "title": "OIDC provider",
   "kind": "internal",
   "purpose": "The OpenID Connect provider the API hosts (OAuth for the MCP endpoint, CLIs and external clients).",
+  "feature": "signing in through OIDC (MCP clients and CLIs)",
   "configure": "Import the OIDC module from @dereekb/firebase-server/oidc (oidcModuleConfigFactory).",
   "refs": ["dbx__guide__add-oidc", "oauth-resource"],
   "keywords": ["oidc", "oauth", "jwks"],
@@ -21,10 +22,25 @@
         {
           "entry": "@dereekb/firebase-server/oidc",
           "symbol": "oidcModuleConfigFactory",
-          "file": "oidc/src/lib/oidc.module.ts"
+          "file": "oidc/src/lib/oidc.module.ts",
+          "module": "oidcModuleMetadata"
         }
       ],
-      "notes": "Rejects the template placeholder outside tests; tests fall back to a fixed built-in secret."
+      "whenMissing": {
+        "unset": {
+          "test": "none",
+          "*": "boot"
+        },
+        "placeholder": {
+          "test": "none",
+          "*": "boot"
+        }
+      },
+      "source": {
+        "kind": "generate",
+        "note": "64 hex characters: openssl rand -hex 32"
+      },
+      "notes": "Rejects the template placeholder outside tests; tests fall back to a fixed built-in secret. A new value makes the stored signing keys unreadable, so never change it on a deployed app without re-encrypting them."
     }
   ]
 }

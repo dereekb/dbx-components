@@ -151,6 +151,9 @@ export function formSpaceStorageFileUploadInitializers(config: FormSpaceStorageF
 
   const initializer: StorageFileInitializeFromUploadServiceInitializer = {
     type: FORM_SPACE_UPLOADED_FILE_TYPE_IDENTIFIER,
+    // No fixed limit here: `initialize` checks the size in the file's metadata against the slot's own cap, before copying anything.
+    // FORM_SPACE_UPLOAD_POLICY would be wrong, because a FormSpaceType may allow files larger than its 10 MiB.
+    uploadPolicy: null,
     determiner,
     initialize: async function (input: StorageFileInitializeFromUploadServiceInitializerInput): Promise<StorageFileInitializeFromUploadServiceInitializerResult> {
       const { fileDetailsAccessor } = input;

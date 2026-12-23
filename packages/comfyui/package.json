@@ -1,0 +1,13 @@
+{
+  "name": "@dereekb/comfyui",
+  "version": "14.36.0",
+  "sideEffects": false,
+  "type": "module",
+  "exports": {
+    "./test": {
+      "types": "./test/index.d.ts",
+      "import": "./test/index.esm.js",
+      "default": "./test/index.esm.js"
+    }
+  }
+}

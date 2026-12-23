@@ -47,6 +47,8 @@ export const APP_COMPONENTS_MODULE: SetupModule = {
         naming.angularComponentsName,
         '--standalone=true',
         '--changeDetection=OnPush',
+        // the template's eslint config only allows selectors with this prefix, the generated sample component included
+        `--prefix=${naming.appCodePrefixLower}`,
         '--linter=eslint',
         '--unitTestRunner=vitest-angular'
       ],

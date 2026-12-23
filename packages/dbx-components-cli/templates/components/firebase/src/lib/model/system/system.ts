@@ -1,6 +1,6 @@
 import { firestoreSubObject, firestoreDate, type SystemStateStoredData, type SystemStateStoredDataFieldConverterConfig, type SystemStateStoredDataConverterMap } from '@dereekb/firebase';
 
-export const EXAMPLE_SYSTEM_DATA_SYSTEM_STATE_TYPE = 'example';
+export const EXAMPLE_SYSTEM_STATE_TYPE = 'example';
 
 export interface ExampleSystemData extends SystemStateStoredData {
   lastUpdate: Date;
@@ -15,5 +15,5 @@ export const exampleSystemDataConverter: SystemStateStoredDataFieldConverterConf
 });
 
 export const APP_CODE_PREFIX_CAMELSystemStateStoredDataConverterMap: SystemStateStoredDataConverterMap = {
-  [EXAMPLE_SYSTEM_DATA_SYSTEM_STATE_TYPE]: exampleSystemDataConverter
+  [EXAMPLE_SYSTEM_STATE_TYPE]: exampleSystemDataConverter
 };

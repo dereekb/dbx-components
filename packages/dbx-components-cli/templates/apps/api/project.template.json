@@ -33,7 +33,7 @@
         "generatePackageJson": true,
         "platform": "node",
         "target": "node24",
-        "format": ["cjs"],
+        "format": ["esm"],
         "bundle": true,
         "thirdParty": false,
         "declaration": false,
@@ -67,7 +67,7 @@
         "generatePackageJson": true,
         "platform": "node",
         "target": "node24",
-        "format": ["cjs"],
+        "format": ["esm"],
         "bundle": true,
         "thirdParty": false,
         "declaration": false,
@@ -102,10 +102,8 @@
       "continuous": true
     },
     "lint": {
-      "executor": "@nx/eslint:eslint",
-      "outputs": ["{options.outputFile}"],
       "options": {
-        "lintFilePatterns": ["API_APP_FOLDER/**/*.ts", "API_APP_FOLDER/package.json", "API_APP_FOLDER/project.json"]
+        "cache-location": ".cache/eslint/API_APP_NAME"
       }
     },
     "test": {

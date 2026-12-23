@@ -3,6 +3,7 @@
   "title": "OpenRouter templates",
   "kind": "internal",
   "purpose": "Approval of OpenRouter prompt templates before they render or run.",
+  "feature": "approving and running prompt templates",
   "configure": "openRouterTemplateApprovalSecretFromConfigService from @dereekb/openrouter/firebase-server; a parameter can override the env name.",
   "refs": ["dbx-openrouter-template"],
   "keywords": ["openrouter templates", "template approval"],
@@ -17,9 +18,18 @@
         {
           "entry": "@dereekb/openrouter/firebase-server",
           "symbol": "openRouterTemplateApprovalSecretFromConfigService",
-          "file": "firebase-server/src/lib/openrouter.template.approval.ts"
+          "file": "firebase-server/src/lib/openrouter.template.approval.ts",
+          "module": "openRouterTemplateApprovalSecretFromConfigService"
         }
       ],
+      "whenMissing": {
+        "unset": "feature",
+        "placeholder": "feature"
+      },
+      "source": {
+        "kind": "generate",
+        "note": "16 or more characters: openssl rand -hex 32"
+      },
       "notes": "Under 16 characters it counts as missing, and approve / render refuse."
     }
   ]

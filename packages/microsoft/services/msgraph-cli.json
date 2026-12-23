@@ -22,6 +22,10 @@
           "file": "cli/src/lib/config/cli.config.ts"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
       "notes": "Default ~/.msgraph-cli."
     },
     {
@@ -39,6 +43,10 @@
           "file": "cli/src/lib/config/cli.config.ts"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
       "notes": "The name derives from the binary, via @dereekb/dbx-cli."
     },
     {
@@ -55,7 +63,11 @@
           "entry": "@dereekb/microsoft/cli",
           "file": "cli/src/lib/config/cli.config.ts"
         }
-      ]
+      ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      }
     },
     {
       "key": "MSGRAPH_CLI_LIVE_TOKEN_SOURCE",
@@ -75,6 +87,10 @@
           "file": "cli/src/lib/commands/mail.select.live.spec.ts"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
       "notes": "The live specs skip when it is unset."
     },
     {
@@ -90,6 +106,10 @@
           "file": "cli/src/lib/commands/mail.select.live.spec.ts"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
       "notes": "Defaults to the token's own mailbox."
     }
   ]

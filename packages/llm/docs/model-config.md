@@ -68,7 +68,7 @@ environment variable and no file: `/node` does that, and a browser host passes t
   `resolveLlmProviderConfigs({ providers, apiKeyOf })` turns the declared completion providers into
   `LlmProviderConfig`s that carry the key value, and lists the declared providers whose key is missing.
 - **Wire vocabulary.** `LLM_REASONING_OFF_ENCODINGS` (how an OpenAI-compatible wire says "reasoning off":
-  `effort-none`, `effort-minimal`, `nested-disabled`, `omit`), `resolveLlmReasoningOffEncoding` (the slug's own, then the
+  `effort-none`, `effort-minimal`, `nested-disabled`, `thinking-disabled`, `omit`), `resolveLlmReasoningOffEncoding` (the slug's own, then the
   fallback, then `effort-none`), `LLM_TOKEN_LIMIT_PARAMS`, and the per-slug `LlmModelReasoningOffMap` /
   `LlmModelVisionMap` the transports read. `normalizeLlmReasoningConfig` applies the one OFF rule: an explicit
   `enabled: false` drops every other knob (`effort`, `maxTokens`, `exclude`) before any transport maps the config.

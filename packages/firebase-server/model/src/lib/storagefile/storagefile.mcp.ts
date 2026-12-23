@@ -53,7 +53,7 @@ function buildUploadPolicyPurposeDescription(policies: readonly StorageFilePurpo
     const filenameNote = policy.requiresFilenameInput ? 'filename required' : 'filename derived from uid';
     return `  - "${policy.purpose}": content-types ${policy.allowedMimeTypes.join(', ')}; max ${formatUploadPolicyMaxFileSize(policy.maxFileSizeBytes)}; ${filenameNote}`;
   });
-  return `Issues a short-lived, content-type-pinned signed PUT URL for a StorageFile upload. The URL writes to "/uploads/u/{uid}/..." where the path, content-type, and size cap are pinned by the chosen purpose. PUT the bytes with a matching Content-Type header; the existing upload initializer then promotes the file to a StorageFile document.\n\nAllowed purposes:\n${lines.join('\n')}`;
+  return `Issues a short-lived signed PUT URL for a StorageFile upload. The URL writes to "/uploads/u/{uid}/..." where the path, content-type, and max size are set by the chosen purpose. PUT the bytes with every header in the result's requiredHeaders, each with its exact value; a PUT that leaves one out, or a file over the max size, is refused. The existing upload initializer then promotes the file to a StorageFile document.\n\nAllowed purposes:\n${lines.join('\n')}`;
 }
 
 function enrichSignedUploadUrlInputSchema(defaultInputSchema: Maybe<object>, purposeKeys: readonly StorageFilePurpose[]): object | undefined {

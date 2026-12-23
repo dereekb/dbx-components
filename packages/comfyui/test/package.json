@@ -1,0 +1,9 @@
+{
+  "name": "@dereekb/comfyui/test",
+  "version": "14.36.0",
+  "sideEffects": false,
+  "type": "module",
+  "peerDependencies": {
+    "@dereekb/comfyui": "14.36.0"
+  }
+}

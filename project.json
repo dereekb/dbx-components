@@ -25,16 +25,14 @@
       "executor": "nx:run-commands",
       "dependsOn": ["build-eslint-plugins"],
       "options": {
-        "description": "",
-        "command": "npx nx run-many --tui=false --parallel=6 --exclude=workspace,util-test,firebase-test,firebase-server-test,dbx-cli-test,llm-test --target=lint"
+        "command": "npx nx run-many --tui=false --parallel=6 --exclude=workspace,util-test,firebase-test,firebase-server-test,dbx-cli-test,llm-test,comfyui-test --target=lint"
       }
     },
     "lint-fix-all": {
       "executor": "nx:run-commands",
       "dependsOn": ["build-eslint-plugins"],
       "options": {
-        "description": "",
-        "command": "npx nx run-many --tui=false --parallel=6 --exclude=workspace,util-test,firebase-test,firebase-server-test,dbx-cli-test,llm-test --target=lint --fix"
+        "command": "npx nx run-many --tui=false --parallel=6 --exclude=workspace,util-test,firebase-test,firebase-server-test,dbx-cli-test,llm-test,comfyui-test --target=lint --fix"
       }
     },
     "oxlint-all": {
@@ -44,14 +42,14 @@
         "description": "Runs the fast oxlint tier over every project (the `oxlint` target inferred by @nx/oxlint). Complements lint-all rather than replacing it — see the adopt-the-nx-oxlint-plugin plan for the tier split."
       },
       "options": {
-        "command": "npx nx run-many --tui=false --parallel=6 --exclude=workspace,util-test,firebase-test,firebase-server-test,dbx-cli-test,llm-test --target=oxlint"
+        "command": "npx nx run-many --tui=false --parallel=6 --exclude=workspace,util-test,firebase-test,firebase-server-test,dbx-cli-test,llm-test,comfyui-test --target=oxlint"
       }
     },
     "oxlint-fix-all": {
       "executor": "nx:run-commands",
       "dependsOn": [],
       "options": {
-        "command": "npx nx run-many --tui=false --parallel=6 --exclude=workspace,util-test,firebase-test,firebase-server-test,dbx-cli-test,llm-test --target=oxlint --fix"
+        "command": "npx nx run-many --tui=false --parallel=6 --exclude=workspace,util-test,firebase-test,firebase-server-test,dbx-cli-test,llm-test,comfyui-test --target=oxlint --fix"
       }
     },
     "oxlint-cache": {
@@ -141,28 +139,12 @@
     },
     "ci-publish-npmjs-all": {
       "executor": "nx:run-commands",
+      "cache": false,
+      "metadata": {
+        "description": "Publishes every package that has a `ci-publish-npmjs` target, dependencies first, with the `dbx-cli-publish-npm` this workspace just built (packages/dbx-cli/publish-npm). Only CircleCI runs this: on a machine that is logged in to npm it publishes for real."
+      },
       "options": {
-        "commands": [
-          {
-            "command": "npx nx run vitest:ci-publish-npmjs && npx nx run util:ci-publish-npmjs && npx nx run rxjs:ci-publish-npmjs"
-          },
-          {
-            "command": "npx nx run date:ci-publish-npmjs && npx nx run model:ci-publish-npmjs && npx nx run browser:ci-publish-npmjs && npx nx run oauth-resource:ci-publish-npmjs && npx nx run llm:ci-publish-npmjs"
-          },
-          {
-            "command": "npx nx run nestjs:ci-publish-npmjs && npx nx run firebase:ci-publish-npmjs && npx nx run firebase-server:ci-publish-npmjs"
-          },
-          {
-            "command": "npx nx run analytics:ci-publish-npmjs && npx nx run zoho:ci-publish-npmjs && npx nx run zoom:ci-publish-npmjs && npx nx run calcom:ci-publish-npmjs && npx nx run discord:ci-publish-npmjs && npx nx run trello:ci-publish-npmjs && npx nx run microsoft:ci-publish-npmjs && npx nx run openrouter:ci-publish-npmjs"
-          },
-          {
-            "command": "npx nx run dbx-core:ci-publish-npmjs && npx nx run dbx-web:ci-publish-npmjs && npx nx run dbx-analytics:ci-publish-npmjs && npx nx run dbx-form:ci-publish-npmjs"
-          },
-          {
-            "command": "npx nx run dbx-firebase:ci-publish-npmjs && npx nx run dbx-components-mcp:ci-publish-npmjs && npx nx run dbx-cli:ci-publish-npmjs"
-          }
-        ],
-        "parallel": false
+        "command": "node dist/packages/dbx-cli/publish-npm/main.js"
       }
     },
     "update-peer-deps": {

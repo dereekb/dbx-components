@@ -8,6 +8,10 @@
  * into a downstream component through its `functions.ts` aggregator. To
  * reconcile them against the app's handler map we need to follow the
  * component's `@dereekb/*` dependencies and walk those packages too.
+ *
+ * In this workspace those packages resolve to source through the
+ * `tsconfig.base.json` `paths` map. A downstream project has no such
+ * entries, so there they resolve to the installed copy in `node_modules`.
  */
 
 import type { Maybe } from '@dereekb/util';
@@ -16,19 +20,26 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 const TSCONFIG_BASE = 'tsconfig.base.json';
 const COMPONENT_PACKAGE_JSON = 'package.json';
+const COMPONENT_FUNCTIONS_FILE = 'src/lib/functions.ts';
+const NODE_MODULES = 'node_modules';
 const SRC_LIB_SUBPATH = 'src/lib';
 const DBX_COMPONENTS_BASE_SCOPE = '@dereekb/';
 const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies', 'peerDependencies'] as const;
+const DBX_COMPONENTS_MODULE_IMPORT = /\bfrom\s+['"](@dereekb\/[^'"]+)['"]/g;
 
 export interface ApiSourceRoot {
   /**
-   * Absolute directory to walk for `*.api.ts` files (typically `<pkg>/src/lib`).
+   * Absolute directory to walk for `*.api.ts` files, or `*.api.d.ts` files when {@link installed} (typically `<pkg>/src/lib`).
    */
   readonly absDir: string;
   /**
    * Human-readable label identifying the contributing package (used for diagnostics).
    */
   readonly packageLabel: string;
+  /**
+   * Whether the root is a published package in `node_modules`, which ships `*.api.d.ts` files, rather than workspace source.
+   */
+  readonly installed: boolean;
 }
 
 export interface ResolveSourceRootsInput {
@@ -45,10 +56,10 @@ export interface ResolveSourceRootsResult {
  * Resolves the absolute directories the declaration walker should crawl.
  *
  * Always includes the component's own `src/lib`. When a workspace root is
- * resolvable (via `tsconfig.base.json`), additionally inspects the
- * component's `package.json` for `@dereekb/*` dependencies and includes
- * each upstream package's `src/lib` so its `*.api.ts` files contribute
- * declarations.
+ * resolvable (via `tsconfig.base.json`), additionally includes the
+ * `src/lib` of each upstream `@dereekb/*` module the component's
+ * `package.json` depends on or its `src/lib/functions.ts` imports, so
+ * their `*.api.ts` files contribute declarations.
  *
  * @param input - The component path and (optional) cached workspace root.
  * @returns The resolved source roots and detected workspace root.
@@ -61,7 +72,7 @@ export async function resolveApiSourceRoots(input: ResolveSourceRootsInput): Pro
 
   if (await isDirectory(componentLib)) {
     seen.add(componentLib);
-    roots.push({ absDir: componentLib, packageLabel: workspaceRoot ? toWorkspaceRel(workspaceRoot, input.componentAbs) : input.componentAbs });
+    roots.push({ absDir: componentLib, packageLabel: workspaceRoot ? toWorkspaceRel(workspaceRoot, input.componentAbs) : input.componentAbs, installed: false });
   }
 
   if (workspaceRoot) {
@@ -103,23 +114,54 @@ interface ResolveUpstreamInput {
   readonly workspaceRoot: string;
 }
 
+/**
+ * Resolves the `src/lib` of every upstream `@dereekb/*` module the component uses.
+ *
+ * A module mapped in `tsconfig.base.json` resolves to its workspace source; any other module resolves to its
+ * installed copy in the workspace's `node_modules`. Modules found in neither place are skipped.
+ *
+ * @param input - The component path and workspace root.
+ * @returns The upstream source roots, one per distinct directory.
+ */
 async function resolveUpstreamRoots(input: ResolveUpstreamInput): Promise<readonly ApiSourceRoot[]> {
-  const deps = await readComponentDereekbDeps(input.componentAbs);
-  if (deps.length === 0) return [];
-  const paths = await readTsconfigPaths(input.workspaceRoot);
-  if (!paths) return [];
+  const { componentAbs, workspaceRoot } = input;
+  const modules = new Set([...(await readComponentDereekbDeps(componentAbs)), ...(await readFunctionsFileDereekbImports(componentAbs))]);
+  const paths = await readTsconfigPaths(workspaceRoot);
   const seen = new Set<string>();
   const out: ApiSourceRoot[] = [];
-  for (const dep of deps) {
-    const pkgRoot = resolvePackageRoot({ packageName: dep, paths, workspaceRoot: input.workspaceRoot });
-    if (!pkgRoot) continue;
-    const libDir = join(pkgRoot, SRC_LIB_SUBPATH);
-    if (seen.has(libDir)) continue;
-    if (!(await isDirectory(libDir))) continue;
-    seen.add(libDir);
-    out.push({ absDir: libDir, packageLabel: dep });
+
+  for (const packageName of modules) {
+    const mappedRoot = paths ? resolvePackageRoot({ packageName, paths, workspaceRoot }) : undefined;
+    const libDir = join(mappedRoot ?? join(workspaceRoot, NODE_MODULES, packageName), SRC_LIB_SUBPATH);
+
+    if (!seen.has(libDir) && (await isDirectory(libDir))) {
+      seen.add(libDir);
+      out.push({ absDir: libDir, packageLabel: packageName, installed: mappedRoot == null });
+    }
   }
+
   return out;
+}
+
+/**
+ * Reads the `@dereekb/*` modules the component's `src/lib/functions.ts` imports.
+ *
+ * The functions file names every model group the app calls, so its imports find packages the component's
+ * `package.json` does not list, and entry points such as `@dereekb/openrouter/firebase`.
+ *
+ * @param componentAbs - Absolute path of the component package.
+ * @returns The imported module specifiers, or an empty array when the file is missing.
+ */
+async function readFunctionsFileDereekbImports(componentAbs: string): Promise<readonly string[]> {
+  let text: string;
+
+  try {
+    text = await readFile(join(componentAbs, COMPONENT_FUNCTIONS_FILE), 'utf8');
+  } catch {
+    text = '';
+  }
+
+  return Array.from(text.matchAll(DBX_COMPONENTS_MODULE_IMPORT), (x) => x[1]);
 }
 
 async function readComponentDereekbDeps(componentAbs: string): Promise<readonly string[]> {

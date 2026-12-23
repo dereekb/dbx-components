@@ -3,6 +3,7 @@
   "title": "@dereekb/firebase-server live specs",
   "kind": "internal",
   "purpose": "Switches for the @dereekb/firebase-server specs that need real infrastructure or a real file.",
+  "feature": "running the live @dereekb/firebase-server specs",
   "tags": ["test-gate"],
   "keywords": ["live specs", "fcm smoke", "pdf compress"],
   "items": [
@@ -21,6 +22,10 @@
           "file": "src/lib/messaging/fcm.http.smoke.spec.ts"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
       "notes": "The spec skips when it is unset."
     },
     {
@@ -37,6 +42,10 @@
           "file": "model/src/lib/storagefile/extension/compress.pdf.spec.ts"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
       "notes": "The spec skips when it is unset."
     },
     {
@@ -53,6 +62,10 @@
           "file": "model/src/lib/storagefile/extension/compress.pdf.spec.ts"
         }
       ],
+      "whenMissing": {
+        "unset": "none",
+        "placeholder": "feature"
+      },
       "notes": "Defaults to 1.2 MiB."
     }
   ]

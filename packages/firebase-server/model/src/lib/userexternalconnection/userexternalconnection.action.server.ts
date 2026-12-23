@@ -1128,8 +1128,10 @@ export interface BackfillUserExternalConnectionResult {
  * first already holds, and a returning user would be treated as a stranger.
  *
  * Idempotent, and safe to re-run: `ec` is derived purely from `e`, so a document already carrying the
- * correct value is skipped rather than rewritten. Expose it through the app's developer-functions map
- * (`firebaseServerDevFunctions`) rather than any user-reachable route.
+ * correct value is skipped rather than rewritten.
+ *
+ * Run it from an admin-only handler (`assertIsAdminInRequest()`). The developer-functions map (`firebaseServerDevFunctions`) only suits
+ * local use: it accepts any signed-in user, so deployed apps disable it.
  *
  * @param context - The context carrying the public collection.
  * @returns A function performing the backfill.
@@ -1183,8 +1185,10 @@ export function backfillUserExternalConnectionExternalAccountKeysFactory(context
  * agreed to it. An entry with no `ea` is skipped: there is no identity to record. A provider that
  * already has a link is left alone, so `lat` is never rewritten.
  *
- * Idempotent and safe to re-run. Expose it through the app's developer-functions map
- * (`firebaseServerDevFunctions`) rather than any user-reachable route.
+ * Idempotent and safe to re-run.
+ *
+ * Run it from an admin-only handler (`assertIsAdminInRequest()`). The developer-functions map (`firebaseServerDevFunctions`) only suits
+ * local use: it accepts any signed-in user, so deployed apps disable it.
  *
  * @param context - The context carrying the public collection and the provider policies.
  * @returns A function performing the backfill.

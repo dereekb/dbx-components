@@ -15,7 +15,8 @@ export interface SessionApiModuleMetadataConfig extends Pick<ModuleMetadata, 'im
    * - `FIRESTORE_SESSION_ADMIN_PREDICATE` — the app's admin check. Without it the endpoint rejects
    *   EVERY caller (fail-closed), and logs a warning at boot.
    * - {@link SessionApiModuleConfig} — the registered web app's `appId` to mint App Check tokens for,
-   *   plus optional TTL / scope overrides. Without it sessions carry no App Check attestation.
+   *   plus optional TTL / scope overrides. Without it sessions carry no App Check attestation, and a
+   *   deployed server warns about that at boot.
    *
    * `FIREBASE_APP_TOKEN` is not listed because `nestServerInstance` provides it globally.
    */
