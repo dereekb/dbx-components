@@ -14,10 +14,10 @@ import { type FieldWrapper } from '@ng-forge/dynamic-forms';
   selector: 'dbx-forge-info-wrapper',
   template: `
     <div class="dbx-form-info-wrapper dbx-flex-bar">
-      <div class="dbx-form-info-wrapper-content dbx-flex-grow">
+      <div class="dbx-form-info-wrapper-content dbx-flex-fill-0">
         <ng-container #fieldComponent></ng-container>
       </div>
-      <div class="dbx-form-info-wrapper-info dbx-flex-noshrink dbx-flex-column dbx-flex-center">
+      <div class="dbx-form-info-wrapper-info dbx-flex-column dbx-flex-center">
         <button mat-icon-button type="button" (click)="onClick()" [attr.aria-label]="ariaLabelValueSignal()">
           <mat-icon>info</mat-icon>
         </button>

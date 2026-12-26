@@ -29,9 +29,9 @@ interface DbxFirebasePushNotificationDeviceListRow {
   template: `
     <div class="dbx-firebase-push-notification-device-list">
       @for (row of rowsSignal(); track row.device.i) {
-        <div class="dbx-flex dbx-flex-align-center dbx-pb2">
+        <div class="dbx-flex-bar dbx-pb2">
           <mat-icon class="dbx-pr2">web</mat-icon>
-          <div class="dbx-flex-grow">
+          <div class="dbx-flex-fill-0 dbx-pr2">
             <div>
               {{ row.label }}
               @if (row.isThisBrowser) {
