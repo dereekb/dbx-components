@@ -15,7 +15,7 @@ import { type DbxEditorCommitResult, DbxEditorSession } from './editor.session';
  * | Cmd or Ctrl with S | ends the open draft and saves, also while somebody types |
  * | Escape | ends a drag. Otherwise it draws the page again when that shows a proposal, or drops the open draft. With none open, it selects what holds the selected thing, and at the end nothing. When the focus is on the page, it goes along |
  *
- * The keys that select and move a section belong to `[dbxEditor]`, since they need the focus on the page.
+ * The keys that select, move and hold a section belong to `[dbxEditor]`, since they need the focus on the page.
  *
  * A key that something else has handled already is left alone. With several editors on one screen, put it on each of them: the keys go to the one that was used last. When that one has none, no other takes them.
  *

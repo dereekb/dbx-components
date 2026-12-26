@@ -75,7 +75,8 @@ $proposal-text-color: var(--dbx-editor-proposal-text-color-current, var(--dbx-ed
     outline-offset: -2px;
   }
 
-  .dbx-editor-selectable-dragged {
+  .dbx-editor-selectable-dragged,
+  .dbx-editor-selectable-held {
     opacity: 0.5;
   }
 
@@ -394,7 +395,7 @@ $proposal-text-color: var(--dbx-editor-proposal-text-color-current, var(--dbx-ed
     visibility: visible;
   }
 
-  // a layer below the bar: over the panel, which makes room for it, or over the top of the page when the panel is under it
+  // a layer below the bar, with the shelf and the messages: over the panel, which makes room for it, or over the top of the page when the panel is under it
   .dbx-editor-bar-messages {
     position: absolute;
     inset-inline-end: 0;
@@ -403,6 +404,10 @@ $proposal-text-color: var(--dbx-editor-proposal-text-color-current, var(--dbx-ed
     box-sizing: border-box;
     width: var(--dbx-editor-panel-width-current, var(--dbx-editor-panel-width, 22rem));
     max-width: 100%;
+  }
+
+  // it scrolls by itself, since the place to drop something reaches out of what is around it
+  .dbx-editor-bar-messages-list {
     max-height: 50dvh;
     overflow: auto;
   }
@@ -427,6 +432,67 @@ $proposal-text-color: var(--dbx-editor-proposal-text-color-current, var(--dbx-ed
     min-width: 0;
   }
 
+  // MARK: Shelf
+  .dbx-editor-shelf {
+    display: block;
+    position: relative;
+  }
+
+  // over the end of the bar, and as wide as what hangs below it
+  .dbx-editor-shelf-zone {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--dbx-padding-2);
+    box-sizing: border-box;
+    height: calc(var(--dbx-editor-bar-height-current, 3rem) - 1px); // the line below the bar stays
+    padding: 0 var(--dbx-padding-2);
+    outline: 2px dashed $mark-color;
+    outline-offset: -4px;
+    background-color: var(--mat-sys-surface-container-high);
+    color: var(--mat-sys-on-surface);
+    font: var(--mat-sys-label-large);
+  }
+
+  // not the color of the preview, which lies over it
+  .dbx-editor-shelf-zone-over {
+    outline: 3px solid $mark-color;
+    background-color: color-mix(in srgb, $mark-color 24%, var(--mat-sys-surface-container-high));
+  }
+
+  .dbx-editor-shelf-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--dbx-padding-2);
+    max-height: 25dvh;
+    overflow: auto;
+    padding: var(--dbx-padding-1) var(--dbx-padding-2);
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-top: none;
+    background-color: var(--mat-sys-surface-container-high);
+    color: var(--mat-sys-on-surface);
+  }
+
+  // its place is kept, so that nothing moves during a drag. What is dragged from it is in it too, so it stays in the document
+  .dbx-editor-shelf-row-hidden {
+    visibility: hidden;
+  }
+
+  .dbx-editor-shelf-title {
+    font: var(--mat-sys-title-small);
+  }
+
+  .dbx-editor-shelf-item {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    max-width: 100%;
+  }
+
   // MARK: Panel
   .dbx-editor-tool-panel {
     display: flex;
@@ -444,6 +510,7 @@ $proposal-text-color: var(--dbx-editor-proposal-text-color-current, var(--dbx-ed
   .dbx-editor-move-buttons {
     display: flex;
     flex-wrap: wrap;
+    row-gap: var(--dbx-padding-1);
     padding: var(--dbx-padding-2) 0;
   }
 

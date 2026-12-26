@@ -10,12 +10,12 @@ import { DbxEditorSelectableDirective } from './editor.selectable.directive';
  *
  * It is a `[dbxEditorSelectable]` too, so an element has one of the two. With no `[dbxEditor]` around it, it does nothing at all.
  *
- * A person moves a section by the grip that shows on top of it, with Alt and the up or down arrow, or with `dbx-editor-move-buttons`. Each way asks the document source's `editsForMove` which places take it, and makes one change.
+ * A person moves a section by the grip that shows on top of it, with Alt and the up or down arrow, by way of the shelf, or with `dbx-editor-move-buttons`. Each way asks the document source's `editsForMove` which places take it, and makes one change.
  *
  * @dbxWebComponent
  * @dbxWebSlug editor-section
  * @dbxWebCategory misc
- * @dbxWebRelated editor, editor-container, editor-selectable, editor-move-buttons
+ * @dbxWebRelated editor, editor-container, editor-selectable, editor-shelf, editor-move-buttons
  * @dbxWebMinimalExample ```html
  * <p [dbxEditorSection]="section.id">{{ section.text }}</p>
  * ```
@@ -50,7 +50,7 @@ export class DbxEditorSectionDirective {
  *
  * It does not say what it takes: the document source's `editsForMove` does, for a person and for an agent alike. Nor does it say which way it runs. That is read from the screen, so a row that stacks on a phone needs nothing.
  *
- * With `dbxEditorContainerPointerOnly` it takes a section only when it is dropped there. The arrow keys and the move buttons go past it, so that a section does not land in it by surprise, such as in a row of a list that stands for a whole page. They still move a section that lies in it. Offer the same move in another way too, such as with a tool, for somebody who cannot drag.
+ * With `dbxEditorContainerPointerOnly` it takes a section only when it is dropped there. The arrow keys and the move buttons go past it, so that a section does not land in it by surprise, such as in a row of a list that stands for a whole page. They still move a section that lies in it. By key, a section that is held goes into it with Cmd or Ctrl and V, when the element stands for something that can have the focus. Offer the same move in another way too, such as with a tool, for somebody who can neither drag nor use a keyboard.
  *
  * @dbxWebComponent
  * @dbxWebSlug editor-container

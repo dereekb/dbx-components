@@ -10,6 +10,7 @@ import { setDbxEditorAttributeFunction } from './editor.attribute';
 import { DbxEditorDirective } from './editor.directive';
 import { DbxEditorFrameComponent } from './editor.frame.component';
 import { type DbxEditorCommitResult, DbxEditorSession } from './editor.session';
+import { DbxEditorShelfComponent } from './editor.shelf.component';
 import { dbxEditorAuthorName, dbxEditorReplacedText, dbxEditorTimeText } from './editor.text';
 import { dbxEditorWork } from './editor.work';
 
@@ -68,10 +69,12 @@ export class DbxEditorUnsavedActionDirective {
  *
  * It never changes its height, so what is below it stays where it is. The messages hang below it as a layer: over the panel, which makes room for them, or over the top of the page when the panel is under it. What only informs has a button that puts it away.
  *
+ * During a drag its end is a place to hold a section for later, and what is held hangs below it too. See `dbx-editor-shelf`.
+ *
  * @dbxWebComponent
  * @dbxWebSlug editor-bar
  * @dbxWebCategory misc
- * @dbxWebRelated editor, editor-frame, editor-keys
+ * @dbxWebRelated editor, editor-frame, editor-keys, editor-shelf
  * @dbxWebMinimalExample ```html
  * <dbx-editor-bar></dbx-editor-bar>
  * ```
@@ -104,29 +107,32 @@ export class DbxEditorUnsavedActionDirective {
         </div>
       </div>
     </div>
-    <div #messages class="dbx-editor-bar-messages" role="status">
-      @if (statusSignal().error; as error) {
-        <div class="dbx-editor-bar-message dbx-editor-bar-error">
-          <dbx-error [error]="error"></dbx-error>
-          <dbx-button-spacer></dbx-button-spacer>
-          <dbx-button dbxAction dbxActionValue [dbxActionErrorHandler]="handleSaveError" dbxActionButton [dbxActionHandler]="handleRetry" stroked icon="refresh" text="Retry"></dbx-button>
-        </div>
-      }
-      @if (backupTextSignal(); as text) {
-        <div class="dbx-editor-bar-message dbx-editor-bar-backup">
-          <span class="dbx-editor-bar-message-text">{{ text }}</span>
-          <dbx-button-spacer></dbx-button-spacer>
-          <dbx-button dbxAction dbxActionValue dbxActionSnackbarError dbxActionButton [dbxActionHandler]="handleRestore" stroked text="Restore" ariaLabel="Restore the unsaved changes"></dbx-button>
-          <dbx-button-spacer></dbx-button-spacer>
-          <dbx-button (buttonClick)="session.discardBackup()" text="Discard" ariaLabel="Discard the unsaved changes"></dbx-button>
-        </div>
-      }
-      @for (message of replacedMessagesSignal(); track message.text) {
-        <div class="dbx-editor-bar-message dbx-editor-bar-replaced">
-          <span class="dbx-editor-bar-message-text">{{ message.text }}</span>
-          <dbx-button icon="close" ariaLabel="Put this message away" (buttonClick)="putAway(message)"></dbx-button>
-        </div>
-      }
+    <div #messages class="dbx-editor-bar-messages">
+      <dbx-editor-shelf></dbx-editor-shelf>
+      <div class="dbx-editor-bar-messages-list" role="status">
+        @if (statusSignal().error; as error) {
+          <div class="dbx-editor-bar-message dbx-editor-bar-error">
+            <dbx-error [error]="error"></dbx-error>
+            <dbx-button-spacer></dbx-button-spacer>
+            <dbx-button dbxAction dbxActionValue [dbxActionErrorHandler]="handleSaveError" dbxActionButton [dbxActionHandler]="handleRetry" stroked icon="refresh" text="Retry"></dbx-button>
+          </div>
+        }
+        @if (backupTextSignal(); as text) {
+          <div class="dbx-editor-bar-message dbx-editor-bar-backup">
+            <span class="dbx-editor-bar-message-text">{{ text }}</span>
+            <dbx-button-spacer></dbx-button-spacer>
+            <dbx-button dbxAction dbxActionValue dbxActionSnackbarError dbxActionButton [dbxActionHandler]="handleRestore" stroked text="Restore" ariaLabel="Restore the unsaved changes"></dbx-button>
+            <dbx-button-spacer></dbx-button-spacer>
+            <dbx-button (buttonClick)="session.discardBackup()" text="Discard" ariaLabel="Discard the unsaved changes"></dbx-button>
+          </div>
+        }
+        @for (message of replacedMessagesSignal(); track message.text) {
+          <div class="dbx-editor-bar-message dbx-editor-bar-replaced">
+            <span class="dbx-editor-bar-message-text">{{ message.text }}</span>
+            <dbx-button icon="close" ariaLabel="Put this message away" (buttonClick)="putAway(message)"></dbx-button>
+          </div>
+        }
+      </div>
     </div>
     @if (hasRouter) {
       <!-- an action of its own: an old success of the save button would let a page change through -->
@@ -136,7 +142,7 @@ export class DbxEditorUnsavedActionDirective {
   host: {
     class: 'dbx-editor-bar'
   },
-  imports: [DbxActionModule, DbxActionSnackbarErrorDirective, DbxActionTransitionSafetyDirective, DbxButtonComponent, DbxButtonSpacerDirective, DbxEditorUnsavedActionDirective, DbxErrorComponent, MatIcon]
+  imports: [DbxActionModule, DbxActionSnackbarErrorDirective, DbxActionTransitionSafetyDirective, DbxButtonComponent, DbxButtonSpacerDirective, DbxEditorUnsavedActionDirective, DbxEditorShelfComponent, DbxErrorComponent, MatIcon]
 })
 export class DbxEditorBarComponent {
   private readonly _errorSnackbar = inject(DbxErrorSnackbarService);

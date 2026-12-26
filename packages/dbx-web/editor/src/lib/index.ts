@@ -21,6 +21,7 @@ export * from './editor.row.list.component';
 export * from './editor.section.directive';
 export * from './editor.selectable.directive';
 export * from './editor.session';
+export * from './editor.shelf.component';
 export * from './editor.store';
 export * from './editor.tab.host.link';
 export * from './editor.tab.link';

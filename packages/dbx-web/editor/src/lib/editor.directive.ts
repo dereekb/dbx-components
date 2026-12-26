@@ -3,7 +3,7 @@ import { clean, cleanSubscription } from '@dereekb/dbx-core';
 import { type Maybe, type Milliseconds } from '@dereekb/util';
 import { map, type Observable } from 'rxjs';
 import { type DbxEditorAddress, type DbxEditorDocumentSource } from './editor';
-import { DbxEditorArranger, dbxEditorMoveKeyOf } from './editor.arranger';
+import { DbxEditorArranger, dbxEditorMoveKeyOf, dbxEditorShelfKeyOf } from './editor.arranger';
 import { injectDbxEditorLocalBackupKeeper } from './editor.backup';
 import { DbxEditorCanvas, isDbxEditorMark, isDbxEditorTypingTarget } from './editor.canvas';
 import { keepDbxEditorFocus } from './editor.focus';
@@ -27,6 +27,7 @@ export const DBX_EDITOR_TOUCHED_TIME: Milliseconds = 1500;
  * - a click on a link of the page selects, and does not follow the link
  * - Enter and Space select what has the focus
  * - Alt with the up or down arrow moves the `[dbxEditorSection]` that has the focus. With Shift too, it stays on its level
+ * - Cmd or Ctrl with X holds the section that has the focus, and with V the first one that is held goes behind it, or into it when it cannot lie beside it. While somebody types or has text selected, both stay the browser's own, and so does V with nothing held. See `dbx-editor-shelf`
  *
  * A thing may be drawn more than once, such as on the page and as a row of a list in the panel. The keys, the grip and the focus then go on with the one that was used last.
  *
@@ -115,6 +116,7 @@ export class DbxEditorDirective<D = unknown, E = unknown, U = unknown> {
       untracked(() => {
         this._store.setBackupKeeper(this.backup() === false ? undefined : this._backupKeeper);
         this._store.setSource(source);
+        this._arranger.letGoOfAll();
       });
     });
 
@@ -168,6 +170,7 @@ export class DbxEditorDirective<D = unknown, E = unknown, U = unknown> {
 
   private _listenToPage(): void {
     const element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const document = inject(DOCUMENT);
     const zone = inject(NgZone);
     const canvas = this._canvas;
     const arranger = this._arranger;
@@ -193,6 +196,9 @@ export class DbxEditorDirective<D = unknown, E = unknown, U = unknown> {
         const part = event.key === 'Enter' || event.key === ' ' ? canvas.partOf(event.target) : undefined;
         const moveKey = dbxEditorMoveKeyOf(event);
         const moved = moveKey == null ? undefined : canvas.sectionAround(event.target)?.addressSignal();
+        const shelfKey = document.getSelection()?.toString() ? undefined : dbxEditorShelfKeyOf(event); // selected text is what is cut
+        const held = shelfKey === 'hold' ? canvas.sectionAround(event.target)?.addressSignal() : undefined;
+        const putAt = shelfKey === 'put' && arranger.heldSignal().length > 0 ? canvas.partAround(event.target)?.addressSignal() : undefined;
 
         if (part != null) {
           event.preventDefault();
@@ -202,6 +208,15 @@ export class DbxEditorDirective<D = unknown, E = unknown, U = unknown> {
 
           if (!event.repeat) {
             void arranger.moveBy(moved, moveKey.direction, moveKey.isSameLevel);
+          }
+        } else if (held != null) {
+          event.preventDefault();
+          arranger.hold(held);
+        } else if (putAt != null) {
+          event.preventDefault();
+
+          if (!event.repeat) {
+            void arranger.putHeld(putAt);
           }
         }
       }

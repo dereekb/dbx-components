@@ -172,6 +172,8 @@ function mouseEvent(type: string, clientX: number, clientY: number): MouseEvent 
  *
  * The list is beside it, from 500 to 700 and 90 high. Its rows are 30 high, and follow its `scrollTop`.
  *
+ * The place to drop something on the shelf is above the list: from 500 to 700, and from -60 to -10.
+ *
  * It is worked out from the DOM each time, so it follows the page.
  *
  * @param element - The element to measure.
@@ -190,6 +192,8 @@ export function testRectOf(element: Element): DOMRect {
       400,
       sections.reduce((sum, x) => sum + heightOf(x) + 10, -10)
     );
+  } else if (element.matches('.dbx-editor-shelf-zone')) {
+    result = new DOMRect(500, -60, 200, 50);
   } else if (element.matches('.list')) {
     result = new DOMRect(500, 0, 200, 90);
   } else if (parent?.matches('.list')) {
@@ -327,8 +331,17 @@ export class TestEditorPage<H = TestEditorHostComponent> {
    * @param points - Where to, in the window.
    */
   async drag(...points: readonly (readonly [number, number])[]): Promise<void> {
-    const grip = this.one('.dbx-editor-grip');
-    grip.dispatchEvent(mouseEvent('mousedown', 0, 0));
+    await this.dragFrom('.dbx-editor-mark .dbx-editor-grip', ...points);
+  }
+
+  /**
+   * The same as `drag`, with another grip, such as one on the shelf.
+   *
+   * @param selector - The grip.
+   * @param points - Where to, in the window.
+   */
+  async dragFrom(selector: string, ...points: readonly (readonly [number, number])[]): Promise<void> {
+    this.one(selector).dispatchEvent(mouseEvent('mousedown', 0, 0));
     await this.dragTo([20, 0], ...points); // the CDK begins once the mouse has moved a little
   }
 

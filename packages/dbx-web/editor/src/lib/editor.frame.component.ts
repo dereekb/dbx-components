@@ -69,7 +69,7 @@ interface DbxEditorFrameSizes {
       </div>
       <div #panel class="dbx-editor-frame-panel" role="region" [attr.aria-label]="panelLabelSignal()" tabindex="-1"><ng-content select="[panel]"></ng-content></div>
     </div>
-    <div class="cdk-visually-hidden" [id]="helpId">Press Enter to select. Press Escape to select what holds it. Press Alt with the up or down arrow key to move a section.</div>
+    <div class="cdk-visually-hidden" [id]="helpId">Press Enter to select. Press Escape to select what holds it. Press Alt with the up or down arrow key to move a section. Press Control or Command with X to hold a section, and with V to put it behind another one.</div>
   `,
   host: {
     class: 'dbx-editor-frame',

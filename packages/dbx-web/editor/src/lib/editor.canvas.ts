@@ -217,6 +217,7 @@ export class DbxEditorCanvas {
   private readonly _hoveredSignal = signal<Maybe<DbxEditorAddress>>(undefined);
   private readonly _hoveredElementSignal = signal<Maybe<Element>>(undefined);
   private readonly _draggedSignal = signal<Maybe<DbxEditorAddress>>(undefined);
+  private readonly _heldSourceSignal = signal<Maybe<Signal<readonly DbxEditorAddress[]>>>(undefined);
   private readonly _ownTouchedSignal = signal<ReadonlySet<DbxEditorAddress>>(new Set());
   private readonly _newsSignal = signal<ReadonlySet<DbxEditorAddress>>(new Set());
 
@@ -236,6 +237,10 @@ export class DbxEditorCanvas {
    * What is being dragged.
    */
   readonly draggedSignal = this._draggedSignal.asReadonly();
+  /**
+   * What is held on the shelf, on its way to another place.
+   */
+  readonly heldSignal: Signal<ReadonlySet<DbxEditorAddress>> = computed(() => new Set(this._heldSourceSignal()?.()));
   /**
    * What somebody else changed a moment ago.
    */
@@ -782,6 +787,15 @@ export class DbxEditorCanvas {
    */
   setDragged(address: Maybe<DbxEditorAddress>): void {
     this._draggedSignal.set(address);
+  }
+
+  /**
+   * Sets what says which sections are held.
+   *
+   * @param heldSignal - Their addresses.
+   */
+  setHeldSource(heldSignal: Signal<readonly DbxEditorAddress[]>): void {
+    this._heldSourceSignal.set(heldSignal);
   }
 
   /**
