@@ -5,7 +5,7 @@ import { expectNoA11yViolations } from '@dereekb/vitest';
 import { type OpenTestComponentInput, openTestPage, type TestEditorPage, testRectOf } from '../test/component';
 import { addTestText, setTestText, TEST_PAGE, type TestEdit } from '../test/page';
 import { TestServer } from '../test/server';
-import { type DbxEditorChange } from './editor';
+import { type DbxEditorChange, dbxEditorRefused } from './editor';
 import { type DbxEditorSaveMode } from './editor.session';
 
 // The page: a (0-50), b (60-110), row (120-220) with c (10-190) and d (200-380) side by side, e (230-280).
@@ -292,6 +292,83 @@ describe('arranging', () => {
 
       await x.click('#a');
       expect(x.element.querySelector('.dbx-editor-refusal')).toBeNull();
+    });
+  });
+
+  // MARK: Refused places
+  describe('on a place that takes no section', () => {
+    const full = () => dbxEditorRefused({ code: 'full', message: 'There is no room.' });
+    const long = () => new TestServer({ sections: [...TEST_PAGE.sections, ...Array.from({ length: 20 }, (_, i) => ({ id: `t${i}`, kind: 'text' as const, order: 10 + i, slots: { text: `T${i}` } }))] });
+
+    it.each([
+      ['with the sentence of the app', full, 'There is no room.'],
+      ['with one of its own when the app has none', () => undefined, 'It cannot go there.']
+    ])('should not offer it, and say why at the drop, %s', async (_name, editsForMove, expected) => {
+      const x = await openWithSelected('b', 'manual', { editsForMove });
+      await x.drag([200, 275]);
+      expect([line(x), x.element.querySelector('.dbx-editor-refusal')]).toEqual([undefined, null]);
+
+      await x.release(200, 275);
+      expect(x.text('[role=alert] .dbx-editor-refusal')).toContain(expected);
+      expect(x.one('.dbx-editor-refusal').style.top).toBe('110px'); // below b
+      expect([x.layout, x.session.statusSignal().undo, document.activeElement?.id]).toEqual(['a b row(c d) e', undefined, 'b']);
+      expect(x.one('#b').classList).not.toContain('dbx-editor-selectable-dragged');
+
+      await x.drag([200, 45]);
+      expect(x.element.querySelector('.dbx-editor-refusal')).toBeNull(); // the next drag begins anew
+      await x.key('Escape');
+      await x.release(200, 45);
+      expect(x.element.querySelector('.dbx-editor-refusal')).toBeNull();
+    });
+
+    it('should show it where the section was dropped when that one is out of sight', async () => {
+      const x = await openWithSelected('t19', 'manual', { server: long(), editsForMove: full });
+      expect(testRectOf(x.one('#t19')).top).toBeGreaterThan(window.innerHeight);
+
+      await x.drag([200, 105]);
+      await x.release(200, 105);
+      expect(x.text('.dbx-editor-refusal')).toContain('There is no room.');
+      expect(x.one('.dbx-editor-refusal').style.top).toBe('115px'); // the line between b and the row
+
+      await x.drag([210, 170]);
+      await x.release(210, 170);
+      expect(x.one('.dbx-editor-refusal').style.top).toBe('170px'); // below the pointer, since the line in the row runs down
+    });
+
+    it('should say nothing beside every container, nor where the section is already', async () => {
+      const x = await openWithSelected('b', 'manual', { editsForMove: () => dbxEditorRefused({ code: 'there', message: 'It is there already.', isAlreadyDone: true }) });
+      await x.drag([900, 900]);
+      await x.release(900, 900);
+      expect(x.element.querySelector('.dbx-editor-refusal')).toBeNull();
+
+      await x.drag([200, 275]);
+      await x.release(200, 275);
+      expect([x.element.querySelector('.dbx-editor-refusal'), x.layout]).toEqual([null, 'a b row(c d) e']);
+    });
+  });
+
+  // MARK: Pointer only
+  describe('with a row that takes by pointer only', () => {
+    it('should take a section that is dropped in it', async () => {
+      const x = await openWithSelected('e', 'manual', { isRowPointerOnly: true });
+      await x.drag([210, 170]);
+      expect(line(x)).toEqual([195, 130, 0, 80]);
+      await x.release(210, 170);
+      expect(x.layout).toBe('a b row(c e d)');
+    });
+
+    it('should be passed by key and by button, and let out what is in it', async () => {
+      const x = await openWithSelected('b', 'manual', { isRowPointerOnly: true });
+      await moveKey(x, '#b', { key: 'ArrowDown' });
+      expect(x.layout).toBe('a row(c d) b e');
+
+      await x.press('Move up');
+      expect(x.layout).toBe('a b row(c d) e');
+
+      await moveKey(x, '#c', { key: 'ArrowDown' });
+      expect(x.layout).toBe('a b row(d c) e');
+      await moveKey(x, '#c', { key: 'ArrowDown' });
+      expect(x.layout).toBe('a b row(d) c e');
     });
   });
 

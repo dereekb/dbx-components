@@ -283,33 +283,13 @@ export class DbxEditorMarksComponent {
   }
 
   /**
-   * What can be seen of an element when everything around it that scrolls or clips is counted. What is around this layer too cuts the grip by itself.
+   * What can be seen of an element. What is around this layer too cuts the marks by itself.
    *
    * @param element - The element.
    * @returns The box in the window. It has no end where nothing cuts.
    */
   private _viewAround(element: HTMLElement): DbxEditorArrangeRect {
-    const layer = this.layer().nativeElement;
-    let view: DbxEditorArrangeRect = { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity };
-    let around = element.parentElement;
-
-    while (around != null && !around.contains(layer)) {
-      const { overflowX, overflowY } = getComputedStyle(around);
-      const rect = around.getBoundingClientRect();
-
-      // some environments give no value for one that is not set
-      if ((overflowX || 'visible') !== 'visible') {
-        view = { ...view, left: Math.max(view.left, rect.left), right: Math.min(view.right, rect.right) };
-      }
-
-      if ((overflowY || 'visible') !== 'visible') {
-        view = { ...view, top: Math.max(view.top, rect.top), bottom: Math.min(view.bottom, rect.bottom) };
-      }
-
-      around = around.parentElement;
-    }
-
-    return view;
+    return this._canvas.viewAround(element, this.layer().nativeElement);
   }
 
   private _gripSection(): Maybe<DbxEditorCanvasPart> {
@@ -409,10 +389,11 @@ export class DbxEditorMarksComponent {
     return address == null ? undefined : this._canvas.sectionOf(address);
   }
 
-  private _measureRefusal({ address, error, element, place }: DbxEditorCanvasRefusal): Maybe<DbxEditorMarkRefusal> {
+  private _measureRefusal({ address, error, element, place, isAtPlace }: DbxEditorCanvasRefusal): Maybe<DbxEditorMarkRefusal> {
     const section = this._canvas.sectionOf(address);
     const ownElement = section?.addressSignal() === address ? section.element : this._canvas.elementOf(address);
-    let rect: Maybe<DbxEditorArrangeRect> = (element?.isConnected ? element : ownElement)?.getBoundingClientRect();
+    const shownAt = element?.isConnected ? element : ownElement;
+    let rect: Maybe<DbxEditorArrangeRect> = isAtPlace && place != null ? undefined : shownAt?.getBoundingClientRect();
 
     if (rect == null && place != null) {
       rect = this._canvas.rectInWindow(place);

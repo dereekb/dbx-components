@@ -39,6 +39,10 @@ export interface TestSourceInput {
    * Whether the source cannot say where a section is.
    */
   readonly hasNoPlaces?: Maybe<boolean>;
+  /**
+   * Which edits move a section. Defaults to {@link testEditsForMove}.
+   */
+  readonly editsForMove?: TestSource['editsForMove'];
   readonly snapshot$?: Maybe<Observable<LoadingState<DbxEditorSnapshot<TestPage>>>>;
 }
 
@@ -114,7 +118,7 @@ export class TestServer {
       snapshot$: input?.snapshot$ ?? this.snapshot$.pipe(map((x) => successResult(x))),
       entries$: this.entries$,
       nodeOf: testPageNodeOf,
-      editsForMove: testEditsForMove,
+      editsForMove: input?.editsForMove ?? testEditsForMove,
       ...(input?.hasNoPlaces ? undefined : { placeOf: testPlaceOf }),
       apply: async ({ document, change }) => {
         if (input?.applyMs) {

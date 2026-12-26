@@ -52,7 +52,19 @@ export interface DbxEditorArrangeContainer {
    * Whether it is read from the right, so that the first of two sections side by side is the one on the right.
    */
   readonly isRtl?: Maybe<boolean>;
+  /**
+   * Whether it takes sections by pointer only. The keys go past it, unless the section lies in it.
+   */
+  readonly isPointerOnly?: Maybe<boolean>;
+  /**
+   * How far it is from what was used last on the page, counted in the elements around that. Of a container that is drawn more than once, the keys go through the nearest.
+   */
+  readonly distance?: Maybe<number>;
   readonly rect: DbxEditorArrangeRect;
+  /**
+   * What can be seen of what lies in it, through everything that scrolls or clips, itself too. None = nothing is cut.
+   */
+  readonly view?: Maybe<DbxEditorArrangeRect>;
   readonly items: readonly DbxEditorArrangeItem[];
 }
 
@@ -68,6 +80,10 @@ export interface DbxEditorDropPlace extends DbxEditorPlace {
    * Whether the section is there already.
    */
   readonly isCurrent: boolean;
+  /**
+   * Whether no container under the pointer takes the section. It is then the place in the innermost one, so that the document source can say why.
+   */
+  readonly isRefused: boolean;
 }
 
 /**
@@ -109,23 +125,18 @@ export interface DbxEditorNextPlaceInput {
  * Finds the place under the pointer: in the innermost container there that takes the section, else in the next one out.
  *
  * @param input - The section, the pointer, and what is on the screen.
- * @returns The place. None = nothing there takes the section.
+ * @returns The place. None = there is no container.
  */
 export function dbxEditorDropPlaceAt(input: DbxEditorDropPlaceAtInput): Maybe<DbxEditorDropPlace> {
   const { address, point, containers, takes } = input;
-  const under = containers.filter((x) => !isInSection(containers, x, address) && isUnder(x, point)).sort((a, b) => depthOf(containers, b) - depthOf(containers, a));
-  let result: Maybe<DbxEditorDropPlace>;
+  const places = containers
+    .filter((x) => !isInSection(containers, x, address) && isUnder(x, point))
+    .map((container) => ({ container, depth: depthOf(containers, container), away: distanceToRect(container.rect, point) }))
+    .sort((a, b) => b.depth - a.depth || a.away - b.away) // the one the pointer is in, before one that is only near
+    .map(({ container }) => placeIn(container, point, address));
+  const taken = places.find((x) => x.isCurrent || takes(x));
 
-  for (const container of under) {
-    const place = placeIn(container, point, address);
-
-    if (place.isCurrent || takes(place)) {
-      result = place;
-      break;
-    }
-  }
-
-  return result;
+  return taken ?? (places.length === 0 ? undefined : { ...places[0], isRefused: true });
 }
 
 /**
@@ -140,19 +151,29 @@ function isInRect(rect: DbxEditorArrangeRect, point: DbxEditorArrangePoint, inse
   return point.x >= rect.left + inset && point.x <= rect.right - inset && point.y >= rect.top + inset && point.y <= rect.bottom - inset;
 }
 
+function distanceTo(start: Pixels, end: Pixels, at: Pixels): Pixels {
+  return Math.max(start - at, at - end, 0);
+}
+
+function distanceToRect(rect: DbxEditorArrangeRect, point: DbxEditorArrangePoint): Pixels {
+  return Math.hypot(distanceTo(rect.left, rect.right, point.x), distanceTo(rect.top, rect.bottom, point.y));
+}
+
 function isUnder(container: DbxEditorArrangeContainer, point: DbxEditorArrangePoint): boolean {
-  const { rect, within, items } = container;
+  const { rect, view, within, items } = container;
+  const height = rect.bottom - rect.top;
+  const isInView = view == null || isInRect(view, point, within == null ? -PAGE_RIM : 0); // what is scrolled away is not under the pointer
   let inset: Pixels;
 
   if (within == null) {
     inset = -PAGE_RIM;
-  } else if (items.length === 0) {
+  } else if (items.length === 0 && height < CONTAINER_RIM) {
     inset = -CONTAINER_RIM; // it may have no height at all
   } else {
-    inset = Math.min(CONTAINER_RIM, (rect.bottom - rect.top) / 4);
+    inset = Math.min(CONTAINER_RIM, height / 4);
   }
 
-  return isInRect(rect, point, inset);
+  return isInView && isInRect(rect, point, inset);
 }
 
 function containerOf(containers: readonly DbxEditorArrangeContainer[], address: Maybe<DbxEditorAddress>): Maybe<DbxEditorArrangeContainer> {
@@ -177,124 +198,228 @@ function depthOf(containers: readonly DbxEditorArrangeContainer[], container: Db
   return around == null || around === container ? 0 : 1 + depthOf(containers, around);
 }
 
-interface VisualRow {
-  readonly items: readonly DbxEditorArrangeItem[];
-  readonly top: Pixels;
-  readonly bottom: Pixels;
+/**
+ * How the sections of a container lie on the screen. It is read from there, so nobody has to say which way a container runs, also when it wraps or stacks on a phone.
+ */
+interface ArrangeGroup {
+  readonly rect: DbxEditorArrangeRect;
+  /**
+   * The section. None = it is a group of parts.
+   */
+  readonly item?: Maybe<DbxEditorArrangeItem>;
+  /**
+   * Whether its parts lie side by side (`x`) or below each other (`y`). None = neither, such as a small picture that lies on a large one.
+   */
+  readonly axis?: Maybe<'x' | 'y'>;
+  readonly parts: readonly ArrangeGroup[];
 }
 
 /**
- * Sections side by side share a row. The rows are read from the screen, so nobody has to say which way a container runs, also when it wraps or stacks on a phone.
+ * Splits sections where everything before lies in front of everything after. Two may lie on each other by half of the smaller one.
  *
- * @param items - The sections of one container.
- * @returns The rows, from the top.
+ * @param items - The sections, in reading order.
+ * @param spanOf - Where a section begins and ends.
+ * @returns The parts, in reading order.
  */
-function rowsOf(items: readonly DbxEditorArrangeItem[]): readonly VisualRow[] {
-  const rows: DbxEditorArrangeItem[][] = [];
+function partsOf(items: readonly DbxEditorArrangeItem[], spanOf: (item: DbxEditorArrangeItem) => readonly [Pixels, Pixels]): readonly (readonly DbxEditorArrangeItem[])[] {
+  const spans = items.map(spanOf);
+  const firstFrom = [...spans];
+  const parts: DbxEditorArrangeItem[][] = [];
+  let last = spans[0];
 
-  items.forEach((item) => {
-    const row = rows.at(-1);
-    const last = row?.at(-1)?.rect;
+  for (let i = spans.length - 2; i >= 0; i -= 1) {
+    firstFrom[i] = firstFrom[i + 1][0] < spans[i][0] ? firstFrom[i + 1] : spans[i];
+  }
 
-    if (row != null && last != null && isBeside(last, item.rect)) {
-      row.push(item);
+  items.forEach((item, i) => {
+    const first = firstFrom[i];
+
+    if (i === 0 || last[1] - first[0] <= Math.min(last[1] - last[0], first[1] - first[0]) / 2) {
+      parts.push([item]);
     } else {
-      rows.push([item]);
+      parts[parts.length - 1].push(item);
     }
+
+    last = spans[i][1] > last[1] ? spans[i] : last;
   });
 
-  return rows.map((row) => ({ items: row, top: Math.min(...row.map((x) => x.rect.top)), bottom: Math.max(...row.map((x) => x.rect.bottom)) }));
+  return parts;
+}
+
+function rectAround(rects: readonly DbxEditorArrangeRect[]): DbxEditorArrangeRect {
+  return { left: Math.min(...rects.map((x) => x.left)), top: Math.min(...rects.map((x) => x.top)), right: Math.max(...rects.map((x) => x.right)), bottom: Math.max(...rects.map((x) => x.bottom)) };
 }
 
 /**
- * Whether two boxes lie side by side: they share more than half of the height of the one that is less tall.
+ * Reads how sections lie: first which are below each other, then which are side by side, and the same again within each part. So a tall section with a stack beside it is a row of two parts.
  *
- * @param a - One box.
- * @param b - The other.
- * @returns True when they do.
+ * @param items - The sections, in reading order.
+ * @param isRtl - Whether they are read from the right.
+ * @returns The group.
  */
-function isBeside(a: DbxEditorArrangeRect, b: DbxEditorArrangeRect): boolean {
-  const shared = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-  return shared > Math.min(a.bottom - a.top, b.bottom - b.top) / 2;
-}
+function groupOf(items: readonly DbxEditorArrangeItem[], isRtl: boolean): ArrangeGroup {
+  const below = partsOf(items, ({ rect }) => [rect.top, rect.bottom]);
+  const beside = partsOf(items, ({ rect }) => (isRtl ? [-rect.right, -rect.left] : [rect.left, rect.right]));
+  const rect = rectAround(items.map((x) => x.rect));
+  let result: ArrangeGroup;
 
-function distanceToRow(row: VisualRow, y: Pixels): Pixels {
-  return Math.max(row.top - y, y - row.bottom, 0);
-}
-
-interface PlaceInContainerInput {
-  /**
-   * The sections of the container, and its rows.
-   */
-  readonly items: readonly DbxEditorArrangeItem[];
-  readonly rows: readonly VisualRow[];
-  /**
-   * The row under the pointer.
-   */
-  readonly row: VisualRow;
-  readonly point: DbxEditorArrangePoint;
-  readonly isRtl: boolean;
-}
-
-interface PlaceInContainer {
-  /**
-   * Which section of the container it goes before.
-   */
-  readonly index: number;
-  readonly line: DbxEditorArrangeRect;
-}
-
-function placeIn(container: DbxEditorArrangeContainer, point: DbxEditorArrangePoint, dragged: DbxEditorAddress): DbxEditorDropPlace {
-  const { address, items, rect, isRtl } = container;
-  let result: DbxEditorDropPlace;
-
-  if (items.length === 0) {
-    result = { container: address, before: undefined, line: rect, isCurrent: false };
+  if (items.length === 1) {
+    result = { rect, item: items[0], parts: [] };
+  } else if (below.length > 1) {
+    result = { rect, axis: 'y', parts: below.map((x) => groupOf(x, isRtl)) };
+  } else if (beside.length > 1) {
+    result = { rect, axis: 'x', parts: beside.map((x) => groupOf(x, isRtl)) };
   } else {
-    const rows = rowsOf(items);
-    const near = rows.reduce((a, b) => (distanceToRow(b, point.y) < distanceToRow(a, point.y) ? b : a));
-    const { index, line } = (near.items.length === 1 ? placeBetweenRows : placeInRow)({ items, rows, row: near, point, isRtl: isRtl === true });
-    const own = items.findIndex((x) => x.address === dragged);
-    result = { container: address, before: items[index]?.address, line, isCurrent: own >= 0 && (index === own || index === own + 1) };
+    result = { rect, parts: items.map((x) => groupOf([x], isRtl)) };
   }
 
   return result;
 }
 
 /**
- * The place above or below a section that has its row for itself. The line runs across, half way to the neighbor.
- *
- * @param input - The container and the pointer.
- * @returns The place.
+ * A section, and the group it is a part of.
  */
-function placeBetweenRows(input: PlaceInContainerInput): PlaceInContainer {
-  const { items, rows, row, point } = input;
-  const item = row.items[0];
-  const { left, right, top, bottom } = item.rect;
-  const isAfter = point.y > (top + bottom) / 2;
-  const at = rows.indexOf(row);
-  const edge = isAfter ? bottom : top;
-  const neighbor = isAfter ? rows[at + 1]?.top : rows[at - 1]?.bottom;
-  const y = (edge + (neighbor ?? edge)) / 2;
-
-  return { index: items.indexOf(item) + (isAfter ? 1 : 0), line: { left, right, top: y, bottom: y } };
+interface ArrangeSpot {
+  readonly part: ArrangeGroup;
+  readonly around: ArrangeGroup;
 }
 
 /**
- * The place between two sections side by side. The line runs down, half way between them.
+ * How far a point is from a part, in the direction that the parts of its group lie.
  *
- * @param input - The container and the pointer.
- * @returns The place.
+ * @param axis - The direction. None = in any.
+ * @param rect - The part.
+ * @param point - The point.
+ * @returns The distance.
  */
-function placeInRow(input: PlaceInContainerInput): PlaceInContainer {
-  const { items, row, point, isRtl } = input;
-  const fromLeft = isRtl ? [...row.items].reverse() : row.items;
-  const passed = fromLeft.filter((x) => point.x > (x.rect.left + x.rect.right) / 2).length;
-  const left = fromLeft[passed - 1]?.rect.right;
-  const right = fromLeft[passed]?.rect.left;
-  const x = ((left ?? right) + (right ?? left)) / 2;
+function distanceAlong(axis: ArrangeGroup['axis'], rect: DbxEditorArrangeRect, point: DbxEditorArrangePoint): Pixels {
+  let result: Pixels;
 
-  return { index: items.indexOf(row.items[0]) + (isRtl ? row.items.length - passed : passed), line: { left: x, right: x, top: row.top, bottom: row.bottom } };
+  switch (axis) {
+    case 'x':
+      result = distanceTo(rect.left, rect.right, point.x);
+      break;
+    case 'y':
+      result = distanceTo(rect.top, rect.bottom, point.y);
+      break;
+    default:
+      result = distanceToRect(rect, point);
+      break;
+  }
+
+  return result;
+}
+
+/**
+ * Makes a group the start of a search. One section alone has its places above and below.
+ *
+ * @param group - The group.
+ * @returns The start.
+ */
+function startOf(group: ArrangeGroup): ArrangeSpot {
+  return { part: group, around: { rect: group.rect, axis: 'y', parts: [group] } };
+}
+
+/**
+ * Goes down to the section that is nearest to the pointer. Of two that lie on each other, the smaller one is on top.
+ *
+ * @param spot - Where to begin.
+ * @param point - Where the pointer is.
+ * @returns The section.
+ */
+function spotAt(spot: ArrangeSpot, point: DbxEditorArrangePoint): ArrangeSpot {
+  const { axis, item, parts } = spot.part;
+  const sizeOf = ({ rect }: ArrangeGroup) => (rect.right - rect.left) * (rect.bottom - rect.top);
+  const [nearest] = parts.map((part) => ({ part, away: distanceAlong(axis, part.rect, point) })).sort((a, b) => a.away - b.away || (axis == null ? sizeOf(a.part) - sizeOf(b.part) : 0));
+
+  return item == null ? spotAt({ part: nearest.part, around: spot.part }, point) : spot;
+}
+
+/**
+ * Finds a section.
+ *
+ * @param spot - Where to begin.
+ * @param item - The section.
+ * @returns It. None = it is not in there.
+ */
+function spotOf(spot: ArrangeSpot, item: DbxEditorArrangeItem): Maybe<ArrangeSpot> {
+  const { part } = spot;
+  return part.item === item ? spot : part.parts.map((x) => spotOf({ part: x, around: part }, item)).find((x) => x != null);
+}
+
+/**
+ * Whether the pointer is on the half of a section that what comes after it is at.
+ *
+ * @param spot - The section.
+ * @param point - Where the pointer is.
+ * @param isRtl - Whether the container is read from the right.
+ * @returns True for the place after the section.
+ */
+function isBehind(spot: ArrangeSpot, point: DbxEditorArrangePoint, isRtl: boolean): boolean {
+  const { part, around } = spot;
+  const { left, top, right, bottom } = part.rect;
+  const across = (isRtl ? right - point.x : point.x - left) / (right - left);
+  const down = (point.y - top) / (bottom - top);
+  let result: boolean;
+
+  if (around.axis == null) {
+    result = across + down > 1; // the half to the lower corner
+  } else {
+    result = (around.axis === 'x' ? across : down) > 0.5;
+  }
+
+  return result;
+}
+
+/**
+ * Where to mark the place before or after a section: half way to its neighbor. It runs down between two that lie side by side, and across between two below each other.
+ *
+ * @param spot - The section.
+ * @param isAfter - Which of the two places.
+ * @param isRtl - Whether the container is read from the right.
+ * @returns The line.
+ */
+function lineAt(spot: ArrangeSpot, isAfter: boolean, isRtl: boolean): DbxEditorArrangeRect {
+  const { part, around } = spot;
+  const { left, right, top, bottom } = part.rect;
+  const step = isAfter ? 1 : -1;
+  const neighbor = around.axis == null ? undefined : around.parts[around.parts.indexOf(part) + step]?.rect;
+  let result: DbxEditorArrangeRect;
+
+  if (around.axis === 'y') {
+    const edge = isAfter ? bottom : top;
+    const neighborEdge = isAfter ? neighbor?.top : neighbor?.bottom;
+    const y = (edge + (neighborEdge ?? edge)) / 2;
+    result = { left, right, top: y, bottom: y };
+  } else {
+    const isAtRight = isAfter !== isRtl;
+    const edge = isAtRight ? right : left;
+    const neighborEdge = isAtRight ? neighbor?.left : neighbor?.right;
+    const x = (edge + (neighborEdge ?? edge)) / 2;
+    const { top: from, bottom: to } = around.axis == null ? part.rect : around.rect;
+    result = { left: x, right: x, top: from, bottom: to };
+  }
+
+  return result;
+}
+
+function placeIn(container: DbxEditorArrangeContainer, point: DbxEditorArrangePoint, dragged: DbxEditorAddress): DbxEditorDropPlace {
+  const { address, items, rect, view } = container;
+  const isRtl = container.isRtl === true;
+  const at: DbxEditorArrangePoint = view == null ? point : { x: Math.min(Math.max(point.x, view.left), view.right), y: Math.min(Math.max(point.y, view.top), view.bottom) };
+  let result: DbxEditorDropPlace;
+
+  if (items.length === 0) {
+    result = { container: address, before: undefined, line: rect, isCurrent: false, isRefused: false };
+  } else {
+    const spot = spotAt(startOf(groupOf(items, isRtl)), at);
+    const isAfter = isBehind(spot, at, isRtl);
+    const index = items.indexOf(spot.part.item as DbxEditorArrangeItem) + (isAfter ? 1 : 0);
+    const own = items.findIndex((x) => x.address === dragged);
+    result = { container: address, before: items[index]?.address, line: lineAt(spot, isAfter, isRtl), isCurrent: own >= 0 && (index === own || index === own + 1), isRefused: false };
+  }
+
+  return result;
 }
 
 /**
@@ -309,19 +434,10 @@ export function dbxEditorLineOf(containers: readonly DbxEditorArrangeContainer[]
   const items = container?.items ?? [];
   const before = items.find((x) => x.address === place.before);
   const item = before ?? items.at(-1);
-  let result = container?.rect;
+  const isRtl = container?.isRtl === true;
+  const spot = item == null ? undefined : spotOf(startOf(groupOf(items, isRtl)), item);
 
-  if (container != null && item != null) {
-    const isRtl = container.isRtl === true;
-    const isAfter = before == null;
-    const { left, right, top, bottom } = item.rect;
-    const point: DbxEditorArrangePoint = { x: isAfter === isRtl ? left : right, y: isAfter ? bottom : top }; // the edge of the section that the place is at
-    const rows = rowsOf(items);
-    const row = rows.find((x) => x.items.includes(item)) as VisualRow;
-    result = (row.items.length === 1 ? placeBetweenRows : placeInRow)({ items, rows, row, point, isRtl }).line;
-  }
-
-  return result;
+  return spot == null ? container?.rect : lineAt(spot, before == null, isRtl);
 }
 
 // MARK: Keyboard
@@ -341,13 +457,38 @@ export function dbxEditorPlacesInOrder(containers: readonly DbxEditorArrangeCont
 }
 
 /**
+ * The containers that the keys go through. Each one counts once, where it is nearest to what was used last. Then those go that only the pointer reaches, unless the section lies in one.
+ *
+ * So a section that is moved from a list beside the page follows that list, and one that is moved on the page follows the page.
+ *
+ * @param containers - Every container.
+ * @param address - The section.
+ * @returns The containers.
+ */
+function containersForKeys(containers: readonly DbxEditorArrangeContainer[], address: DbxEditorAddress): readonly DbxEditorArrangeContainer[] {
+  const nearest = new Map<Maybe<DbxEditorAddress>, DbxEditorArrangeContainer>();
+
+  containers.forEach((x) => {
+    const key = x.address ?? undefined;
+    const other = nearest.get(key);
+
+    if (other == null || (x.distance ?? 0) < (other.distance ?? 0)) {
+      nearest.set(key, x);
+    }
+  });
+
+  return containers.filter((x) => nearest.get(x.address ?? undefined) === x && (x.isPointerOnly !== true || x.items.some((y) => y.address === address)));
+}
+
+/**
  * Finds the next place up or down that takes a section.
  *
  * @param input - The section, the direction, and what is on the page.
  * @returns The place. None = there is none that way.
  */
 export function dbxEditorNextPlace(input: DbxEditorNextPlaceInput): Maybe<DbxEditorPlace> {
-  const { address, direction, isSameLevel, containers, takes } = input;
+  const { address, direction, isSameLevel, takes } = input;
+  const containers = containersForKeys(input.containers, address);
   const own = containerOf(containers, address);
   let result: Maybe<DbxEditorPlace>;
 

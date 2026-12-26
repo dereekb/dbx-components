@@ -1,10 +1,15 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { afterNextRender, computed, DestroyRef, DOCUMENT, inject, Injectable, Injector, signal } from '@angular/core';
-import { areEqualPOJOValues, type ErrorInput, type Maybe } from '@dereekb/util';
+import { areEqualPOJOValues, type ErrorInput, type Maybe, type Pixels } from '@dereekb/util';
 import { type DbxEditorAddress, type DbxEditorPlace } from './editor';
 import { type DbxEditorArrangeContainer, type DbxEditorArrangeDirection, type DbxEditorArrangePoint, type DbxEditorArrangeRect, type DbxEditorDropPlace, dbxEditorDropPlaceAt, dbxEditorNextPlace, type DbxEditorPlaceTakesFunction } from './editor.arrange';
 import { DbxEditorCanvas, type DbxEditorCanvasRefusal } from './editor.canvas';
 import { DbxEditorSession } from './editor.session';
+
+/**
+ * How much room why a move did not work needs below its section.
+ */
+const REFUSAL_ROOM: Pixels = 48;
 
 // MARK: Keys
 /**
@@ -53,7 +58,7 @@ export interface DbxEditorArrangerDrag {
    */
   readonly point?: Maybe<DbxEditorArrangePoint>;
   /**
-   * The place under the pointer. None = nothing there takes the section.
+   * The place under the pointer, also when nothing there takes the section. None = there is no container.
    */
   readonly place?: Maybe<DbxEditorDropPlace>;
   /**
@@ -74,7 +79,7 @@ export const DBX_EDITOR_DRAGGED_IS_GONE_CODE = 'EDITOR_DRAGGED_IS_GONE';
  *
  * Afterwards it tells a screen reader where the section is now and brings it into view. A section that was dragged by its grip has the focus then, so that the keys go on with it.
  *
- * Why a move did not work shows below the section, or where it was when it is gone from the page.
+ * Why a move did not work shows below the section, or where it was dropped when the section is out of sight or gone. That is so for a place that takes no section too: it is not offered during the drag, and a drop there says why. A drop beside every container gives the drag up, without a word.
  */
 @Injectable()
 export class DbxEditorArranger {
@@ -102,12 +107,12 @@ export class DbxEditorArranger {
     return drag?.isDropped ? undefined : drag?.address;
   });
   /**
-   * The place that is marked. None = there is none, or the section is there already.
+   * The place that is marked. None = there is none, it does not take the section, or the section is there already.
    */
   readonly placeSignal = computed<Maybe<DbxEditorDropPlace>>(
     () => {
       const place = this._dragSignal()?.place;
-      return place?.isCurrent ? undefined : place;
+      return place?.isCurrent || place?.isRefused ? undefined : place;
     },
     { equal: areEqualPOJOValues }
   );
@@ -181,7 +186,7 @@ export class DbxEditorArranger {
   }
 
   /**
-   * Lets the section go, and moves it to the place under the pointer. With no place there, or where it is already, nothing is changed. The section has the focus afterwards, unless somebody went on elsewhere.
+   * Lets the section go, and moves it to the place under the pointer. Where nothing takes it, it says why. With no place there, or where it is already, nothing is changed. The section has the focus afterwards, unless somebody went on elsewhere.
    *
    * @param point - Where the pointer is.
    * @returns Resolves when the answer shows.
@@ -201,11 +206,12 @@ export class DbxEditorArranger {
         this._focusOnDragged(address);
       } else {
         const dropped: DbxEditorArrangerDrag = { ...drag, isDropped: true };
+        const droppedAt = this._droppedAt(drag); // before the page scrolls
         this._listenForEscape(false);
         this._dragSignal.set(dropped);
 
         try {
-          await this._run(() => this._move(address, place, this._droppedAt(drag)));
+          await this._run(() => this._move(address, place, droppedAt));
         } finally {
           if (this._dragSignal() === dropped) {
             this._endDrag();
@@ -327,19 +333,24 @@ export class DbxEditorArranger {
    *
    * @param address - The section.
    * @param place - Where it goes.
-   * @param refusedAt - Where to say on the page why it did not work, when the section is gone by then.
+   * @param refusedAt - Where to say on the page why it did not work, when the section is out of sight or gone by then.
    */
   private async _move(address: DbxEditorAddress, place: DbxEditorPlace, refusedAt: Maybe<DbxEditorArrangeRect>): Promise<void> {
     const { container, before } = place;
     const canvas = this._canvas;
     const holderBefore = this._holderOf(address);
     let error: Maybe<ErrorInput>;
+    let isThere = false;
 
     canvas.setDragged(address); // it stays marked until the answer is here
 
     try {
       const result = await this._session.move({ address, container, before }, 'shown');
-      error = result.ok ? undefined : result.refusal;
+
+      if (!result.ok) {
+        error = result.refusal;
+        isThere = result.refusal.isAlreadyDone === true;
+      }
     } catch (e) {
       error = (e as Maybe<Error>) ?? { code: 'EDITOR_MOVE_FAILED', message: 'It could not be moved.' };
     }
@@ -353,8 +364,8 @@ export class DbxEditorArranger {
         await this._whenRendered();
         canvas.sectionOf(address)?.element.scrollIntoView({ block: 'nearest' });
         this._announce(this._movedText(address, holderBefore));
-      } else {
-        this._refusalSignal.set({ address, error, place: refusedAt });
+      } else if (!isThere) {
+        this._refusalSignal.set({ address, error, place: refusedAt, isAtPlace: this._isOutOfSight(address) });
       }
     }
   }
@@ -376,8 +387,46 @@ export class DbxEditorArranger {
     return rect == null ? undefined : this._canvas.rectOnPage(rect);
   }
 
-  private _droppedAt({ place, from }: DbxEditorArrangerDrag): Maybe<DbxEditorArrangeRect> {
-    return place == null ? from : this._canvas.rectOnPage(place.line);
+  /**
+   * Whether there is no room in sight below a section, to say why it was not moved.
+   *
+   * @param address - The section.
+   * @returns True when somebody would have to scroll to read it.
+   */
+  private _isOutOfSight(address: DbxEditorAddress): boolean {
+    const element = this._canvas.sectionOf(address)?.element;
+    let result = false;
+
+    if (element != null) {
+      const { bottom } = element.getBoundingClientRect();
+      const view = this._canvas.viewAround(element);
+      result = bottom < view.top || bottom > view.bottom || !this._isInWindow(bottom);
+    }
+
+    return result;
+  }
+
+  private _isInWindow(bottom: Pixels): boolean {
+    return bottom >= 0 && bottom + REFUSAL_ROOM <= (this._document.defaultView?.innerHeight ?? Infinity);
+  }
+
+  /**
+   * Where a section was dropped: at the line, or below the pointer when the line runs down or is out of sight.
+   *
+   * @param drag - The drag.
+   * @returns The box on the page. Where the section was, when there is no place.
+   */
+  private _droppedAt(drag: DbxEditorArrangerDrag): Maybe<DbxEditorArrangeRect> {
+    const { place, point } = drag;
+    let result = drag.from;
+
+    if (place != null) {
+      const { line } = place;
+      const isAtLine = point == null || (line.top === line.bottom && this._isInWindow(line.bottom));
+      result = this._canvas.rectOnPage(isAtLine ? line : { ...line, top: point.y, bottom: point.y });
+    }
+
+    return result;
   }
 
   private _whenRendered(): Promise<void> {

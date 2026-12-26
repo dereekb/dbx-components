@@ -43,7 +43,7 @@ import { TestServer, type TestSource, type TestSourceInput, waitMs } from './ser
           </h2>
         }
         @case ('columns') {
-          <section [id]="section.id" [dbxEditorSection]="section.id" [dbxEditorContainer]="section.id">
+          <section [id]="section.id" [dbxEditorSection]="section.id" [dbxEditorContainer]="section.id" [dbxEditorContainerPointerOnly]="isRowPointerOnly()">
             @for (x of sectionsIn(section.id); track x.id) {
               <ng-container [ngTemplateOutlet]="one" [ngTemplateOutletContext]="{ $implicit: x }"></ng-container>
             }
@@ -62,6 +62,7 @@ import { TestServer, type TestSource, type TestSourceInput, waitMs } from './ser
 })
 export class TestPageComponent {
   readonly page = input<Maybe<TestPage>>();
+  readonly isRowPointerOnly = input(false);
 
   sectionsIn(container?: string) {
     const page = this.page();
@@ -78,7 +79,7 @@ export const TEST_TOOLS: readonly DbxEditorTool<TestPage, TestEdit>[] = [
   template: `
     <dbx-editor-frame [dbxEditor]="source()" #editor="dbxEditor" [dbxEditorSaveMode]="saveMode()" [dbxEditorBackup]="backup()" dbxEditorKeys>
       <dbx-editor-bar bar saveText="Publish"></dbx-editor-bar>
-      <dbx-test-page [page]="editor.session.documentSignal()"></dbx-test-page>
+      <dbx-test-page [page]="editor.session.documentSignal()" [isRowPointerOnly]="isRowPointerOnly()"></dbx-test-page>
       <div panel>
         <dbx-editor-tool-panel [tools]="tools()"></dbx-editor-tool-panel>
         <dbx-editor-move-buttons></dbx-editor-move-buttons>
@@ -95,6 +96,7 @@ export class TestEditorHostComponent {
   readonly source = signal<Maybe<TestSource>>(undefined);
   readonly saveMode = signal<DbxEditorSaveMode>('manual');
   readonly backup = signal<Maybe<boolean>>(undefined);
+  readonly isRowPointerOnly = signal(false);
   readonly tools = signal<readonly DbxEditorTool<TestPage, TestEdit>[]>(TEST_TOOLS);
 }
 
@@ -170,6 +172,10 @@ export function testRectOf(element: Element): DOMRect {
 export interface OpenTestComponentInput extends TestSourceInput {
   readonly server?: Maybe<TestServer>;
   readonly backup?: Maybe<boolean>;
+  /**
+   * Whether the row of columns takes sections by pointer only.
+   */
+  readonly isRowPointerOnly?: Maybe<boolean>;
   readonly tools?: Maybe<readonly DbxEditorTool<TestPage, TestEdit>[]>;
   readonly providers?: Maybe<readonly (Provider | EnvironmentProviders)[]>;
 }
@@ -320,6 +326,7 @@ export async function openTestPage(saveMode: DbxEditorSaveMode, input?: OpenTest
 
   fixture.componentInstance.saveMode.set(saveMode);
   fixture.componentInstance.backup.set(input?.backup);
+  fixture.componentInstance.isRowPointerOnly.set(input?.isRowPointerOnly === true);
   fixture.componentInstance.source.set(server.source(input));
 
   if (input?.tools != null) {

@@ -24,6 +24,10 @@ export interface DbxEditorCanvasContainer {
    * What the element stands for. None = the document itself.
    */
   readonly addressSignal: Signal<Maybe<DbxEditorAddress>>;
+  /**
+   * Whether it takes sections by pointer only. None = by key and by button too.
+   */
+  readonly isPointerOnlySignal?: Maybe<Signal<Maybe<boolean>>>;
 }
 
 /**
@@ -40,6 +44,10 @@ export interface DbxEditorCanvasRefusal {
    * Where to show it when the element is gone, measured from the corner of the page. See `rectOnPage()`.
    */
   readonly place?: Maybe<DbxEditorArrangeRect>;
+  /**
+   * Whether to show it at `place` although the element is there, since that is out of sight.
+   */
+  readonly isAtPlace?: Maybe<boolean>;
 }
 
 /**
@@ -66,6 +74,51 @@ export function isDbxEditorTypingTarget(target: Maybe<EventTarget>): boolean {
  */
 export function isDbxEditorMark(target: Maybe<EventTarget>): boolean {
   return target instanceof Element && target.closest('.dbx-editor-marks') != null;
+}
+
+/**
+ * Whether what an element says about its overflow counts for the window, and not for itself. That is so for the root, and for the body as long as the root says nothing.
+ *
+ * @param element - The element.
+ * @returns True when the element itself cuts nothing.
+ */
+function isDbxEditorWindowScroller(element: HTMLElement): boolean {
+  const { documentElement, body } = element.ownerDocument;
+  return element === documentElement || (element === body && isDbxEditorOverflowVisible(getComputedStyle(documentElement).overflowY));
+}
+
+function isDbxEditorOverflowVisible(overflow: Maybe<string>): boolean {
+  return (overflow || 'visible') === 'visible'; // some environments give no value for one that is not set
+}
+
+/**
+ * What an element leaves of what can be seen, when it scrolls or clips.
+ *
+ * @param element - The element.
+ * @param view - What can be seen of the element itself.
+ * @returns What can be seen of what lies in it.
+ */
+function cutDbxEditorView(element: HTMLElement, view: DbxEditorArrangeRect): DbxEditorArrangeRect {
+  const { overflowX, overflowY } = getComputedStyle(element);
+  const isCutX = !isDbxEditorOverflowVisible(overflowX);
+  const isCutY = !isDbxEditorOverflowVisible(overflowY);
+  let { left, top, right, bottom } = view;
+
+  if ((isCutX || isCutY) && !isDbxEditorWindowScroller(element)) {
+    const rect = element.getBoundingClientRect();
+
+    if (isCutX) {
+      left = Math.max(left, rect.left);
+      right = Math.min(right, rect.right);
+    }
+
+    if (isCutY) {
+      top = Math.max(top, rect.top);
+      bottom = Math.min(bottom, rect.bottom);
+    }
+  }
+
+  return { left, top, right, bottom };
 }
 
 function shiftDbxEditorRect({ left, top, right, bottom }: DbxEditorArrangeRect, x: number, y: number): DbxEditorArrangeRect {
@@ -356,6 +409,7 @@ export class DbxEditorCanvas {
    */
   layout(): readonly DbxEditorArrangeContainer[] {
     const containers = this._containersSignal();
+    const views = new Map<HTMLElement, DbxEditorArrangeRect>(); // a list has many rows, and what is around them is the same
     const itemsByContainer = new Map<Element, DbxEditorArrangeItem[]>();
 
     this.sections().forEach(({ element, addressSignal }) => {
@@ -375,13 +429,49 @@ export class DbxEditorCanvas {
 
     return Array.from(containers.values())
       .sort((a, b) => compareDbxEditorCanvasElements(a.element, b.element))
-      .map(({ element, addressSignal }) => ({
-        address: addressSignal() || undefined, // the attribute with no value is an empty text
-        within: this.sectionAround(element)?.addressSignal(),
-        isRtl: getComputedStyle(element).direction === 'rtl',
-        rect: element.getBoundingClientRect(),
-        items: itemsByContainer.get(element) ?? []
-      }));
+      .map(({ element, addressSignal, isPointerOnlySignal }) => {
+        const items = itemsByContainer.get(element) ?? [];
+
+        return {
+          address: addressSignal() || undefined, // the attribute with no value is an empty text
+          within: this.sectionAround(element)?.addressSignal(),
+          isRtl: getComputedStyle(element).direction === 'rtl',
+          isPointerOnly: isPointerOnlySignal?.() === true,
+          rect: element.getBoundingClientRect(),
+          view: this._viewIn(items.length === 0 ? element.parentElement : element, undefined, views), // an empty one that clips may have no height to look through
+          items
+        };
+      });
+  }
+
+  /**
+   * What can be seen of an element, when everything around it that scrolls or clips is counted. The window itself is not.
+   *
+   * @param element - The element.
+   * @param until - Where to stop: at the first element around that holds this one too. None = at the window.
+   * @returns The box in the window. It has no end where nothing cuts.
+   */
+  viewAround(element: HTMLElement, until?: Maybe<HTMLElement>): DbxEditorArrangeRect {
+    return this._viewIn(element.parentElement, until, new Map());
+  }
+
+  /**
+   * What can be seen of what lies in an element.
+   *
+   * @param element - The element. None = the window.
+   * @param until - Where to stop, as in {@link viewAround}.
+   * @param views - What is known already, by element. It is filled on the way.
+   * @returns The box in the window.
+   */
+  private _viewIn(element: Maybe<HTMLElement>, until: Maybe<HTMLElement>, views: Map<HTMLElement, DbxEditorArrangeRect>): DbxEditorArrangeRect {
+    let view: DbxEditorArrangeRect = { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity };
+
+    if (element != null && (until == null || !element.contains(until))) {
+      view = views.get(element) ?? cutDbxEditorView(element, this._viewIn(element.parentElement, until, views));
+      views.set(element, view);
+    }
+
+    return view;
   }
 
   // MARK: Focus

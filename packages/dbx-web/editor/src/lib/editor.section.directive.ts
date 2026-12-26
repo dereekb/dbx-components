@@ -1,4 +1,4 @@
-import { Directive, ElementRef, inject, input } from '@angular/core';
+import { booleanAttribute, Directive, ElementRef, inject, input } from '@angular/core';
 import { clean } from '@dereekb/dbx-core';
 import { type Maybe } from '@dereekb/util';
 import { type DbxEditorAddress } from './editor';
@@ -50,6 +50,8 @@ export class DbxEditorSectionDirective {
  *
  * It does not say what it takes: the document source's `editsForMove` does, for a person and for an agent alike. Nor does it say which way it runs. That is read from the screen, so a row that stacks on a phone needs nothing.
  *
+ * With `dbxEditorContainerPointerOnly` it takes a section only when it is dropped there. The arrow keys and the move buttons go past it, so that a section does not land in it by surprise, such as in a row of a list that stands for a whole page. They still move a section that lies in it. Offer the same move in another way too, such as with a tool, for somebody who cannot drag.
+ *
  * @dbxWebComponent
  * @dbxWebSlug editor-container
  * @dbxWebCategory misc
@@ -66,6 +68,11 @@ export class DbxEditorSectionDirective {
  *   }
  * </section>
  * ```
+ *
+ * @example
+ * ```html
+ * <li [dbxEditorContainer]="page.id" dbxEditorContainerPointerOnly>{{ page.name }}</li>
+ * ```
  */
 @Directive({
   selector: '[dbxEditorContainer]'
@@ -75,12 +82,16 @@ export class DbxEditorContainerDirective {
    * What holds the sections. None = the document itself.
    */
   readonly address = input<Maybe<DbxEditorAddress>>(undefined, { alias: 'dbxEditorContainer' });
+  /**
+   * Whether it takes sections by pointer only. Defaults to false.
+   */
+  readonly pointerOnly = input(false, { alias: 'dbxEditorContainerPointerOnly', transform: booleanAttribute });
 
   constructor() {
     const canvas = inject(DbxEditorCanvas, { optional: true });
 
     if (canvas != null) {
-      clean(canvas.registerContainer({ element: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement, addressSignal: this.address }));
+      clean(canvas.registerContainer({ element: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement, addressSignal: this.address, isPointerOnlySignal: this.pointerOnly }));
     }
   }
 }

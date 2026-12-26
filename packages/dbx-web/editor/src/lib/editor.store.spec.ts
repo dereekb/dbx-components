@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { firstValueFrom, map, of, Subject, throwError } from 'rxjs';
 import { beginLoading, errorResult, isLoadingStateLoading, type LoadingState, successResult } from '@dereekb/rxjs';
-import { type DbxEditorSnapshot } from './editor';
+import { dbxEditorRefused, type DbxEditorSnapshot } from './editor';
 import { type DbxEditorCommitResult, type DbxEditorSaveMode } from './editor.session';
 import { addTestText, editTestPage, setTestText, TEST_PAGE, type TestEdit, type TestPage } from '../test/page';
 import { TestBackupKeeper, type TestEntry, TestServer, waitMs } from '../test/server';
@@ -1118,6 +1118,28 @@ describe('DbxEditorStore', () => {
     it('should say whether a thing may go to a place', async () => {
       const x = await open('manual');
       expect([x.store.canMove({ address: 'a', container: 'row' }), x.store.canMove({ address: 'row', container: 'row' }), x.store.canMove({ address: 'a', container: 'b' })]).toEqual([true, false, false]);
+    });
+
+    it('should answer why the source does not take it there', async () => {
+      const x = await open('manual', { editsForMove: () => dbxEditorRefused({ code: 'full', message: 'There is no room.', at: 'row' }) });
+      expect(x.store.canMove({ address: 'a', container: 'row' })).toBe(false);
+      expect(refusalOf(await x.store.move({ address: 'a', container: 'row' }))).toEqual({ code: 'full', message: 'There is no room.', at: 'row' });
+      expect([x.layout, x.status.undo]).toEqual([START_LAYOUT, undefined]);
+    });
+
+    it('should say that it is there already when the source answers nothing for that', async () => {
+      const x = await open('manual', { editsForMove: () => [] });
+      const moveTo = async (container?: string, before?: string) => {
+        const refusal = refusalOf(await x.store.move({ address: 'c', container, before }));
+        return [refusal?.isAlreadyDone === true, refusal?.message];
+      };
+      expect(x.store.canMove({ address: 'c', container: 'row' })).toBe(false);
+      expect([await moveTo('row', 'd'), await moveTo('row', 'c'), await moveTo('row'), await moveTo(undefined, 'd')]).toEqual([
+        [true, 'It is there already.'],
+        [true, 'It is there already.'],
+        [false, 'It cannot go there.'],
+        [false, 'It cannot go there.']
+      ]);
     });
 
     it('should arrange nothing when the source cannot', async () => {

@@ -523,9 +523,11 @@ export interface DbxEditorDocumentSource<D, E, U = unknown> {
   /**
    * The edits that move one thing, or nothing when it may not go there. A drop and a key press commit them as one change. None = nothing in this document can be arranged.
    *
+   * It may answer a refusal in place of nothing, to say why. A drop there then shows that sentence, and else "It cannot go there."
+   *
    * It is synchronous, since a place asks it during a drag whether it takes the thing. It is also the only rule about what goes where, so a person and an agent are held to the same one.
    */
-  editsForMove?(document: D, move: DbxEditorMove): Maybe<readonly E[]>;
+  editsForMove?(document: D, move: DbxEditorMove): Maybe<readonly E[] | DbxEditorRefused>;
   /**
    * Where a thing is: what holds it, and what comes right after it, also when that is not drawn. Nothing for a thing with no place of its own, such as a text in a section. It is the other half of `editsForMove`.
    *

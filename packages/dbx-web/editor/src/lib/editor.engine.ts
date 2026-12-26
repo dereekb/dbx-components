@@ -841,7 +841,8 @@ export class DbxEditorEngine<D, E, U> {
 
   canMove(move: DbxEditorMove): boolean {
     const document = this._workingDocument();
-    return document != null && (this.source.editsForMove?.(document, move)?.length ?? 0) > 0;
+    const answer = document == null ? undefined : this.source.editsForMove?.(document, move);
+    return answer != null && !('ok' in answer) && answer.length > 0;
   }
 
   async move(move: DbxEditorMove, answerWhen?: Maybe<DbxEditorAnswerWhen>): Promise<DbxEditorCommitResult> {
@@ -852,11 +853,28 @@ export class DbxEditorEngine<D, E, U> {
       answerWhen,
       makeChange: () => {
         const document = this._workingDocument();
-        const edits = document == null ? undefined : this.source.editsForMove?.(document, move);
-        const label = document == null ? undefined : this.source.nodeOf(document, move.address)?.label;
-        return edits?.length ? { type: 'edit', edits, by: DEFAULT_DBX_EDITOR_AUTHOR, label: label ? `Move ${label}` : 'Move' } : dbxEditorRefused({ code: 'EDITOR_CANNOT_MOVE', message: 'It cannot go there.', at: move.address });
+        return document == null ? dbxEditorNotLoaded() : this._changeForMove(document, move);
       }
     });
+  }
+
+  private _changeForMove(document: D, move: DbxEditorMove): DbxEditorChange<E, U> | DbxEditorRefused {
+    const { address, container, before } = move;
+    const answer = this.source.editsForMove?.(document, move);
+    let result: DbxEditorChange<E, U> | DbxEditorRefused;
+
+    if (answer != null && 'ok' in answer) {
+      result = answer;
+    } else if (answer?.length) {
+      const label = this.source.nodeOf(document, address)?.label;
+      result = { type: 'edit', edits: answer, by: DEFAULT_DBX_EDITOR_AUTHOR, label: label ? `Move ${label}` : 'Move' };
+    } else {
+      const place = this.source.placeOf?.(document, address);
+      const isThere = place != null && (place.container ?? undefined) === (container ?? undefined) && (before === address || (place.before ?? undefined) === (before ?? undefined));
+      result = dbxEditorRefused({ code: 'EDITOR_CANNOT_MOVE', message: isThere ? 'It is there already.' : 'It cannot go there.', at: address, isAlreadyDone: isThere });
+    }
+
+    return result;
   }
 
   nodeOf(address: DbxEditorAddress): Maybe<DbxEditorNode> {
