@@ -65,6 +65,7 @@ describe('the shelf', () => {
     opened.splice(0).forEach((x) => x.fixture.destroy());
     document.getSelection()?.removeAllRanges();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     delete (Element.prototype as Partial<Element>).scrollIntoView;
   });
 
@@ -225,6 +226,18 @@ describe('the shelf', () => {
       await command(x, 'v', '#e');
       expect([held(x), refusal(x), document.activeElement?.id]).toEqual([['heading a'], 'It cannot go there.', 'e']);
       expect(Number.parseFloat(x.one('.dbx-editor-refusal').style.top)).toBe(280); // below the one it was put behind
+    });
+
+    it('should say why at a thing that is no section, and always in sight', async () => {
+      const x = await open({ editsForMove: () => undefined });
+      await command(x, 'x', '#b');
+      await command(x, 'v', '.own');
+      expect([held(x), refusal(x)]).toEqual([['text b'], 'It cannot go there.']);
+      expect(x.one('.dbx-editor-refusal').style.top).toBe('0px'); // that one has no size here. Below b it would be at 110
+
+      vi.stubGlobal('innerHeight', 250);
+      await command(x, 'v', '#e');
+      expect(x.one('.dbx-editor-refusal').style.top).toBe('196px'); // and not at 280, where nobody sees it
     });
 
     it('should take one off that is behind that section already, or is that section', async () => {

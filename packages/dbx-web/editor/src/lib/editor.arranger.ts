@@ -9,9 +9,9 @@ import { dbxEditorDragScroll } from './editor.scroll';
 import { DbxEditorSession } from './editor.session';
 
 /**
- * How much room why a move did not work needs below its section.
+ * How much room why a move did not work needs below its section: it is 48 high, and begins 6 below.
  */
-const REFUSAL_ROOM: Pixels = 48;
+const REFUSAL_ROOM: Pixels = 54;
 
 // MARK: Keys
 /**
@@ -442,7 +442,7 @@ export class DbxEditorArranger {
         if (isCurrent) {
           this._putDown(address);
         } else {
-          await this._move({ address, place, refusedAt: this._rectOf(beside), isPut: true });
+          await this._move({ address, place, refusedAt: this._refusedAt(beside), isPut: true });
         }
 
         const { activeElement } = this._document;
@@ -492,7 +492,7 @@ export class DbxEditorArranger {
       if (place == null) {
         this._announce(`${this.labelOf(section)} cannot go further ${direction === 1 ? 'down' : 'up'}`);
       } else {
-        await this._move({ address: section, place, refusedAt: this._rectOf(section) });
+        await this._move({ address: section, place, refusedAt: this._refusedAt(section) });
       }
     });
   }
@@ -697,6 +697,17 @@ export class DbxEditorArranger {
   }
 
   /**
+   * Where to say why a section was not put at a thing, or not moved from there: below that, as far as it is in sight.
+   *
+   * @param address - The thing. It may be a container that is no section.
+   * @returns The box on the page.
+   */
+  private _refusedAt(address: DbxEditorAddress): Maybe<DbxEditorArrangeRect> {
+    const element = this._canvas.sectionOf(address)?.element ?? this._canvas.nearestElementOf(address);
+    return element == null ? undefined : this._canvas.rectOnPage(this._inWindow(element.getBoundingClientRect()));
+  }
+
+  /**
    * Whether there is no room in sight below a section, to say why it was not moved.
    *
    * @param address - The section.
@@ -716,11 +727,26 @@ export class DbxEditorArranger {
   }
 
   private _isInWindow(bottom: Pixels): boolean {
-    return bottom >= (this._canvas.barEdge() ?? 0) && bottom + REFUSAL_ROOM <= (this._document.defaultView?.innerHeight ?? Infinity);
+    return this._nearestInWindow(bottom) === bottom;
   }
 
   /**
-   * Where a section was dropped: at the line, or below the pointer when the line runs down or is out of sight.
+   * Moves the lower edge of a box to where there is room in sight below it.
+   *
+   * @param rect - The box in the window.
+   * @returns The box, as it was when there is room.
+   */
+  private _inWindow(rect: DbxEditorArrangeRect): DbxEditorArrangeRect {
+    const bottom = this._nearestInWindow(rect.bottom);
+    return { left: rect.left, right: rect.right, top: Math.min(rect.top, bottom), bottom };
+  }
+
+  private _nearestInWindow(bottom: Pixels): Pixels {
+    return Math.max(this._canvas.barEdge() ?? 0, Math.min(bottom, (this._document.defaultView?.innerHeight ?? Infinity) - REFUSAL_ROOM));
+  }
+
+  /**
+   * Where a section was dropped: at the line, or below the pointer when the line runs down or is out of sight. At the lower edge of the window it is a bit higher, where the reason can be read.
    *
    * @param drag - The drag.
    * @returns The box on the page. Where the section was, when there is no place.
@@ -732,7 +758,7 @@ export class DbxEditorArranger {
     if (place != null) {
       const { line } = place;
       const isAtLine = point == null || (line.top === line.bottom && this._isInWindow(line.bottom));
-      result = this._canvas.rectOnPage(isAtLine ? line : { ...line, top: point.y, bottom: point.y });
+      result = this._canvas.rectOnPage(this._inWindow(isAtLine ? line : { ...line, top: point.y, bottom: point.y }));
     }
 
     return result;

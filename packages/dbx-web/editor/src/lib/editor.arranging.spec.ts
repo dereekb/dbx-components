@@ -67,6 +67,7 @@ describe('arranging', () => {
   afterEach(() => {
     opened.splice(0).forEach((x) => x.fixture.destroy());
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     delete (Element.prototype as Partial<Element>).scrollIntoView;
   });
 
@@ -333,6 +334,15 @@ describe('arranging', () => {
       await x.drag([210, 170]);
       await x.release(210, 170);
       expect(x.one('.dbx-editor-refusal').style.top).toBe('170px'); // below the pointer, since the line in the row runs down
+    });
+
+    it('should show it in sight when the section was dropped at the lower edge of the window', async () => {
+      vi.stubGlobal('innerHeight', 300);
+      const x = await openWithSelected('t19', 'manual', { server: long(), editsForMove: full });
+      await x.drag([200, 290]);
+      await x.release(200, 290);
+      expect(x.text('.dbx-editor-refusal')).toContain('There is no room.');
+      expect(x.one('.dbx-editor-refusal').style.top).toBe('246px'); // 6 below that it begins, and it is 48 high
     });
 
     it('should say nothing beside every container, nor where the section is already', async () => {

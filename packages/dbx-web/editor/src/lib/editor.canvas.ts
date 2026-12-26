@@ -341,6 +341,16 @@ export class DbxEditorCanvas {
   }
 
   /**
+   * The element that stands for a thing. Of several, the nearest to what was used last.
+   *
+   * @param address - The thing.
+   * @returns The element. None = it is not drawn.
+   */
+  nearestElementOf(address: DbxEditorAddress): Maybe<HTMLElement> {
+    return this._nearestOf(this.parts().filter((x) => x.addressSignal() === address))?.element;
+  }
+
+  /**
    * The thing itself when it is drawn, or else the nearest thing around it that is.
    *
    * @param address - The thing.
@@ -675,7 +685,7 @@ export class DbxEditorCanvas {
    */
   focusOn(address: Maybe<DbxEditorAddress>): void {
     const drawn = address == null ? undefined : this.drawnAddressOf(address);
-    const element = this._nearestOf(this.parts().filter((x) => x.addressSignal() === drawn))?.element;
+    const element = drawn == null ? undefined : this.nearestElementOf(drawn);
     (element ?? this._pageElementSignal())?.focus({ preventScroll: true });
   }
 
