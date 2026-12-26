@@ -6,7 +6,6 @@
     "@angular/cdk": "^22.3.3",
     "@angular/common": "22.3.3",
     "@angular/core": "22.3.3",
-    "@angular/forms": "22.3.3",
     "@angular/material": "^22.3.3",
     "@dereekb/date": "14.36.0",
     "@dereekb/dbx-core": "14.36.0",
