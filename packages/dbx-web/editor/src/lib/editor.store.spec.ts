@@ -767,6 +767,64 @@ describe('DbxEditorStore', () => {
     });
   });
 
+  describe('a draft that something else ends', () => {
+    /**
+     * Begins a draft and writes down what its owner hears.
+     *
+     * @param x - The editor.
+     * @returns The draft, and what it told: a code, `ok`, or `over` and the text on show then.
+     */
+    function beginHeardDraft(x: TestEditor) {
+      const draft = x.store.beginDraft();
+      const heard: string[] = [];
+      draft.refusal$.subscribe({ next: (y) => heard.push(y?.code ?? 'ok'), complete: () => heard.push('over', x.text('a') ?? '') });
+      return { draft, heard };
+    }
+
+    it('should say that it is over as soon as its change is on show, also when the save is slow', async () => {
+      const x = await open('each');
+      x.server.saveMs = 50;
+      const { draft, heard } = beginHeardDraft(x);
+      expect(draft.update([setTestText('a', 'one')])).toBe(true);
+      const saving = x.store.save();
+      expect(draft.update([setTestText('a', 'two')])).toBe(false); // the save works on it
+      await waitMs(5);
+      expect([heard.slice(-2), x.serverText('a')]).toEqual([['over', 'one'], 'A']);
+      await saving;
+      expect(x.serverText('a')).toBe('one');
+    });
+
+    it('should say that it is over when an Undo drops it, once the document is as it was', async () => {
+      const x = await open('manual');
+      const { draft, heard } = beginHeardDraft(x);
+      draft.update([setTestText('a', 'one')]);
+      await waitMs(1);
+      const undoing = x.store.undo();
+      expect(heard.slice(-3)).toEqual(['ok', 'over', 'A']);
+      expect(draft.update([setTestText('a', 'two')])).toBe(false);
+      await undoing;
+      expect(x.text('a')).toBe('A');
+    });
+
+    it('should say last why its change was refused', async () => {
+      const x = await open('manual');
+      const { draft, heard } = beginHeardDraft(x);
+      draft.update([setTestText('nope', 'x')]);
+      await x.store.save();
+      expect(heard.slice(-3)).toEqual(['unknown-section', 'over', 'A']);
+    });
+
+    it('should make a change of it when the document is closed, so it is in the backup', async () => {
+      const backupKeeper = new TestBackupKeeper();
+      const x = await open('manual', { backupKeeper });
+      const { draft, heard } = beginHeardDraft(x);
+      draft.update([setTestText('a', 'one')]);
+      x.store.setSource(undefined);
+      await waitMs(5);
+      expect([backupKeeper.backups.map((y) => y.changes.length), heard.includes('over')]).toEqual([[1], true]);
+    });
+  });
+
   // MARK: Broken sources
   describe('a source that breaks', () => {
     it('should keep a draft open when its edits could not be run, and make it with the next try', async () => {

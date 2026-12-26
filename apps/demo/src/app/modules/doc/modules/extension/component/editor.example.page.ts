@@ -1,4 +1,4 @@
-import { type DbxEditorAddress, type DbxEditorMove, type DbxEditorNode, type DbxEditorRefused, dbxEditorRefused, type DbxEditorTool } from '@dereekb/dbx-web/editor';
+import { type DbxEditorAddress, type DbxEditorMove, type DbxEditorNode, type DbxEditorRefused, dbxEditorRefused, type DbxEditorTextConfig, type DbxEditorTool } from '@dereekb/dbx-web/editor';
 import { type Maybe } from '@dereekb/util';
 import { type DocExtensionEditorExample, type DocExtensionEditorExampleCells, type DocExtensionEditorExampleModel, DocExtensionEditorExampleServer } from './editor.example.server';
 
@@ -256,6 +256,20 @@ export const DOC_EXTENSION_EDITOR_EXAMPLE_PAGE_MODEL: DocExtensionEditorExampleM
   nodeOf: docExtensionEditorExamplePageNodeOf,
   editsForMove: docExtensionEditorExampleEditsForMove
 };
+
+// MARK: Text
+/**
+ * How a text of the page is typed in, right where it stands.
+ */
+export const DOC_EXTENSION_EDITOR_EXAMPLE_TEXT: DbxEditorTextConfig<DocExtensionEditorExamplePage, DocExtensionEditorExamplePageEdit> = {
+  read: (page, section) => docExtensionEditorExampleSectionOf(page, section)?.text,
+  editsOf: (section, text) => [{ op: 'section.text', section, text }]
+};
+
+/**
+ * Enter ends a heading.
+ */
+export const DOC_EXTENSION_EDITOR_EXAMPLE_HEADING_TEXT: DbxEditorTextConfig<DocExtensionEditorExamplePage, DocExtensionEditorExamplePageEdit> = { ...DOC_EXTENSION_EDITOR_EXAMPLE_TEXT, fieldLabel: 'Heading', isSingleLine: true };
 
 // MARK: Tools
 export type DocExtensionEditorExamplePageTool = DbxEditorTool<DocExtensionEditorExamplePage, DocExtensionEditorExamplePageEdit>;

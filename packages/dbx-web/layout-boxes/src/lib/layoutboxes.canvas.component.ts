@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, linkedSignal, model, output, Renderer2, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, linkedSignal, model, output, Renderer2, type Signal, signal, untracked, viewChildren } from '@angular/core';
 import { DbxColorDirective, type DbxColorInput } from '@dereekb/dbx-web';
-import { type Maybe, spaceSeparatedCssClasses } from '@dereekb/util';
+import { type CssClassesArray, type Maybe, spaceSeparatedCssClasses } from '@dereekb/util';
 import { type DbxLayoutBox, type DbxLayoutBoxCorner, type DbxLayoutBoxesCanvasSize, type DbxLayoutBoxesItemStyleFunction, type DbxLayoutBoxesValue, type DbxLayoutBoxItem, type DbxLayoutBoxItemId, DBX_LAYOUT_BOX_CORNERS, DEFAULT_DBX_LAYOUT_BOXES_CANVAS_SIZE } from './layoutboxes';
 import { dbxLayoutBoxesCanvasAspectRatio, isSameDbxLayoutBox, moveDbxLayoutBox, nudgeDbxLayoutBox, resizeDbxLayoutBox } from './layoutboxes.geometry';
 
@@ -49,6 +49,34 @@ export interface DbxLayoutBoxesBoxChange extends DbxLayoutBoxesBoxRef {
    * The box's new rectangle.
    */
   readonly box: DbxLayoutBox;
+}
+
+/**
+ * A box that is drawn somewhere else than its item says.
+ */
+export interface DbxLayoutBoxesPlacedBox {
+  readonly id?: Maybe<DbxLayoutBoxItemId>;
+  readonly box: DbxLayoutBox;
+}
+
+/**
+ * What something around a {@link DbxLayoutBoxesCanvasComponent} draws on it, such as an editor. See `setOverlay()`.
+ *
+ * Boxes are named by id, so a box with none is left alone.
+ */
+export interface DbxLayoutBoxesCanvasOverlay {
+  /**
+   * A box that is ahead of its item, such as one that was dropped while its change is still on the way. A drag and the arrow keys go on from here.
+   */
+  readonly placedBox?: Maybe<DbxLayoutBoxesPlacedBox>;
+  /**
+   * CSS classes for some of the boxes, beside the ones of the item style. They must not change the size or the place of a box.
+   */
+  readonly cssClasses?: Maybe<ReadonlyMap<DbxLayoutBoxItemId, CssClassesArray>>;
+  /**
+   * Whether the boxes can be edited, when neither the input nor the config says so.
+   */
+  readonly readonly?: Maybe<boolean>;
 }
 
 /**
@@ -114,6 +142,8 @@ interface DbxLayoutBoxesCanvasBox {
  *
  * With `readonly` it works on its own as an overlay viewer.
  *
+ * In an editor for documents, `[dbxEditorBoxes]` of `@dereekb/dbx-web/editor` makes a drag one change and keeps the selections alike.
+ *
  * @dbxWebComponent
  * @dbxWebSlug layout-boxes-canvas
  * @dbxWebCategory misc
@@ -150,6 +180,9 @@ interface DbxLayoutBoxesCanvasBox {
 export class DbxLayoutBoxesCanvasComponent<T = unknown> {
   private readonly _element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly _renderer = inject(Renderer2);
+  private readonly _boxElements = viewChildren<ElementRef<HTMLElement>>('boxElement');
+  private readonly _overlaySource = signal<Maybe<Signal<DbxLayoutBoxesCanvasOverlay>>>(undefined);
+  private readonly _overlaySignal = computed<Maybe<DbxLayoutBoxesCanvasOverlay>>(() => this._overlaySource()?.());
 
   readonly corners = DBX_LAYOUT_BOX_CORNERS;
 
@@ -220,7 +253,8 @@ export class DbxLayoutBoxesCanvasComponent<T = unknown> {
   });
   readonly readonlySignal = computed<boolean>(() => {
     const config = this.config();
-    return this.readonly() ?? config?.readonly ?? false;
+    const overlay = this._overlaySignal();
+    return this.readonly() ?? config?.readonly ?? overlay?.readonly ?? false;
   });
   readonly aspectRatioSignal = computed<number>(() => dbxLayoutBoxesCanvasAspectRatio(this.canvasSignal()));
 
@@ -228,6 +262,24 @@ export class DbxLayoutBoxesCanvasComponent<T = unknown> {
     const items = this.items();
     return Array.isArray(items) ? items : [];
   });
+  /**
+   * The items, with the one that is ahead of its item where it is.
+   */
+  private readonly _placedItemsSignal = computed<DbxLayoutBoxesValue<T>>(() => {
+    const items = this.itemsSignal();
+    const placed = this._overlaySignal()?.placedBox;
+    return placed?.id == null ? items : items.map((x) => (x.id === placed.id ? { ...x, box: placed.box } : x));
+  });
+  /**
+   * The element of each box that has an id. It is right once the canvas is rendered, so read it in `afterRenderEffect` or `afterNextRender`.
+   */
+  readonly boxElementsSignal = computed<ReadonlyMap<DbxLayoutBoxItemId, HTMLElement>>(
+    () => {
+      const elements = this._boxElements();
+      return new Map(this.itemsSignal().flatMap(({ id }, index) => (id == null || elements[index] == null ? [] : [[id, elements[index].nativeElement]])));
+    },
+    { equal: (a, b) => a.size === b.size && Array.from(a).every(([id, element]) => b.get(id) === element) }
+  );
 
   private readonly _selection = linkedSignal<DbxLayoutBoxesCanvasSelectionSource<T>, DbxLayoutBoxesCanvasSelection>({
     source: () => ({ index: this.selectedIndex(), id: this.selectedId(), items: this.itemsSignal() }),
@@ -290,14 +342,16 @@ export class DbxLayoutBoxesCanvasComponent<T = unknown> {
   readonly boxesSignal = computed<DbxLayoutBoxesCanvasBox[]>(() => {
     const drag = this._currentDragSignal();
     const itemStyle = this.itemStyleSignal();
+    const overlayCssClasses = this._overlaySignal()?.cssClasses;
 
-    return this.itemsSignal().map((item, index) => {
+    return this._placedItemsSignal().map((item, index) => {
       const style = itemStyle?.(item, index);
+      const itemCssClasses = item.id == null ? undefined : overlayCssClasses?.get(item.id);
 
       return {
         key: item.id ?? index,
         box: drag?.index === index ? drag.box : item.box,
-        cssClasses: spaceSeparatedCssClasses(style?.cssClasses),
+        cssClasses: spaceSeparatedCssClasses([spaceSeparatedCssClasses(style?.cssClasses), spaceSeparatedCssClasses(itemCssClasses)]),
         color: style?.color
       };
     });
@@ -321,6 +375,17 @@ export class DbxLayoutBoxesCanvasComponent<T = unknown> {
     inject(DestroyRef).onDestroy(() => this._stopListeningToDrag?.());
   }
 
+  /**
+   * Lets something around the canvas draw on it, such as an editor. There is one overlay at a time.
+   *
+   * It is a signal and not an input, so a directive on the canvas can set it, and a change shows with the next render.
+   *
+   * @param overlay - What to draw. None = nothing.
+   */
+  setOverlay(overlay: Maybe<Signal<DbxLayoutBoxesCanvasOverlay>>): void {
+    this._overlaySource.set(overlay);
+  }
+
   onCanvasPointerDown(): void {
     if (!this.readonlySignal() && this._drag() == null) {
       this._setSelection(undefined, undefined);
@@ -334,7 +399,7 @@ export class DbxLayoutBoxesCanvasComponent<T = unknown> {
   }
 
   dragStart(event: PointerEvent, index: number, corner?: Maybe<DbxLayoutBoxCorner>): void {
-    const item = this.itemsSignal()[index];
+    const item = this._placedItemsSignal()[index];
 
     if (!this.readonlySignal() && item != null) {
       const drag = this._drag();
@@ -411,7 +476,7 @@ export class DbxLayoutBoxesCanvasComponent<T = unknown> {
   }
 
   onBoxKeydown(event: KeyboardEvent, index: number): void {
-    const item = this.itemsSignal()[index];
+    const item = this._placedItemsSignal()[index];
     const box = item == null || this.readonlySignal() || this._drag() != null ? undefined : nudgeDbxLayoutBox(item.box, event);
 
     if (box != null) {

@@ -34,7 +34,6 @@
     background: color-mix(in srgb, var(--dbx-layout-boxes-box-color-resolved) var(--dbx-layout-boxes-box-fill-tone, 12%), transparent);
     touch-action: none;
     cursor: move;
-    outline: none;
 
     &:focus-visible {
       outline: 2px solid var(--mat-sys-on-surface);

@@ -339,9 +339,10 @@ export class DbxEditorEngine<D, E, U> {
   }
 
   /**
-   * Stops listening. A save that is out still finishes, and the backup is written or removed after it.
+   * Stops listening. An open draft is made a change first. A save that is out still finishes, and the backup is written or removed after it.
    */
   close(): void {
+    void this.commitDraft(); // what somebody types or drags right now is unsaved work like the rest
     this._snapshotSub.destroy();
     this._entriesSub.destroy();
   }
@@ -721,13 +722,22 @@ export class DbxEditorEngine<D, E, U> {
         result = answer as DbxEditorRefused;
 
         // a draft that broke stays open, since what was typed is only there
-        if (isDraftOver && result.refusal.code !== DBX_EDITOR_APPLY_FAILED_CODE) {
-          this._patch({ draft: undefined });
+        if (input.draft != null && result.refusal.code !== DBX_EDITOR_APPLY_FAILED_CODE) {
+          if (isDraftOver) {
+            this._patch({ draft: undefined });
+          }
+
+          this._endDraft(input.draft, result.refusal);
         }
       } else {
         const step: DbxEditorEngineStep<D, E, U> = { id: this._nextStepId(), change, applied: answer };
         const past = this._state.past.filter((x) => input.forgetEntry == null || x.entry?.id !== input.forgetEntry);
         this._showStep(step, { ...(isDraftOver ? { draft: undefined } : undefined), past: [...past, { stepId: step.id, change, touched: answer.touched }], future: [] });
+
+        if (input.draft != null) {
+          this._endDraft(input.draft);
+        }
+
         result = step;
       }
     }
@@ -1266,11 +1276,15 @@ export class DbxEditorEngine<D, E, U> {
     return {
       refusal$: draft.refusal$.asObservable(),
       update: (edits) => {
-        if (this._isOpen(draft)) {
+        const isOpen = this._isOpen(draft);
+
+        if (isOpen) {
           draft.edits = edits;
           draft.isDirty = true;
           this._previewDraft(draft);
         }
+
+        return isOpen;
       },
       commit: (answerWhen) => this._commitDraft(draft, answerWhen),
       cancel: () => {
@@ -1287,7 +1301,7 @@ export class DbxEditorEngine<D, E, U> {
 
     if (isOpen) {
       this._patch({ draft: undefined });
-      draft.refusal$.complete();
+      this._endDraft(draft);
     }
 
     return isOpen;
@@ -1318,7 +1332,7 @@ export class DbxEditorEngine<D, E, U> {
           if (this._state.draft?.draft === draft) {
             draft.answer = undefined; // it broke, so it is still open and can be committed again
           } else {
-            draft.refusal$.complete();
+            this._endDraft(draft, x.ok ? undefined : x.refusal);
           }
 
           return x;
@@ -1326,13 +1340,24 @@ export class DbxEditorEngine<D, E, U> {
       } else {
         answer = Promise.resolve<DbxEditorCommitResult>({ ok: true, touched: [], isSaved: this._state.steps.length === 0 });
         this._patch({ draft: undefined });
-        draft.refusal$.complete();
+        this._endDraft(draft);
       }
 
       draft.answer = answer;
     }
 
     return answer;
+  }
+
+  /**
+   * Tells whoever began a draft that it is over. It does nothing the second time.
+   *
+   * @param draft - The draft. It is out of the document on show already.
+   * @param refusal - Why its change was refused, if it was.
+   */
+  private _endDraft(draft: DbxEditorEngineDraft<E>, refusal?: Maybe<DbxEditorRefusal>): void {
+    draft.refusal$.next(refusal);
+    draft.refusal$.complete();
   }
 
   private _refreshDraft(): void {

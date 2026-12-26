@@ -5,7 +5,7 @@ import { By } from '@angular/platform-browser';
 import { type Maybe } from '@dereekb/util';
 import { expectNoA11yViolations } from '@dereekb/vitest';
 import { type DbxLayoutBoxesCanvasSize, type DbxLayoutBoxesItemStyleFunction, type DbxLayoutBoxesValue, type DbxLayoutBoxItem } from './layoutboxes';
-import { type DbxLayoutBoxesBoxChange, type DbxLayoutBoxesBoxRef, DbxLayoutBoxesCanvasComponent } from './layoutboxes.canvas.component';
+import { type DbxLayoutBoxesBoxChange, type DbxLayoutBoxesBoxRef, DbxLayoutBoxesCanvasComponent, type DbxLayoutBoxesCanvasOverlay } from './layoutboxes.canvas.component';
 
 interface TestData {
   readonly kind: 'person' | 'thing';
@@ -542,6 +542,60 @@ describe('DbxLayoutBoxesCanvasComponent drags and ids', () => {
       fixture.detectChanges();
       setItems([withoutId(ITEM_C), withoutId(ITEM_B), withoutId(ITEM_A)]);
       expect([host.selectedIndex(), host.selectedId()]).toEqual([1, undefined]);
+    });
+  });
+
+  describe('overlay', () => {
+    function canvasComponent(): DbxLayoutBoxesCanvasComponent<TestData> {
+      return fixture.debugElement.query(By.directive(DbxLayoutBoxesCanvasComponent)).componentInstance as DbxLayoutBoxesCanvasComponent<TestData>;
+    }
+
+    it('should draw a box ahead of its item, and go on from there', () => {
+      const overlay = signal<DbxLayoutBoxesCanvasOverlay>({ placedBox: { id: 'b', box: { ...ITEM_B.box, x: 0.2 } } });
+      canvasComponent().setOverlay(overlay);
+      fixture.detectChanges();
+      const [boxA, boxB] = fixture.debugElement.queryAll(By.css('.dbx-layout-boxes-box')).map((x) => x.nativeElement as HTMLElement);
+      expect([boxA.style.left, boxB.style.left]).toEqual(['10%', '20%']);
+
+      boxB.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+      expect(host.events).toEqual([['change', { index: 1, id: 'b', box: { ...ITEM_B.box, x: 0.21 } }]]);
+
+      overlay.set({});
+      fixture.detectChanges();
+      expect(boxB.style.left).toBe('50%');
+    });
+
+    it('should add classes to a box by its id, and take them away', () => {
+      const overlay = signal<DbxLayoutBoxesCanvasOverlay>({ cssClasses: new Map([['b', ['one', 'two three']]]) });
+      canvasComponent().setOverlay(overlay);
+      fixture.detectChanges();
+      const boxes = fixture.debugElement.queryAll(By.css('.dbx-layout-boxes-box')).map((x) => x.nativeElement as HTMLElement);
+      expect(boxes.map((x) => ['one', 'two', 'three'].filter((y) => x.classList.contains(y)))).toEqual([[], ['one', 'two', 'three']]);
+
+      canvasComponent().setOverlay(undefined);
+      fixture.detectChanges();
+      expect(boxes[1].classList.contains('one')).toBe(false);
+    });
+
+    it('should turn editing off when nothing else says something about it', () => {
+      canvasComponent().setOverlay(signal({ readonly: true }));
+      fixture.detectChanges();
+      expect([canvasComponent().readonlySignal(), fixture.debugElement.queryAll(By.css('[tabindex]')).length]).toEqual([true, 0]);
+    });
+
+    it('should know the element of each box when the list changes', () => {
+      const labelsById = () => Array.from(canvasComponent().boxElementsSignal()).map(([id, element]) => [id, element.getAttribute('aria-label')]);
+      expect(labelsById()).toEqual([
+        ['a', 'Box 1'],
+        ['b', 'Box 2']
+      ]);
+      const elementOfB = canvasComponent().boxElementsSignal().get('b');
+      setItems([ITEM_C, ITEM_B, { box: ITEM_A.box, data: ITEM_A.data }]);
+      expect(labelsById()).toEqual([
+        ['c', 'Box 1'],
+        ['b', 'Box 2']
+      ]);
+      expect(canvasComponent().boxElementsSignal().get('b')).toBe(elementOfB);
     });
   });
 

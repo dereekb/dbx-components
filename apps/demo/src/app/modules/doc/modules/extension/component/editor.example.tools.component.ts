@@ -1,15 +1,16 @@
 import { Component, computed, inject } from '@angular/core';
-import { DBX_INJECTION_COMPONENT_DATA } from '@dereekb/dbx-core';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { AbstractSyncForgeFormDirective, DBX_FORGE_FORM_COMPONENT_TEMPLATE, DbxActionFormDirective, dbxForgeFormComponentProviders, DbxForgeFormComponentImportsModule, dbxForgeTextAreaField, DbxFormSourceDirective } from '@dereekb/dbx-form';
 import { DbxActionErrorDirective, DbxActionModule, DbxActionSnackbarErrorDirective, DbxButtonComponent, DbxErrorComponent } from '@dereekb/dbx-web';
-import { type DbxEditorAddress, DbxEditorSession, dbxEditorWork } from '@dereekb/dbx-web/editor';
-import { type Maybe } from '@dereekb/util';
+import { type DbxEditorAddress, DbxEditorSession, DbxEditorTextDirective, dbxEditorWork } from '@dereekb/dbx-web/editor';
 import { type FormConfig } from '@ng-forge/dynamic-forms';
 import { distinctUntilChanged, map } from 'rxjs';
 import {
   DOC_EXTENSION_EDITOR_EXAMPLE_PAGE_BUTTON_TOOLS,
   DOC_EXTENSION_EDITOR_EXAMPLE_PHOTOS,
   DOC_EXTENSION_EDITOR_EXAMPLE_SECTION_KINDS,
+  DOC_EXTENSION_EDITOR_EXAMPLE_TEXT,
   type DocExtensionEditorExamplePage,
   type DocExtensionEditorExamplePageEdit,
   type DocExtensionEditorExamplePageTool,
@@ -18,7 +19,9 @@ import {
   docExtensionEditorExampleSectionOf,
   docExtensionEditorExampleSectionsIn
 } from './editor.example.page';
-import { DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_BUTTON_TOOLS, type DocExtensionEditorExamplePicture, type DocExtensionEditorExamplePictureEdit, type DocExtensionEditorExamplePictureTool } from './editor.example.picture';
+import { DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_BUTTON_TOOLS, DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_LABEL, type DocExtensionEditorExamplePictureTool } from './editor.example.picture';
+
+type DocExtensionEditorExamplePageSession = DbxEditorSession<DocExtensionEditorExamplePage, DocExtensionEditorExamplePageEdit>;
 
 // MARK: Text Tool
 export interface DocExtensionEditorExampleTextFormValue {
@@ -38,14 +41,6 @@ export class DocExtensionEditorExampleTextFormComponent extends AbstractSyncForg
 }
 
 /**
- * What the text tool reads and writes. Both examples use the same tool.
- */
-export interface DocExtensionEditorExampleTextToolData<D, E> {
-  readonly read: (document: D, address: Maybe<DbxEditorAddress>) => Maybe<string>;
-  readonly edits: (address: DbxEditorAddress, text: string) => readonly E[];
-}
-
-/**
  * A tool with a form. It is an ordinary action: its handler commits an edit.
  */
 @Component({
@@ -60,25 +55,22 @@ export interface DocExtensionEditorExampleTextToolData<D, E> {
   imports: [DbxActionErrorDirective, DbxActionFormDirective, DbxActionModule, DbxButtonComponent, DbxErrorComponent, DbxFormSourceDirective, DocExtensionEditorExampleTextFormComponent]
 })
 export class DocExtensionEditorExampleTextToolComponent {
-  private readonly _session = inject(DbxEditorSession);
-  private readonly _data = inject<DocExtensionEditorExampleTextToolData<unknown, unknown>>(DBX_INJECTION_COMPONENT_DATA);
+  private readonly _session = inject(DbxEditorSession) as DocExtensionEditorExamplePageSession;
   /**
    * The panel makes the tool anew for another selection, so it is read once.
    */
   private readonly _address = this._session.selectionSignal().at(-1)?.address ?? '';
 
   readonly value$ = this._session.document$.pipe(
-    map((document) => this._data.read(document, this._address) ?? ''),
+    map((document) => docExtensionEditorExampleSectionOf(document, this._address)?.text ?? ''),
     distinctUntilChanged(),
     map((text): DocExtensionEditorExampleTextFormValue => ({ text }))
   );
 
-  readonly handleApply = dbxEditorWork(({ text }: DocExtensionEditorExampleTextFormValue) => this._session.commit({ label: 'Change text', edits: this._data.edits(this._address, text ?? '') }));
+  readonly handleApply = dbxEditorWork(({ text }: DocExtensionEditorExampleTextFormValue) => this._session.commit({ label: 'Change text', edits: DOC_EXTENSION_EDITOR_EXAMPLE_TEXT.editsOf(this._address, text ?? '') }));
 }
 
 // MARK: Page Tools
-type DocExtensionEditorExamplePageSession = DbxEditorSession<DocExtensionEditorExamplePage, DocExtensionEditorExamplePageEdit>;
-
 @Component({
   selector: 'doc-extension-editor-example-photo-tool',
   template: `
@@ -159,16 +151,11 @@ export class DocExtensionEditorExampleHiddenToolComponent {
   readonly handleShow = dbxEditorWork((section: DbxEditorAddress) => this._session.commit({ label: 'Show', edits: [{ op: 'section.hide', section, hidden: false }] }));
 }
 
-const DOC_EXTENSION_EDITOR_EXAMPLE_PAGE_TEXT: DocExtensionEditorExampleTextToolData<DocExtensionEditorExamplePage, DocExtensionEditorExamplePageEdit> = {
-  read: (page, address) => docExtensionEditorExampleSectionOf(page, address)?.text,
-  edits: (section, text) => [{ op: 'section.text', section, text }]
-};
-
 /**
  * The tools of the example page, by the names of their edits.
  */
 export const DOC_EXTENSION_EDITOR_EXAMPLE_PAGE_TOOLS: readonly DocExtensionEditorExamplePageTool[] = [
-  { name: 'section.text', label: 'Text', kinds: ['heading', 'text'], component: { componentClass: DocExtensionEditorExampleTextToolComponent, data: DOC_EXTENSION_EDITOR_EXAMPLE_PAGE_TEXT } },
+  { name: 'section.text', label: 'Text', kinds: ['heading', 'text'], component: { componentClass: DocExtensionEditorExampleTextToolComponent } },
   { name: 'section.photo', label: 'Photo', kinds: ['photo'], component: { componentClass: DocExtensionEditorExamplePhotoToolComponent } },
   ...DOC_EXTENSION_EDITOR_EXAMPLE_PAGE_BUTTON_TOOLS,
   { name: 'section.add', label: 'Add a section', kinds: DOC_EXTENSION_EDITOR_EXAMPLE_SECTION_KINDS, min: 0, component: { componentClass: DocExtensionEditorExampleAddToolComponent } },
@@ -176,15 +163,26 @@ export const DOC_EXTENSION_EDITOR_EXAMPLE_PAGE_TOOLS: readonly DocExtensionEdito
 ];
 
 // MARK: Picture Tools
-const DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_TEXT: DocExtensionEditorExampleTextToolData<DocExtensionEditorExamplePicture, DocExtensionEditorExamplePictureEdit> = {
-  read: (picture, address) => picture.boxes.find((x) => x.id === address)?.label,
-  edits: (id, label) => [{ op: 'box.label', id, label }]
-};
+/**
+ * A field that is typed in as a draft, so the picture shows each key. It needs no form and no button.
+ */
+@Component({
+  selector: 'doc-extension-editor-example-label-tool',
+  template: `
+    <mat-form-field class="dbx-w100" floatLabel="always">
+      <mat-label>Label</mat-label>
+      <input matInput [dbxEditorText]="address" [dbxEditorTextConfig]="config" #label="dbxEditorText" />
+    </mat-form-field>
+    <dbx-error [error]="label.refusalSignal()"></dbx-error>
+  `,
+  imports: [DbxEditorTextDirective, DbxErrorComponent, MatFormFieldModule, MatInputModule]
+})
+export class DocExtensionEditorExampleLabelToolComponent {
+  readonly address = inject(DbxEditorSession).selectionSignal().at(-1)?.address;
+  readonly config = DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_LABEL;
+}
 
 /**
  * The tools of the example picture, by the names of their edits.
  */
-export const DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_TOOLS: readonly DocExtensionEditorExamplePictureTool[] = [
-  { name: 'box.label', label: 'Label', kinds: ['person', 'thing'], component: { componentClass: DocExtensionEditorExampleTextToolComponent, data: DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_TEXT } },
-  ...DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_BUTTON_TOOLS
-];
+export const DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_TOOLS: readonly DocExtensionEditorExamplePictureTool[] = [{ name: 'box.label', label: 'Label', kinds: ['person', 'thing'], component: { componentClass: DocExtensionEditorExampleLabelToolComponent } }, ...DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_BUTTON_TOOLS];

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { filter } from 'rxjs';
-import { asArray } from '@dereekb/util';
+import { type ArrayOrValue, asArray } from '@dereekb/util';
 import { openTestListEditor, TEST_LIST, type TestJournalServerConfig, type TestListEditor } from '../test/journal';
 import { waitMs } from '../test/server';
 import { type DbxEditorReplaced } from './editor';
@@ -31,7 +31,7 @@ describe.each<DbxEditorSaveMode>(['manual', 'each'])('redo and news in %s mode',
    * @param ids - The rows it sets.
    * @param text - Their new text.
    */
-  async function setAndSend(x: TestListEditor, ids: string | readonly string[], text: string): Promise<void> {
+  async function setAndSend(x: TestListEditor, ids: ArrayOrValue<string>, text: string): Promise<void> {
     const made = x.store.commit({ edits: asArray(ids).map((id) => ({ op: 'set', id, text })) });
 
     if (mode === 'manual') {

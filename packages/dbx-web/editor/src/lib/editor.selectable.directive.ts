@@ -2,6 +2,7 @@ import { computed, Directive, effect, ElementRef, inject, input, Renderer2 } fro
 import { clean } from '@dereekb/dbx-core';
 import { areEqualPOJOValues, type Maybe } from '@dereekb/util';
 import { type DbxEditorAddress, type DbxEditorNode } from './editor';
+import { setDbxEditorAttributeFunction } from './editor.attribute';
 import { DbxEditorCanvas } from './editor.canvas';
 import { DbxEditorSession } from './editor.session';
 
@@ -58,7 +59,7 @@ export class DbxEditorSelectableDirective {
     const session = inject(DbxEditorSession);
     const renderer = inject(Renderer2);
     const element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-    const ownAttributes = new Set<string>();
+    const setAttribute = setDbxEditorAttributeFunction(renderer, element);
 
     const nodeSignal = computed<Maybe<DbxEditorNode>>(
       () => {
@@ -75,15 +76,6 @@ export class DbxEditorSelectableDirective {
         renderer.addClass(element, name);
       } else {
         renderer.removeClass(element, name);
-      }
-    };
-
-    const setAttribute = (name: string, value: Maybe<string>) => {
-      if (value != null && (ownAttributes.has(name) || !element.hasAttribute(name))) {
-        ownAttributes.add(name);
-        renderer.setAttribute(element, name, value);
-      } else if (value == null && ownAttributes.delete(name)) {
-        renderer.removeAttribute(element, name);
       }
     };
 

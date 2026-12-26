@@ -1,4 +1,4 @@
-import { type DbxEditorAddress, type DbxEditorNode, type DbxEditorRefused, dbxEditorRefused, type DbxEditorTool } from '@dereekb/dbx-web/editor';
+import { type DbxEditorAddress, type DbxEditorBoxesConfig, type DbxEditorNode, type DbxEditorRefused, dbxEditorRefused, type DbxEditorTextConfig, type DbxEditorTool } from '@dereekb/dbx-web/editor';
 import { DEFAULT_DBX_LAYOUT_BOX_NEW_BOX, type DbxLayoutBox, type DbxLayoutBoxesValue, moveDbxLayoutBox } from '@dereekb/dbx-web/layout-boxes';
 import { type Maybe } from '@dereekb/util';
 import { type DocFormLayoutBoxData, type DocFormLayoutBoxKind } from '../../form/component/layoutboxes.example';
@@ -46,7 +46,7 @@ export function docExtensionEditorExamplePictureItems(picture: DocExtensionEdito
 // MARK: Editing
 function docExtensionEditorExamplePictureNodeOf(picture: DocExtensionEditorExamplePicture, address: DbxEditorAddress): Maybe<DbxEditorNode> {
   const box = picture.boxes.find((x) => x.id === address);
-  return box == null ? undefined : { address, kind: box.kind, label: box.label || 'Box with no label' };
+  return box == null ? undefined : { address, kind: box.kind, label: box.label };
 }
 
 function editDocExtensionEditorExamplePicture(picture: DocExtensionEditorExamplePicture, edit: DocExtensionEditorExamplePictureEdit): DocExtensionEditorExamplePicture | DbxEditorRefused {
@@ -61,6 +61,8 @@ function editDocExtensionEditorExamplePicture(picture: DocExtensionEditorExample
   } else if (found == null) {
     // when somebody else removed it meanwhile, nothing is left to do for a second Remove
     result = dbxEditorRefused({ code: 'NO_SUCH_BOX', message: 'That box is not on the picture any more.', at: id, isAlreadyDone: edit.op === 'box.remove' });
+  } else if (edit.op === 'box.label' && edit.label.trim() === '') {
+    result = dbxEditorRefused({ code: 'BOX_NEEDS_LABEL', message: 'A box needs a label.', at: id });
   } else {
     switch (edit.op) {
       case 'box.place':
@@ -103,6 +105,25 @@ export const DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_MODEL: DocExtensionEditorExamp
   }),
   nodeOf: docExtensionEditorExamplePictureNodeOf,
   namesNewThings: true
+};
+
+// MARK: Drafts
+/**
+ * How a box is moved and resized.
+ */
+export const DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_BOXES: DbxEditorBoxesConfig<DocExtensionEditorExamplePicture, DocExtensionEditorExamplePictureEdit> = {
+  editsOf: (_picture, { id, box }) => [{ op: 'box.place', id, box }],
+  labelOf: (picture, id) => `Move ${docExtensionEditorExamplePictureNodeOf(picture, id)?.label ?? 'box'}`
+};
+
+/**
+ * How the label of a box is typed.
+ */
+export const DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_LABEL: DbxEditorTextConfig<DocExtensionEditorExamplePicture, DocExtensionEditorExamplePictureEdit> = {
+  read: (picture, address) => picture.boxes.find((x) => x.id === address)?.label,
+  editsOf: (id, label) => [{ op: 'box.label', id, label }],
+  label: 'Type label',
+  isSingleLine: true
 };
 
 // MARK: Tools

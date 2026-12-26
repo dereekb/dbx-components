@@ -1,9 +1,8 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, input } from '@angular/core';
-import { DbxEditorContainerDirective, DbxEditorSectionDirective } from '@dereekb/dbx-web/editor';
+import { DbxEditorContainerDirective, DbxEditorSectionDirective, DbxEditorTextDirective } from '@dereekb/dbx-web/editor';
 import { type Maybe } from '@dereekb/util';
-import { type DocExtensionEditorExamplePage, docExtensionEditorExamplePhotoOf, type DocExtensionEditorExampleSection, docExtensionEditorExampleSectionsIn } from './editor.example.page';
-import { DocExtensionEditorExampleTextDirective } from './editor.example.text.directive';
+import { DOC_EXTENSION_EDITOR_EXAMPLE_HEADING_TEXT, DOC_EXTENSION_EDITOR_EXAMPLE_TEXT, type DocExtensionEditorExamplePage, docExtensionEditorExamplePhotoOf, type DocExtensionEditorExampleSection, docExtensionEditorExampleSectionsIn } from './editor.example.page';
 
 /**
  * The example page as an app draws it for everybody. The editor's directives do nothing when no editor is around.
@@ -19,10 +18,10 @@ import { DocExtensionEditorExampleTextDirective } from './editor.example.text.di
     <ng-template #sectionTemplate let-section>
       @switch (section.kind) {
         @case ('heading') {
-          <h2 class="doc-editor-heading" [attr.data-section]="section.id" [dbxEditorSection]="section.id"><span class="doc-editor-text" [docExtensionEditorExampleText]="section"></span></h2>
+          <h2 class="doc-editor-heading" [attr.data-section]="section.id" [dbxEditorSection]="section.id"><span [dbxEditorText]="section.id" [dbxEditorTextConfig]="headingText" [dbxEditorTextValue]="section.text"></span></h2>
         }
         @case ('text') {
-          <div class="doc-editor-paragraph" [attr.data-section]="section.id" [dbxEditorSection]="section.id"><span class="doc-editor-text" [docExtensionEditorExampleText]="section"></span></div>
+          <div class="doc-editor-paragraph" [attr.data-section]="section.id" [dbxEditorSection]="section.id"><span [dbxEditorText]="section.id" [dbxEditorTextConfig]="text" [dbxEditorTextValue]="section.text"></span></div>
         }
         @case ('photo') {
           <figure class="doc-editor-photo" [attr.data-section]="section.id" [dbxEditorSection]="section.id"><img [src]="photoOf(section).url" [alt]="photoOf(section).label" /></figure>
@@ -55,23 +54,6 @@ import { DocExtensionEditorExampleTextDirective } from './editor.example.text.di
       font: var(--mat-sys-body-large);
     }
 
-    /* the same with an editor and without: a browser gives a field that can be typed in some of these itself */
-    .doc-editor-text {
-      display: block;
-      min-height: 1lh;
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-      line-break: auto;
-    }
-
-    .doc-editor-text[contenteditable] {
-      cursor: text;
-    }
-
-    .doc-editor-text:focus {
-      outline: none;
-    }
-
     .doc-editor-photo {
       margin: 0;
     }
@@ -95,11 +77,13 @@ import { DocExtensionEditorExampleTextDirective } from './editor.example.text.di
       background: var(--mat-sys-surface-container);
     }
   `,
-  imports: [DbxEditorContainerDirective, DbxEditorSectionDirective, DocExtensionEditorExampleTextDirective, NgTemplateOutlet]
+  imports: [DbxEditorContainerDirective, DbxEditorSectionDirective, DbxEditorTextDirective, NgTemplateOutlet]
 })
 export class DocExtensionEditorExamplePageComponent {
   readonly page = input<Maybe<DocExtensionEditorExamplePage>>();
 
+  readonly headingText = DOC_EXTENSION_EDITOR_EXAMPLE_HEADING_TEXT;
+  readonly text = DOC_EXTENSION_EDITOR_EXAMPLE_TEXT;
   readonly photoOf = (section: DocExtensionEditorExampleSection) => docExtensionEditorExamplePhotoOf(section.photo);
 
   sectionsIn(container?: string): readonly DocExtensionEditorExampleSection[] {

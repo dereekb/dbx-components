@@ -4,6 +4,7 @@
 @for (drawn of boxesSignal(); track drawn.key; let boxIndex = $index) {
   @let selected = boxIndex === selectedIndexSignal();
   <div
+    #boxElement
     class="dbx-layout-boxes-box"
     [class]="drawn.cssClasses"
     [dbxColor]="drawn.color"

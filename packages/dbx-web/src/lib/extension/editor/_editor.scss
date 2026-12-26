@@ -58,6 +58,29 @@
     --dbx-editor-touched-color-current: var(--dbx-editor-news-color, var(--mat-sys-tertiary));
   }
 
+  // MARK: Text
+  // the same with an editor and without: a browser gives an element that can be typed in some of these itself
+  .dbx-editor-text:not(input, textarea) {
+    display: block;
+    min-height: 1lh;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-break: auto;
+  }
+
+  .dbx-editor-text[contenteditable] {
+    cursor: text;
+
+    // the thing around it is marked, and the caret shows where it is typed
+    &:focus {
+      outline: none;
+    }
+
+    &[aria-invalid='true'] {
+      outline: 2px solid var(--mat-sys-error);
+    }
+  }
+
   // MARK: Marks
   // the layer covers the page, and only the grip and the refusal can be reached by the pointer
   .dbx-editor-marks-layer {

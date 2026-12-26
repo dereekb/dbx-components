@@ -92,6 +92,8 @@ export type DbxEditorDraftInput<E> = Pick<DbxEditorCommitInput<E>, 'label' | 'by
 export interface DbxEditorDraft<E> {
   /**
    * Why the newest edits do not fit, if they do not. The last ones that fit stay on show.
+   *
+   * It completes when the draft is over, also when something else ended it, such as a save or an Undo. By then the document on show has its change, or is as it was before it. The last value says why its change was refused, if it was.
    */
   readonly refusal$: Observable<Maybe<DbxEditorRefusal>>;
   /**
@@ -100,8 +102,9 @@ export interface DbxEditorDraft<E> {
    * It returns at once and may be called as often as the pointer moves. The editor asks for one preview at a time and skips to the newest edits.
    *
    * @param edits - All edits of the draft.
+   * @returns Whether the draft took them. `false` = something else ended it, or is saving it right now. Another draft can take them, and shows on top of this one.
    */
-  update(edits: readonly E[]): void;
+  update(edits: readonly E[]): boolean;
   /**
    * Makes it ONE change. The preview stays on show until the answer is here.
    *

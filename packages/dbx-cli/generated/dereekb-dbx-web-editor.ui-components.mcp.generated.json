@@ -38,6 +38,32 @@
       "minimalExample": "<dbx-editor-bar></dbx-editor-bar>"
     },
     {
+      "slug": "editor-boxes",
+      "category": "misc",
+      "kind": "directive",
+      "selector": "dbx-layout-boxes-canvas[dbxEditorBoxes]",
+      "className": "DbxEditorBoxesDirective",
+      "module": "@dereekb/dbx-web/editor",
+      "description": "Joins the boxes of `dbx-layout-boxes-canvas` with the editor around it.\n\n- What is pressed on the canvas is selected in the editor, and the other way around.\n- Moving and resizing a box is a draft that ends as one change. So is a key that is held down.\n- A box gets the classes that `[dbxEditorSelectable]` gives to other things: `dbx-editor-selectable-selected` (when it is not the main one), `-hovered`, `-touched` and `-news`.\n\nEvery item needs an `id`. A box with none can be neither selected nor moved in the editor.\n\nWith no `[dbxEditor]` around it, the canvas only shows the boxes, as with `readonly`. So the same template draws the picture for its readers and in the editor.\n\nDo not bind `selectedId` or `selectedIndex` beside it, and do not add `dbxEditorOwnSelection`, which it brings itself.",
+      "inputs": [
+        {
+          "name": "dbxEditorBoxes",
+          "type": "DbxEditorBoxesConfig<D, E>",
+          "description": "",
+          "required": true
+        }
+      ],
+      "outputs": [],
+      "relatedSlugs": [
+        "editor",
+        "editor-own-selection",
+        "editor-selectable",
+        "layout-boxes-canvas"
+      ],
+      "example": "readonly boxesConfig: DbxEditorBoxesConfig<Picture, PictureEdit> = {\n  editsOf: (_picture, { id, box }) => [{ op: 'box.place', id, box }],\n  labelOf: () => 'Move box'\n};",
+      "minimalExample": "<dbx-layout-boxes-canvas [items]=\"boxes()\" [dbxEditorBoxes]=\"boxesConfig\"></dbx-layout-boxes-canvas>"
+    },
+    {
       "slug": "editor",
       "category": "misc",
       "kind": "directive",
@@ -316,6 +342,44 @@
       ],
       "example": "<section [dbxEditorSelectable]=\"section.id\">\n  <h2 [dbxEditorSelectable]=\"section.id + '/title'\">{{ section.title }}</h2>\n  <p [dbxEditorSelectable]=\"section.id + '/text'\">{{ section.text }}</p>\n</section>",
       "minimalExample": "<h2 [dbxEditorSelectable]=\"section.id\">{{ section.text }}</h2>"
+    },
+    {
+      "slug": "editor-text",
+      "category": "misc",
+      "kind": "directive",
+      "selector": "[dbxEditorText]",
+      "className": "DbxEditorTextDirective",
+      "module": "@dereekb/dbx-web/editor",
+      "description": "Lets somebody type a text of the document, right on the page or in a field of the panel.\n\nTyping is a draft: it shows in the document with each key, becomes one change when the text is left, and Escape drops it. A text that is typed back to what it was is no change.\n\nOn an `input` or a `textarea` it reads and writes the value. On any other element it draws the text itself, so leave the element empty. With no `[dbxEditor]` around it, it only draws `dbxEditorTextValue`.\n\n- Escape with nothing typed, and Enter with `isSingleLine`, go back to the thing on the page that holds the text.\n- What was refused stays, with `aria-invalid`, until it is typed again or Escape drops it. So nothing somebody typed is lost. `refusalSignal` says why.\n- A text that is typed in when its element goes, or when the address changes, is committed.\n\nThe class `dbx-editor-text` keeps a text on the page the same size with an editor around it and without.",
+      "inputs": [
+        {
+          "name": "dbxEditorText",
+          "type": "Maybe<DbxEditorAddress>",
+          "description": "The thing in the document that has the text. None = there is none, and nothing can be typed.",
+          "required": true
+        },
+        {
+          "name": "dbxEditorTextConfig",
+          "type": "DbxEditorTextConfig<D, E>",
+          "description": "",
+          "required": true
+        },
+        {
+          "name": "dbxEditorTextValue",
+          "type": "Maybe<string>",
+          "description": "What to draw with no editor around.",
+          "required": false,
+          "default": "undefined"
+        }
+      ],
+      "outputs": [],
+      "relatedSlugs": [
+        "editor",
+        "editor-section",
+        "editor-selectable"
+      ],
+      "example": "const HEADING_TEXT: DbxEditorTextConfig<Page, PageEdit> = {\n  read: (page, section) => page.sections.find((x) => x.id === section)?.text,\n  editsOf: (section, text) => [{ op: 'section.text', section, text }],\n  isSingleLine: true\n};",
+      "minimalExample": "<span [dbxEditorText]=\"section.id\" [dbxEditorTextConfig]=\"textConfig\" [dbxEditorTextValue]=\"section.text\"></span>"
     },
     {
       "slug": "editor-tool-panel",
