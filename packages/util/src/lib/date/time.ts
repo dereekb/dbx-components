@@ -73,6 +73,8 @@ export type TimerState = 'running' | 'paused' | 'complete' | 'cancelled';
 export interface Timer extends Destroyable {
   /**
    * Promise that resolves once the timer is complete, or throws an error if the timer is destroyed before it completes.
+   *
+   * Destroying a timer whose promise nobody waits for is not an unhandled rejection.
    */
   readonly promise: Promise<void>;
 
@@ -174,6 +176,9 @@ export function makeTimer(duration: Milliseconds, startImmediately = true): Time
   let currentDuration: Milliseconds = duration;
 
   const promiseRef = promiseReference<void>();
+
+  // whoever waits for the timer is still told. Without this, destroying one that nobody waits for is an uncaught error
+  promiseRef.promise.catch(() => undefined);
 
   const getDurationRemaining = (): Maybe<Milliseconds> => {
     let result: Maybe<Milliseconds>;

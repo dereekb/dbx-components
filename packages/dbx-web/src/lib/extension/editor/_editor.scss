@@ -80,21 +80,42 @@ $proposal-text-color: var(--dbx-editor-proposal-text-color-current, var(--dbx-ed
     opacity: 0.5;
   }
 
-  // no `to`, so it fades to the color the element has itself
+  // no `to` in these two: the first fades to the color the element has itself, the second to nothing
   @keyframes dbx-editor-touched {
     from {
       background-color: color-mix(in srgb, var(--dbx-editor-touched-color-current) 24%, transparent);
     }
   }
 
-  // each marked element sets the color, so it does not get the one of a marked element around it
-  .dbx-editor-selectable-touched {
-    --dbx-editor-touched-color-current: #{$mark-color};
-    animation: dbx-editor-touched 1.5s ease-out;
+  @keyframes dbx-editor-flash {
+    from {
+      opacity: 0.4;
+    }
   }
 
-  .dbx-editor-selectable-news {
+  // each marked element sets the color, so it does not get the one of a marked element around it
+  .dbx-editor-selectable-touched,
+  .dbx-editor-flash {
+    --dbx-editor-touched-color-current: #{$mark-color};
+  }
+
+  .dbx-editor-selectable-news,
+  .dbx-editor-flash-news {
     --dbx-editor-touched-color-current: var(--dbx-editor-news-color, var(--mat-sys-tertiary));
+  }
+
+  // a color behind the thing would not be seen when a picture fills it, so on the page it is a layer on top
+  .dbx-editor-flash {
+    position: absolute;
+    background-color: var(--dbx-editor-touched-color-current);
+    box-shadow: inset 0 0 0 3px var(--mat-sys-surface); // it is seen where the picture has the color of the flash itself
+    opacity: 0;
+    animation: dbx-editor-flash 1.5s ease-out;
+  }
+
+  // there the thing itself has the color, and the layer does not flash
+  .dbx-editor-frame-panel .dbx-editor-selectable-touched {
+    animation: dbx-editor-touched 1.5s ease-out;
   }
 
   // MARK: Text
@@ -263,6 +284,11 @@ $proposal-text-color: var(--dbx-editor-proposal-text-color-current, var(--dbx-ed
     pointer-events: auto;
   }
 
+  .dbx-editor-proposal-card-above {
+    top: auto;
+    bottom: calc(100% - var(--dbx-editor-proposal-top-current, 0px) + 2px);
+  }
+
   // below the thing and as wide, or wide enough to be read. It stays on the page at the right end
   .dbx-editor-refusal {
     --dbx-editor-refusal-width-resolved: min(100%, max(var(--dbx-editor-refusal-width-current, 0px), 16rem));
@@ -358,6 +384,7 @@ $proposal-text-color: var(--dbx-editor-proposal-text-color-current, var(--dbx-ed
     display: flex;
     flex: 1 1 16rem;
     align-items: center;
+    gap: var(--dbx-padding-2);
     min-width: 0;
   }
 

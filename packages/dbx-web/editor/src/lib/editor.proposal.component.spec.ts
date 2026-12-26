@@ -129,6 +129,50 @@ describe('proposals on the page', () => {
     expect(all(x, '.dbx-editor-proposal-card')).toHaveLength(0);
   });
 
+  it('should open above its button when there is room in sight, and stay on that side while something scrolls', async () => {
+    let shift = 0;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const top = Number.parseFloat(this.closest<HTMLElement>('dbx-editor-proposal-mark')?.style.getPropertyValue('--dbx-editor-proposal-top-current') ?? '');
+      const own = this.matches('.dbx-editor-proposal-button') ? new DOMRect(0, top, 100, 24) : this.matches('.dbx-editor-proposal-card') ? new DOMRect(0, 0, 300, 150) : testRectOf(this);
+      return new DOMRect(own.x, own.y - shift, own.width, own.height);
+    });
+
+    const isAbove = () => x.one('.dbx-editor-proposal-card').classList.contains('dbx-editor-proposal-card-above');
+    const x = await open([[{ op: 'section.move', section: 'e', before: 'a' }], [setTestText('e', 'E2')]]);
+    await x.press('Proposal by claude: section.set'); // the button is at 200
+    expect(isAbove()).toBe(true);
+
+    shift = 100; // the page scrolls, and now it would not fit
+    window.dispatchEvent(new Event('scroll'));
+    await x.settle();
+    expect(isAbove()).toBe(true);
+
+    await x.press('Proposal by claude: section.set');
+    await x.press('Proposal by claude: section.set');
+    expect(isAbove()).toBe(false);
+
+    shift = 0;
+    await x.press('Proposal by claude: section.move'); // at the top of the page
+    expect(isAbove()).toBe(false);
+  });
+
+  it('should choose the side again when the page is drawn with the proposal', async () => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const top = Number.parseFloat(this.closest<HTMLElement>('dbx-editor-proposal-mark')?.style.getPropertyValue('--dbx-editor-proposal-top-current') ?? '');
+      return this.matches('.dbx-editor-proposal-button') ? new DOMRect(0, top, 100, 24) : this.matches('.dbx-editor-proposal-card') ? new DOMRect(0, 0, 300, 100) : testRectOf(this);
+    });
+
+    const isAbove = () => x.one('.dbx-editor-proposal-card').classList.contains('dbx-editor-proposal-card-above');
+    const x = await open([[{ op: 'section.move', section: 'e', before: 'a' }]], 'manual', { hasNoPlaces: true });
+    await x.press('Proposal by claude');
+    expect([placesOf(x), isAbove()]).toEqual([[[0, 200]], true]); // above e
+
+    await x.press('Show on the page');
+    expect([x.layout, placesOf(x), isAbove()]).toEqual(['e a b row(c d)', [[0, 0]], false]);
+    await x.press('Stop showing');
+    expect(isAbove()).toBe(true);
+  });
+
   it('should go out with Escape: first the show, then the card, then the selection', async () => {
     const x = await open([[addTestText('n', 'b')]]);
     x.session.setSelection(['b']);

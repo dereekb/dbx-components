@@ -1,16 +1,24 @@
-import { Component, computed, type ElementRef, inject, input, output, viewChild } from '@angular/core';
+import { afterRenderEffect, Component, computed, type ElementRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { DbxActionModule, DbxActionSnackbarErrorDirective, DbxButtonComponent } from '@dereekb/dbx-web';
-import { type Maybe } from '@dereekb/util';
+import { type Maybe, type Pixels } from '@dereekb/util';
 import { type DbxEditorProposal } from './editor';
+import { DbxEditorCanvas } from './editor.canvas';
 import { DbxEditorSession } from './editor.session';
 import { dbxEditorAuthorName, type DbxEditorChangeTextFunction, dbxEditorTimeText, defaultDbxEditorChangeText } from './editor.text';
 import { dbxEditorWork } from './editor.work';
+
+/**
+ * The space between the button and the card. It is the one in the style of the card.
+ */
+const CARD_GAP: Pixels = 2;
 
 let _dbxEditorProposalMarkCount = 0;
 
 /**
  * The mark of one proposal on the page: a small button with the name of its author. Pressed, it opens with what the proposal holds, and with Show on the page, Accept and Decline.
+ *
+ * The card opens above the button when there is room for it in sight, since what the proposal is about lies below. The side is chosen when it opens and when the page is drawn with the proposal or without it, so it does not jump while something scrolls.
  *
  * `dbx-editor-marks` puts one at each proposal. Escape draws the page again, and then closes it.
  */
@@ -23,7 +31,7 @@ let _dbxEditorProposalMarkCount = 0;
       <span class="dbx-editor-grip-label">{{ authorSignal() ?? 'Proposal' }}</span>
     </button>
     @if (isOpen()) {
-      <div class="dbx-editor-proposal-card" role="group" [id]="cardId" [attr.aria-label]="nameSignal()">
+      <div #card class="dbx-editor-proposal-card" [class.dbx-editor-proposal-card-above]="isAboveSignal()" role="group" [id]="cardId" [attr.aria-label]="nameSignal()">
         <div class="dbx-editor-row-title">{{ titleSignal() }}</div>
         @for (line of linesSignal(); track $index) {
           <div class="dbx-hint dbx-editor-row-line">{{ line }}</div>
@@ -47,6 +55,7 @@ let _dbxEditorProposalMarkCount = 0;
 })
 export class DbxEditorProposalMarkComponent<D = unknown, E = unknown, U = unknown> {
   private readonly _session = inject(DbxEditorSession) as DbxEditorSession<D, E, U>;
+  private readonly _canvas = inject(DbxEditorCanvas);
 
   readonly proposal = input.required<DbxEditorProposal<D, E, U>>();
   readonly isOpen = input<boolean>(false);
@@ -57,6 +66,7 @@ export class DbxEditorProposalMarkComponent<D = unknown, E = unknown, U = unknow
   readonly toggled = output<void>();
 
   readonly button = viewChild.required<ElementRef<HTMLElement>>('button');
+  readonly card = viewChild<ElementRef<HTMLElement>>('card');
   readonly cardId = `dbx-editor-proposal-${(_dbxEditorProposalMarkCount += 1)}`;
 
   readonly authorSignal = computed(() => dbxEditorAuthorName(this.proposal().entry.by));
@@ -76,8 +86,26 @@ export class DbxEditorProposalMarkComponent<D = unknown, E = unknown, U = unknow
     return (this.changeText() ?? defaultDbxEditorChangeText)({ type: 'edit', by, label, edits });
   });
 
+  private readonly _isAboveSignal = signal(false);
+  private readonly _isShownSignal = computed(() => this.proposal().isShown);
+  /**
+   * Whether the card is above the button.
+   */
+  readonly isAboveSignal = this._isAboveSignal.asReadonly();
+
   readonly handleAccept = dbxEditorWork(() => this._session.accept(this.proposal().entry));
   readonly handleDecline = dbxEditorWork(() => this._session.decline(this.proposal().entry));
+
+  constructor() {
+    // it is drawn by then, so its height is known, and the browser has not shown it yet
+    afterRenderEffect({
+      read: () => {
+        const card = this.card()?.nativeElement;
+        this._isShownSignal(); // the mark is at another place then
+        this._isAboveSignal.set(card != null && untracked(() => this._hasRoomAbove(card)));
+      }
+    });
+  }
 
   toggleShown(): void {
     const { entry, isShown } = this.proposal();
@@ -98,5 +126,18 @@ export class DbxEditorProposalMarkComponent<D = unknown, E = unknown, U = unknow
       this.button().nativeElement.focus({ preventScroll: true }); // what has the focus may go with the card
       this.toggled.emit();
     }
+  }
+
+  /**
+   * Whether the card fits between the button and what is above: the bar, the edge of the page, or of anything around it that scrolls.
+   *
+   * @param card - The card.
+   * @returns True when all of it would be in sight.
+   */
+  private _hasRoomAbove(card: HTMLElement): boolean {
+    const button = this.button().nativeElement;
+    const layerTop = card.offsetParent?.getBoundingClientRect().top ?? 0;
+    const top = Math.max(0, layerTop, this._canvas.barEdge() ?? 0, this._canvas.viewAround(button).top);
+    return button.getBoundingClientRect().top - top >= card.getBoundingClientRect().height + CARD_GAP;
   }
 }

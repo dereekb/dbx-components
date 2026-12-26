@@ -1,7 +1,7 @@
 import { afterRenderEffect, Component, computed, Directive, DOCUMENT, effect, ElementRef, inject, input, Renderer2, signal, viewChild } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { clean, cleanSubscription, DbxActionContextStoreSourceInstance } from '@dereekb/dbx-core';
-import { DbxActionModule, DbxActionSnackbarErrorDirective, type DbxActionTransitionSafetyType, DbxActionTransitionSafetyDirective, DbxButtonComponent, DbxButtonSpacerDirective, DbxErrorComponent, DbxErrorSnackbarService } from '@dereekb/dbx-web';
+import { DbxActionModule, DbxActionSnackbarErrorDirective, type DbxActionTransitionSafetyIsLeavingFunction, type DbxActionTransitionSafetyType, DbxActionTransitionSafetyDirective, DbxButtonComponent, DbxButtonSpacerDirective, DbxErrorComponent, DbxErrorSnackbarService } from '@dereekb/dbx-web';
 import { type Maybe, type ReadableError } from '@dereekb/util';
 import { TransitionService } from '@uirouter/core';
 import { combineLatest, filter } from 'rxjs';
@@ -20,6 +20,14 @@ import { dbxEditorWork } from './editor.work';
 export const DEFAULT_DBX_EDITOR_BAR_SAVE_TEXT = 'Save';
 
 /**
+ * A change of the URL that stays on the same state, with only dynamic params changed, leaves nothing.
+ *
+ * @param transition - The page change.
+ * @returns Whether it leaves the editor.
+ */
+export const DEFAULT_DBX_EDITOR_BAR_IS_LEAVING: DbxActionTransitionSafetyIsLeavingFunction = (transition) => !transition.dynamic();
+
+/**
  * Config of a {@link DbxEditorBarComponent}. The individual inputs take precedence.
  */
 export interface DbxEditorBarComponentConfig {
@@ -27,6 +35,12 @@ export interface DbxEditorBarComponentConfig {
    * The text of the save button, such as "Publish". Defaults to {@link DEFAULT_DBX_EDITOR_BAR_SAVE_TEXT}.
    */
   readonly saveText?: Maybe<string>;
+  /**
+   * Says which page changes leave the document, so that they wait for what is unsaved. The others are let through. Defaults to {@link DEFAULT_DBX_EDITOR_BAR_IS_LEAVING}.
+   *
+   * An app whose document is itself named by a dynamic param has to set this. Otherwise another document opens without a question.
+   */
+  readonly isLeaving?: Maybe<DbxActionTransitionSafetyIsLeavingFunction>;
 }
 
 /**
@@ -63,6 +77,8 @@ export class DbxEditorUnsavedActionDirective {
  *
  * It also warns before unsaved changes are lost: when the tab closes, and when a page change inside the app would leave the editor. In `each` mode a page change waits for the save instead, and asks only when that does not work.
  *
+ * A page change that stays on the same state and only changes dynamic params, such as the section that is selected, leaves nothing and is let through. When a dynamic param names the document itself, say so with `isLeaving`, or another document opens without a question.
+ *
  * What is put into it shows after the buttons.
  *
  * While several editors are open, the bar of the one that the keys go to has a thick line and a keyboard icon. With a `dbxEditorLabel`, the name of the document is read out with the bar, and the question before unsaved changes are lost names it.
@@ -82,6 +98,12 @@ export class DbxEditorUnsavedActionDirective {
  * @example
  * ```html
  * <dbx-editor-bar saveText="Publish"></dbx-editor-bar>
+ * ```
+ *
+ * @example
+ * ```ts
+ * // the document is named by the dynamic param `id`: <dbx-editor-bar [isLeaving]="isLeaving"></dbx-editor-bar>
+ * readonly isLeaving: DbxActionTransitionSafetyIsLeavingFunction = (transition) => !transition.dynamic() || 'id' in transition.paramsChanged();
  * ```
  */
 @Component({
@@ -136,7 +158,15 @@ export class DbxEditorUnsavedActionDirective {
     </div>
     @if (hasRouter) {
       <!-- an action of its own: an old success of the save button would let a page change through -->
-      <ng-container dbxAction dbxActionValue [dbxActionErrorHandler]="handleLeaveError" [dbxActionHandler]="handleLeave" [dbxActionTransitionSafety]="transitionSafetySignal()" [dbxActionTransitionSafetyPrompt]="leavePromptSignal()" dbxEditorUnsavedAction></ng-container>
+      <ng-container
+        dbxAction
+        dbxActionValue
+        [dbxActionErrorHandler]="handleLeaveError"
+        [dbxActionHandler]="handleLeave"
+        [dbxActionTransitionSafety]="transitionSafetySignal()"
+        [dbxActionTransitionSafetyPrompt]="leavePromptSignal()"
+        [dbxActionTransitionSafetyIsLeaving]="isLeavingSignal()"
+        dbxEditorUnsavedAction></ng-container>
     }
   `,
   host: {
@@ -156,6 +186,7 @@ export class DbxEditorBarComponent {
 
   readonly config = input<Maybe<DbxEditorBarComponentConfig>>();
   readonly saveText = input<Maybe<string>>();
+  readonly isLeaving = input<Maybe<DbxActionTransitionSafetyIsLeavingFunction>>();
 
   readonly statusSignal = this.session.statusSignal;
   readonly keysText = 'The keys go to this editor';
@@ -163,6 +194,10 @@ export class DbxEditorBarComponent {
   readonly saveTextSignal = computed(() => {
     const config = this.config();
     return this.saveText() ?? config?.saveText ?? DEFAULT_DBX_EDITOR_BAR_SAVE_TEXT;
+  });
+  readonly isLeavingSignal = computed<DbxActionTransitionSafetyIsLeavingFunction>(() => {
+    const config = this.config();
+    return this.isLeaving() ?? config?.isLeaving ?? DEFAULT_DBX_EDITOR_BAR_IS_LEAVING;
   });
   readonly isManualSignal = computed(() => this.statusSignal().saveMode === 'manual');
   readonly transitionSafetySignal = computed<DbxActionTransitionSafetyType>(() => (this.isManualSignal() ? 'dialog' : 'auto'));

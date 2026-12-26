@@ -49,6 +49,18 @@ interface DbxEditorMarkGrip extends DbxEditorMarkBox {
   readonly isHidden: boolean;
 }
 
+/**
+ * A thing that a change reached a moment ago.
+ */
+interface DbxEditorMarkFlash extends DbxEditorMarkBox {
+  /**
+   * Tells two of them apart, also when a thing is drawn more than once. With another color it is another one, so it begins anew.
+   */
+  readonly key: string;
+  readonly isNews: boolean;
+  readonly borderRadius: string;
+}
+
 interface DbxEditorMarkProposal {
   readonly proposal: DbxEditorProposal<unknown, unknown>;
   readonly left: Pixels;
@@ -81,7 +93,9 @@ interface DbxEditorMarkRefusal extends DbxEditorMarkBox {
  *
  * `dbx-editor-frame` brings it. An app with a frame of its own puts it after the page, in an element with `position: relative` that holds both.
  *
- * Each proposal that waits for a person has a small button with the name of its author: at the line where it would put something, or else at what it changes. Pressed, it says what the proposal holds, shows it on the page, accepts it or declines it. One that does not fit any more is only in `dbx-editor-entry-list`.
+ * What a change reached flashes for a moment, in another color when somebody else made it. That is a layer over the thing too, so it is seen on a picture that fills it. In the panel the row itself has the color.
+ *
+ * Each proposal that waits for a person has a small button with the name of its author: at the line where it would put something, or else at what it changes. Pressed, it says what the proposal holds, shows it on the page, accepts it or declines it. That opens above the button when there is room in sight, so that what the proposal is about can still be reached. One that does not fit any more is only in `dbx-editor-entry-list`.
  *
  * It is a layer, so nothing on the page changes its size or its place, not during a drag either: the grip is what is dragged, and the section stays where it is until it is dropped.
  *
@@ -109,6 +123,9 @@ interface DbxEditorMarkRefusal extends DbxEditorMarkBox {
   selector: 'dbx-editor-marks',
   template: `
     <div #layer class="dbx-editor-marks-layer" cdkDropList cdkDropListSortingDisabled cdkDropListAutoScrollDisabled>
+      @for (flash of flashesSignal(); track flash.key) {
+        <div class="dbx-editor-flash" [class.dbx-editor-flash-news]="flash.isNews" [style.left.px]="flash.left" [style.top.px]="flash.top" [style.width.px]="flash.width" [style.height.px]="flash.height" [style.border-radius]="flash.borderRadius"></div>
+      }
       @if (gripSignal(); as grip) {
         <div class="dbx-editor-mark" [class.dbx-editor-mark-inside]="grip.isInside" [class.dbx-editor-mark-hidden]="grip.isHidden" [style.left.px]="grip.left" [style.top.px]="grip.top" [style.width.px]="grip.width">
           <!-- the @if takes the grip out for one render, which ends its drag -->
@@ -170,6 +187,7 @@ export class DbxEditorMarksComponent {
 
   private readonly _gripSignal = signal<Maybe<DbxEditorMarkGrip>>(undefined, { equal: areEqualPOJOValues });
   private readonly _lineSignal = signal<Maybe<DbxEditorMarkBox>>(undefined, { equal: areEqualPOJOValues });
+  private readonly _flashesSignal = signal<readonly DbxEditorMarkFlash[]>([], { equal: areEqualPOJOValues });
   private readonly _refusalsSignal = signal<readonly DbxEditorMarkRefusal[]>([]);
   private readonly _proposalsSignal = signal<readonly DbxEditorMarkProposal[]>([], { equal: isSameDbxEditorMarkProposals });
   private readonly _proposalLinesSignal = signal<readonly DbxEditorMarkBox[]>([], { equal: areEqualPOJOValues });
@@ -185,6 +203,7 @@ export class DbxEditorMarksComponent {
 
   readonly gripSignal = this._gripSignal.asReadonly();
   readonly lineSignal = this._lineSignal.asReadonly();
+  readonly flashesSignal = this._flashesSignal.asReadonly();
   readonly refusalsSignal = this._refusalsSignal.asReadonly();
   readonly proposalsSignal = this._proposalsSignal.asReadonly();
   readonly proposalLinesSignal = this._proposalLinesSignal.asReadonly();
@@ -201,6 +220,7 @@ export class DbxEditorMarksComponent {
         this._shiftCountSignal();
         untracked(() => this.arranger.refresh());
         this._gripSignal.set(this._measureGrip());
+        this._flashesSignal.set(this._measureFlashes());
         this._refusalsSignal.set(this._canvas.refusalsSignal().flatMap((x) => this._measureRefusal(x) ?? []));
         this._markProposals();
       }
@@ -337,6 +357,42 @@ export class DbxEditorMarksComponent {
     const marked = isInSelected ? selected : (hovered ?? selected);
 
     return dragged ?? (isProposalShown ? undefined : marked);
+  }
+
+  // MARK: Flashes
+  /**
+   * Measures what a change reached a moment ago, as far as it can be seen. One inside of another with the same color is left out, since that one covers it.
+   *
+   * @returns The boxes in the layer.
+   */
+  private _measureFlashes(): readonly DbxEditorMarkFlash[] {
+    const touched = this._canvas.touchedSignal();
+    const news = this._canvas.newsSignal();
+    const keys = new Set<string>();
+    const marked = (touched.size === 0 ? [] : this._canvas.parts()).flatMap(({ element, addressSignal }) => {
+      const address = addressSignal();
+      return address != null && touched.has(address) && !this._canvas.isInPanel(element) ? [{ element, address, isNews: news.has(address) }] : [];
+    });
+
+    return marked
+      .filter((x) => !marked.some((y) => y !== x && y.isNews === x.isNews && y.element.contains(x.element)))
+      .flatMap(({ element, address, isNews }) => {
+        const box = this._visibleBoxOf(element);
+        let result: readonly DbxEditorMarkFlash[] = [];
+
+        if (box != null) {
+          let key = `${isNews ? 'news' : 'own'} ${address}`;
+
+          while (keys.has(key)) {
+            key = `${key}+`;
+          }
+
+          keys.add(key);
+          result = [{ ...box, key, isNews, borderRadius: getComputedStyle(element).borderRadius }];
+        }
+
+        return result;
+      });
   }
 
   // MARK: Proposals

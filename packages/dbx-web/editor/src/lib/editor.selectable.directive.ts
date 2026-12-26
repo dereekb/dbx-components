@@ -13,7 +13,7 @@ import { DbxEditorSession } from './editor.session';
  *
  * With an editor, it only sets classes and attributes, and none of them changes the size or the place of anything:
  *
- * - `dbx-editor-selectable`, and beside it `-selected`, `-main` (the last one selected), `-hovered`, `-touched` (what a change reached a moment ago), `-news` (when that was somebody else's), `-proposed` (what a pending proposal would change), `-dragged` and `-held` (what waits on the shelf for its new place)
+ * - `dbx-editor-selectable`, and beside it `-selected`, `-main` (the last one selected), `-hovered`, `-touched` (what a change reached a moment ago. On the page `dbx-editor-marks` flashes over it), `-news` (when that was somebody else's), `-proposed` (what a pending proposal would change), `-dragged` and `-held` (what waits on the shelf for its new place)
  * - `tabindex`, `aria-current` and `aria-describedby`. One that the element has itself is left alone.
  *
  * Use `[dbxEditorSection]` in its place for something that can be moved.

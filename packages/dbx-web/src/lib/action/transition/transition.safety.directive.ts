@@ -16,9 +16,17 @@ import { type Maybe } from '@dereekb/util';
 export type DbxActionTransitionSafetyType = 'none' | 'dialog' | 'auto';
 
 /**
+ * Whether a transition leaves what the action would save. One that does not is let through, also while something is unsaved.
+ */
+export type DbxActionTransitionSafetyIsLeavingFunction = (transition: Transition) => boolean;
+
+/**
  * Prevents UI Router transitions when the action has unsaved changes. Depending on the
  * configured safety type, it can auto-trigger the action, show a confirmation dialog,
  * or allow the transition without intervention.
+ *
+ * Every transition counts as leaving, also one that only changes a dynamic param, since that may load another object into
+ * the same form. Set `dbxActionTransitionSafetyIsLeaving` where some of them stay.
  *
  * NOTE: This directive only works with UI-Router (not Angular Router).
  *
@@ -35,6 +43,12 @@ export type DbxActionTransitionSafetyType = 'none' | 'dialog' | 'auto';
  * ```html
  * <form [dbxAction]="formAction" dbxActionTransitionSafety="dialog" dbxActionTransitionSafetyPrompt="You have unsaved changes in your profile.">...</form>
  * ```
+ *
+ * @example
+ * ```ts
+ * // the tab that is open is a dynamic param, and changing it leaves nothing: [dbxActionTransitionSafetyIsLeaving]="isLeaving"
+ * readonly isLeaving: DbxActionTransitionSafetyIsLeavingFunction = (transition) => !transition.dynamic();
+ * ```
  */
 @Directive({
   selector: '[dbxActionTransitionSafety]'
@@ -49,6 +63,12 @@ export class DbxActionTransitionSafetyDirective<T, O> implements OnInit, OnDestr
    * Defaults to "You have unsaved changes on this page."
    */
   readonly dbxActionTransitionSafetyPrompt = input<Maybe<string>>();
+  /**
+   * Says which transitions leave what is unsaved. The others are let through without a question, and without a save.
+   *
+   * Defaults to every transition.
+   */
+  readonly dbxActionTransitionSafetyIsLeaving = input<Maybe<DbxActionTransitionSafetyIsLeavingFunction>>();
 
   protected readonly transitionService = inject(TransitionService);
   protected readonly viewContainerRef = inject(ViewContainerRef);
@@ -68,7 +88,8 @@ export class DbxActionTransitionSafetyDirective<T, O> implements OnInit, OnDestr
 
   ngOnInit(): void {
     this.stopWatchingTransition = this.transitionService.onStart({}, (transition: Transition) => {
-      return this._handleOnBeforeTransition(transition);
+      const isLeaving = this.dbxActionTransitionSafetyIsLeaving()?.(transition) ?? true;
+      return isLeaving ? this._handleOnBeforeTransition(transition) : true;
     }) as () => void;
   }
 

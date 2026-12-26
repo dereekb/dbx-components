@@ -155,7 +155,7 @@ export class TestTransitionService {
     let result = true;
 
     for (const hook of this.hooks) {
-      result = result && (await hook({})) !== false;
+      result = result && (await hook({ dynamic: () => false })) !== false;
     }
 
     return result;

@@ -867,7 +867,7 @@
       "selector": "[dbxActionTransitionSafety]",
       "className": "DbxActionTransitionSafetyDirective",
       "module": "@dereekb/dbx-web",
-      "description": "Prevents UI Router transitions when the action has unsaved changes. Depending on the\nconfigured safety type, it can auto-trigger the action, show a confirmation dialog,\nor allow the transition without intervention.\n\nNOTE: This directive only works with UI-Router (not Angular Router).",
+      "description": "Prevents UI Router transitions when the action has unsaved changes. Depending on the\nconfigured safety type, it can auto-trigger the action, show a confirmation dialog,\nor allow the transition without intervention.\n\nEvery transition counts as leaving, also one that only changes a dynamic param, since that may load another object into\nthe same form. Set `dbxActionTransitionSafetyIsLeaving` where some of them stay.\n\nNOTE: This directive only works with UI-Router (not Angular Router).",
       "inputs": [
         {
           "name": "dbxActionTransitionSafety",
@@ -879,6 +879,12 @@
           "name": "dbxActionTransitionSafetyPrompt",
           "type": "Maybe<string>",
           "description": "What the dialog says is unsaved, as a sentence. Set it when several things on one screen can be unsaved, since each of them asks by itself.\n\nDefaults to \"You have unsaved changes on this page.\"",
+          "required": false
+        },
+        {
+          "name": "dbxActionTransitionSafetyIsLeaving",
+          "type": "Maybe<DbxActionTransitionSafetyIsLeavingFunction>",
+          "description": "Says which transitions leave what is unsaved. The others are let through without a question, and without a save.\n\nDefaults to every transition.",
           "required": false
         }
       ],
