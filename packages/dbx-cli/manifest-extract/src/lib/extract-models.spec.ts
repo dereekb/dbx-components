@@ -349,6 +349,65 @@ export const workerTimesheetConverter = snapshotConverterFunctions<WorkerTimeshe
     });
   });
 
+  describe('shared fields const resolution', () => {
+    const SOURCE = `import { snapshotConverterFunctions, firestoreSubObject, firestoreObjectArray, firestoreString, optionalFirestoreString } from '@dereekb/firebase';
+import { importedFields } from './imported';
+
+export const eventFields = {
+  id: firestoreString(),
+  n: firestoreString({ default: '' })
+};
+
+const calendarFields = {
+  e: firestoreObjectArray({ objectField: event }),
+  i: firestoreObjectArray({ objectField: { fields: eventFields } })
+} as const;
+
+export const event = firestoreSubObject<Event>({
+  objectField: { fields: eventFields }
+});
+
+export const recurringEvent = firestoreSubObject<RecurringEvent>({
+  objectField: { fields: { ...eventFields, rr: firestoreString(), n: optionalFirestoreString() } }
+});
+
+export const importedSpreadEvent = firestoreSubObject<Event>({
+  objectField: { fields: { ...importedFields, rr: firestoreString() } }
+});
+
+export const importedEvent = firestoreSubObject<Event>({
+  objectField: { fields: importedFields }
+});
+
+export const calendarConverter = snapshotConverterFunctions<Calendar>({ fields: calendarFields });
+`;
+
+    const { converters } = extractModelsFromSource({ name: 'calendar.ts', text: SOURCE });
+    const findFields = (converterConst: string) => converters.find((c) => c.converterConst === converterConst)?.fields;
+
+    it('reads the fields of a const declared in the same file', () => {
+      expect(findFields('event')?.map((f) => f.key)).toEqual(['id', 'n']);
+    });
+
+    it('reads a const behind an assertion, keeping its nested converters', () => {
+      const fields = findFields('calendarConverter');
+      expect(fields?.map((f) => f.key)).toEqual(['e', 'i']);
+      expect(fields?.[0].nestedConverterRef).toBe('event');
+      expect(fields?.[1].nestedConverterInline?.fields.map((f) => f.key)).toEqual(['id', 'n']);
+    });
+
+    it('expands a spread in place, letting a later key override the spread value', () => {
+      const fields = findFields('recurringEvent');
+      expect(fields?.map((f) => f.key)).toEqual(['id', 'n', 'rr']);
+      expect(fields?.find((f) => f.key === 'n')?.converter).toBe('optionalFirestoreString()');
+    });
+
+    it('skips what it cannot resolve from another file', () => {
+      expect(findFields('importedSpreadEvent')?.map((f) => f.key)).toEqual(['rr']);
+      expect(findFields('importedEvent')).toBeUndefined();
+    });
+  });
+
   describe('extends-name peeling for utility-type wrappers', () => {
     it('returns a bare extends identifier unchanged', () => {
       const source = `

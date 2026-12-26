@@ -80,7 +80,7 @@ import {
 } from 'demo-firebase';
 import { type CliApiManifest, type CliGeneratedManifestStamp, type CliModelManifest, type CliEnumManifest } from '@dereekb/dbx-cli';
 
-export const DEMO_CLI_API_MANIFEST_STAMP: CliGeneratedManifestStamp = { generatorVersion: '14.35.1' };
+export const DEMO_CLI_API_MANIFEST_STAMP: CliGeneratedManifestStamp = { generatorVersion: '14.36.0' };
 
 export const DEMO_CLI_API_MANIFEST: CliApiManifest = [
   {
@@ -1606,7 +1606,32 @@ export const DEMO_CLI_MODEL_MANIFEST: CliModelManifest = [
       { name: 'tz', longName: 'timezone', tsType: 'TimezoneString', optional: false, description: 'Default timezone of the calendar. Emitted as X-WR-TIMEZONE, and the fallback for an event with no `tz`.' },
       { name: 'c', longName: 'color', tsType: 'Maybe<string>', optional: true, description: 'CSS3 color name for the calendar. Emitted as COLOR.' },
       { name: 'o', longName: 'ownerKey', tsType: 'Maybe<FirebaseAuthOwnershipKey>', optional: true, description: 'Ownership key, if applicable.' },
-      { name: 'e', longName: 'events', tsType: 'CalendarEventItem[]', optional: false, description: "The calendar's one-off events, ascending by start instant and unique by id." },
+      {
+        name: 'e',
+        longName: 'events',
+        tsType: 'CalendarEventItem[]',
+        optional: false,
+        description: "The calendar's one-off events, ascending by start instant and unique by id.",
+        nestedFields: [
+          { name: 'id', longName: 'eventId', tsType: 'CalendarEventId', optional: false, description: 'Identifier of the event, unique within its calendar. Stable across publishes.' },
+          { name: 'm', longName: 'modelKey', tsType: 'Maybe<FirestoreModelKey>', optional: true, description: 'Key of the model this event was generated from, when it was generated from one.' },
+          { name: 'sa', longName: 'startsAt', tsType: 'Date', optional: false, description: 'Instant the event starts at.' },
+          { name: 'dur', longName: 'durationMinutes', tsType: 'Minutes', optional: false, description: 'Duration of the event in minutes.' },
+          { name: 'ad', longName: 'allDay', tsType: 'Maybe<SavedToFirestoreIfTrue>', optional: true, description: 'True if the event occupies whole calendar days rather than an instant range.' },
+          { name: 'tz', longName: 'timezone', tsType: 'Maybe<TimezoneString>', optional: true, description: "Timezone the event's wall clock is anchored to. Defaults to the calendar's timezone." },
+          { name: 'n', longName: 'name', tsType: 'string', optional: false, description: 'Display name of the event. Emitted as SUMMARY.' },
+          { name: 'd', longName: 'description', tsType: 'Maybe<string>', optional: true, description: 'Longer description of the event. Emitted as DESCRIPTION.' },
+          { name: 'l', longName: 'location', tsType: 'Maybe<string>', optional: true, description: 'Location of the event. Emitted as LOCATION.' },
+          { name: 'u', longName: 'url', tsType: 'Maybe<WebsiteUrl>', optional: true, description: 'Website for the event. Emitted as URL.' },
+          { name: 'st', longName: 'status', tsType: 'Maybe<CalendarEventStatus>', optional: true, description: 'Status of the event. Emitted as STATUS.', enumRef: 'CalendarEventStatus' },
+          { name: 'q', longName: 'sequence', tsType: 'Maybe<number>', optional: true, description: 'Revision counter. Emitted as SEQUENCE.' },
+          { name: 'ca', longName: 'categories', tsType: 'Maybe<string[]>', optional: true, description: 'Categories of the event. Emitted as CATEGORIES.' },
+          { name: 'x', longName: 'extensionData', tsType: 'Maybe<CalendarExtensionData>', optional: true, description: 'Extension data emitted as "X-" properties on this event\'s VEVENT.' },
+          { name: 'cat', longName: 'createdAt', tsType: 'Date', optional: false, description: 'Created at date.' },
+          { name: 'uat', longName: 'updatedAt', tsType: 'Date', optional: false, description: 'Updated at date.' }
+        ],
+        nestedIsArray: true
+      },
       {
         name: 'r',
         longName: 'recurringEvents',
@@ -1614,6 +1639,22 @@ export const DEMO_CLI_MODEL_MANIFEST: CliModelManifest = [
         optional: false,
         description: "The calendar's recurring events, ascending by anchor instant and unique by id.",
         nestedFields: [
+          { name: 'id', longName: 'eventId', tsType: 'CalendarEventId', optional: false, description: 'Identifier of the event, unique within its calendar. Stable across publishes.' },
+          { name: 'm', longName: 'modelKey', tsType: 'Maybe<FirestoreModelKey>', optional: true, description: 'Key of the model this event was generated from, when it was generated from one.' },
+          { name: 'sa', longName: 'startsAt', tsType: 'Date', optional: false, description: 'Instant the event starts at.' },
+          { name: 'dur', longName: 'durationMinutes', tsType: 'Minutes', optional: false, description: 'Duration of the event in minutes.' },
+          { name: 'ad', longName: 'allDay', tsType: 'Maybe<SavedToFirestoreIfTrue>', optional: true, description: 'True if the event occupies whole calendar days rather than an instant range.' },
+          { name: 'tz', longName: 'timezone', tsType: 'Maybe<TimezoneString>', optional: true, description: "Timezone the event's wall clock is anchored to. Defaults to the calendar's timezone." },
+          { name: 'n', longName: 'name', tsType: 'string', optional: false, description: 'Display name of the event. Emitted as SUMMARY.' },
+          { name: 'd', longName: 'description', tsType: 'Maybe<string>', optional: true, description: 'Longer description of the event. Emitted as DESCRIPTION.' },
+          { name: 'l', longName: 'location', tsType: 'Maybe<string>', optional: true, description: 'Location of the event. Emitted as LOCATION.' },
+          { name: 'u', longName: 'url', tsType: 'Maybe<WebsiteUrl>', optional: true, description: 'Website for the event. Emitted as URL.' },
+          { name: 'st', longName: 'status', tsType: 'Maybe<CalendarEventStatus>', optional: true, description: 'Status of the event. Emitted as STATUS.', enumRef: 'CalendarEventStatus' },
+          { name: 'q', longName: 'sequence', tsType: 'Maybe<number>', optional: true, description: 'Revision counter. Emitted as SEQUENCE.' },
+          { name: 'ca', longName: 'categories', tsType: 'Maybe<string[]>', optional: true, description: 'Categories of the event. Emitted as CATEGORIES.' },
+          { name: 'x', longName: 'extensionData', tsType: 'Maybe<CalendarExtensionData>', optional: true, description: 'Extension data emitted as "X-" properties on this event\'s VEVENT.' },
+          { name: 'cat', longName: 'createdAt', tsType: 'Date', optional: false, description: 'Created at date.' },
+          { name: 'uat', longName: 'updatedAt', tsType: 'Date', optional: false, description: 'Updated at date.' },
           { name: 'rr', longName: 'recurrenceRule', tsType: 'RRuleLines', optional: false, description: "The recurrence rule, in the workspace's compact newline-joined storage form." },
           { name: 'rea', longName: 'recurrenceEndsAt', tsType: 'Maybe<Date>', optional: true, description: 'Instant the final occurrence of the series ends at, when the series ends.' },
           { name: 'rfe', longName: 'recurrenceForever', tsType: 'Maybe<SavedToFirestoreIfTrue>', optional: true, description: 'True if the series never ends. A forever recurrence is never pruned.' },
@@ -2415,6 +2456,15 @@ export const DEMO_CLI_MODEL_MANIFEST: CliModelManifest = [
 ];
 
 export const DEMO_CLI_ENUM_MANIFEST: CliEnumManifest = {
+  CalendarEventStatus: {
+    name: 'CalendarEventStatus',
+    values: [
+      { name: 'TENTATIVE', value: 'TENTATIVE' },
+      { name: 'CONFIRMED', value: 'CONFIRMED' },
+      { name: 'CANCELLED', value: 'CANCELLED' }
+    ],
+    description: 'The status of a calendar event, mirroring RFC 5545 3.8.1.11.'
+  },
   FormSpaceFileValidationState: {
     name: 'FormSpaceFileValidationState',
     values: [

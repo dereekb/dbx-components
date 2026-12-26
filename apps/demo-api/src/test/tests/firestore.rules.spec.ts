@@ -171,6 +171,43 @@ describe('firestore.rules', () => {
       });
     });
 
+    describe('cal (Calendar)', () => {
+      const OWNER_CALENDAR = `pr_${OWNER_UID}`;
+
+      beforeEach(async () => {
+        await f.withSecurityRulesDisabled(async (firestore) => {
+          await setDoc(doc(firestore, 'cal', OWNER_CALENDAR), { t: 'demo_profile', n: 'Profile Calendar', o: `pr/${OWNER_UID}`, e: [], r: [], s: true, cat: new Date().toISOString(), uat: new Date().toISOString() });
+        });
+      });
+
+      it('should allow the owner to read their own calendar', async () => {
+        await assertSucceeds(getDoc(doc(f.firestoreForUser(OWNER_UID), 'cal', OWNER_CALENDAR)));
+      });
+
+      it('should allow a sys admin to read a calendar', async () => {
+        await assertSucceeds(getDoc(doc(f.firestoreForUser('rulestestsysadmin', { a: 1 }), 'cal', OWNER_CALENDAR)));
+      });
+
+      it("should deny reading another user's calendar", async () => {
+        await assertFails(getDoc(doc(f.firestoreForUser(OTHER_UID), 'cal', OWNER_CALENDAR)));
+      });
+
+      it('should deny an unauthenticated read', async () => {
+        await assertFails(getDoc(doc(f.unauthenticatedFirestore(), 'cal', OWNER_CALENDAR)));
+      });
+
+      // unlike /fsp below, "list" is denied by omission, so even the owner-scoped query fails
+      it('should deny listing, even when scoped to the ownership key of the caller', async () => {
+        await assertFails(getDocs(collection(f.firestoreForUser(OWNER_UID), 'cal')));
+        await assertFails(getDocs(query(collection(f.firestoreForUser(OWNER_UID), 'cal'), where('o', '==', `pr/${OWNER_UID}`))));
+      });
+
+      // a write that skipped the "s" flag would never be published, so writes stay server-only
+      it('should deny the owner writing their own calendar', async () => {
+        await assertFails(setDoc(doc(f.firestoreForUser(OWNER_UID), 'cal', OWNER_CALENDAR), { n: 'tampered' }));
+      });
+    });
+
     describe('fsp (FormSpace)', () => {
       const OWNER_FORM_SPACE = 'ownerformspace';
       const OTHER_FORM_SPACE = 'otherformspace';

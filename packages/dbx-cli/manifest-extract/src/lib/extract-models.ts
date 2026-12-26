@@ -523,11 +523,11 @@ function readConverterFields(call: CallExpression): readonly ModelExtractionConv
     if (Node.isObjectLiteralExpression(config)) {
       let fieldsLiteral: ObjectLiteralExpression | undefined;
       if (fnName === SNAPSHOT_FN) {
-        fieldsLiteral = readObjectProperty(config, FIELDS_LITERAL_KEY);
+        fieldsLiteral = resolveObjectLiteral(readPropertyValue(config, FIELDS_LITERAL_KEY));
       } else {
         const objectField = readPropertyValue(config, OBJECT_FIELD_KEY);
         if (objectField && Node.isObjectLiteralExpression(objectField)) {
-          fieldsLiteral = readObjectProperty(objectField, FIELDS_LITERAL_KEY);
+          fieldsLiteral = resolveObjectLiteral(readPropertyValue(objectField, FIELDS_LITERAL_KEY));
         }
       }
 
@@ -540,14 +540,22 @@ function readConverterFields(call: CallExpression): readonly ModelExtractionConv
   return result;
 }
 
+/**
+ * Reads the entries of a converter's `fields` literal, expanding any `...sharedFields` spread in place.
+ *
+ * A key declared more than once keeps its first position and its last value, as the evaluated object does.
+ *
+ * @param fields - The `fields` object literal.
+ * @returns One entry per persisted field.
+ */
 function readFieldEntries(fields: ObjectLiteralExpression): readonly ModelExtractionConverterField[] {
-  const out: ModelExtractionConverterField[] = [];
+  const out = new Map<string, ModelExtractionConverterField>();
   for (const property of fields.getProperties()) {
     if (Node.isPropertyAssignment(property)) {
       const initializer = property.getInitializer();
       const converterText = initializer ? initializer.getText().replaceAll(/\s+/g, ' ').trim() : '';
       const nested = initializer ? readNestedFromExpression(initializer) : undefined;
-      out.push({
+      out.set(property.getName(), {
         key: property.getName(),
         converter: converterText,
         nestedConverterRef: nested?.ref,
@@ -556,10 +564,35 @@ function readFieldEntries(fields: ObjectLiteralExpression): readonly ModelExtrac
       });
     } else if (Node.isShorthandPropertyAssignment(property)) {
       const name = property.getName();
-      out.push({ key: name, converter: name });
+      out.set(name, { key: name, converter: name });
+    } else if (Node.isSpreadAssignment(property)) {
+      const spread = resolveObjectLiteral(property.getExpression());
+      if (spread) {
+        readFieldEntries(spread).forEach((x) => out.set(x.key, x));
+      }
     }
   }
-  return out;
+  return [...out.values()];
+}
+
+/**
+ * Resolves a value to its object literal, following a reference to a const declared in the same file and
+ * peeling any `as` / `satisfies` assertion.
+ *
+ * The extractor reads one file at a time, so a const imported from another file does not resolve.
+ *
+ * @param node - The candidate node, or `undefined`.
+ * @returns The object literal, or `undefined` when the value does not resolve to one.
+ */
+function resolveObjectLiteral(node: Maybe<Node>): ObjectLiteralExpression | undefined {
+  let current: Maybe<Node> = node;
+  if (current && Node.isIdentifier(current)) {
+    current = current.getSourceFile().getVariableDeclaration(current.getText())?.getInitializer();
+  }
+  while (current && (Node.isAsExpression(current) || Node.isSatisfiesExpression(current))) {
+    current = current.getExpression();
+  }
+  return current && Node.isObjectLiteralExpression(current) ? current : undefined;
 }
 
 interface NestedConverterMatch {
@@ -633,7 +666,7 @@ function buildNestedConverterMatch(input: BuildNestedConverterMatchInput): Neste
   if (Node.isIdentifier(objectField)) {
     result = { ref: objectField.getText(), isArray };
   } else if (Node.isObjectLiteralExpression(objectField)) {
-    const fieldsLiteral = readObjectProperty(objectField, FIELDS_LITERAL_KEY);
+    const fieldsLiteral = resolveObjectLiteral(readPropertyValue(objectField, FIELDS_LITERAL_KEY));
     if (fieldsLiteral) {
       result = {
         inline: {
@@ -664,11 +697,6 @@ function readPropertyValue(literal: ObjectLiteralExpression, key: string): Node 
     result = property.getNameNode();
   }
   return result;
-}
-
-function readObjectProperty(literal: ObjectLiteralExpression, key: string): ObjectLiteralExpression | undefined {
-  const value = readPropertyValue(literal, key);
-  return value && Node.isObjectLiteralExpression(value) ? value : undefined;
 }
 
 function readEnums(sourceFile: SourceFile): readonly ModelExtractionEnum[] {

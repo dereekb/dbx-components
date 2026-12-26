@@ -1,13 +1,14 @@
 import { DBX_FIREBASE_SERVER_PASSWORD_RESET_INVALID_CODE_ERROR_CODE, FIREBASE_SERVER_AUTH_CLAIMS_RESET_EXPIRES_AT_KEY, FIREBASE_SERVER_AUTH_CLAIMS_RESET_PASSWORD_KEY, FIREBASE_SERVER_AUTH_CLAIMS_SETUP_PASSWORD_KEY, onCallUpdateModelParams } from '@dereekb/firebase';
-import { encodeFirebaseServerUserPasswordResetOobCode, FIREBASE_SERVER_VALIDATION_ERROR_CODE, firebaseServerErrorInfoServerErrorCodePair, readFirebaseServerValidationErrorSummary, type FirebaseServerUserPasswordResetOobCode } from '@dereekb/firebase-server';
+import { assertSnapshotData, encodeFirebaseServerUserPasswordResetOobCode, FIREBASE_SERVER_VALIDATION_ERROR_CODE, firebaseServerErrorInfoServerErrorCodePair, readFirebaseServerValidationErrorSummary, type FirebaseServerUserPasswordResetOobCode } from '@dereekb/firebase-server';
 import { createTestFunctionContextOptions, describeCallableRequestTest } from '@dereekb/firebase-server/test';
 import { AUTH_ONBOARDED_ROLE, type Maybe } from '@dereekb/util';
 import { captureRejection } from '@dereekb/util/test';
+import { addHours } from 'date-fns';
 import { HttpsError } from 'firebase-functions/https';
-import { type FinishOnboardingProfileParams, profileIdentity, type ResetProfilePasswordParams } from 'demo-firebase';
+import { DEMO_PROFILE_CALENDAR_TYPE, demoProfileCalendarId, type FinishOnboardingProfileParams, type ProfileCreateTestCalendarEventParams, profileIdentity, type ResetProfilePasswordParams } from 'demo-firebase';
 import { DemoApiFirebaseServerAuthUserContext, PROFILE_ONBOARD_NEW_PASSWORD_NOT_ALLOWED_ERROR_CODE, PROFILE_ONBOARD_NEW_PASSWORD_REQUIRED_ERROR_CODE } from '../../common';
 import { demoCallModel } from '../model/crud.functions';
-import { demoApiFunctionContextFactory, demoAuthorizedUserAdminContext, demoAuthorizedUserContextFactory } from '../../../test/fixture';
+import { demoApiFunctionContextFactory, demoAuthorizedUserAdminContext, demoAuthorizedUserContext, demoAuthorizedUserContextFactory, demoCalendarContext, demoProfileContext } from '../../../test/fixture';
 
 const demoNotOnboardedUserContext = demoAuthorizedUserContextFactory({ onboarded: false });
 
@@ -342,6 +343,69 @@ demoApiFunctionContextFactory((f) => {
             expect(errorCode(error)).toBe(PROFILE_ONBOARD_NEW_PASSWORD_NOT_ALLOWED_ERROR_CODE);
             expect(await loadPasswordHash()).toBe(passwordHashBefore);
             expect(await isOnboarded()).toBe(false);
+          });
+        });
+      });
+    });
+
+    // The Calendar has no event api of its own, so this callable is the only client path that writes one.
+    describeCallableRequestTest('createTestCalendarEvent', { f, fns: { demoCallModel } }, ({ demoCallModelWrappedFn }) => {
+      const makeCreateEventParams = (data: ProfileCreateTestCalendarEventParams) => onCallUpdateModelParams(profileIdentity, data, 'createTestCalendarEvent');
+
+      demoAuthorizedUserContext({ f }, (u) => {
+        demoProfileContext({ f, u }, (p) => {
+          demoCalendarContext({ f, profile: p }, (cal) => {
+            it('should create the calendar of the profile on the first call, flagged for sync', async () => {
+              expect(await cal.document.accessor.exists()).toBe(false);
+
+              await u.callWrappedFunction(demoCallModelWrappedFn, makeCreateEventParams({ name: 'First' }));
+
+              expect(cal.document.id).toBe(`pr_${u.uid}`);
+
+              const calendar = await assertSnapshotData(cal.document);
+              expect(calendar.t).toBe(DEMO_PROFILE_CALENDAR_TYPE);
+              expect(calendar.o).toBe(`pr/${u.uid}`);
+              expect(calendar.e.map((x) => x.n)).toEqual(['First']);
+              expect(calendar.s).toBe(true);
+            });
+
+            it('should append to the existing calendar and flag it for sync again', async () => {
+              // explicit starts: events are kept in start order, and starts are stored to the second, so two
+              // events defaulting to "now" within the same second have no guaranteed order
+              const startsAt = new Date();
+
+              await u.callWrappedFunction(demoCallModelWrappedFn, makeCreateEventParams({ name: 'First', startsAt }));
+              // what a sweep leaves behind, so the flag asserted below can only come from the second call
+              await cal.document.update({ s: false });
+
+              await u.callWrappedFunction(demoCallModelWrappedFn, makeCreateEventParams({ name: 'Second', startsAt: addHours(startsAt, 1) }));
+
+              const calendar = await assertSnapshotData(cal.document);
+              expect(calendar.e.map((x) => x.n)).toEqual(['First', 'Second']);
+              expect(calendar.s).toBe(true);
+            });
+
+            it('should reject an unauthenticated caller', async () => {
+              const error = await captureRejection(() => u.callWrappedFunctionWithoutUserContext(demoCallModelWrappedFn, makeCreateEventParams({ name: 'Anonymous' })));
+
+              expect(error).toBeInstanceOf(HttpsError);
+              expect(await cal.document.accessor.exists()).toBe(false);
+            });
+
+            demoAuthorizedUserContext({ f }, (u2) => {
+              demoProfileContext({ f, u: u2 }, () => {
+                // the profile comes from the caller's own uid and never from the key, which is the whole
+                // authorization: naming another profile must not reach that profile's calendar
+                it("should write only the caller's own calendar when given the key of another profile", async () => {
+                  await u2.callWrappedFunction(demoCallModelWrappedFn, makeCreateEventParams({ key: p.document.key, name: 'Not Yours' }));
+
+                  expect(await cal.document.accessor.exists()).toBe(false);
+
+                  const callerCalendar = await assertSnapshotData(f.demoFirestoreCollections.calendarCollection.documentAccessor().loadDocumentForId(demoProfileCalendarId(u2.uid)));
+                  expect(callerCalendar.o).toBe(`pr/${u2.uid}`);
+                });
+              });
+            });
           });
         });
       });
