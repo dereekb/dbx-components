@@ -175,6 +175,9 @@ jobs:
           name: run dbx-web tests
           command: npx nx test dbx-web
       - run:
+          name: run dbx-web-layout-boxes tests
+          command: npx nx test dbx-web-layout-boxes
+      - run:
           name: run dbx-form tests
           command: npx nx test dbx-form
       - store_test_results:

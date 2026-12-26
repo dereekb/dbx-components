@@ -3,7 +3,12 @@ import { DbxInjectionComponent, type DbxInjectionComponentConfig } from '@dereek
 import { DbxButtonComponent, DbxChipDirective, type DbxColorInput, DbxTextColorDirective } from '@dereekb/dbx-web';
 import { type Maybe, spaceSeparatedCssClasses } from '@dereekb/util';
 import {
+  addDbxLayoutBoxItem,
+  countDbxLayoutBoxItems,
   type DbxLayoutBoxesAddOption,
+  type DbxLayoutBoxesBoxChange,
+  DbxLayoutBoxesCanvasComponent,
+  type DbxLayoutBoxesCanvasComponentConfig,
   type DbxLayoutBoxesCanvasSize,
   type DbxLayoutBoxesCapConfig,
   type DbxLayoutBoxesItemConfig,
@@ -12,10 +17,11 @@ import {
   type DbxLayoutBoxesValue,
   type DbxLayoutBoxItem,
   DEFAULT_DBX_LAYOUT_BOX_NEW_BOX,
-  defaultDbxLayoutBoxesCapWarning
+  defaultDbxLayoutBoxesCapWarning,
+  removeDbxLayoutBoxItem,
+  updateDbxLayoutBoxItemBox,
+  updateDbxLayoutBoxItemData
 } from './layoutboxes';
-import { addDbxLayoutBoxItem, countDbxLayoutBoxItems, removeDbxLayoutBoxItem, updateDbxLayoutBoxItemBox, updateDbxLayoutBoxItemData } from './layoutboxes.geometry';
-import { type DbxLayoutBoxesBoxChange, type DbxLayoutBoxesCanvasComponentConfig, DbxLayoutBoxesCanvasComponent } from './layoutboxes.canvas.component';
 import { DbxLayoutBoxesItemRef } from './layoutboxes.item';
 
 /**

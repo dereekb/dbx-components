@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "source": "@dereekb/dbx-web/layout-boxes",
+  "module": "@dereekb/dbx-web/layout-boxes",
+  "generatedAt": "1970-01-01T00:00:00.000Z",
+  "generator": "@dereekb/dbx-components-mcp/scripts/generate-manifests.mjs",
+  "entries": [
+    {
+      "slug": "layout-boxes-canvas",
+      "category": "misc",
+      "kind": "component",
+      "selector": "dbx-layout-boxes-canvas",
+      "className": "DbxLayoutBoxesCanvasComponent",
+      "module": "@dereekb/dbx-web/layout-boxes",
+      "description": "Draws a list of layout boxes over a canvas of a given aspect, optionally over a picture.\n\nWhen editable, a box is moved by dragging it, resized by dragging a corner handle of the selected box, and nudged with\nthe arrow keys (Shift steps 5 times as far, Alt resizes from the bottom-right corner). Each finished change is\nemitted as a {@link DbxLayoutBoxesBoxChange}; the component holds no layout of its own beyond the drag in flight.\n\nTo show a drag elsewhere while it runs, listen to `boxMove`. A drag that emitted a `boxMove` always ends in exactly one\n`boxChange` (the box was dropped somewhere else) or `boxCancel` (the box is back where it was). Escape cancels a drag,\nand so does anything that takes the pointer away before it is released.\n\nGive the items an `id` when the list can change while the canvas is open: the selection and a drag then stay on their box\ninstead of on its place in the list.\n\nWith `readonly` it works on its own as an overlay viewer.",
+      "inputs": [
+        {
+          "name": "items",
+          "type": "Maybe<DbxLayoutBoxesValue<T>>",
+          "description": "The boxes to draw.",
+          "required": false
+        },
+        {
+          "name": "config",
+          "type": "Maybe<DbxLayoutBoxesCanvasComponentConfig<T>>",
+          "description": "",
+          "required": false
+        },
+        {
+          "name": "canvas",
+          "type": "Maybe<DbxLayoutBoxesCanvasSize>",
+          "description": "Overrides the config's canvas.",
+          "required": false
+        },
+        {
+          "name": "imageUrl",
+          "type": "Maybe<string>",
+          "description": "Overrides the config's image url.",
+          "required": false
+        },
+        {
+          "name": "itemStyle",
+          "type": "Maybe<DbxLayoutBoxesItemStyleFunction<T>>",
+          "description": "Overrides the config's item style function.",
+          "required": false
+        },
+        {
+          "name": "readonly",
+          "type": "Maybe<boolean>",
+          "description": "Overrides the config's readonly flag.",
+          "required": false
+        },
+        {
+          "name": "selectedIndex",
+          "type": "Maybe<number>",
+          "description": "The selected box index.\n\nWhen the items have ids it follows the selected box to its new index, and is cleared when that box is gone.",
+          "required": false
+        },
+        {
+          "name": "selectedId",
+          "type": "Maybe<DbxLayoutBoxItemId>",
+          "description": "The id of the selected box. Bind this or {@link selectedIndex}. The one that was set last counts, and the id when both were set.\n\nAn id that is not in the items selects nothing until a box with that id is there.",
+          "required": false
+        }
+      ],
+      "outputs": [
+        {
+          "name": "boxMove",
+          "emits": "DbxLayoutBoxesBoxChange",
+          "description": "Emitted for each step of a drag that changed the box. It is a preview: nothing was dropped yet."
+        },
+        {
+          "name": "boxChange",
+          "emits": "DbxLayoutBoxesBoxChange",
+          "description": "Emitted when a box is dropped after it changed, and on each keyboard nudge."
+        },
+        {
+          "name": "boxCancel",
+          "emits": "DbxLayoutBoxesBoxRef",
+          "description": "Emitted when a drag that emitted a {@link boxMove} ended with the box where it was: it was cancelled or interrupted, its box was\nremoved from the items, or it was dropped where it began."
+        }
+      ],
+      "example": "<dbx-layout-boxes-canvas [items]=\"boxes()\" [canvas]=\"{ width: 16, height: 9 }\" [imageUrl]=\"pictureUrl\" [readonly]=\"true\"></dbx-layout-boxes-canvas>",
+      "minimalExample": "<dbx-layout-boxes-canvas [items]=\"boxes()\" [canvas]=\"{ width: 16, height: 9 }\"></dbx-layout-boxes-canvas>"
+    }
+  ]
+}

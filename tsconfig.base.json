@@ -55,6 +55,7 @@
       "@dereekb/dbx-web": ["./packages/dbx-web/src/index.ts"],
       "@dereekb/dbx-web/calendar": ["./packages/dbx-web/calendar/src/index.ts"],
       "@dereekb/dbx-web/docs": ["./packages/dbx-web/docs/src/index.ts"],
+      "@dereekb/dbx-web/layout-boxes": ["./packages/dbx-web/layout-boxes/src/index.ts"],
       "@dereekb/dbx-web/mapbox": ["./packages/dbx-web/mapbox/src/index.ts"],
       "@dereekb/dbx-web/style-demo": ["./packages/dbx-web/style-demo/src/index.ts"],
       "@dereekb/dbx-web/table": ["./packages/dbx-web/table/src/index.ts"],

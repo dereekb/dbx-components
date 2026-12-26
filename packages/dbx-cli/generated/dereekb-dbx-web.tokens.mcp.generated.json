@@ -1783,6 +1783,97 @@
       "componentScope": "audiovideo"
     },
     {
+      "cssVariable": "--dbx-layout-boxes-box-color",
+      "source": "dbx-web",
+      "role": "color",
+      "intents": [
+        "layout boxes box color"
+      ],
+      "description": "Component-scoped override point (`layout-boxes`) read in `packages/dbx-web/src/lib/extension/layout-boxes/_layout-boxes.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `var(--mat-sys-primary)`.",
+      "defaults": {
+        "light": "var(--mat-sys-primary)"
+      },
+      "componentScope": "layout-boxes"
+    },
+    {
+      "cssVariable": "--dbx-layout-boxes-box-color-resolved",
+      "source": "dbx-web",
+      "role": "color",
+      "intents": [
+        "layout boxes box color resolved"
+      ],
+      "description": "Component-scoped token (`layout-boxes`) declared in `packages/dbx-web/src/lib/extension/layout-boxes/_layout-boxes.scss`. Add a sassdoc `///` block above the declaration for richer guidance.",
+      "defaults": {
+        "light": "var(--dbx-layout-boxes-box-color, var(--mat-sys-primary))"
+      },
+      "componentScope": "layout-boxes"
+    },
+    {
+      "cssVariable": "--dbx-layout-boxes-box-fill-tone",
+      "source": "dbx-web",
+      "role": "misc",
+      "intents": [
+        "layout boxes box fill tone"
+      ],
+      "description": "Component-scoped override point (`layout-boxes`) read in `packages/dbx-web/src/lib/extension/layout-boxes/_layout-boxes.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `12%`.",
+      "defaults": {
+        "light": "12%"
+      },
+      "componentScope": "layout-boxes"
+    },
+    {
+      "cssVariable": "--dbx-layout-boxes-canvas-background",
+      "source": "dbx-web",
+      "role": "misc",
+      "intents": [
+        "layout boxes canvas background"
+      ],
+      "description": "Component-scoped override point (`layout-boxes`) read in `packages/dbx-web/src/lib/extension/layout-boxes/_layout-boxes.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `var(--mat-sys-surface-container)`.",
+      "defaults": {
+        "light": "var(--mat-sys-surface-container)"
+      },
+      "componentScope": "layout-boxes"
+    },
+    {
+      "cssVariable": "--dbx-layout-boxes-canvas-max-height",
+      "source": "dbx-web",
+      "role": "size",
+      "intents": [
+        "layout boxes canvas max height"
+      ],
+      "description": "Component-scoped override point (`layout-boxes`) read in `packages/dbx-web/src/lib/extension/layout-boxes/_layout-boxes.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `70vh`.",
+      "defaults": {
+        "light": "70vh"
+      },
+      "componentScope": "layout-boxes"
+    },
+    {
+      "cssVariable": "--dbx-layout-boxes-canvas-ratio-current",
+      "source": "dbx-web",
+      "role": "misc",
+      "intents": [
+        "layout boxes canvas ratio current"
+      ],
+      "description": "Component-scoped override point (`layout-boxes`) read in `packages/dbx-web/src/lib/extension/layout-boxes/_layout-boxes.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `1`.",
+      "defaults": {
+        "light": "1"
+      },
+      "componentScope": "layout-boxes"
+    },
+    {
+      "cssVariable": "--dbx-layout-boxes-handle-size",
+      "source": "dbx-web",
+      "role": "size",
+      "intents": [
+        "layout boxes handle size"
+      ],
+      "description": "Component-scoped override point (`layout-boxes`) read in `packages/dbx-web/src/lib/extension/layout-boxes/_layout-boxes.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `12px`.",
+      "defaults": {
+        "light": "12px"
+      },
+      "componentScope": "layout-boxes"
+    },
+    {
       "cssVariable": "--dbx-list-accordion-view-border-radius",
       "source": "dbx-web",
       "role": "radius",

@@ -1,0 +1,11 @@
+{
+  "name": "@dereekb/dbx-web/layout-boxes",
+  "version": "14.36.0",
+  "sideEffects": false,
+  "peerDependencies": {
+    "@angular/core": "22.3.3",
+    "@dereekb/dbx-web": "14.36.0",
+    "@dereekb/util": "14.36.0",
+    "@dereekb/vitest": "14.36.0"
+  }
+}

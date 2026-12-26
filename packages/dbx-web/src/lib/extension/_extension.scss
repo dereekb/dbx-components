@@ -4,6 +4,7 @@
 @use './table/table';
 @use './zip/zip';
 @use './help/help';
+@use './layout-boxes/layout-boxes';
 @use './pdf/pdf';
 @use './download/download';
 @use './mcp/mcp';
@@ -45,6 +46,7 @@
     @include mapbox.core();
   }
 
+  @include layout-boxes.core();
   @include pdf.core();
   @include download.core();
   @include mcp.core();
@@ -89,6 +91,7 @@
     @include mapbox.theme($theme-config);
   }
 
+  @include layout-boxes.theme($theme-config);
   @include pdf.theme($theme-config);
   @include download.theme($theme-config);
   @include mcp.theme($theme-config);

@@ -44,6 +44,7 @@
     "./mapbox": {},
     "./calendar": {},
     "./docs": {},
+    "./layout-boxes": {},
     "./style-demo": {},
     "./table": {},
     "./eslint": {

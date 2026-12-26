@@ -11,6 +11,7 @@
     "mapbox/**",
     "calendar/**",
     "table/**",
+    "layout-boxes/**",
     "**/*.spec.ts",
     "vite.config.ts",
     "vite.config.mts",

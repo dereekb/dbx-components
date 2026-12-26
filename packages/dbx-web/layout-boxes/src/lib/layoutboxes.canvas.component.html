@@ -1,8 +1,8 @@
 @if (imageUrlSignal(); as imageUrl) {
   <img class="dbx-layout-boxes-canvas-image" [src]="imageUrl" alt="" draggable="false" />
 }
-@for (drawn of boxesSignal(); track $index; let boxIndex = $index) {
-  @let selected = boxIndex === selectedIndex();
+@for (drawn of boxesSignal(); track drawn.key; let boxIndex = $index) {
+  @let selected = boxIndex === selectedIndexSignal();
   <div
     class="dbx-layout-boxes-box"
     [class]="drawn.cssClasses"
@@ -18,10 +18,6 @@
     [attr.tabindex]="readonlySignal() ? null : 0"
     (focus)="onBoxFocus($index)"
     (pointerdown)="dragStart($event, $index)"
-    (pointermove)="dragMove($event)"
-    (pointerup)="dragEnd()"
-    (pointercancel)="dragEnd()"
-    (lostpointercapture)="dragEnd()"
     (keydown)="onBoxKeydown($event, $index)">
     <span class="dbx-layout-boxes-box-number">{{ $index + 1 }}</span>
     @if (selected && !readonlySignal()) {
