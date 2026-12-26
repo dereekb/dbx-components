@@ -78,8 +78,7 @@ export class DbxEditorMoveButtonsComponent {
 
   private _readState(): Maybe<DbxEditorMoveButtonsState> {
     const selection = this._session.selectionSignal();
-    const element = selection.length === 1 ? this._canvas.elementOf(selection[0].address) : undefined;
-    const address = this._canvas.sectionAround(element)?.addressSignal();
+    const address = selection.length === 1 ? this._canvas.sectionOf(selection[0].address)?.addressSignal() : undefined;
     return address == null ? undefined : { address, canMoveUp: this._arranger.canMoveBy(address, -1), canMoveDown: this._arranger.canMoveBy(address, 1) };
   }
 }

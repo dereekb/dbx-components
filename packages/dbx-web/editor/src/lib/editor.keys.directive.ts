@@ -1,4 +1,4 @@
-import { booleanAttribute, Directive, inject, input } from '@angular/core';
+import { booleanAttribute, Directive, DOCUMENT, inject, input } from '@angular/core';
 import { outputToObservable } from '@angular/core/rxjs-interop';
 import { cleanSubscription } from '@dereekb/dbx-core';
 import { DbxErrorSnackbarService, DbxWindowKeyDownListenerDirective } from '@dereekb/dbx-web';
@@ -12,7 +12,7 @@ import { type DbxEditorCommitResult, DbxEditorSession } from './editor.session';
  * |---|---|
  * | Cmd or Ctrl with Z | Undo. With Shift, or Ctrl with Y: Redo. While somebody types in a field, both stay the browser's own |
  * | Cmd or Ctrl with S | ends the open draft and saves, also while somebody types |
- * | Escape | ends a drag. Otherwise it drops the open draft. With none open, it selects what holds the selected thing, and at the end nothing |
+ * | Escape | ends a drag. Otherwise it drops the open draft. With none open, it selects what holds the selected thing, and at the end nothing. When the focus is on the page, it goes along |
  *
  * The keys that select and move a section belong to `[dbxEditor]`, since they need the focus on the page.
  *
@@ -39,6 +39,7 @@ export class DbxEditorKeysDirective {
   private readonly _session = inject(DbxEditorSession);
   private readonly _canvas = inject(DbxEditorCanvas);
   private readonly _errorSnackbar = inject(DbxErrorSnackbarService);
+  private readonly _document = inject(DOCUMENT);
 
   /**
    * Whether the keys work. Defaults to true.
@@ -88,8 +89,14 @@ export class DbxEditorKeysDirective {
       event.preventDefault();
     } else if (main != null && (!isTyping || this._canvas.isInPage(event.target))) {
       // Escape in a field of the panel must not close the form somebody is typing in
+      const { activeElement } = this._document;
       event.preventDefault();
       this._session.setSelection(main.parent == null ? [] : [main.parent]);
+
+      // the next key must not reach what is not selected any more, such as a box that the arrow keys move
+      if (this._canvas.isInPage(activeElement)) {
+        this._canvas.focusOn(main.parent, this._canvas.isInPanel(activeElement));
+      }
     }
   }
 

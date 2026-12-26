@@ -1,10 +1,11 @@
-import { Component, computed, Directive, DOCUMENT, effect, inject, input } from '@angular/core';
-import { cleanSubscription, DbxActionContextStoreSourceInstance } from '@dereekb/dbx-core';
+import { afterRenderEffect, Component, computed, Directive, DOCUMENT, effect, type ElementRef, inject, input, signal, viewChild } from '@angular/core';
+import { clean, cleanSubscription, DbxActionContextStoreSourceInstance } from '@dereekb/dbx-core';
 import { DbxActionModule, DbxActionSnackbarErrorDirective, type DbxActionTransitionSafetyType, DbxActionTransitionSafetyDirective, DbxButtonComponent, DbxButtonSpacerDirective, DbxErrorComponent, DbxErrorSnackbarService } from '@dereekb/dbx-web';
 import { type Maybe, type ReadableError } from '@dereekb/util';
 import { TransitionService } from '@uirouter/core';
 import { combineLatest, filter } from 'rxjs';
-import { dbxEditorRefused } from './editor';
+import { dbxEditorRefused, type DbxEditorReplaced } from './editor';
+import { DbxEditorFrameComponent } from './editor.frame.component';
 import { type DbxEditorCommitResult, DbxEditorSession } from './editor.session';
 import { dbxEditorAuthorName, dbxEditorReplacedText, dbxEditorTimeText } from './editor.text';
 import { dbxEditorWork } from './editor.work';
@@ -22,6 +23,14 @@ export interface DbxEditorBarComponentConfig {
    * The text of the save button, such as "Publish". Defaults to {@link DEFAULT_DBX_EDITOR_BAR_SAVE_TEXT}.
    */
   readonly saveText?: Maybe<string>;
+}
+
+/**
+ * A message that only informs, so it can be put away.
+ */
+interface DbxEditorBarReplacedMessage {
+  readonly text: string;
+  readonly replaced: readonly DbxEditorReplaced[];
 }
 
 /**
@@ -52,6 +61,8 @@ export class DbxEditorUnsavedActionDirective {
  *
  * What is put into it shows after the buttons.
  *
+ * It never changes its height, so what is below it stays where it is. The messages hang below it as a layer: over the panel, which makes room for them, or over the top of the page when the panel is under it. What only informs has a button that puts it away.
+ *
  * @dbxWebComponent
  * @dbxWebSlug editor-bar
  * @dbxWebCategory misc
@@ -78,13 +89,13 @@ export class DbxEditorUnsavedActionDirective {
         <dbx-button-spacer></dbx-button-spacer>
       }
       <ng-content></ng-content>
-      <div class="dbx-editor-bar-status dbx-hint" role="status">
+      <div class="dbx-editor-bar-status dbx-hint" role="status" [attr.title]="statusTextsSignal().join(', ')">
         @for (text of statusTextsSignal(); track $index) {
           <span class="dbx-editor-bar-status-text">{{ text }}</span>
         }
       </div>
     </div>
-    <div class="dbx-editor-bar-messages" role="status">
+    <div #messages class="dbx-editor-bar-messages" role="status">
       @if (statusSignal().error; as error) {
         <div class="dbx-editor-bar-message dbx-editor-bar-error">
           <dbx-error [error]="error"></dbx-error>
@@ -94,15 +105,18 @@ export class DbxEditorUnsavedActionDirective {
       }
       @if (backupTextSignal(); as text) {
         <div class="dbx-editor-bar-message dbx-editor-bar-backup">
-          <span>{{ text }}</span>
+          <span class="dbx-editor-bar-message-text">{{ text }}</span>
           <dbx-button-spacer></dbx-button-spacer>
           <dbx-button dbxAction dbxActionValue dbxActionSnackbarError dbxActionButton [dbxActionHandler]="handleRestore" stroked text="Restore" ariaLabel="Restore the unsaved changes"></dbx-button>
           <dbx-button-spacer></dbx-button-spacer>
           <dbx-button (buttonClick)="session.discardBackup()" text="Discard" ariaLabel="Discard the unsaved changes"></dbx-button>
         </div>
       }
-      @for (text of replacedTextsSignal(); track text) {
-        <div class="dbx-editor-bar-message dbx-editor-bar-replaced">{{ text }}</div>
+      @for (message of replacedMessagesSignal(); track message.text) {
+        <div class="dbx-editor-bar-message dbx-editor-bar-replaced">
+          <span class="dbx-editor-bar-message-text">{{ message.text }}</span>
+          <dbx-button icon="close" ariaLabel="Put this message away" (buttonClick)="putAway(message)"></dbx-button>
+        </div>
       }
     </div>
     @if (hasRouter) {
@@ -176,7 +190,25 @@ export class DbxEditorBarComponent {
     return result;
   });
 
-  readonly replacedTextsSignal = computed<readonly string[]>(() => Array.from(new Set(this.statusSignal().replaced.map((x) => `Your change went over ${dbxEditorReplacedText(x)}. Undo brings it back.`))));
+  private readonly _putAwaySignal = signal<ReadonlySet<DbxEditorReplaced>>(new Set());
+  /**
+   * What the own changes went over, without what was put away. The same text shows once.
+   */
+  readonly replacedMessagesSignal = computed<readonly DbxEditorBarReplacedMessage[]>(() => {
+    const putAway = this._putAwaySignal();
+    const byText = new Map<string, DbxEditorReplaced[]>();
+
+    this.statusSignal()
+      .replaced.filter((x) => !putAway.has(x))
+      .forEach((x) => {
+        const text = `Your change went over ${dbxEditorReplacedText(x)}. Undo brings it back.`;
+        byText.set(text, [...(byText.get(text) ?? []), x]);
+      });
+
+    return Array.from(byText).map(([text, replaced]) => ({ text, replaced }));
+  });
+
+  readonly messagesElement = viewChild.required<ElementRef<HTMLElement>>('messages');
 
   // MARK: Handlers
   readonly handleUndo = dbxEditorWork(() => this.session.undo());
@@ -222,6 +254,12 @@ export class DbxEditorBarComponent {
 
   constructor() {
     const window = inject(DOCUMENT).defaultView;
+    const frame = inject(DbxEditorFrameComponent, { optional: true });
+
+    if (frame != null) {
+      afterRenderEffect(() => frame.setMessagesElement(this.messagesElement().nativeElement));
+      clean(() => frame.setMessagesElement(undefined));
+    }
 
     // only while something is unsaved: a page that always listens is kept out of the browser's cache for going back
     effect((onCleanup) => {
@@ -236,6 +274,16 @@ export class DbxEditorBarComponent {
         onCleanup(() => window.removeEventListener('beforeunload', onBeforeUnload));
       }
     });
+  }
+
+  /**
+   * Puts a message away. It comes back when the own changes go over something else.
+   *
+   * @param message - The message.
+   */
+  putAway(message: DbxEditorBarReplacedMessage): void {
+    const { replaced } = this.statusSignal();
+    this._putAwaySignal.update((x) => new Set([...Array.from(x).filter((y) => replaced.includes(y)), ...message.replaced]));
   }
 
   /**

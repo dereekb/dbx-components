@@ -144,7 +144,20 @@ function docExtensionEditorExamplePageNodeOf(page: DocExtensionEditorExamplePage
 
 // MARK: Editing
 function orderForDocExtensionEditorExamplePlace(page: DocExtensionEditorExamplePage, moved: string, { container, before }: DocExtensionEditorExamplePlace): number {
-  const rest = docExtensionEditorExampleSectionsIn(page, container).filter((x) => x.id !== moved);
+  return docExtensionEditorExampleOrderBefore(
+    docExtensionEditorExampleSectionsIn(page, container).filter((x) => x.id !== moved),
+    before
+  );
+}
+
+/**
+ * The number that puts a thing between two others. So nothing else gets another number, and two people who move two things do not meet.
+ *
+ * @param rest - The other things, in order.
+ * @param before - The one it goes before. None = at the end.
+ * @returns The number.
+ */
+export function docExtensionEditorExampleOrderBefore(rest: readonly { readonly id: string; readonly order: number }[], before: Maybe<string>): number {
   const index = before == null ? rest.length : rest.findIndex((x) => x.id === before);
   const next = rest[index]?.order;
   const previous = rest[index - 1]?.order ?? (next == null ? 0 : next - 2);
@@ -317,6 +330,7 @@ const DOC_EXTENSION_EDITOR_EXAMPLE_PAGE: DocExtensionEditorExamplePage = {
  */
 export function docExtensionEditorExamplePage(): DocExtensionEditorExample<DocExtensionEditorExamplePage, DocExtensionEditorExamplePageEdit> {
   return {
+    remove: (_page, address) => [{ op: 'section.remove', section: address }],
     server: new DocExtensionEditorExampleServer('doc-extension-editor-page', DOC_EXTENSION_EDITOR_EXAMPLE_PAGE_MODEL, DOC_EXTENSION_EDITOR_EXAMPLE_PAGE),
     targets: (page) => page.sections.filter((x) => x.text != null).map((x) => x.id),
     rewrite: (page, address, by) => {

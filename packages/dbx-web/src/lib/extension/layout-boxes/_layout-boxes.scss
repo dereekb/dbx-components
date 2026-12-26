@@ -4,6 +4,8 @@
   .dbx-layout-boxes-canvas {
     display: block;
     position: relative;
+    // the selected box is above the others, and never above something outside of the canvas
+    isolation: isolate;
     box-sizing: border-box;
     width: 100%;
     aspect-ratio: var(--dbx-layout-boxes-canvas-ratio-current, 1);

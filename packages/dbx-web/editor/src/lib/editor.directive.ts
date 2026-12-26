@@ -6,6 +6,7 @@ import { type DbxEditorAddress, type DbxEditorDocumentSource } from './editor';
 import { DbxEditorArranger, dbxEditorMoveKeyOf } from './editor.arranger';
 import { injectDbxEditorLocalBackupKeeper } from './editor.backup';
 import { DbxEditorCanvas, isDbxEditorMark, isDbxEditorTypingTarget } from './editor.canvas';
+import { keepDbxEditorFocus } from './editor.focus';
 import { DEFAULT_DBX_EDITOR_SAVE_MODE, type DbxEditorSaveMode, DbxEditorSession } from './editor.session';
 import { DbxEditorStore } from './editor.store';
 
@@ -25,6 +26,8 @@ export const DBX_EDITOR_TOUCHED_TIME: Milliseconds = 1500;
  * - a click on a link of the page selects, and does not follow the link
  * - Enter and Space select what has the focus
  * - Alt with the up or down arrow moves the `[dbxEditorSection]` that has the focus. With Shift too, it stays on its level
+ *
+ * When what has the focus goes, such as the button of a tool, the focus goes to what is selected, or to the panel when that did not change. So the next key never reaches nothing.
  *
  * @dbxWebComponent
  * @dbxWebSlug editor
@@ -98,6 +101,7 @@ export class DbxEditorDirective<D = unknown, E = unknown, U = unknown> {
 
     this._listenToPage();
     this._markTouched();
+    keepDbxEditorFocus({ element: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement, canvas: this._canvas, session: this.session as DbxEditorSession });
   }
 
   /**

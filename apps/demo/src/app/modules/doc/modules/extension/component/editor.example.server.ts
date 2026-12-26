@@ -436,4 +436,8 @@ export interface DocExtensionEditorExample<D, E> {
    * The edits that move what an address names somewhere else.
    */
   readonly move: (document: D, address: DbxEditorAddress) => Maybe<readonly E[]>;
+  /**
+   * The edits that take what an address names out of the document.
+   */
+  readonly remove: (document: D, address: DbxEditorAddress) => readonly E[];
 }

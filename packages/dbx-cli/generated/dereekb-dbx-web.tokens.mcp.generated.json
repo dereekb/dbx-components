@@ -1466,6 +1466,19 @@
       "componentScope": "editor"
     },
     {
+      "cssVariable": "--dbx-editor-messages-height-current",
+      "source": "dbx-web",
+      "role": "size",
+      "intents": [
+        "editor messages height current"
+      ],
+      "description": "Component-scoped override point (`editor`) read in `packages/dbx-web/src/lib/extension/editor/_editor.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `0px`.",
+      "defaults": {
+        "light": "0px"
+      },
+      "componentScope": "editor"
+    },
+    {
       "cssVariable": "--dbx-editor-news-color",
       "source": "dbx-web",
       "role": "color",
@@ -1500,7 +1513,7 @@
       ],
       "description": "Component-scoped token (`editor`) declared in `packages/dbx-web/src/lib/extension/editor/_editor.scss`. Add a sassdoc `///` block above the declaration for richer guidance.",
       "defaults": {
-        "light": "calc(var(--dbx-editor-sticky-top, 0px) + var(--dbx-editor-bar-height-current, 0px))"
+        "light": "calc(var(--dbx-editor-sticky-top, 0px) + var(--dbx-editor-bar-height-current, 0px) + var(--dbx-editor-messages-height-current, 0px))"
       },
       "componentScope": "editor"
     },
@@ -1514,6 +1527,58 @@
       "description": "Component-scoped override point (`editor`) read in `packages/dbx-web/src/lib/extension/editor/_editor.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `22rem`.",
       "defaults": {
         "light": "22rem"
+      },
+      "componentScope": "editor"
+    },
+    {
+      "cssVariable": "--dbx-editor-panel-width-current",
+      "source": "dbx-web",
+      "role": "size",
+      "intents": [
+        "editor panel width current"
+      ],
+      "description": "Component-scoped override point (`editor`) read in `packages/dbx-web/src/lib/extension/editor/_editor.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `var(--dbx-editor-panel-width, 22rem)`.",
+      "defaults": {
+        "light": "var(--dbx-editor-panel-width, 22rem)"
+      },
+      "componentScope": "editor"
+    },
+    {
+      "cssVariable": "--dbx-editor-refusal-left-current",
+      "source": "dbx-web",
+      "role": "misc",
+      "intents": [
+        "editor refusal left current"
+      ],
+      "description": "Component-scoped override point (`editor`) read in `packages/dbx-web/src/lib/extension/editor/_editor.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `0px`.",
+      "defaults": {
+        "light": "0px"
+      },
+      "componentScope": "editor"
+    },
+    {
+      "cssVariable": "--dbx-editor-refusal-width-current",
+      "source": "dbx-web",
+      "role": "size",
+      "intents": [
+        "editor refusal width current"
+      ],
+      "description": "Component-scoped override point (`editor`) read in `packages/dbx-web/src/lib/extension/editor/_editor.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `0px`.",
+      "defaults": {
+        "light": "0px"
+      },
+      "componentScope": "editor"
+    },
+    {
+      "cssVariable": "--dbx-editor-refusal-width-resolved",
+      "source": "dbx-web",
+      "role": "size",
+      "intents": [
+        "editor refusal width resolved"
+      ],
+      "description": "Component-scoped token (`editor`) declared in `packages/dbx-web/src/lib/extension/editor/_editor.scss`. Add a sassdoc `///` block above the declaration for richer guidance.",
+      "defaults": {
+        "light": "min(100%, max(var(--dbx-editor-refusal-width-current, 0px), 16rem))"
       },
       "componentScope": "editor"
     },
@@ -1540,6 +1605,19 @@
       "description": "Component-scoped token (`editor`) declared in `packages/dbx-web/src/lib/extension/editor/_editor.scss`. Add a sassdoc `///` block above the declaration for richer guidance.",
       "defaults": {
         "light": "var(--dbx-editor-mark-color, var(--mat-sys-primary))"
+      },
+      "componentScope": "editor"
+    },
+    {
+      "cssVariable": "--dbx-editor-view-height-current",
+      "source": "dbx-web",
+      "role": "size",
+      "intents": [
+        "editor view height current"
+      ],
+      "description": "Component-scoped override point (`editor`) read in `packages/dbx-web/src/lib/extension/editor/_editor.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `100dvh`.",
+      "defaults": {
+        "light": "100dvh"
       },
       "componentScope": "editor"
     },

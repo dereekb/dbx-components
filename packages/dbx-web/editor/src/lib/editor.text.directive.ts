@@ -3,7 +3,7 @@ import { clean } from '@dereekb/dbx-core';
 import { type Maybe } from '@dereekb/util';
 import { type DbxEditorAddress, type DbxEditorRefusal } from './editor';
 import { setDbxEditorAttributeFunction } from './editor.attribute';
-import { DbxEditorCanvas } from './editor.canvas';
+import { DbxEditorCanvas, type DbxEditorCanvasRefusal } from './editor.canvas';
 import { type DbxEditorDraft, DbxEditorSession } from './editor.session';
 
 /**
@@ -60,7 +60,7 @@ type DbxEditorTextField = HTMLInputElement | HTMLTextAreaElement;
  * On an `input` or a `textarea` it reads and writes the value. On any other element it draws the text itself, so leave the element empty. With no `[dbxEditor]` around it, it only draws `dbxEditorTextValue`.
  *
  * - Escape with nothing typed, and Enter with `isSingleLine`, go back to the thing on the page that holds the text.
- * - What was refused stays, with `aria-invalid`, until it is typed again or Escape drops it. So nothing somebody typed is lost. `refusalSignal` says why.
+ * - What was refused stays, with `aria-invalid`, until it is typed again or Escape drops it. So nothing somebody typed is lost. On the page the reason shows below the text. For a field in the panel, show `refusalSignal` beside it.
  * - A text that is typed in when its element goes, or when the address changes, is committed.
  *
  * The class `dbx-editor-text` keeps a text on the page the same size with an editor around it and without.
@@ -233,6 +233,7 @@ export class DbxEditorTextDirective<D = unknown, E = unknown> {
     const setAttribute = setDbxEditorAttributeFunction(renderer, element);
 
     this._markInvalid(renderer);
+    this._showRefusal();
 
     if (this._field == null) {
       effect(() => {
@@ -280,6 +281,24 @@ export class DbxEditorTextDirective<D = unknown, E = unknown> {
 
       isMarked = isInvalid;
     });
+  }
+
+  /**
+   * Says why below the text, when it is on the page. A field in the panel has room of its own for that.
+   */
+  private _showRefusal(): void {
+    const element = this._element;
+    const canvas = this._canvas;
+
+    if (canvas != null) {
+      const refusalSignal = computed<Maybe<DbxEditorCanvasRefusal>>(() => {
+        const error = this._refusalSignal();
+        const address = error == null ? undefined : this.address(); // it is asked for before the inputs are set
+        return error == null || address == null || !canvas.isInPage(element) ? undefined : { address, error, element };
+      });
+
+      clean(canvas.registerRefusal(refusalSignal));
+    }
   }
 
   private _onInput(session: DbxEditorSession<D, E>): void {

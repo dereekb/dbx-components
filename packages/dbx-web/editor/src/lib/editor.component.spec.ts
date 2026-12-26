@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { errorResult, type LoadingState } from '@dereekb/rxjs';
+import { type Maybe } from '@dereekb/util';
 import { expectNoA11yViolations } from '@dereekb/vitest';
 import { MatDialog } from '@angular/material/dialog';
 import { NEVER, of, Subject } from 'rxjs';
@@ -297,6 +298,116 @@ describe('[dbxEditor] and its parts', () => {
     });
   });
 
+  // MARK: Sizes
+  describe('the sizes of <dbx-editor-frame>', () => {
+    let measure: Maybe<() => void>;
+    let rects: Record<string, DOMRect>;
+
+    /**
+     * Opens the editor inside an element that can scroll.
+     */
+    async function openInScroller(scroller: { readonly clientHeight: number; readonly scrollHeight: number }): Promise<{ readonly x: TestEditorPage; readonly frame: HTMLElement; readonly scroller: Record<'clientHeight' | 'scrollHeight', number> }> {
+      const sizes = { ...scroller };
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        return Object.entries(rects).find(([selector]) => this.matches(selector))?.[1] ?? new DOMRect();
+      });
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(callback: () => void) {
+            this.callback = callback;
+          }
+
+          private readonly callback: () => void;
+
+          observe(element: Element): void {
+            measure = element.matches('.dbx-editor-frame') ? this.callback : measure;
+          }
+
+          unobserve(): void {
+            // nothing to stop
+          }
+
+          disconnect(): void {
+            // nothing to stop
+          }
+        }
+      );
+
+      const x = await open('manual');
+      const element = x.element;
+      element.style.overflowY = 'auto';
+      Object.defineProperty(element, 'clientHeight', { get: () => sizes.clientHeight });
+      Object.defineProperty(element, 'scrollHeight', { get: () => sizes.scrollHeight });
+      return { x, frame: x.one('.dbx-editor-frame'), scroller: sizes };
+    }
+
+    async function remeasure(x: TestEditorPage): Promise<void> {
+      measure?.();
+      await x.settle();
+    }
+
+    beforeEach(() => {
+      measure = undefined;
+      rects = { '.dbx-editor-frame-canvas': new DOMRect(0, 50, 700, 900), '.dbx-editor-frame-panel': new DOMRect(712, 50, 300, 400), '.dbx-editor-bar-messages': new DOMRect(712, 50, 300, 40) };
+    });
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('should tell whether the panel is beside the page or under it', async () => {
+      const { x, frame } = await openInScroller({ clientHeight: 0, scrollHeight: 0 });
+      const sizes = () => [frame.classList.contains('dbx-editor-frame-stacked'), ...['messages-height', 'panel-width'].map((y) => frame.style.getPropertyValue(`--dbx-editor-${y}-current`))];
+      await remeasure(x);
+      expect(sizes()).toEqual([false, '40px', '300px']); // the panel makes room for the messages, which are as wide
+
+      rects['.dbx-editor-frame-panel'] = new DOMRect(0, 960, 700, 400);
+      await remeasure(x);
+      expect(sizes()).toEqual([true, '0px', '700px']);
+    });
+
+    it('should measure what scrolls around it, once that did scroll', async () => {
+      const { x, frame, scroller } = await openInScroller({ clientHeight: 600, scrollHeight: 600 });
+      const view = () => frame.style.getPropertyValue('--dbx-editor-view-height-current');
+      await remeasure(x);
+      expect(view()).toBe(''); // it may as well grow with what is in it
+
+      scroller.scrollHeight = 2000;
+      await remeasure(x);
+      expect(view()).toBe('600px');
+
+      scroller.scrollHeight = 600; // the panel fits now
+      await remeasure(x);
+      expect(view()).toBe('600px');
+    });
+
+    it('should scroll the panel to the tools of another selection, but not away from somebody in it', async () => {
+      const { x } = await openInScroller({ clientHeight: 0, scrollHeight: 0 });
+      const panel = x.one('.dbx-editor-frame-panel');
+      const scrollAndSelect = async (section: string) => {
+        panel.scrollTop = 500;
+        x.session.setSelection([section]);
+        await x.settle();
+        return panel.scrollTop;
+      };
+
+      rects['.dbx-editor-tool-panel'] = new DOMRect(712, -450, 300, 200);
+      expect(await scrollAndSelect('b')).toBe(0);
+      expect(await scrollAndSelect('b')).toBe(500); // the same one again
+
+      x.one('.field').focus();
+      expect(await scrollAndSelect('a')).toBe(500);
+
+      x.one('.field').blur();
+      rects['.dbx-editor-tool-panel'] = new DOMRect(712, 60, 300, 200);
+      expect(await scrollAndSelect('b')).toBe(500); // it is in sight
+
+      rects['.dbx-editor-tool-panel'] = new DOMRect(712, -450, 300, 200);
+      rects['.dbx-editor-frame-panel'] = new DOMRect(0, 960, 700, 400);
+      await remeasure(x);
+      expect(await scrollAndSelect('a')).toBe(500); // under the page nothing scrolls
+    });
+  });
+
   // MARK: Bar
   describe('<dbx-editor-bar>', () => {
     it('should name what Undo and Redo do', async () => {
@@ -363,10 +474,35 @@ describe('[dbxEditor] and its parts', () => {
       x.server.editByOther([setTestText('b', 'Ana')]);
       await x.settle();
       expect(x.text('.dbx-editor-bar-status')).toMatch(/Saved at .* by ana$/);
-      expect(x.text('.dbx-editor-bar-replaced')).toMatch(/^Your change went over an edit ana saved at .*\. Undo brings it back\.$/);
+      expect(x.text('.dbx-editor-bar-replaced .dbx-editor-bar-message-text')).toMatch(/^Your change went over an edit ana saved at .*\. Undo brings it back\.$/);
       await x.press('Undo Edit b');
       expect(x.text('#b')).toBe('Ana More');
       expect(x.element.querySelector('.dbx-editor-bar-replaced')).toBeNull();
+    });
+
+    it('should put away what only informs, until it goes over something else', async () => {
+      const x = await open('manual');
+      const messages = () => x.element.querySelectorAll('.dbx-editor-bar-replaced').length;
+      await commitText(x, 'b', 'B1');
+      x.server.editByOther([setTestText('b', 'Ana')]);
+      await x.settle();
+      expect(messages()).toBe(1);
+
+      await x.press('Put this message away');
+      expect([messages(), x.session.statusSignal().replaced.length]).toEqual([0, 1]);
+
+      x.server.editByOther([setTestText('b', 'Ana again')]);
+      await x.settle();
+      expect(messages()).toBe(1);
+    });
+
+    it('should say everything that is cut off in a title', async () => {
+      const x = await open('manual');
+      await commitText(x, 'b', 'B1');
+      await x.session.save();
+      await commitText(x, 'b', 'B2');
+      await x.settle();
+      expect(x.one('.dbx-editor-bar-status').title).toMatch(/^1 unsaved change, Saved at /);
     });
   });
 
@@ -470,6 +606,20 @@ describe('[dbxEditor] and its parts', () => {
           ]
         }
       ]);
+    });
+
+    it('should show two tools with one name, each with its own edits', async () => {
+      const x = await open('manual', {
+        tools: [
+          { name: 'section.set', label: 'Say yes', kinds: ['text'], edits: () => [setTestText('b', 'Yes')] },
+          { name: 'section.set', label: 'Say no', kinds: ['text', 'heading'], edits: () => [setTestText('b', 'No')] }
+        ]
+      });
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      await x.click('#b');
+      await x.press('Say no');
+      expect([x.text('#b'), x.button('Say yes') != null, error.mock.calls, warn.mock.calls]).toEqual(['No More', true, [], []]);
     });
 
     it('should show the sentence of a refusal at its button, until something else is selected', async () => {

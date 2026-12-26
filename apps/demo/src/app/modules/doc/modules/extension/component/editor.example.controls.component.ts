@@ -1,8 +1,8 @@
 import { JsonPipe } from '@angular/common';
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { cleanSubscription } from '@dereekb/dbx-core';
 import { DbxButtonComponent, DbxErrorComponent, DbxSectionComponent } from '@dereekb/dbx-web';
-import { type DbxEditorAuthor, type DbxEditorChange, type DbxEditorRefusal, DbxEditorSession } from '@dereekb/dbx-web/editor';
+import { type DbxEditorAuthor, DbxEditorCanvas, type DbxEditorChange, type DbxEditorRefusal, DbxEditorSession } from '@dereekb/dbx-web/editor';
 import { type Maybe, type Milliseconds } from '@dereekb/util';
 import { type DocExtensionEditorExample, type DocExtensionEditorExampleServerEditInput, type DocExtensionEditorExampleTrouble } from './editor.example.server';
 
@@ -15,6 +15,11 @@ export const DOC_EXTENSION_EDITOR_EXAMPLE_LISTED_EDITS = 8;
  * How much of the newest news is listed.
  */
 export const DOC_EXTENSION_EDITOR_EXAMPLE_LISTED_NEWS = 5;
+
+/**
+ * How long after the start of a drag somebody else removes what is dragged.
+ */
+export const DOC_EXTENSION_EDITOR_EXAMPLE_REMOVE_AFTER: Milliseconds = 1000;
 
 interface DocExtensionEditorExampleListedEdit {
   readonly title: string;
@@ -39,6 +44,7 @@ function listDocExtensionEditorExampleChange<E>(change: DbxEditorChange<E>): Doc
         <dbx-button stroked text="Somebody else edits this place" (buttonClick)="rewrite('somebody', false)"></dbx-button>
         <dbx-button stroked text="Somebody else edits another place" (buttonClick)="rewriteOther('somebody')"></dbx-button>
         <dbx-button stroked text="Somebody else moves it" (buttonClick)="move('somebody', false)"></dbx-button>
+        <dbx-button stroked text="Somebody else removes it during the next drag" [raised]="removesDraggedSignal()" (buttonClick)="toggleRemovesDragged()"></dbx-button>
         <dbx-button stroked text="An agent edits it" (buttonClick)="rewrite('agent', false)"></dbx-button>
         <dbx-button stroked text="An agent moves it" (buttonClick)="move('agent', false)"></dbx-button>
         <dbx-button stroked text="An agent proposes an edit" (buttonClick)="rewrite('agent', true)"></dbx-button>
@@ -108,6 +114,8 @@ function listDocExtensionEditorExampleChange<E>(change: DbxEditorChange<E>): Doc
   imports: [DbxButtonComponent, DbxErrorComponent, DbxSectionComponent, JsonPipe]
 })
 export class DocExtensionEditorExampleControlsComponent<D, E> {
+  private readonly _canvas = inject(DbxEditorCanvas);
+
   readonly session = inject(DbxEditorSession) as DbxEditorSession<D, E>;
 
   readonly example = input.required<DocExtensionEditorExample<D, E>>();
@@ -125,10 +133,12 @@ export class DocExtensionEditorExampleControlsComponent<D, E> {
   private readonly _applyTimeSignal = signal<Maybe<Milliseconds>>(undefined);
   private readonly _takesOlderSavesSignal = signal<Maybe<boolean>>(undefined);
   private readonly _newsSignal = signal<readonly string[]>([]);
+  private readonly _removesDraggedSignal = signal(false);
 
   readonly editsSignal = this._editsSignal.asReadonly();
   readonly refusalSignal = this._refusalSignal.asReadonly();
   readonly newsSignal = this._newsSignal.asReadonly();
+  readonly removesDraggedSignal = this._removesDraggedSignal.asReadonly();
   readonly saveTimeSignal = computed(() => {
     const { server } = this.example();
     return this._saveTimeSignal() ?? server.saveTime;
@@ -173,8 +183,25 @@ export class DocExtensionEditorExampleControlsComponent<D, E> {
   });
 
   constructor() {
+    effect((onCleanup) => {
+      const dragged = this._canvas.draggedSignal();
+
+      if (dragged != null && untracked(this.removesDraggedSignal)) {
+        const timer = setTimeout(() => {
+          const { server, remove } = this.example();
+          this._removesDraggedSignal.set(false);
+          this._send({ edits: remove(server.document, dragged), by: 'somebody', label: 'Remove', propose: false });
+        }, DOC_EXTENSION_EDITOR_EXAMPLE_REMOVE_AFTER);
+        onCleanup(() => clearTimeout(timer));
+      }
+    });
+
     cleanSubscription(this.session.changes$.subscribe((change) => this._editsSignal.update((x) => [listDocExtensionEditorExampleChange(change), ...x].slice(0, DOC_EXTENSION_EDITOR_EXAMPLE_LISTED_EDITS))));
     cleanSubscription(this.session.news$.subscribe(({ at, savedBy }) => this._newsSignal.update((x) => [`${savedBy ?? 'Somebody'} changed ${at.join(', ')}`, ...x].slice(0, DOC_EXTENSION_EDITOR_EXAMPLE_LISTED_NEWS))));
+  }
+
+  toggleRemovesDragged(): void {
+    this._removesDraggedSignal.update((x) => !x);
   }
 
   setSaveTime(time: Milliseconds): void {

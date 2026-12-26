@@ -5,6 +5,7 @@ import { expectNoA11yViolations } from '@dereekb/vitest';
 import { type Maybe } from '@dereekb/util';
 import { setTestText, TEST_PAGE, type TestEdit, type TestPage, testPageText, type TestUndo } from '../test/page';
 import { TestServer, type TestSource, type TestSourceInput, waitMs } from '../test/server';
+import { DbxEditorCanvas } from './editor.canvas';
 import { DbxEditorDirective } from './editor.directive';
 import { DbxEditorSectionDirective } from './editor.section.directive';
 import { type DbxEditorSaveMode, type DbxEditorSession } from './editor.session';
@@ -62,6 +63,10 @@ class TestTextEditor {
 
   get session(): DbxEditorSession<TestPage, TestEdit, TestUndo> {
     return this.fixture.debugElement.children[0].injector.get(DbxEditorDirective).session as DbxEditorSession<TestPage, TestEdit, TestUndo>;
+  }
+
+  get canvas(): DbxEditorCanvas {
+    return this.fixture.debugElement.children[0].injector.get(DbxEditorCanvas);
   }
 
   get undo(): Maybe<string> {
@@ -309,6 +314,23 @@ describe('[dbxEditorText]', () => {
     expect(x.key(B, 'Escape').defaultPrevented).toBe(true);
     await x.settle();
     expect([x.one(B).textContent, x.one(B).hasAttribute('aria-invalid')]).toEqual(['Ana', false]);
+  });
+
+  it('should say on the page why a text there is refused, and leave that to the app for a field of the panel', async () => {
+    const x = await open('manual');
+    const refusals = () => x.canvas.refusalsSignal().map((y) => [y.address, y.element === x.one(B)]);
+    x.type(B, 'why?');
+    await x.settle();
+    expect(refusals()).toEqual([['b', true]]);
+    x.key(B, 'Escape');
+    await x.settle();
+    expect(refusals()).toEqual([]);
+
+    x.fixture.componentInstance.note.set(TEXT);
+    await x.settle();
+    x.type(NOTE, 'why?');
+    await x.settle();
+    expect([x.one('.why').textContent === '', refusals()]).toEqual([false, []]);
   });
 
   it('should say that a field is refused over what something else says, and give that back', async () => {

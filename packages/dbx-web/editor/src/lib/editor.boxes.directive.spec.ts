@@ -5,6 +5,7 @@ import { type Maybe } from '@dereekb/util';
 import { afterEach, describe, expect, it } from 'vitest';
 import { setTestText, TEST_PAGE, type TestEdit, type TestPage, testPageText, type TestUndo } from '../test/page';
 import { TestServer, type TestSource, type TestSourceInput, waitMs } from '../test/server';
+import { type DbxEditorRefusal } from './editor';
 import { type DbxEditorBoxesConfig, DbxEditorBoxesDirective } from './editor.boxes.directive';
 import { DbxEditorCanvas } from './editor.canvas';
 import { DbxEditorDirective } from './editor.directive';
@@ -12,10 +13,10 @@ import { DbxEditorSelectableDirective } from './editor.selectable.directive';
 import { type DbxEditorSession } from './editor.session';
 
 /**
- * The boxes of the test page: the left edge of each is the text of its section, in hundredths. The box of the section `a` has the id `box-a`.
+ * The boxes of the test page: the left edge of each is the text of its section, in hundredths. The box of the section `a` has the id `box-a`. Far to the right the page refuses it.
  */
 const BOXES: DbxEditorBoxesConfig<TestPage, TestEdit> = {
-  editsOf: (_page, { id, box }) => [setTestText(id.slice(4), `${Math.round(box.x * 100)}`)],
+  editsOf: (_page, { id, box }) => [setTestText(box.x > 0.8 ? 'nope' : id.slice(4), `${Math.round(box.x * 100)}`)],
   labelOf: (_page, id) => `Move ${id}`,
   addressOf: (id) => (id === 'box-none' ? undefined : id.slice(4))
 };
@@ -200,6 +201,17 @@ describe('[dbxEditorBoxes]', () => {
     expect(box.style.left).toBe('4%');
     await x.settle(500);
     expect([testPageText(x.session.documentSignal(), 'a'), x.session.statusSignal().unsaved.length]).toEqual(['4', 1]);
+  });
+
+  it('should say below the box why it cannot be there', async () => {
+    const x = await open();
+    const refusals = () => x.canvas.refusalsSignal().map((y) => [y.address, (y.error as DbxEditorRefusal).code, y.element === x.boxes[0]]);
+    await x.pointer('pointerdown', x.boxes[0], 5);
+    await x.pointer('pointermove', x.one('dbx-layout-boxes-canvas'), 95);
+    expect(refusals()).toEqual([['a', 'unknown-section', true]]);
+
+    await x.pointer('pointermove', x.one('dbx-layout-boxes-canvas'), 25);
+    expect(refusals()).toEqual([]);
   });
 
   it('should put a box back when its drag is given up', async () => {

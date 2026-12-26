@@ -1,7 +1,8 @@
-import { computed, Injectable, type Signal, signal } from '@angular/core';
-import { type Maybe } from '@dereekb/util';
+import { computed, DOCUMENT, inject, Injectable, type Signal, signal } from '@angular/core';
+import { type ErrorInput, type Maybe } from '@dereekb/util';
 import { type DbxEditorAddress } from './editor';
-import { type DbxEditorArrangeContainer, type DbxEditorArrangeItem } from './editor.arrange';
+import { type DbxEditorArrangeContainer, type DbxEditorArrangeItem, type DbxEditorArrangeRect } from './editor.arrange';
+import { DbxEditorSession } from './editor.session';
 
 /**
  * One element of the page that stands for a thing in the document.
@@ -26,7 +27,23 @@ export interface DbxEditorCanvasContainer {
 }
 
 /**
- * Removes a {@link DbxEditorCanvasPart}, a section or a {@link DbxEditorCanvasContainer} from its canvas.
+ * Why something on the page is not as somebody wanted it, such as a move, a text or the place of a box. `<dbx-editor-marks>` shows it below the thing.
+ */
+export interface DbxEditorCanvasRefusal {
+  readonly address: DbxEditorAddress;
+  readonly error: ErrorInput;
+  /**
+   * The element it is about. Defaults to the one that stands for the address.
+   */
+  readonly element?: Maybe<HTMLElement>;
+  /**
+   * Where to show it when the element is gone, measured from the corner of the page. See `rectOnPage()`.
+   */
+  readonly place?: Maybe<DbxEditorArrangeRect>;
+}
+
+/**
+ * Removes what was registered in a {@link DbxEditorCanvas}, such as a {@link DbxEditorCanvasPart} or a {@link DbxEditorCanvasContainer}.
  */
 export type DbxEditorCanvasUnregisterFunction = () => void;
 
@@ -51,6 +68,10 @@ export function isDbxEditorMark(target: Maybe<EventTarget>): boolean {
   return target instanceof Element && target.closest('.dbx-editor-marks') != null;
 }
 
+function shiftDbxEditorRect({ left, top, right, bottom }: DbxEditorArrangeRect, x: number, y: number): DbxEditorArrangeRect {
+  return { left: left + x, top: top + y, right: right + x, bottom: bottom + y };
+}
+
 function compareDbxEditorCanvasElements(a: HTMLElement, b: HTMLElement): number {
   return a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
 }
@@ -62,11 +83,16 @@ function compareDbxEditorCanvasElements(a: HTMLElement, b: HTMLElement): number 
  */
 @Injectable()
 export class DbxEditorCanvas {
+  private readonly _document = inject(DOCUMENT);
+  private readonly _session = inject(DbxEditorSession, { optional: true });
+
   private readonly _partsSignal = signal<ReadonlyMap<HTMLElement, DbxEditorCanvasPart>>(new Map());
   private readonly _sectionElementsSignal = signal<ReadonlySet<HTMLElement>>(new Set());
   private readonly _containersSignal = signal<ReadonlyMap<HTMLElement, DbxEditorCanvasContainer>>(new Map());
   private readonly _ownSelectionElements = new Set<Element>();
+  private readonly _refusalSourcesSignal = signal<readonly Signal<Maybe<DbxEditorCanvasRefusal>>[]>([]);
   private readonly _pageElementSignal = signal<Maybe<HTMLElement>>(undefined);
+  private readonly _panelElementSignal = signal<Maybe<HTMLElement>>(undefined);
   private readonly _helpIdSignal = signal<Maybe<string>>(undefined);
   private readonly _hoveredSignal = signal<Maybe<DbxEditorAddress>>(undefined);
   private readonly _draggedSignal = signal<Maybe<DbxEditorAddress>>(undefined);
@@ -97,6 +123,10 @@ export class DbxEditorCanvas {
    * What the last change reached, and what is in `newsSignal`.
    */
   readonly touchedSignal: Signal<ReadonlySet<DbxEditorAddress>> = computed(() => new Set([...Array.from(this._ownTouchedSignal()), ...Array.from(this._newsSignal())]));
+  /**
+   * Everything that was refused and is still on show.
+   */
+  readonly refusalsSignal: Signal<readonly DbxEditorCanvasRefusal[]> = computed(() => this._refusalSourcesSignal().flatMap((x) => x() ?? []));
 
   // MARK: Parts
   /**
@@ -164,10 +194,14 @@ export class DbxEditorCanvas {
    * The element that stands for a thing.
    *
    * @param address - The thing.
-   * @returns The first element on the page that stands for it.
+   * @param isInPanel - Which one to take of a thing that is drawn on the page and in a list of the panel. None = the first.
+   * @returns The first element that stands for it.
    */
-  elementOf(address: DbxEditorAddress): Maybe<HTMLElement> {
-    return this.parts().find((x) => x.addressSignal() === address)?.element;
+  elementOf(address: DbxEditorAddress, isInPanel?: Maybe<boolean>): Maybe<HTMLElement> {
+    const elements = this.parts()
+      .filter((x) => x.addressSignal() === address)
+      .map((x) => x.element);
+    return elements.find((x) => isInPanel != null && this.isInPanel(x) === isInPanel) ?? elements[0];
   }
 
   /**
@@ -178,6 +212,16 @@ export class DbxEditorCanvas {
    */
   isInPage(target: Maybe<EventTarget>): boolean {
     return target instanceof Element && (this._pageElementSignal()?.contains(target) === true || this.partAround(target) != null);
+  }
+
+  /**
+   * Whether an element lies in the panel with the tools.
+   *
+   * @param target - The element.
+   * @returns True when it does. A row of a list there can stand for something on the page too, so `isInPage()` may be true as well.
+   */
+  isInPanel(target: Maybe<EventTarget>): boolean {
+    return target instanceof Element && this._panelElementSignal()?.contains(target) === true;
   }
 
   /**
@@ -270,6 +314,16 @@ export class DbxEditorCanvas {
   }
 
   /**
+   * The section that a thing is, or that holds it.
+   *
+   * @param address - The thing. It may be drawn more than once, such as a box on a picture with a row in a list.
+   * @returns The section.
+   */
+  sectionOf(address: DbxEditorAddress): Maybe<DbxEditorCanvasPart> {
+    return this.sections().find((x) => x.addressSignal() === address) ?? this.sectionAround(this.elementOf(address));
+  }
+
+  /**
    * Reads what is on the screen right now: every container with its sections, in reading order.
    *
    * @returns The containers.
@@ -304,6 +358,76 @@ export class DbxEditorCanvas {
       }));
   }
 
+  // MARK: Focus
+  /**
+   * Whether nothing has the focus, so that it can be given away without taking it from somebody.
+   *
+   * @returns True when it is on the whole document only.
+   */
+  hasNoFocus(): boolean {
+    const { activeElement, body } = this._document;
+    return activeElement == null || activeElement === body;
+  }
+
+  /**
+   * Gives the focus to a thing, or to what holds it when it is not drawn itself. With neither, the page as a whole gets it. Nothing scrolls.
+   *
+   * @param address - The thing. None = the page.
+   * @param isInPanel - Which one to take of a thing that is drawn on the page and in a list of the panel. None = the first.
+   */
+  focusOn(address: Maybe<DbxEditorAddress>, isInPanel?: Maybe<boolean>): void {
+    let around = address;
+    let element: Maybe<HTMLElement>;
+
+    while (around != null && element == null) {
+      element = this.elementOf(around, isInPanel);
+      around = this._session?.nodeOf(around)?.parent;
+    }
+
+    (element ?? this._pageElementSignal())?.focus({ preventScroll: true });
+  }
+
+  /**
+   * Gives the focus to the panel with the tools, so that Tab goes on there. Nothing scrolls.
+   */
+  focusOnPanel(): void {
+    this._panelElementSignal()?.focus({ preventScroll: true });
+  }
+
+  // MARK: Refusals
+  /**
+   * Shows why something is not as somebody wanted it, for as long as the signal has a value.
+   *
+   * @param refusalSignal - What was refused. None = nothing.
+   * @returns Removes it again.
+   */
+  registerRefusal(refusalSignal: Signal<Maybe<DbxEditorCanvasRefusal>>): DbxEditorCanvasUnregisterFunction {
+    this._refusalSourcesSignal.update((x) => [...x, refusalSignal]);
+    return () => this._refusalSourcesSignal.update((x) => x.filter((y) => y !== refusalSignal));
+  }
+
+  /**
+   * Measures a box in the window from the corner of the page. So it stays at its place on the page when that scrolls.
+   *
+   * @param rect - The box in the window.
+   * @returns The box on the page.
+   */
+  rectOnPage(rect: DbxEditorArrangeRect): DbxEditorArrangeRect {
+    const page = this._pageElementSignal()?.getBoundingClientRect();
+    return shiftDbxEditorRect(rect, -(page?.left ?? 0), -(page?.top ?? 0));
+  }
+
+  /**
+   * The other way around than {@link rectOnPage}.
+   *
+   * @param rect - The box on the page.
+   * @returns The box in the window.
+   */
+  rectInWindow(rect: DbxEditorArrangeRect): DbxEditorArrangeRect {
+    const page = this._pageElementSignal()?.getBoundingClientRect();
+    return shiftDbxEditorRect(rect, page?.left ?? 0, page?.top ?? 0);
+  }
+
   // MARK: Setup
   /**
    * Sets the element around the page.
@@ -312,6 +436,15 @@ export class DbxEditorCanvas {
    */
   setPageElement(pageElement: Maybe<HTMLElement>): void {
     this._pageElementSignal.set(pageElement);
+  }
+
+  /**
+   * Sets the element with the tools. It needs a `tabindex`, so that it can have the focus.
+   *
+   * @param panelElement - The element.
+   */
+  setPanelElement(panelElement: Maybe<HTMLElement>): void {
+    this._panelElementSignal.set(panelElement);
   }
 
   /**

@@ -1,7 +1,8 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { afterRenderEffect, Component, computed, ElementRef, inject, input, signal } from '@angular/core';
 import { DbxInjectionComponent } from '@dereekb/dbx-core';
 import { DbxActionErrorDirective, DbxActionModule, DbxButtonComponent, DbxErrorComponent } from '@dereekb/dbx-web';
 import { type Maybe } from '@dereekb/util';
+import { DbxEditorFrameComponent } from './editor.frame.component';
 import { DbxEditorSession } from './editor.session';
 import { type DbxEditorComponentTool, type DbxEditorEditTool, type DbxEditorTool, type DbxEditorToolInput, dbxEditorToolTakesSelection } from './editor.tool';
 import { dbxEditorWork } from './editor.work';
@@ -70,7 +71,7 @@ export class DbxEditorToolButtonComponent<D = unknown, E = unknown> {
 
 interface DbxEditorShownTool<D, E> {
   /**
-   * Names the tool together with the selection, so that each selection gets tools of its own.
+   * Names the tool together with the selection, so that each selection gets tools of its own. Two tools with one name have different keys.
    */
   readonly key: string;
   readonly tool: DbxEditorTool<D, E>;
@@ -82,6 +83,8 @@ interface DbxEditorShownTool<D, E> {
  * Names what is selected, and shows the tools that take it: a button for a tool with edits, and the app's own component for the rest.
  *
  * Every tool is made anew when another thing is selected. So a form never keeps the values of the thing before it, and a component can read the selection once, when it is made.
+ *
+ * In a `dbx-editor-frame` with the panel beside the page, the panel then scrolls to it.
  *
  * @dbxWebComponent
  * @dbxWebSlug editor-tool-panel
@@ -143,21 +146,29 @@ export class DbxEditorToolPanelComponent<D = unknown, E = unknown> {
     return kinds.size === 1 ? Array.from(kinds)[0] : undefined;
   });
 
+  private readonly _selectionKeySignal = computed(() => JSON.stringify(this._session.selectionSignal().map((x) => x.address)));
+
   readonly toolsSignal = computed<readonly DbxEditorShownTool<D, E>[]>(() => {
     const config = this.config();
     const tools = this.tools() ?? config?.tools ?? [];
     const document = this._session.documentSignal() as Maybe<D>;
     const selection = this._session.selectionSignal();
-    const selectionKey = JSON.stringify(selection.map((x) => x.address));
+    const selectionKey = this._selectionKeySignal();
+    const countByName = new Map<string, number>();
     let result: readonly DbxEditorShownTool<D, E>[] = [];
 
     if (document != null) {
       const toolInput: DbxEditorToolInput<D> = { document, selection };
 
       result = tools
-        .filter((x) => dbxEditorToolTakesSelection(x, toolInput))
-        .map((tool) => ({
-          key: `${tool.name} ${selectionKey}`,
+        .map((tool) => {
+          const count = countByName.get(tool.name) ?? 0;
+          countByName.set(tool.name, count + 1);
+          return { tool, key: `${tool.name} ${count} ${selectionKey}` }; // counted among all tools, so it stays when another one with the name goes
+        })
+        .filter((x) => dbxEditorToolTakesSelection(x.tool, toolInput))
+        .map(({ tool, key }) => ({
+          key,
           tool,
           button: 'edits' in tool ? tool : undefined,
           component: 'component' in tool ? tool.component : undefined
@@ -166,4 +177,20 @@ export class DbxEditorToolPanelComponent<D = unknown, E = unknown> {
 
     return result;
   });
+
+  constructor() {
+    const element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const frame = inject(DbxEditorFrameComponent, { optional: true });
+    let shownKey = this._selectionKeySignal();
+
+    // the panel keeps its scroll, so the tools of another thing could be out of sight
+    afterRenderEffect(() => {
+      const key = this._selectionKeySignal();
+
+      if (key !== shownKey) {
+        shownKey = key;
+        frame?.showInPanel(element);
+      }
+    });
+  }
 }

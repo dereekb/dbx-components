@@ -9,7 +9,7 @@ import { DocExtensionEditorExampleControlsComponent } from '../component/editor.
 import { docExtensionEditorExamplePage } from '../component/editor.example.page';
 import { DocExtensionEditorExamplePageComponent } from '../component/editor.example.page.component';
 import { docExtensionEditorExamplePicture } from '../component/editor.example.picture';
-import { DocExtensionEditorExamplePictureComponent } from '../component/editor.example.picture.component';
+import { DocExtensionEditorExampleBoxListComponent, DocExtensionEditorExamplePictureComponent } from '../component/editor.example.picture.component';
 import { DOC_EXTENSION_EDITOR_EXAMPLE_PAGE_TOOLS, DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_TOOLS } from '../component/editor.example.tools.component';
 
 @Component({
@@ -25,6 +25,7 @@ import { DOC_EXTENSION_EDITOR_EXAMPLE_PAGE_TOOLS, DOC_EXTENSION_EDITOR_EXAMPLE_P
     DbxEditorMoveButtonsComponent,
     DbxEditorProblemListComponent,
     DbxEditorToolPanelComponent,
+    DocExtensionEditorExampleBoxListComponent,
     DocExtensionEditorExampleControlsComponent,
     DocExtensionEditorExamplePageComponent,
     DocExtensionEditorExamplePictureComponent,

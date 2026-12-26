@@ -545,6 +545,39 @@ describe('DbxLayoutBoxesCanvasComponent drags and ids', () => {
     });
   });
 
+  describe('focus', () => {
+    beforeEach(() => {
+      document.body.appendChild(fixture.nativeElement);
+      setItems([ITEM_A, ITEM_B]);
+      boxElements()[0].focus();
+      fixture.detectChanges();
+    });
+
+    it('should go along when something else selects another box, and to the canvas when none is', () => {
+      expect(host.selectedId()).toBe('a');
+
+      host.selectedId.set('b');
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(boxElements()[1]);
+
+      host.selectedId.set(undefined);
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(canvasElement());
+
+      host.selectedId.set('a');
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(canvasElement()); // it is on none of the boxes, so it stays
+    });
+
+    it('should stay outside of the canvas', () => {
+      boxElements()[0].blur();
+      host.selectedId.set('b');
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(document.body);
+      expect(canvasElement().hasAttribute('tabindex')).toBe(false);
+    });
+  });
+
   describe('overlay', () => {
     function canvasComponent(): DbxLayoutBoxesCanvasComponent<TestData> {
       return fixture.debugElement.query(By.directive(DbxLayoutBoxesCanvasComponent)).componentInstance as DbxLayoutBoxesCanvasComponent<TestData>;

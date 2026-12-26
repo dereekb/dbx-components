@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, linkedSignal, model, output, Renderer2, type Signal, signal, untracked, viewChildren } from '@angular/core';
+import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, linkedSignal, model, output, Renderer2, type Signal, signal, untracked, viewChildren } from '@angular/core';
 import { DbxColorDirective, type DbxColorInput } from '@dereekb/dbx-web';
 import { type CssClassesArray, type Maybe, spaceSeparatedCssClasses } from '@dereekb/util';
 import { type DbxLayoutBox, type DbxLayoutBoxCorner, type DbxLayoutBoxesCanvasSize, type DbxLayoutBoxesItemStyleFunction, type DbxLayoutBoxesValue, type DbxLayoutBoxItem, type DbxLayoutBoxItemId, DBX_LAYOUT_BOX_CORNERS, DEFAULT_DBX_LAYOUT_BOXES_CANVAS_SIZE } from './layoutboxes';
@@ -139,6 +139,9 @@ interface DbxLayoutBoxesCanvasBox {
  *
  * Give the items an `id` when the list can change while the canvas is open: the selection and a drag then stay on their box
  * instead of on its place in the list.
+ *
+ * When something else selects another box while one has the focus, the focus goes along. So the arrow keys always move the
+ * selected box. With none selected, the canvas itself has the focus.
  *
  * With `readonly` it works on its own as an overlay viewer.
  *
@@ -372,6 +375,12 @@ export class DbxLayoutBoxesCanvasComponent<T = unknown> {
       }
     });
 
+    afterRenderEffect(() => {
+      const selected = this.selectedIndexSignal();
+      const elements = this._boxElements().map((x) => x.nativeElement);
+      this._moveFocus(elements, selected);
+    });
+
     inject(DestroyRef).onDestroy(() => this._stopListeningToDrag?.());
   }
 
@@ -483,6 +492,27 @@ export class DbxLayoutBoxesCanvasComponent<T = unknown> {
       event.preventDefault();
       this._selectBox(index);
       this.boxChange.emit({ ...boxRefOf(item, index), box });
+    }
+  }
+
+  /**
+   * Takes the focus off a box that is not selected any more. When none of the boxes has it, it stays where it is.
+   *
+   * @param elements - The boxes.
+   * @param selected - The index of the selected one.
+   */
+  private _moveFocus(elements: readonly HTMLElement[], selected: Maybe<number>): void {
+    const canvasElement = this._element.nativeElement;
+    const focused = elements.indexOf(canvasElement.ownerDocument.activeElement as HTMLElement);
+
+    if (focused >= 0 && focused !== selected) {
+      const next = selected == null ? undefined : elements[selected];
+
+      if (next == null && !canvasElement.hasAttribute('tabindex')) {
+        this._renderer.setAttribute(canvasElement, 'tabindex', '-1');
+      }
+
+      (next ?? canvasElement).focus({ preventScroll: true });
     }
   }
 

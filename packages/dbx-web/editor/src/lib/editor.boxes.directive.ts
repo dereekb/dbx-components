@@ -1,8 +1,9 @@
 import { afterRenderEffect, computed, Directive, effect, inject, input, untracked } from '@angular/core';
 import { DbxLayoutBoxesCanvasComponent, type DbxLayoutBoxesBoxChange, type DbxLayoutBoxItemId } from '@dereekb/dbx-web/layout-boxes';
+import { clean } from '@dereekb/dbx-core';
 import { type Maybe } from '@dereekb/util';
 import { type DbxEditorAddress } from './editor';
-import { DbxEditorCanvas } from './editor.canvas';
+import { DbxEditorCanvas, type DbxEditorCanvasRefusal } from './editor.canvas';
 import { dbxEditorDragDraft, type DbxEditorDragDraftConfig } from './editor.drag.draft';
 import { DbxEditorOwnSelectionDirective } from './editor.own.selection.directive';
 import { DbxEditorSession } from './editor.session';
@@ -22,6 +23,7 @@ export interface DbxEditorBoxesConfig<D, E> extends Pick<DbxEditorDragDraftConfi
  *
  * - What is pressed on the canvas is selected in the editor, and the other way around.
  * - Moving and resizing a box is a draft that ends as one change. So is a key that is held down.
+ * - Why a box cannot be where it is shows below it.
  * - A box gets the classes that `[dbxEditorSelectable]` gives to other things: `dbx-editor-selectable-selected` (when it is not the main one), `-hovered`, `-touched` and `-news`.
  *
  * Every item needs an `id`. A box with none can be neither selected nor moved in the editor.
@@ -117,6 +119,16 @@ export class DbxEditorBoxesDirective<D = unknown, E = unknown> {
     });
 
     boxes.setOverlay(computed(() => ({ placedBox: this.drag.movingSignal(), cssClasses: cssClassesSignal() })));
+
+    const refusalSignal = computed<Maybe<DbxEditorCanvasRefusal>>(() => {
+      const error = this.drag.refusalSignal();
+      const address = session.selectionSignal().at(-1)?.address; // pressing a box selects it
+      const element = boxes.boxElementsSignal().get(mainIdSignal() ?? '');
+      this.drag.movingSignal(); // the reason goes along with the box
+      return error == null || address == null ? undefined : { address, error, element };
+    });
+
+    clean(canvas.registerRefusal(refusalSignal));
 
     // it also tells about what is set below, which is selected already
     boxes.selectedId.subscribe((id) => {

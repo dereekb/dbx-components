@@ -13,6 +13,11 @@
 //   --dbx-editor-page-min-width → the panel goes under the page when less than this is left for the page (36rem)
 //   --dbx-editor-sticky-top   → where the bar and the panel stop when the page scrolls, such as below an app's own bar (0px)
 //   --dbx-editor-gap          → space between the page and the panel (`--dbx-padding-3`)
+//
+// Set by `dbx-editor-frame`, and good to read in an app's own styles:
+//   .dbx-editor-frame-stacked → on the frame while the panel is under the page
+//   --dbx-editor-bar-height-current, --dbx-editor-panel-width-current, --dbx-editor-messages-height-current
+//   --dbx-editor-view-height-current → how much can be seen of the element that scrolls around the frame. Not set when the window scrolls
 @mixin core() {
   // MARK: Page
   .dbx-editor-selectable {
@@ -35,6 +40,13 @@
 
   .dbx-editor-selectable:focus-visible {
     outline: 3px solid var(--dbx-editor-mark-color, var(--mat-sys-primary));
+  }
+
+  // it has the focus when nothing on it is left that could
+  .dbx-editor-frame-page:focus-visible,
+  .dbx-editor-frame-panel:focus-visible {
+    outline: 2px solid var(--dbx-editor-mark-color, var(--mat-sys-primary));
+    outline-offset: -2px;
   }
 
   .dbx-editor-selectable-dragged {
@@ -150,8 +162,15 @@
     background-color: color-mix(in srgb, var(--dbx-editor-mark-color, var(--mat-sys-primary)) 16%, transparent);
   }
 
-  .dbx-editor-move-refusal {
+  // below the thing and as wide, or wide enough to be read. It stays on the page at the right end
+  .dbx-editor-refusal {
+    --dbx-editor-refusal-width-resolved: min(100%, max(var(--dbx-editor-refusal-width-current, 0px), 16rem));
+
     position: absolute;
+    left: clamp(0px, var(--dbx-editor-refusal-left-current, 0px), 100% - var(--dbx-editor-refusal-width-resolved));
+    width: max-content;
+    max-width: var(--dbx-editor-refusal-width-resolved);
+    margin-top: 6px; // the handles of a box reach this far
     box-sizing: border-box;
     padding: 0 var(--dbx-padding-2);
     border-radius: var(--mat-sys-corner-extra-small);
@@ -191,42 +210,88 @@
     display: flow-root;
   }
 
+  // the messages of the bar lie over the room above it
   .dbx-editor-frame-panel {
-    --dbx-editor-panel-top: calc(var(--dbx-editor-sticky-top, 0px) + var(--dbx-editor-bar-height-current, 0px));
+    --dbx-editor-panel-top: calc(var(--dbx-editor-sticky-top, 0px) + var(--dbx-editor-bar-height-current, 0px) + var(--dbx-editor-messages-height-current, 0px));
 
     position: sticky;
     top: var(--dbx-editor-panel-top);
     flex: 1 1 var(--dbx-editor-panel-width, 22rem);
     min-width: 0;
-    max-height: calc(100vh - var(--dbx-editor-panel-top));
+    max-height: calc(var(--dbx-editor-view-height-current, 100dvh) - var(--dbx-editor-panel-top));
+    margin-top: var(--dbx-editor-messages-height-current, 0px);
     overflow: auto;
     box-sizing: border-box;
     padding: var(--dbx-padding-2);
   }
 
+  // nothing here may change how wide the panel is, or it would go back beside the page
+  .dbx-editor-frame-stacked .dbx-editor-frame-panel {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+
   // MARK: Bar
   .dbx-editor-bar {
     display: block;
+    position: relative;
     padding: var(--dbx-padding-1) var(--dbx-padding-2);
     border-bottom: 1px solid var(--mat-sys-outline-variant);
   }
 
-  .dbx-editor-bar-row,
-  .dbx-editor-bar-message {
+  .dbx-editor-bar-row {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
   }
 
+  // always one line, whatever it says, so the bar never changes its height. On a narrow bar it wraps by itself to a line of its own
   .dbx-editor-bar-status {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 var(--dbx-padding-2);
-    margin-left: auto;
+    flex: 1 1 16rem;
+    min-width: 0;
+    min-height: 1lh;
+    overflow: hidden;
+    text-align: end;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dbx-editor-bar-status-text + .dbx-editor-bar-status-text {
+    margin-inline-start: var(--dbx-padding-2);
+  }
+
+  // a layer below the bar: over the panel, which makes room for it, or over the top of the page when the panel is under it
+  .dbx-editor-bar-messages {
+    position: absolute;
+    inset-inline-end: 0;
+    top: 100%;
+    z-index: 1;
+    box-sizing: border-box;
+    width: var(--dbx-editor-panel-width-current, var(--dbx-editor-panel-width, 22rem));
+    max-width: 100%;
+    max-height: 50dvh;
+    overflow: auto;
   }
 
   .dbx-editor-bar-message {
-    padding: var(--dbx-padding-1) 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: var(--dbx-padding-1) var(--dbx-padding-2);
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-top: none;
+    background-color: var(--mat-sys-surface-container-high);
+    color: var(--mat-sys-on-surface);
+  }
+
+  .dbx-editor-bar-replaced {
+    flex-wrap: nowrap;
+  }
+
+  .dbx-editor-bar-message-text {
+    flex: 1 1 auto;
+    min-width: 0;
   }
 
   // MARK: Panel

@@ -233,6 +233,40 @@ describe('arranging', () => {
 
       await x.release(200, 275);
       expect([x.layout, edits]).toEqual(['a row(c d) e', []]);
+      expect(x.text('[role=alert] .dbx-editor-refusal')).toContain('text b was removed meanwhile, so it cannot be moved.');
+      expect(x.one('.dbx-editor-refusal').style.top).toBe('280px'); // the last place under the pointer, since b is not there any more
+    });
+
+    it('should say where the section was when it is gone before the answer of a key', async () => {
+      const x = await openWithSelected('b', 'manual', { applyMs: 60 });
+      void x.session.commit({ edits: [{ op: 'section.remove', section: 'b' }] });
+      await moveKey(x, '#b', { key: 'ArrowUp' });
+      await x.settle(150);
+      expect(x.layout).toBe('a row(c d) e');
+      expect(x.text('.dbx-editor-refusal')).toContain('It cannot go there.');
+      expect(x.one('.dbx-editor-refusal').style.top).toBe('110px'); // the lower edge of where b was
+    });
+
+    it('should give the focus to the section after a drop, a drag that was given up, and a click on the grip', async () => {
+      const x = await openWithSelected('b');
+      await x.drag([200, 275]);
+      await x.release(200, 275);
+      expect([x.layout, document.activeElement?.id]).toEqual(['a row(c d) e b', 'b']);
+
+      (document.activeElement as HTMLElement).blur();
+      await x.drag([200, 45]);
+      await x.key('Escape');
+      expect(document.activeElement?.id).toBe('b');
+      await x.release(200, 45);
+
+      (document.activeElement as HTMLElement).blur();
+      await x.click('.dbx-editor-grip');
+      expect(document.activeElement?.id).toBe('b');
+
+      x.one('.field').focus();
+      await x.drag([200, 45]);
+      await x.release(200, 45);
+      expect(document.activeElement?.className).toContain('field'); // somebody went on elsewhere
     });
 
     it('should keep the place marked until the answer is here', async () => {
@@ -254,10 +288,10 @@ describe('arranging', () => {
       await x.release(200, 235);
       await x.settle(150);
       expect([x.layout, line(x)]).toEqual(['a b row(c d)', undefined]);
-      expect(x.text('[role=alert] .dbx-editor-move-refusal')).toContain('It cannot go there.');
+      expect(x.text('[role=alert] .dbx-editor-refusal')).toContain('It cannot go there.');
 
       await x.click('#a');
-      expect(x.element.querySelector('.dbx-editor-move-refusal')).toBeNull();
+      expect(x.element.querySelector('.dbx-editor-refusal')).toBeNull();
     });
   });
 
@@ -395,7 +429,7 @@ describe('arranging', () => {
     await x.drag([200, 235]);
     await x.release(200, 235);
     await x.settle(150);
-    expect(x.element.querySelector('.dbx-editor-move-refusal')).not.toBeNull();
+    expect(x.element.querySelector('.dbx-editor-refusal')).not.toBeNull();
     await expectNoA11yViolations(x.element, options);
 
     await x.drag([200, 45]);

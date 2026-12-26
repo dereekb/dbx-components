@@ -19,6 +19,7 @@
                 <dbx-editor-bar bar></dbx-editor-bar>
                 <doc-extension-editor-example-picture [picture]="pictureEditor.session.documentSignal()"></doc-extension-editor-example-picture>
                 <div panel>
+                  <doc-extension-editor-example-box-list [picture]="pictureEditor.session.documentSignal()"></doc-extension-editor-example-box-list>
                   <dbx-editor-tool-panel [tools]="pictureTools" emptyText="Select a box."></dbx-editor-tool-panel>
                   <dbx-editor-problem-list></dbx-editor-problem-list>
                   <dbx-editor-entry-list></dbx-editor-entry-list>
