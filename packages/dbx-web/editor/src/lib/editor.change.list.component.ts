@@ -105,9 +105,7 @@ export class DbxEditorChangeListComponent {
     const isSelected = this._session.setSelection([address]).length === 0;
 
     if (isSelected) {
-      const drawn = this._canvas.drawnAddressOf(address);
-      const element = drawn == null ? undefined : this._canvas.elementOf(drawn, false);
-      element?.scrollIntoView({ block: 'nearest' });
+      this._canvas.bringIntoView(address);
     }
 
     return isSelected ? { ok: true } : dbxEditorRefused({ code: 'EDITOR_NOTHING_THERE', message: 'It is not there any more.', at: address });

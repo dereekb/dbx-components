@@ -45,6 +45,7 @@
     "./calendar": {},
     "./docs": {},
     "./editor": {},
+    "./editor-tab": {},
     "./layout-boxes": {},
     "./style-demo": {},
     "./table": {},

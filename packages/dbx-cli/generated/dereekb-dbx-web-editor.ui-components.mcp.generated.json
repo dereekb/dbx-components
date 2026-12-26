@@ -400,6 +400,31 @@
       "minimalExample": "<h2 [dbxEditorSelectable]=\"section.id\">{{ section.text }}</h2>"
     },
     {
+      "slug": "editor-tab-switch",
+      "category": "misc",
+      "kind": "component",
+      "selector": "dbx-editor-tab-switch",
+      "className": "DbxEditorTabSwitchComponent",
+      "module": "@dereekb/dbx-web/editor",
+      "description": "The switch that lets an agent look into this page, such as from a command in a terminal. It is off until somebody turns it on, and then starts as it was left in this browser.\n\nIt says what an agent can see and do, whether a host is there, and when it asked last. The page answers only while this is drawn, so put it where the editors are. It has the same size whether it is on or off.\n\nIt needs `provideDbxEditorTab()` for the way in, and `provideDbxStorage()` to remember how it was left.",
+      "inputs": [
+        {
+          "name": "agentName",
+          "type": "Maybe<string>",
+          "description": "Who can look. It begins the sentence. Defaults to {@link DEFAULT_DBX_EDITOR_TAB_AGENT_NAME}.",
+          "required": false
+        }
+      ],
+      "outputs": [],
+      "relatedSlugs": [
+        "editor",
+        "editor-bar",
+        "editor-frame"
+      ],
+      "example": "<dbx-editor-tab-switch agentName=\"The writing assistant\"></dbx-editor-tab-switch>",
+      "minimalExample": "<dbx-editor-tab-switch></dbx-editor-tab-switch>"
+    },
+    {
       "slug": "editor-text",
       "category": "misc",
       "kind": "directive",

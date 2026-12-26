@@ -169,6 +169,19 @@ describe('several editors on one screen', () => {
     });
   });
 
+  it('should know where each open editor is, until it closes', async () => {
+    const [left, right] = await open('left', 'right');
+    const { registry } = fixture.componentInstance;
+    const { session } = right;
+
+    expect(registry.infoOf(left.session)?.labelSignal()).toBe('left');
+    expect(registry.infoOf(session)?.element).toBe(right.one('.dbx-editor'));
+    expect(registry.infoOf(session)?.canvas.elementOf('b')).toBe(right.one('#b'));
+
+    await change('right', { source: undefined });
+    expect(registry.infoOf(session)).toBeUndefined();
+  });
+
   // MARK: Keys
   describe('the keys', () => {
     it('should undo, redo and save only in the one used last', async () => {

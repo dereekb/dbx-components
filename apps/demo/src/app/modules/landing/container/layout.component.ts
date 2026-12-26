@@ -102,6 +102,10 @@ export class LandingLayoutComponent {
           description: 'A document editor that a person and an agent share'
         },
         {
+          name: '@dereekb/dbx-web/editor-tab',
+          description: 'What an agent may ask an open editor page, for a host and a command'
+        },
+        {
           name: '@dereekb/dbx-web/layout-boxes',
           description: 'A picture with boxes that can be moved and resized'
         }

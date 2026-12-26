@@ -13,6 +13,7 @@
     "table/**",
     "layout-boxes/**",
     "editor/**",
+    "editor-tab/**",
     "**/*.spec.ts",
     "vite.config.ts",
     "vite.config.mts",

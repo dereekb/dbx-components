@@ -474,6 +474,18 @@ $proposal-text-color: var(--dbx-editor-proposal-text-color-current, var(--dbx-ed
   .dbx-editor-row-actions {
     padding-top: var(--dbx-padding-1);
   }
+
+  .dbx-editor-tab-switch {
+    display: block;
+  }
+
+  // one line that is always there, so that nothing below it moves when it says something else
+  .dbx-editor-tab-switch-state {
+    min-height: 1lh;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
 }
 
 @mixin theme($theme-config) {

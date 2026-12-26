@@ -52,6 +52,7 @@ import {
   provideDbxWebFilePreviewServiceEntries,
   provideDbxWebPageTitleService
 } from '@dereekb/dbx-web';
+import { dbxEditorTabHostLink, provideDbxEditorTab } from '@dereekb/dbx-web/editor';
 import {
   DEMO_AUTH_CLAIMS_SERVICE,
   DEMO_API_AUTH_CLAIMS_ONBOARDED_TOKEN,
@@ -375,6 +376,7 @@ export const APP_CONFIG: ApplicationConfig = {
     provideDbxUIRouterService(),
     provideDbxStorage(),
     provideDbxFilterStorage(),
+    provideDbxEditorTab((tab) => dbxEditorTabHostLink({ tab })),
     provideDbxAssetLoader(),
     provideDbxAppAuth({
       dbxAppAuthRoutes: {

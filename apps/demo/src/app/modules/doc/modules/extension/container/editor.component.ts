@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { DbxButtonComponent, DbxContentContainerDirective } from '@dereekb/dbx-web';
-import { DbxEditorBarComponent, DbxEditorChangeListComponent, DbxEditorDirective, DbxEditorEntryListComponent, DbxEditorFrameComponent, DbxEditorKeysDirective, DbxEditorMoveButtonsComponent, DbxEditorProblemListComponent, DbxEditorToolPanelComponent } from '@dereekb/dbx-web/editor';
+import { DbxEditorBarComponent, DbxEditorChangeListComponent, DbxEditorDirective, DbxEditorEntryListComponent, DbxEditorFrameComponent, DbxEditorKeysDirective, DbxEditorMoveButtonsComponent, DbxEditorProblemListComponent, DbxEditorTabSwitchComponent, DbxEditorToolPanelComponent } from '@dereekb/dbx-web/editor';
 import { map } from 'rxjs';
 import { DocFeatureExampleComponent } from '../../shared/component/feature.example.component';
 import { DocFeatureLayoutComponent } from '../../shared/component/feature.layout.component';
@@ -25,6 +25,7 @@ import { DOC_EXTENSION_EDITOR_EXAMPLE_PAGE_TOOLS, DOC_EXTENSION_EDITOR_EXAMPLE_P
     DbxEditorKeysDirective,
     DbxEditorMoveButtonsComponent,
     DbxEditorProblemListComponent,
+    DbxEditorTabSwitchComponent,
     DbxEditorToolPanelComponent,
     DocExtensionEditorExampleBoxListComponent,
     DocExtensionEditorExampleControlsComponent,
@@ -45,6 +46,11 @@ export class DocExtensionEditorComponent {
   readonly pictureSource = this.picture.server.source();
   readonly pictureTools = DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_TOOLS;
   readonly savedPicture = toSignal(this.picture.server.snapshot$.pipe(map((x) => x.document)));
+
+  /**
+   * What to type in a terminal, in the folder of the repository.
+   */
+  readonly tabCommands = ['node apps/demo/editor-tab.mjs serve', 'node apps/demo/editor-tab.mjs', 'node apps/demo/editor-tab.mjs select packing-text', 'node apps/demo/editor-tab.mjs --help'].join('\n');
 
   readonly isEditingPage = signal(true);
   readonly isEditingPicture = signal(true);

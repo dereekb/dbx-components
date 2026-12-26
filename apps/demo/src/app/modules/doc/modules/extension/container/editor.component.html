@@ -1,6 +1,11 @@
 <dbx-content-container>
   <doc-feature-layout header="Editor Extension" hint="A document editor for a person and an agent. The app draws its own page, and the editor adds selecting, arranging, undo, saving and proposals around it.">
     <p class="dbx-hint">Both examples are open at once, each with its own document and its own Undo. The keys, such as Cmd or Ctrl with Z, go to the one that was used last. Its bar has a thick line and a keyboard icon.</p>
+    <doc-feature-example header="An agent beside you" hint="With the switch on, a command in a terminal can read what is selected and what is not saved yet. It can also select things and show a proposal.">
+      <dbx-editor-tab-switch></dbx-editor-tab-switch>
+      <p>It needs a host on your computer, so it works where this app is served from its repository. Start the host in one terminal, and ask in another:</p>
+      <pre class="doc-editor-example-commands">{{ tabCommands }}</pre>
+    </doc-feature-example>
     <doc-feature-example header="A page" hint="Sections that are typed in, moved and hidden right on the page. Changes collect until they are published.">
       <p>The panel lists what differs from the published page. What an agent proposes is marked where it would land. Its button shows it on the page, accepts it or declines it.</p>
       <div class="dbx-button-wrap-group dbx-pt3">

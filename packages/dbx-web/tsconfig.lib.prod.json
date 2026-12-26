@@ -6,5 +6,5 @@
   "angularCompilerOptions": {
     "compilationMode": "partial"
   },
-  "exclude": ["mapbox/**", "calendar/**", "table/**", "layout-boxes/**", "editor/**", "**/*.spec.ts", "**/*.d.ts", "jest.config.ts"]
+  "exclude": ["mapbox/**", "calendar/**", "table/**", "layout-boxes/**", "editor/**", "editor-tab/**", "**/*.spec.ts", "**/*.d.ts", "jest.config.ts"]
 }

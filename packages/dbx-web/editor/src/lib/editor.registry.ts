@@ -1,5 +1,6 @@
 import { computed, Injectable, type Signal, signal } from '@angular/core';
 import { type Maybe } from '@dereekb/util';
+import { type DbxEditorCanvas } from './editor.canvas';
 import { type DbxEditorSession } from './editor.session';
 
 /**
@@ -11,6 +12,21 @@ export type DbxEditorActivity = 'active' | 'inactive';
  * Removes an editor from the {@link DbxEditorRegistry} again.
  */
 export type DbxEditorUnregisterFunction = () => void;
+
+/**
+ * Where an open editor is, for what works on the page around it and has only its session.
+ */
+export interface DbxEditorRegistryInfo {
+  /**
+   * The element of the editor.
+   */
+  readonly element: HTMLElement;
+  /**
+   * The name of the document.
+   */
+  readonly labelSignal: Signal<Maybe<string>>;
+  readonly canvas: DbxEditorCanvas;
+}
 
 /**
  * Knows the editors that are open, and which of them was used last. The keys go to that one.
@@ -26,6 +42,7 @@ export type DbxEditorUnregisterFunction = () => void;
 @Injectable({ providedIn: 'root' })
 export class DbxEditorRegistry {
   private readonly _editorsSignal = signal<readonly DbxEditorSession[]>([]);
+  private readonly _infos = new WeakMap<DbxEditorSession, DbxEditorRegistryInfo>();
 
   /**
    * The open editors, in the order they were used. The one used last is at the end, and those nobody used yet come first.
@@ -40,11 +57,30 @@ export class DbxEditorRegistry {
    * Adds an editor. It is not active before somebody uses it, unless it is the only one.
    *
    * @param session - Its session.
+   * @param info - Where it is on the page.
    * @returns Removes it again.
    */
-  register(session: DbxEditorSession): DbxEditorUnregisterFunction {
+  register(session: DbxEditorSession, info?: Maybe<DbxEditorRegistryInfo>): DbxEditorUnregisterFunction {
+    if (info != null) {
+      this._infos.set(session, info);
+    }
+
     this._editorsSignal.update((x) => [session, ...x]);
-    return () => this._editorsSignal.update((x) => x.filter((y) => y !== session));
+
+    return () => {
+      this._infos.delete(session);
+      this._editorsSignal.update((x) => x.filter((y) => y !== session));
+    };
+  }
+
+  /**
+   * Where an open editor is.
+   *
+   * @param session - Its session.
+   * @returns What was registered with it. None = nothing was, or it is not open.
+   */
+  infoOf(session: DbxEditorSession): Maybe<DbxEditorRegistryInfo> {
+    return this._infos.get(session);
   }
 
   /**

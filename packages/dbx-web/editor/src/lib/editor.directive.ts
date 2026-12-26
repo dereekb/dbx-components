@@ -151,7 +151,7 @@ export class DbxEditorDirective<D = unknown, E = unknown, U = unknown> {
 
     effect((onCleanup) => {
       if (this._isOpenSignal()) {
-        onCleanup(this._registry.register(session));
+        onCleanup(this._registry.register(session, { element, labelSignal: this.label, canvas: this._canvas }));
 
         // somebody may have picked the document in here
         if (element.contains(document.activeElement)) {

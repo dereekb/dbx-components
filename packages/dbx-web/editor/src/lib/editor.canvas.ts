@@ -414,6 +414,17 @@ export class DbxEditorCanvas {
     this._panelElementSignal()?.focus({ preventScroll: true });
   }
 
+  /**
+   * Scrolls to a thing on the page, or to what holds it when it is not drawn itself. It does nothing when that is in sight already, and never moves the focus.
+   *
+   * @param address - The thing.
+   */
+  bringIntoView(address: DbxEditorAddress): void {
+    const drawn = this.drawnAddressOf(address);
+    const element = drawn == null ? undefined : this.elementOf(drawn, false);
+    element?.scrollIntoView({ block: 'nearest' });
+  }
+
   // MARK: Refusals
   /**
    * Shows why something is not as somebody wanted it, for as long as the signal has a value.
