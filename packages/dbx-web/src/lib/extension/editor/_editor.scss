@@ -1,3 +1,7 @@
+// the first one is set only in an editor that the keys do not go to
+$mark-color: var(--dbx-editor-mark-color-current, var(--dbx-editor-mark-color, var(--mat-sys-primary)));
+$mark-text-color: var(--dbx-editor-mark-text-color-current, var(--dbx-editor-mark-text-color, var(--mat-sys-on-primary)));
+
 // MARK: Mixin
 //
 // Everything is in `core()`, since none of it depends on the theme config.
@@ -6,7 +10,8 @@
 // transform on something of the page: the page has to look the same with the editor around it and without.
 //
 // Override points:
-//   --dbx-editor-mark-color   → outline of what is selected or under the pointer, the grip and the drop line (`--mat-sys-primary`)
+//   --dbx-editor-mark-color   → outline of what is selected or under the pointer, the grip and the drop line (`--mat-sys-primary`).
+//                               It is gray (`--mat-sys-outline`) in an editor that the keys do not go to
 //   --dbx-editor-mark-text-color → text on the grip of a section (`--mat-sys-on-primary`)
 //   --dbx-editor-news-color   → what somebody else changed a moment ago (`--mat-sys-tertiary`)
 //   --dbx-editor-panel-width  → width of the panel beside the page (22rem)
@@ -14,11 +19,21 @@
 //   --dbx-editor-sticky-top   → where the bar and the panel stop when the page scrolls, such as below an app's own bar (0px)
 //   --dbx-editor-gap          → space between the page and the panel (`--dbx-padding-3`)
 //
+// Set by `[dbxEditor]` while several editors are open:
+//   .dbx-editor-active, .dbx-editor-inactive → whether the keys go to this one
+//
 // Set by `dbx-editor-frame`, and good to read in an app's own styles:
 //   .dbx-editor-frame-stacked → on the frame while the panel is under the page
 //   --dbx-editor-bar-height-current, --dbx-editor-panel-width-current, --dbx-editor-messages-height-current
 //   --dbx-editor-view-height-current → how much can be seen of the element that scrolls around the frame. Not set when the window scrolls
 @mixin core() {
+  // MARK: Several editors
+  // the keys go to one of them. Its bar says so with a line and an icon too, not only by color
+  .dbx-editor-inactive {
+    --dbx-editor-mark-color-current: var(--mat-sys-outline);
+    --dbx-editor-mark-text-color-current: var(--mat-sys-surface);
+  }
+
   // MARK: Page
   .dbx-editor-selectable {
     cursor: pointer;
@@ -27,25 +42,25 @@
   }
 
   .dbx-editor-selectable-hovered {
-    outline: 1px dashed var(--dbx-editor-mark-color, var(--mat-sys-primary));
+    outline: 1px dashed $mark-color;
   }
 
   .dbx-editor-selectable-selected {
-    outline: 2px dashed var(--dbx-editor-mark-color, var(--mat-sys-primary));
+    outline: 2px dashed $mark-color;
   }
 
   .dbx-editor-selectable-main {
-    outline: 2px solid var(--dbx-editor-mark-color, var(--mat-sys-primary));
+    outline: 2px solid $mark-color;
   }
 
   .dbx-editor-selectable:focus-visible {
-    outline: 3px solid var(--dbx-editor-mark-color, var(--mat-sys-primary));
+    outline: 3px solid $mark-color;
   }
 
   // it has the focus when nothing on it is left that could
   .dbx-editor-frame-page:focus-visible,
   .dbx-editor-frame-panel:focus-visible {
-    outline: 2px solid var(--dbx-editor-mark-color, var(--mat-sys-primary));
+    outline: 2px solid $mark-color;
     outline-offset: -2px;
   }
 
@@ -62,7 +77,7 @@
 
   // each marked element sets the color, so it does not get the one of a marked element around it
   .dbx-editor-selectable-touched {
-    --dbx-editor-touched-color-current: var(--dbx-editor-mark-color, var(--mat-sys-primary));
+    --dbx-editor-touched-color-current: #{$mark-color};
     animation: dbx-editor-touched 1.5s ease-out;
   }
 
@@ -125,8 +140,8 @@
     height: 28px;
     padding: 0 var(--dbx-padding-2);
     border-radius: var(--mat-sys-corner-extra-small);
-    background-color: var(--dbx-editor-mark-color, var(--mat-sys-primary));
-    color: var(--dbx-editor-mark-text-color, var(--mat-sys-on-primary));
+    background-color: $mark-color;
+    color: $mark-text-color;
     font: var(--mat-sys-label-medium);
     cursor: grab;
     pointer-events: auto;
@@ -158,8 +173,8 @@
   // the outline is all of it, since a line has no width or no height
   .dbx-editor-drop-line {
     position: absolute;
-    outline: 2px solid var(--dbx-editor-mark-color, var(--mat-sys-primary));
-    background-color: color-mix(in srgb, var(--dbx-editor-mark-color, var(--mat-sys-primary)) 16%, transparent);
+    outline: 2px solid $mark-color;
+    background-color: color-mix(in srgb, $mark-color 16%, transparent);
   }
 
   // below the thing and as wide, or wide enough to be read. It stays on the page at the right end
@@ -247,8 +262,26 @@
   }
 
   // always one line, whatever it says, so the bar never changes its height. On a narrow bar it wraps by itself to a line of its own
-  .dbx-editor-bar-status {
+  .dbx-editor-bar-end {
+    display: flex;
     flex: 1 1 16rem;
+    align-items: center;
+    min-width: 0;
+  }
+
+  // its room is always kept
+  .dbx-editor-bar-keys.mat-icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+    line-height: 18px;
+    color: $mark-color;
+    visibility: hidden;
+  }
+
+  .dbx-editor-bar-status {
+    flex: 1 1 auto;
     min-width: 0;
     min-height: 1lh;
     overflow: hidden;
@@ -259,6 +292,15 @@
 
   .dbx-editor-bar-status-text + .dbx-editor-bar-status-text {
     margin-inline-start: var(--dbx-padding-2);
+  }
+
+  // a shadow, so the bar keeps its height
+  .dbx-editor-active .dbx-editor-bar {
+    box-shadow: inset 0 3px 0 $mark-color;
+  }
+
+  .dbx-editor-active .dbx-editor-bar-keys {
+    visibility: visible;
   }
 
   // a layer below the bar: over the panel, which makes room for it, or over the top of the page when the panel is under it

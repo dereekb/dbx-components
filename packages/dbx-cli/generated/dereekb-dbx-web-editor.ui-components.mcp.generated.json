@@ -12,7 +12,7 @@
       "selector": "dbx-editor-bar",
       "className": "DbxEditorBarComponent",
       "module": "@dereekb/dbx-web/editor",
-      "description": "Undo, Redo and saving, and how the document is doing: what is unsaved, when it was last saved and by whom, a save that failed, a change that went over somebody else's, and unsaved changes that an earlier visit left in this browser.\n\nIt also warns before unsaved changes are lost: when the tab closes, and when a page change inside the app would leave the editor. In `each` mode a page change waits for the save instead, and asks only when that does not work.\n\nWhat is put into it shows after the buttons.\n\nIt never changes its height, so what is below it stays where it is. The messages hang below it as a layer: over the panel, which makes room for them, or over the top of the page when the panel is under it. What only informs has a button that puts it away.",
+      "description": "Undo, Redo and saving, and how the document is doing: what is unsaved, when it was last saved and by whom, a save that failed, a change that went over somebody else's, and unsaved changes that an earlier visit left in this browser.\n\nIt also warns before unsaved changes are lost: when the tab closes, and when a page change inside the app would leave the editor. In `each` mode a page change waits for the save instead, and asks only when that does not work.\n\nWhat is put into it shows after the buttons.\n\nWhile several editors are open, the bar of the one that the keys go to has a thick line and a keyboard icon. With a `dbxEditorLabel`, the name of the document is read out with the bar, and the question before unsaved changes are lost names it.\n\nIt never changes its height, so what is below it stays where it is. The messages hang below it as a layer: over the panel, which makes room for them, or over the top of the page when the panel is under it. What only informs has a button that puts it away.",
       "inputs": [
         {
           "name": "config",
@@ -70,7 +70,7 @@
       "selector": "[dbxEditor]",
       "className": "DbxEditorDirective",
       "module": "@dereekb/dbx-web/editor",
-      "description": "Opens a document in an editor, for everything inside the element.\n\nIt provides the `DbxEditorSession`, which the page, the tools, the lists and the app's own parts inject. And it turns clicks and keys on the page into a selection:\n\n- a click selects the innermost `[dbxEditorSelectable]`, and with Shift, Cmd or Ctrl adds it or takes it out\n- a click beside everything selects nothing\n- a click in a `[dbxEditorOwnSelection]` is left to the app\n- a click on a link of the page selects, and does not follow the link\n- Enter and Space select what has the focus\n- Alt with the up or down arrow moves the `[dbxEditorSection]` that has the focus. With Shift too, it stays on its level\n\nWhen what has the focus goes, such as the button of a tool, the focus goes to what is selected, or to the panel when that did not change. So the next key never reaches nothing.",
+      "description": "Opens a document in an editor, for everything inside the element.\n\nIt provides the `DbxEditorSession`, which the page, the tools, the lists and the app's own parts inject. And it turns clicks and keys on the page into a selection:\n\n- a click selects the innermost `[dbxEditorSelectable]`, and with Shift, Cmd or Ctrl adds it or takes it out\n- a click beside everything selects nothing\n- a click in a `[dbxEditorOwnSelection]` is left to the app\n- a click on a link of the page selects, and does not follow the link\n- Enter and Space select what has the focus\n- Alt with the up or down arrow moves the `[dbxEditorSection]` that has the focus. With Shift too, it stays on its level\n\nSeveral editors can be open on one screen, each with its own document and its own Undo. The keys of `[dbxEditorKeys]` go to the one that was pressed or had the focus last. Only then the class `dbx-editor-active` or `dbx-editor-inactive` is on the element, the bar of the active one has a thick line and a keyboard icon, and the marks of the others are gray. Give each a `dbxEditorLabel`.\n\nWhen what has the focus goes, such as the button of a tool, the focus goes to what is selected, or to the panel when that did not change. So the next key never reaches nothing.",
       "inputs": [
         {
           "name": "dbxEditor",
@@ -90,6 +90,13 @@
           "name": "dbxEditorBackup",
           "type": "Maybe<boolean>",
           "description": "Whether unsaved changes are kept in this browser, and offered when the document opens again. Defaults to true.\n\nTurn it off for a computer that several people use. It counts for the documents that are opened after it, and needs `provideDbxStorage()`.",
+          "required": false,
+          "default": "undefined"
+        },
+        {
+          "name": "dbxEditorLabel",
+          "type": "Maybe<string>",
+          "description": "The name of the document, such as \"Weekly menu\". It is read out with the bar and the panel, and the question before unsaved changes are lost names it.",
           "required": false,
           "default": "undefined"
         }
@@ -170,7 +177,7 @@
       "selector": "[dbxEditorKeys]",
       "className": "DbxEditorKeysDirective",
       "module": "@dereekb/dbx-web/editor",
-      "description": "The keys of an editor, wherever the focus is. Put it on the `[dbxEditor]` element, or inside it.\n\n| Key | Does |\n|---|---|\n| Cmd or Ctrl with Z | Undo. With Shift, or Ctrl with Y: Redo. While somebody types in a field, both stay the browser's own |\n| Cmd or Ctrl with S | ends the open draft and saves, also while somebody types |\n| Escape | ends a drag. Otherwise it drops the open draft. With none open, it selects what holds the selected thing, and at the end nothing. When the focus is on the page, it goes along |\n\nThe keys that select and move a section belong to `[dbxEditor]`, since they need the focus on the page.\n\nA key that something else has handled already is left alone. With two editors on one screen, put it on one of them only.",
+      "description": "The keys of an editor, wherever the focus is. Put it on the `[dbxEditor]` element, or inside it.\n\n| Key | Does |\n|---|---|\n| Cmd or Ctrl with Z | Undo. With Shift, or Ctrl with Y: Redo. While somebody types in a field, both stay the browser's own |\n| Cmd or Ctrl with S | ends the open draft and saves, also while somebody types |\n| Escape | ends a drag. Otherwise it drops the open draft. With none open, it selects what holds the selected thing, and at the end nothing. When the focus is on the page, it goes along |\n\nThe keys that select and move a section belong to `[dbxEditor]`, since they need the focus on the page.\n\nA key that something else has handled already is left alone. With several editors on one screen, put it on each of them: the keys go to the one that was used last. When that one has none, no other takes them.",
       "inputs": [
         {
           "name": "dbxEditorKeys",

@@ -3,6 +3,7 @@ import { outputToObservable } from '@angular/core/rxjs-interop';
 import { cleanSubscription } from '@dereekb/dbx-core';
 import { DbxErrorSnackbarService, DbxWindowKeyDownListenerDirective } from '@dereekb/dbx-web';
 import { DbxEditorCanvas, isDbxEditorTypingTarget } from './editor.canvas';
+import { DbxEditorRegistry } from './editor.registry';
 import { type DbxEditorCommitResult, DbxEditorSession } from './editor.session';
 
 /**
@@ -16,7 +17,7 @@ import { type DbxEditorCommitResult, DbxEditorSession } from './editor.session';
  *
  * The keys that select and move a section belong to `[dbxEditor]`, since they need the focus on the page.
  *
- * A key that something else has handled already is left alone. With two editors on one screen, put it on one of them only.
+ * A key that something else has handled already is left alone. With several editors on one screen, put it on each of them: the keys go to the one that was used last. When that one has none, no other takes them.
  *
  * @dbxWebComponent
  * @dbxWebSlug editor-keys
@@ -40,6 +41,7 @@ export class DbxEditorKeysDirective {
   private readonly _canvas = inject(DbxEditorCanvas);
   private readonly _errorSnackbar = inject(DbxErrorSnackbarService);
   private readonly _document = inject(DOCUMENT);
+  private readonly _registry = inject(DbxEditorRegistry);
 
   /**
    * Whether the keys work. Defaults to true.
@@ -52,7 +54,9 @@ export class DbxEditorKeysDirective {
   }
 
   private _onKeydown(event: KeyboardEvent): void {
-    if (this.enabled() && !event.defaultPrevented) {
+    const active = this._registry.activeSignal();
+
+    if (this.enabled() && !event.defaultPrevented && (active == null || active === this._session)) {
       const isCommand = (event.metaKey || event.ctrlKey) && !event.altKey;
       const isTyping = isDbxEditorTypingTarget(event.target);
       const key = event.key.toLowerCase(); // with Shift the key is `Z`

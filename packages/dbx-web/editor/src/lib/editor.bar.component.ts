@@ -1,10 +1,13 @@
-import { afterRenderEffect, Component, computed, Directive, DOCUMENT, effect, type ElementRef, inject, input, signal, viewChild } from '@angular/core';
+import { afterRenderEffect, Component, computed, Directive, DOCUMENT, effect, ElementRef, inject, input, Renderer2, signal, viewChild } from '@angular/core';
+import { MatIcon } from '@angular/material/icon';
 import { clean, cleanSubscription, DbxActionContextStoreSourceInstance } from '@dereekb/dbx-core';
 import { DbxActionModule, DbxActionSnackbarErrorDirective, type DbxActionTransitionSafetyType, DbxActionTransitionSafetyDirective, DbxButtonComponent, DbxButtonSpacerDirective, DbxErrorComponent, DbxErrorSnackbarService } from '@dereekb/dbx-web';
 import { type Maybe, type ReadableError } from '@dereekb/util';
 import { TransitionService } from '@uirouter/core';
 import { combineLatest, filter } from 'rxjs';
 import { dbxEditorRefused, type DbxEditorReplaced } from './editor';
+import { setDbxEditorAttributeFunction } from './editor.attribute';
+import { DbxEditorDirective } from './editor.directive';
 import { DbxEditorFrameComponent } from './editor.frame.component';
 import { type DbxEditorCommitResult, DbxEditorSession } from './editor.session';
 import { dbxEditorAuthorName, dbxEditorReplacedText, dbxEditorTimeText } from './editor.text';
@@ -61,6 +64,8 @@ export class DbxEditorUnsavedActionDirective {
  *
  * What is put into it shows after the buttons.
  *
+ * While several editors are open, the bar of the one that the keys go to has a thick line and a keyboard icon. With a `dbxEditorLabel`, the name of the document is read out with the bar, and the question before unsaved changes are lost names it.
+ *
  * It never changes its height, so what is below it stays where it is. The messages hang below it as a layer: over the panel, which makes room for them, or over the top of the page when the panel is under it. What only informs has a button that puts it away.
  *
  * @dbxWebComponent
@@ -89,10 +94,14 @@ export class DbxEditorUnsavedActionDirective {
         <dbx-button-spacer></dbx-button-spacer>
       }
       <ng-content></ng-content>
-      <div class="dbx-editor-bar-status dbx-hint" role="status" [attr.title]="statusTextsSignal().join(', ')">
-        @for (text of statusTextsSignal(); track $index) {
-          <span class="dbx-editor-bar-status-text">{{ text }}</span>
-        }
+      <div class="dbx-editor-bar-end">
+        <!-- always here, so its room is kept. It can be seen only in the active one of several editors -->
+        <mat-icon class="dbx-editor-bar-keys" aria-hidden="false" [attr.aria-label]="keysText" [attr.title]="keysText">keyboard</mat-icon>
+        <div class="dbx-editor-bar-status dbx-hint" role="status" [attr.title]="statusTextsSignal().join(', ')">
+          @for (text of statusTextsSignal(); track $index) {
+            <span class="dbx-editor-bar-status-text">{{ text }}</span>
+          }
+        </div>
       </div>
     </div>
     <div #messages class="dbx-editor-bar-messages" role="status">
@@ -121,16 +130,17 @@ export class DbxEditorUnsavedActionDirective {
     </div>
     @if (hasRouter) {
       <!-- an action of its own: an old success of the save button would let a page change through -->
-      <ng-container dbxAction dbxActionValue [dbxActionErrorHandler]="handleLeaveError" [dbxActionHandler]="handleLeave" [dbxActionTransitionSafety]="transitionSafetySignal()" dbxEditorUnsavedAction></ng-container>
+      <ng-container dbxAction dbxActionValue [dbxActionErrorHandler]="handleLeaveError" [dbxActionHandler]="handleLeave" [dbxActionTransitionSafety]="transitionSafetySignal()" [dbxActionTransitionSafetyPrompt]="leavePromptSignal()" dbxEditorUnsavedAction></ng-container>
     }
   `,
   host: {
     class: 'dbx-editor-bar'
   },
-  imports: [DbxActionModule, DbxActionSnackbarErrorDirective, DbxActionTransitionSafetyDirective, DbxButtonComponent, DbxButtonSpacerDirective, DbxEditorUnsavedActionDirective, DbxErrorComponent]
+  imports: [DbxActionModule, DbxActionSnackbarErrorDirective, DbxActionTransitionSafetyDirective, DbxButtonComponent, DbxButtonSpacerDirective, DbxEditorUnsavedActionDirective, DbxErrorComponent, MatIcon]
 })
 export class DbxEditorBarComponent {
   private readonly _errorSnackbar = inject(DbxErrorSnackbarService);
+  private readonly _editor = inject(DbxEditorDirective, { optional: true });
 
   readonly session = inject(DbxEditorSession);
   /**
@@ -142,6 +152,7 @@ export class DbxEditorBarComponent {
   readonly saveText = input<Maybe<string>>();
 
   readonly statusSignal = this.session.statusSignal;
+  readonly keysText = 'The keys go to this editor';
 
   readonly saveTextSignal = computed(() => {
     const config = this.config();
@@ -149,6 +160,14 @@ export class DbxEditorBarComponent {
   });
   readonly isManualSignal = computed(() => this.statusSignal().saveMode === 'manual');
   readonly transitionSafetySignal = computed<DbxActionTransitionSafetyType>(() => (this.isManualSignal() ? 'dialog' : 'auto'));
+
+  /**
+   * Each of several editors asks by itself, so the question names its document.
+   */
+  readonly leavePromptSignal = computed<Maybe<string>>(() => {
+    const label = this._editor?.label();
+    return label ? `You have unsaved changes in "${label}".` : undefined;
+  });
 
   readonly undoDisabledSignal = computed(() => this.statusSignal().undo == null);
   readonly redoDisabledSignal = computed(() => this.statusSignal().redo == null);
@@ -260,6 +279,14 @@ export class DbxEditorBarComponent {
       afterRenderEffect(() => frame.setMessagesElement(this.messagesElement().nativeElement));
       clean(() => frame.setMessagesElement(undefined));
     }
+
+    const setAttribute = setDbxEditorAttributeFunction(inject(Renderer2), inject<ElementRef<HTMLElement>>(ElementRef).nativeElement);
+
+    effect(() => {
+      const label = this._editor?.label() || undefined;
+      setAttribute('role', label == null ? undefined : 'group');
+      setAttribute('aria-label', label);
+    });
 
     // only while something is unsaved: a page that always listens is kept out of the browser's cache for going back
     effect((onCleanup) => {

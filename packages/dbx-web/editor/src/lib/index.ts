@@ -14,6 +14,7 @@ export * from './editor.move.buttons.component';
 export * from './editor.own.selection.directive';
 export * from './editor.page.directive';
 export * from './editor.problem.list.component';
+export * from './editor.registry';
 export * from './editor.row.list.component';
 export * from './editor.section.directive';
 export * from './editor.selectable.directive';

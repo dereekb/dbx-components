@@ -1,37 +1,13 @@
 <dbx-content-container>
   <doc-feature-layout header="Editor Extension" hint="A document editor for a person and an agent. The app draws its own page, and the editor adds selecting, arranging, undo, saving and proposals around it.">
-    <doc-feature-example
-      [header]="isPicture() ? 'A picture with boxes' : 'A page'"
-      [hint]="isPicture() ? 'dbx-layout-boxes-canvas inside of [dbxEditor]. A drag is a draft that ends as one change, and each change is saved at once.' : 'Sections that are typed in, moved and hidden right on the page. Changes collect until they are published.'">
+    <p class="dbx-hint">Both examples are open at once, each with its own document and its own Undo. The keys, such as Cmd or Ctrl with Z, go to the one that was used last. Its bar has a thick line and a keyboard icon.</p>
+    <doc-feature-example header="A page" hint="Sections that are typed in, moved and hidden right on the page. Changes collect until they are published.">
       <div class="dbx-button-wrap-group dbx-pt3">
-        <dbx-button text="A page" [raised]="!isPicture()" (buttonClick)="isPicture.set(false)"></dbx-button>
-        <dbx-button text="A picture with boxes" [raised]="isPicture()" (buttonClick)="isPicture.set(true)"></dbx-button>
-        <dbx-button stroked [icon]="isEditing() ? 'visibility' : 'edit'" [text]="isEditing() ? 'Close the editor and show only the page' : 'Open the editor again'" (buttonClick)="isEditing.set(!isEditing())"></dbx-button>
+        <dbx-button stroked [icon]="isEditingPage() ? 'visibility' : 'edit'" [text]="isEditingPage() ? 'Close the editor and show only the page' : 'Open the editor again'" (buttonClick)="isEditingPage.set(!isEditingPage())"></dbx-button>
       </div>
-      @if (!isEditing()) {
-        <p class="dbx-hint">The same component with no editor around it, as it was last saved. What was not saved is offered when the editor opens again.</p>
-      }
-      <div class="doc-editor-example">
-        @if (isPicture()) {
-          @if (isEditing()) {
-            <div [dbxEditor]="pictureSource" #pictureEditor="dbxEditor" dbxEditorSaveMode="each" dbxEditorKeys>
-              <dbx-editor-frame>
-                <dbx-editor-bar bar></dbx-editor-bar>
-                <doc-extension-editor-example-picture [picture]="pictureEditor.session.documentSignal()"></doc-extension-editor-example-picture>
-                <div panel>
-                  <doc-extension-editor-example-box-list [picture]="pictureEditor.session.documentSignal()"></doc-extension-editor-example-box-list>
-                  <dbx-editor-tool-panel [tools]="pictureTools" emptyText="Select a box."></dbx-editor-tool-panel>
-                  <dbx-editor-problem-list></dbx-editor-problem-list>
-                  <dbx-editor-entry-list></dbx-editor-entry-list>
-                </div>
-              </dbx-editor-frame>
-              <doc-extension-editor-example-controls [example]="picture"></doc-extension-editor-example-controls>
-            </div>
-          } @else {
-            <doc-extension-editor-example-picture [picture]="savedPicture()"></doc-extension-editor-example-picture>
-          }
-        } @else if (isEditing()) {
-          <div [dbxEditor]="pageSource" #pageEditor="dbxEditor" dbxEditorSaveMode="manual" dbxEditorKeys>
+      <div class="doc-editor-example doc-editor-example-page">
+        @if (isEditingPage()) {
+          <div [dbxEditor]="pageSource" #pageEditor="dbxEditor" dbxEditorLabel="A page" dbxEditorSaveMode="manual" dbxEditorKeys>
             <dbx-editor-frame>
               <dbx-editor-bar bar saveText="Publish"></dbx-editor-bar>
               <doc-extension-editor-example-page [page]="pageEditor.session.documentSignal()"></doc-extension-editor-example-page>
@@ -45,7 +21,33 @@
             <doc-extension-editor-example-controls [example]="page"></doc-extension-editor-example-controls>
           </div>
         } @else {
+          <p class="dbx-hint">The same component with no editor around it, as it was last saved. What was not saved is offered when the editor opens again.</p>
           <doc-extension-editor-example-page [page]="savedPage()"></doc-extension-editor-example-page>
+        }
+      </div>
+    </doc-feature-example>
+    <doc-feature-example header="A picture with boxes" hint="dbx-layout-boxes-canvas inside of [dbxEditor]. A drag is a draft that ends as one change, and each change is saved at once.">
+      <div class="dbx-button-wrap-group dbx-pt3">
+        <dbx-button stroked [icon]="isEditingPicture() ? 'visibility' : 'edit'" [text]="isEditingPicture() ? 'Close the editor and show only the picture' : 'Open the editor again'" (buttonClick)="isEditingPicture.set(!isEditingPicture())"></dbx-button>
+      </div>
+      <div class="doc-editor-example doc-editor-example-picture">
+        @if (isEditingPicture()) {
+          <div [dbxEditor]="pictureSource" #pictureEditor="dbxEditor" dbxEditorLabel="A picture with boxes" dbxEditorSaveMode="each" dbxEditorKeys>
+            <dbx-editor-frame>
+              <dbx-editor-bar bar></dbx-editor-bar>
+              <doc-extension-editor-example-picture [picture]="pictureEditor.session.documentSignal()"></doc-extension-editor-example-picture>
+              <div panel>
+                <doc-extension-editor-example-box-list [picture]="pictureEditor.session.documentSignal()"></doc-extension-editor-example-box-list>
+                <dbx-editor-tool-panel [tools]="pictureTools" emptyText="Select a box."></dbx-editor-tool-panel>
+                <dbx-editor-problem-list></dbx-editor-problem-list>
+                <dbx-editor-entry-list></dbx-editor-entry-list>
+              </div>
+            </dbx-editor-frame>
+            <doc-extension-editor-example-controls [example]="picture"></doc-extension-editor-example-controls>
+          </div>
+        } @else {
+          <p class="dbx-hint">The same component with no editor around it, as it was last saved. What was not saved is offered when the editor opens again.</p>
+          <doc-extension-editor-example-picture [picture]="savedPicture()"></doc-extension-editor-example-picture>
         }
       </div>
     </doc-feature-example>

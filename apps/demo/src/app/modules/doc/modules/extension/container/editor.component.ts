@@ -44,9 +44,6 @@ export class DocExtensionEditorComponent {
   readonly pictureTools = DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_TOOLS;
   readonly savedPicture = toSignal(this.picture.server.snapshot$.pipe(map((x) => x.document)));
 
-  /**
-   * One example at a time: with two editors on one page, both would answer the same keys.
-   */
-  readonly isPicture = signal(false);
-  readonly isEditing = signal(true);
+  readonly isEditingPage = signal(true);
+  readonly isEditingPicture = signal(true);
 }

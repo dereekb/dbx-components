@@ -5,6 +5,7 @@ import { type Work } from '@dereekb/rxjs';
 import { areEqualPOJOValues, type Maybe, type Pixels } from '@dereekb/util';
 import { of } from 'rxjs';
 import { DbxEditorCanvas } from './editor.canvas';
+import { DbxEditorDirective } from './editor.directive';
 import { DbxEditorMarksComponent } from './editor.marks.component';
 import { DbxEditorPageDirective } from './editor.page.directive';
 import { DbxEditorSession } from './editor.session';
@@ -65,7 +66,7 @@ interface DbxEditorFrameSizes {
           <dbx-error-reload error [message]="errorMessageSignal()" [reloadHandler]="handleReload"></dbx-error-reload>
         </dbx-loading>
       </div>
-      <div #panel class="dbx-editor-frame-panel" role="region" aria-label="Tools" tabindex="-1"><ng-content select="[panel]"></ng-content></div>
+      <div #panel class="dbx-editor-frame-panel" role="region" [attr.aria-label]="panelLabelSignal()" tabindex="-1"><ng-content select="[panel]"></ng-content></div>
     </div>
     <div class="cdk-visually-hidden" [id]="helpId">Press Enter to select. Press Escape to select what holds it. Press Alt with the up or down arrow key to move a section.</div>
   `,
@@ -87,6 +88,7 @@ export class DbxEditorFrameComponent {
   readonly panelElement = viewChild.required<ElementRef<HTMLElement>>('panel');
 
   private readonly _element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly _editor = inject(DbxEditorDirective, { optional: true });
   private readonly _document = inject(DOCUMENT);
   private readonly _messagesElementSignal = signal<Maybe<HTMLElement>>(undefined);
   private readonly _sizesSignal = signal<DbxEditorFrameSizes>({ isStacked: false, messagesHeight: 0 }, { equal: areEqualPOJOValues });
@@ -127,6 +129,13 @@ export class DbxEditorFrameComponent {
   readonly isLoadingSignal = computed(() => {
     const { value, error } = this.session.loadingStateSignal();
     return value == null && error == null;
+  });
+  /**
+   * With several editors on one screen, each panel is told apart by its document.
+   */
+  readonly panelLabelSignal = computed(() => {
+    const label = this._editor?.label();
+    return label ? `Tools, ${label}` : 'Tools';
   });
   readonly errorMessageSignal = computed(() => this.errorSignal()?.message || 'The document could not be loaded.');
 

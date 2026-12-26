@@ -1,4 +1,4 @@
-import { Directive, effect, ElementRef, inject, input, NgZone, untracked } from '@angular/core';
+import { computed, Directive, DOCUMENT, effect, ElementRef, inject, input, NgZone, untracked } from '@angular/core';
 import { clean, cleanSubscription } from '@dereekb/dbx-core';
 import { type Maybe, type Milliseconds } from '@dereekb/util';
 import { map, type Observable } from 'rxjs';
@@ -7,6 +7,7 @@ import { DbxEditorArranger, dbxEditorMoveKeyOf } from './editor.arranger';
 import { injectDbxEditorLocalBackupKeeper } from './editor.backup';
 import { DbxEditorCanvas, isDbxEditorMark, isDbxEditorTypingTarget } from './editor.canvas';
 import { keepDbxEditorFocus } from './editor.focus';
+import { DbxEditorRegistry } from './editor.registry';
 import { DEFAULT_DBX_EDITOR_SAVE_MODE, type DbxEditorSaveMode, DbxEditorSession } from './editor.session';
 import { DbxEditorStore } from './editor.store';
 
@@ -26,6 +27,8 @@ export const DBX_EDITOR_TOUCHED_TIME: Milliseconds = 1500;
  * - a click on a link of the page selects, and does not follow the link
  * - Enter and Space select what has the focus
  * - Alt with the up or down arrow moves the `[dbxEditorSection]` that has the focus. With Shift too, it stays on its level
+ *
+ * Several editors can be open on one screen, each with its own document and its own Undo. The keys of `[dbxEditorKeys]` go to the one that was pressed or had the focus last. Only then the class `dbx-editor-active` or `dbx-editor-inactive` is on the element, the bar of the active one has a thick line and a keyboard icon, and the marks of the others are gray. Give each a `dbxEditorLabel`.
  *
  * When what has the focus goes, such as the button of a tool, the focus goes to what is selected, or to the panel when that did not change. So the next key never reaches nothing.
  *
@@ -55,13 +58,16 @@ export const DBX_EDITOR_TOUCHED_TIME: Milliseconds = 1500;
   exportAs: 'dbxEditor',
   providers: [DbxEditorStore, { provide: DbxEditorSession, useExisting: DbxEditorStore }, DbxEditorCanvas, DbxEditorArranger],
   host: {
-    class: 'dbx-editor'
+    class: 'dbx-editor',
+    '[class.dbx-editor-active]': "activitySignal() === 'active'",
+    '[class.dbx-editor-inactive]': "activitySignal() === 'inactive'"
   }
 })
 export class DbxEditorDirective<D = unknown, E = unknown, U = unknown> {
   private readonly _canvas = inject(DbxEditorCanvas);
   private readonly _arranger = inject(DbxEditorArranger);
   private readonly _store = inject(DbxEditorStore) as DbxEditorStore<D, E, U>;
+  private readonly _registry = inject(DbxEditorRegistry);
   private readonly _backupKeeper = injectDbxEditorLocalBackupKeeper<E, U>();
 
   /**
@@ -80,9 +86,20 @@ export class DbxEditorDirective<D = unknown, E = unknown, U = unknown> {
   readonly backup = input<Maybe<boolean>>(undefined, { alias: 'dbxEditorBackup' });
 
   /**
+   * The name of the document, such as "Weekly menu". It is read out with the bar and the panel, and the question before unsaved changes are lost names it.
+   */
+  readonly label = input<Maybe<string>>(undefined, { alias: 'dbxEditorLabel' });
+
+  /**
    * The session, for the template around the page.
    */
   readonly session: DbxEditorSession<D, E, U> = this._store;
+  /**
+   * Whether the keys go to this editor. None = it is the only one that is open.
+   */
+  readonly activitySignal = computed(() => this._registry.activityOf(this.session as DbxEditorSession));
+
+  private readonly _isOpenSignal = computed(() => this.source() != null);
 
   constructor() {
     effect(() => {
@@ -99,6 +116,7 @@ export class DbxEditorDirective<D = unknown, E = unknown, U = unknown> {
       });
     });
 
+    this._registerWhileOpen();
     this._listenToPage();
     this._markTouched();
     keepDbxEditorFocus({ element: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement, canvas: this._canvas, session: this.session as DbxEditorSession });
@@ -118,6 +136,32 @@ export class DbxEditorDirective<D = unknown, E = unknown, U = unknown> {
     } else if (address != null) {
       this.session.setSelection(selected.includes(address) ? selected.filter((x) => x !== address) : [...selected, address]);
     }
+  }
+
+  /**
+   * Tells the registry that a document is open here, and when somebody uses this editor.
+   */
+  private _registerWhileOpen(): void {
+    const element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const document = inject(DOCUMENT);
+    const session = this.session as DbxEditorSession;
+    const events = ['pointerdown', 'click', 'focusin']; // a screen reader may press with a click only
+    const options = { capture: true, passive: true }; // something inside may keep them to itself
+    const onUse = () => this._registry.setActive(session);
+
+    effect((onCleanup) => {
+      if (this._isOpenSignal()) {
+        onCleanup(this._registry.register(session));
+
+        // somebody may have picked the document in here
+        if (element.contains(document.activeElement)) {
+          onUse();
+        }
+      }
+    });
+
+    inject(NgZone).runOutsideAngular(() => events.forEach((x) => element.addEventListener(x, onUse, options)));
+    clean(() => events.forEach((x) => element.removeEventListener(x, onUse, options)));
   }
 
   private _listenToPage(): void {

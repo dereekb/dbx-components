@@ -1,4 +1,4 @@
-import { Component, type EnvironmentProviders, input, provideZonelessChangeDetection, type Provider, signal } from '@angular/core';
+import { Component, type DebugElement, type EnvironmentProviders, input, provideZonelessChangeDetection, type Provider, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { NgTemplateOutlet } from '@angular/common';
 import { provideDbxRouterWebUiRouterProviderConfig } from '@dereekb/dbx-web';
@@ -108,13 +108,18 @@ export class TestTransitionService {
   }
 
   /**
-   * Tries to leave the page.
+   * Tries to leave the page. The hooks are asked one after the other, and the first that says no is the last one, as the router does it.
    *
    * @returns Whether every hook lets it through.
    */
   async leave(): Promise<boolean> {
-    const answers = await Promise.all(this.hooks.map((x) => x({})));
-    return answers.every((x) => x !== false);
+    let result = true;
+
+    for (const hook of this.hooks) {
+      result = result && (await hook({})) !== false;
+    }
+
+    return result;
   }
 }
 
@@ -167,22 +172,38 @@ export interface OpenTestComponentInput extends TestSourceInput {
   readonly providers?: Maybe<readonly (Provider | EnvironmentProviders)[]>;
 }
 
+export interface TestEditorPageConfig<H> {
+  readonly fixture: ComponentFixture<H>;
+  readonly server: TestServer;
+  readonly transitions: TestTransitionService;
+  /**
+   * What holds the element of the editor, since one host may have several editors. Defaults to the host.
+   */
+  readonly root?: Maybe<DebugElement>;
+}
+
 /**
  * The whole editor on a page, with what a spec does to it.
  */
-export class TestEditorPage {
-  constructor(
-    readonly fixture: ComponentFixture<TestEditorHostComponent>,
-    readonly server: TestServer,
-    readonly transitions: TestTransitionService
-  ) {}
+export class TestEditorPage<H = TestEditorHostComponent> {
+  readonly fixture: ComponentFixture<H>;
+  readonly server: TestServer;
+  readonly transitions: TestTransitionService;
+  readonly root: DebugElement;
+
+  constructor(config: TestEditorPageConfig<H>) {
+    this.fixture = config.fixture;
+    this.server = config.server;
+    this.transitions = config.transitions;
+    this.root = config.root ?? config.fixture.debugElement;
+  }
 
   get element(): HTMLElement {
-    return this.fixture.nativeElement as HTMLElement;
+    return this.root.nativeElement as HTMLElement;
   }
 
   get session(): DbxEditorSession<TestPage, TestEdit, TestUndo> {
-    return this.fixture.debugElement.children[0].injector.get(DbxEditorDirective).session as DbxEditorSession<TestPage, TestEdit, TestUndo>;
+    return this.root.children[0].injector.get(DbxEditorDirective).session as DbxEditorSession<TestPage, TestEdit, TestUndo>;
   }
 
   get selected(): readonly string[] {
@@ -303,7 +324,7 @@ export async function openTestPage(saveMode: DbxEditorSaveMode, input?: OpenTest
     fixture.componentInstance.tools.set(input.tools);
   }
 
-  const page = new TestEditorPage(fixture, server, transitions);
+  const page = new TestEditorPage({ fixture, server, transitions });
   await page.settle();
   return page;
 }

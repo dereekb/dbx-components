@@ -1453,6 +1453,19 @@
       "componentScope": "editor"
     },
     {
+      "cssVariable": "--dbx-editor-mark-color-current",
+      "source": "dbx-web",
+      "role": "color",
+      "intents": [
+        "editor mark color current"
+      ],
+      "description": "Component-scoped token (`editor`) declared in `packages/dbx-web/src/lib/extension/editor/_editor.scss`. Add a sassdoc `///` block above the declaration for richer guidance.",
+      "defaults": {
+        "light": "var(--mat-sys-outline)"
+      },
+      "componentScope": "editor"
+    },
+    {
       "cssVariable": "--dbx-editor-mark-text-color",
       "source": "dbx-web",
       "role": "color",
@@ -1462,6 +1475,19 @@
       "description": "Component-scoped override point (`editor`) read in `packages/dbx-web/src/lib/extension/editor/_editor.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `var(--mat-sys-on-primary)`.",
       "defaults": {
         "light": "var(--mat-sys-on-primary)"
+      },
+      "componentScope": "editor"
+    },
+    {
+      "cssVariable": "--dbx-editor-mark-text-color-current",
+      "source": "dbx-web",
+      "role": "color",
+      "intents": [
+        "editor mark text color current"
+      ],
+      "description": "Component-scoped token (`editor`) declared in `packages/dbx-web/src/lib/extension/editor/_editor.scss`. Add a sassdoc `///` block above the declaration for richer guidance.",
+      "defaults": {
+        "light": "var(--mat-sys-surface)"
       },
       "componentScope": "editor"
     },
@@ -1604,7 +1630,7 @@
       ],
       "description": "Component-scoped token (`editor`) declared in `packages/dbx-web/src/lib/extension/editor/_editor.scss`. Add a sassdoc `///` block above the declaration for richer guidance.",
       "defaults": {
-        "light": "var(--dbx-editor-mark-color, var(--mat-sys-primary))"
+        "light": "var(--dbx-editor-mark-color-current, var(--dbx-editor-mark-color, var(--mat-sys-primary)))"
       },
       "componentScope": "editor"
     },

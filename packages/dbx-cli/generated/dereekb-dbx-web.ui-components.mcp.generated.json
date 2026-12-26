@@ -874,6 +874,12 @@
           "type": "DbxActionTransitionSafetyType",
           "description": "",
           "required": false
+        },
+        {
+          "name": "dbxActionTransitionSafetyPrompt",
+          "type": "Maybe<string>",
+          "description": "What the dialog says is unsaved, as a sentence. Set it when several things on one screen can be unsaved, since each of them asks by itself.\n\nDefaults to \"You have unsaved changes on this page.\"",
+          "required": false
         }
       ],
       "outputs": [],
@@ -883,7 +889,7 @@
       "skillRefs": [
         "dbx__ref__dbx-component-patterns"
       ],
-      "example": "<form [dbxAction]=\"formAction\" dbxActionTransitionSafety>...</form>",
+      "example": "<form [dbxAction]=\"formAction\" dbxActionTransitionSafety=\"dialog\" dbxActionTransitionSafetyPrompt=\"You have unsaved changes in your profile.\">...</form>",
       "minimalExample": "<form [dbxActionTransitionSafety]></form>"
     },
     {
