@@ -28,6 +28,8 @@ export const DBX_EDITOR_TOUCHED_TIME: Milliseconds = 1500;
  * - Enter and Space select what has the focus
  * - Alt with the up or down arrow moves the `[dbxEditorSection]` that has the focus. With Shift too, it stays on its level
  *
+ * A thing may be drawn more than once, such as on the page and as a row of a list in the panel. The keys, the grip and the focus then go on with the one that was used last.
+ *
  * Several editors can be open on one screen, each with its own document and its own Undo. The keys of `[dbxEditorKeys]` go to the one that was pressed or had the focus last. Only then the class `dbx-editor-active` or `dbx-editor-inactive` is on the element, the bar of the active one has a thick line and a keyboard icon, and the marks of the others are gray. Give each a `dbxEditorLabel`.
  *
  * When what has the focus goes, such as the button of a tool, the focus goes to what is selected, or to the panel when that did not change. So the next key never reaches nothing.
@@ -208,10 +210,20 @@ export class DbxEditorDirective<D = unknown, E = unknown, U = unknown> {
     // going onto the grip of a section does not leave the section. During a drag only the dragged one is marked
     const onPointerOver = (event: Event) => {
       if (!arranger.isDragging() && !isDbxEditorMark(event.target)) {
-        canvas.setHovered(canvas.partAround(event.target)?.addressSignal());
+        const part = canvas.partAround(event.target);
+        canvas.setHovered(part?.addressSignal(), part?.element);
       }
     };
     const onPointerLeave = () => canvas.setHovered(undefined);
+
+    // the tools are no part of the page, so they do not change which one of a thing counts that is drawn twice
+    const onUse = (event: Event) => {
+      if (canvas.partAround(event.target) != null) {
+        canvas.setUsed(event.target as Element);
+      }
+    };
+    const useEvents = ['pointerdown', 'focusin'];
+    const useOptions = { capture: true, passive: true };
 
     // in the capture phase, since a link of the page may listen on itself
     element.addEventListener('click', onClick, { capture: true });
@@ -219,6 +231,7 @@ export class DbxEditorDirective<D = unknown, E = unknown, U = unknown> {
     zone.runOutsideAngular(() => {
       element.addEventListener('pointerover', onPointerOver, { passive: true });
       element.addEventListener('pointerleave', onPointerLeave, { passive: true });
+      useEvents.forEach((x) => element.addEventListener(x, onUse, useOptions));
     });
 
     clean(() => {
@@ -226,6 +239,7 @@ export class DbxEditorDirective<D = unknown, E = unknown, U = unknown> {
       element.removeEventListener('keydown', onKeydown);
       element.removeEventListener('pointerover', onPointerOver);
       element.removeEventListener('pointerleave', onPointerLeave);
+      useEvents.forEach((x) => element.removeEventListener(x, onUse, useOptions));
     });
   }
 

@@ -41,6 +41,114 @@ describe('DbxEditorCanvas', () => {
     document.documentElement.removeAttribute('style');
   });
 
+  describe('a thing that is drawn twice', () => {
+    beforeEach(() =>
+      draw(`
+        <main id="page" data-container=""><p id="a" data-section="a"></p><p id="b" data-section="b"><i id="in-b"></i></p></main>
+        <div id="panel" tabindex="-1">
+          <ul data-container=""><li id="row-a" data-section="a" tabindex="0"></li><li id="row-b" data-section="b" tabindex="0"></li></ul>
+        </div>`)
+    );
+
+    const sectionOf = (address: string, near?: string) => canvas.sectionOf(address, near == null ? undefined : one(near))?.element.id;
+
+    it('should be the first one, and then the nearest to what was used last', () => {
+      expect([sectionOf('a'), sectionOf('b')]).toEqual(['a', 'b']);
+      canvas.setUsed(one('row-a'));
+      expect([sectionOf('a'), sectionOf('b')]).toEqual(['row-a', 'row-b']);
+      canvas.setUsed(one('in-b'));
+      expect([sectionOf('a'), sectionOf('b')]).toEqual(['a', 'b']);
+      expect(sectionOf('a', 'row-b')).toBe('row-a');
+    });
+
+    it('should still know where that was when its element is gone', () => {
+      canvas.setUsed(one('row-a'));
+      one('row-a').remove();
+      expect(sectionOf('b')).toBe('row-b');
+    });
+
+    it('should have the focus there, while a proposal goes to the first one', () => {
+      canvas.setUsed(one('row-b'));
+      canvas.focusOn('a');
+      expect([document.activeElement?.id, canvas.elementOf('a')?.id]).toEqual(['row-a', 'a']);
+    });
+
+    it('should be under the pointer where the element is, and by the same rule without one', () => {
+      canvas.setHovered('b', one('row-b'));
+      expect(canvas.hoveredSection()?.element.id).toBe('row-b');
+      canvas.setHovered('b');
+      expect(canvas.hoveredSection()?.element.id).toBe('b');
+      canvas.setHovered(undefined, one('row-b'));
+      expect(canvas.hoveredSection()).toBeUndefined();
+    });
+
+    it('should tell how far each container is, for the keys', () => {
+      expect(canvas.layout().map((x) => x.distance)).toEqual([0, 0]);
+      canvas.setUsed(one('row-a'));
+      expect(canvas.layout().map((x) => x.distance)).toEqual([3, 1]);
+    });
+  });
+
+  describe('scrollers()', () => {
+    const size = (id: string, shown: number, whole: number) => {
+      Object.defineProperties(id === '' ? document.documentElement : one(id), { clientHeight: { value: shown, configurable: true }, scrollHeight: { value: whole, configurable: true } });
+    };
+
+    afterEach(() => {
+      ['clientHeight', 'scrollHeight'].forEach((x) => delete (document.documentElement as unknown as Record<string, unknown>)[x]);
+      delete (document as unknown as Record<string, unknown>)['scrollingElement'];
+    });
+
+    beforeEach(() => {
+      Object.defineProperty(document, 'scrollingElement', { value: document.documentElement, configurable: true }); // jsdom has none
+      draw(`
+        <div id="app" style="overflow-x: hidden; overflow-y: auto" data-box="0 50 1000 600">
+          <section data-box="0 -400 1000 1400">
+            <header id="bar" data-box="0 50 1000 40"></header>
+            <main id="page" data-container="" data-box="0 -300 600 1200"></main>
+            <aside id="clip" style="overflow-x: hidden; overflow-y: hidden" data-box="600 90 400 500">
+              <ul id="list" data-container="" style="overflow-x: hidden; overflow-y: auto" data-box="600 90 400 200">
+                <li data-container="row" data-section="row" data-box="600 2000 400 30"></li>
+              </ul>
+            </aside>
+          </section>
+        </div>`);
+      size('app', 600, 1400);
+      size('clip', 500, 900);
+      size('list', 200, 2500);
+    });
+
+    const scrollers = () => canvas.scrollers().map(({ element, view, isScrollingX, isScrollingY }) => [element.id, [view.left, view.top, view.right, view.bottom], isScrollingX, isScrollingY]);
+
+    it('should be what somebody can scroll, the innermost first, with what can be seen of it', () => {
+      expect(scrollers()).toEqual([
+        ['list', [600, 90, 1000, 290], false, true],
+        ['app', [0, 50, 1000, 650], false, true]
+      ]);
+    });
+
+    it('should begin below the bar once the page scrolls under that', () => {
+      canvas.setBarElement(one('bar'));
+      expect([canvas.barEdge(), scrollers().at(-1)?.[1]]).toEqual([90, [0, 90, 1000, 650]]);
+
+      one('bar').dataset['box'] = '0 -400 1000 40'; // at its own place, so it covers nothing
+      expect([canvas.barEdge(), scrollers().at(-1)?.[1]]).toEqual([undefined, [0, 50, 1000, 650]]);
+    });
+
+    it('should have the window last, unless that is told not to scroll', () => {
+      size('', window.innerHeight, 3000);
+      expect(scrollers().at(-1)).toEqual(['', [0, 0, window.innerWidth, window.innerHeight], false, true]);
+      document.body.style.overflowY = 'hidden'; // it counts for the window
+      expect(scrollers().map((x) => x[0])).toEqual(['list', 'app']);
+    });
+
+    it('should know the box around every place in it, without what a list has scrolled away', () => {
+      expect(canvas.containersBoxIn(one('app'))).toEqual({ left: 0, top: -300, right: 1000, bottom: 900 });
+      expect(canvas.containersBoxIn(one('list'))).toBeUndefined(); // it is a container, so all of it counts
+      expect(canvas.containersBoxIn(one('bar'))).toBeUndefined();
+    });
+  });
+
   describe('viewAround()', () => {
     it('should count everything around that scrolls or clips, each way for itself', () => {
       draw(`

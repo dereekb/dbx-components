@@ -141,6 +141,10 @@ $proposal-text-color: var(--dbx-editor-proposal-text-color-current, var(--dbx-ed
     align-items: flex-start;
   }
 
+  .dbx-editor-mark-hidden {
+    visibility: hidden;
+  }
+
   .dbx-editor-grip {
     display: flex;
     flex: 0 1 auto;
@@ -273,6 +277,12 @@ $proposal-text-color: var(--dbx-editor-proposal-text-color-current, var(--dbx-ed
     background-color: var(--mat-sys-error-container);
     color: var(--mat-sys-on-error-container);
     pointer-events: auto;
+  }
+
+  // the panel lies beside the page, so its row is all there is to hold on to
+  .dbx-editor-refusal-in-panel {
+    left: var(--dbx-editor-refusal-left-current, 0px);
+    max-width: var(--dbx-editor-refusal-width-current);
   }
 
   // MARK: Frame

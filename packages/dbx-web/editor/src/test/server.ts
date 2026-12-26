@@ -43,6 +43,10 @@ export interface TestSourceInput {
    * Which edits move a section. Defaults to {@link testEditsForMove}.
    */
   readonly editsForMove?: TestSource['editsForMove'];
+  /**
+   * What an address names. Defaults to {@link testPageNodeOf}.
+   */
+  readonly nodeOf?: Maybe<TestSource['nodeOf']>;
   readonly snapshot$?: Maybe<Observable<LoadingState<DbxEditorSnapshot<TestPage>>>>;
 }
 
@@ -117,7 +121,7 @@ export class TestServer {
       id: input?.id ?? 'page-1',
       snapshot$: input?.snapshot$ ?? this.snapshot$.pipe(map((x) => successResult(x))),
       entries$: this.entries$,
-      nodeOf: testPageNodeOf,
+      nodeOf: input?.nodeOf ?? testPageNodeOf,
       editsForMove: input?.editsForMove ?? testEditsForMove,
       ...(input?.hasNoPlaces ? undefined : { placeOf: testPlaceOf }),
       apply: async ({ document, change }) => {

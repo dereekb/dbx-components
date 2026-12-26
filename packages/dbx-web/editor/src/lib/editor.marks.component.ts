@@ -5,7 +5,7 @@ import { clean } from '@dereekb/dbx-core';
 import { DbxErrorComponent } from '@dereekb/dbx-web';
 import { areEqualPOJOValues, type ErrorInput, type Maybe, type Pixels } from '@dereekb/util';
 import { type DbxEditorAddress, type DbxEditorEntryId, type DbxEditorLanding, type DbxEditorProposal } from './editor';
-import { type DbxEditorArrangeContainer, type DbxEditorArrangeRect, dbxEditorLineOf } from './editor.arrange';
+import { type DbxEditorArrangeContainer, type DbxEditorArrangeRect, dbxEditorLineOf, dbxEditorRectIntersection } from './editor.arrange';
 import { DbxEditorArranger } from './editor.arranger';
 import { DbxEditorCanvas, type DbxEditorCanvasPart, type DbxEditorCanvasRefusal } from './editor.canvas';
 import { DbxEditorProposalMarkComponent } from './editor.proposal.mark.component';
@@ -43,6 +43,10 @@ interface DbxEditorMarkGrip extends DbxEditorMarkBox {
   readonly address: DbxEditorAddress;
   readonly label: string;
   readonly isInside: boolean;
+  /**
+   * Whether its section is out of sight during a drag. Taking the grip out would end that.
+   */
+  readonly isHidden: boolean;
 }
 
 interface DbxEditorMarkProposal {
@@ -65,6 +69,10 @@ function isSameDbxEditorMarkProposals(a: readonly DbxEditorMarkProposal[], b: re
 }
 
 interface DbxEditorMarkRefusal extends DbxEditorMarkBox {
+  /**
+   * Whether it lies over the panel, so beside the page.
+   */
+  readonly isInPanel: boolean;
   readonly error: ErrorInput;
 }
 
@@ -77,7 +85,9 @@ interface DbxEditorMarkRefusal extends DbxEditorMarkBox {
  *
  * It is a layer, so nothing on the page changes its size or its place, not during a drag either: the grip is what is dragged, and the section stays where it is until it is dropped.
  *
- * The grip is on the section under the pointer, or else on the selected one. While the pointer is inside the selected section it stays there, so that a section full of others can be taken too. A section that is scrolled out of its list has none.
+ * While a section is dragged near the edge of something that scrolls, such as a long list or the page, that scrolls.
+ *
+ * The grip is on the section under the pointer, or else on the selected one. One that is drawn more than once has it where the pointer is, or else where it was used last. While the pointer is inside the selected section it stays there, so that a section full of others can be taken too. A section that is scrolled out of its list has none.
  *
  * @dbxWebComponent
  * @dbxWebSlug editor-marks
@@ -98,13 +108,13 @@ interface DbxEditorMarkRefusal extends DbxEditorMarkBox {
 @Component({
   selector: 'dbx-editor-marks',
   template: `
-    <div #layer class="dbx-editor-marks-layer" cdkDropList cdkDropListSortingDisabled>
+    <div #layer class="dbx-editor-marks-layer" cdkDropList cdkDropListSortingDisabled cdkDropListAutoScrollDisabled>
       @if (gripSignal(); as grip) {
-        <div class="dbx-editor-mark" [class.dbx-editor-mark-inside]="grip.isInside" [style.left.px]="grip.left" [style.top.px]="grip.top" [style.width.px]="grip.width">
+        <div class="dbx-editor-mark" [class.dbx-editor-mark-inside]="grip.isInside" [class.dbx-editor-mark-hidden]="grip.isHidden" [style.left.px]="grip.left" [style.top.px]="grip.top" [style.width.px]="grip.width">
           <!-- the @if takes the grip out for one render, which ends its drag -->
           @if (!arranger.isGripOutSignal()) {
             <!-- hidden from screen readers and from Tab, since the keys and the move buttons do the same -->
-            <div class="dbx-editor-grip" aria-hidden="true" cdkDrag (cdkDragStarted)="arranger.start(grip.address)" (cdkDragMoved)="arranger.dragTo($event.pointerPosition)" (cdkDragEnded)="arranger.drop($event.dropPoint)" (click)="selectGrip()">
+            <div class="dbx-editor-grip" aria-hidden="true" cdkDrag (cdkDragStarted)="startDrag()" (cdkDragMoved)="arranger.dragTo($event.pointerPosition)" (cdkDragEnded)="arranger.drop($event.dropPoint)" (click)="selectGrip()">
               <mat-icon class="dbx-editor-grip-icon">drag_indicator</mat-icon>
               <span class="dbx-editor-grip-label">{{ grip.label }}</span>
               <ng-template cdkDragPreview>
@@ -133,7 +143,7 @@ interface DbxEditorMarkRefusal extends DbxEditorMarkBox {
       }
       <div role="alert">
         @for (refusal of refusalsSignal(); track $index) {
-          <div class="dbx-editor-refusal" [style.--dbx-editor-refusal-left-current.px]="refusal.left" [style.top.px]="refusal.top + refusal.height" [style.--dbx-editor-refusal-width-current.px]="refusal.width">
+          <div class="dbx-editor-refusal" [class.dbx-editor-refusal-in-panel]="refusal.isInPanel" [style.--dbx-editor-refusal-left-current.px]="refusal.left" [style.top.px]="refusal.top + refusal.height" [style.--dbx-editor-refusal-width-current.px]="refusal.width">
             <dbx-error [error]="refusal.error"></dbx-error>
           </div>
         }
@@ -168,6 +178,10 @@ export class DbxEditorMarksComponent {
    * Counts what moves the page without a render of ours: scrolling, and anything that changes its size.
    */
   private readonly _shiftCountSignal = signal(0);
+  /**
+   * The element the grip is on. A section may be drawn more than once.
+   */
+  private _gripElement: Maybe<HTMLElement>;
 
   readonly gripSignal = this._gripSignal.asReadonly();
   readonly lineSignal = this._lineSignal.asReadonly();
@@ -196,6 +210,12 @@ export class DbxEditorMarksComponent {
     afterRenderEffect({
       read: () => {
         const place = this.arranger.placeSignal();
+
+        // a list that stays in the window while the page scrolls has its place at the same point, and this layer has not
+        if (this.arranger.isDragging()) {
+          this._shiftCountSignal();
+        }
+
         this._lineSignal.set(place == null ? undefined : this._boxOf(place.line));
       }
     });
@@ -211,16 +231,31 @@ export class DbxEditorMarksComponent {
   }
 
   /**
+   * Begins to drag the section the grip is on.
+   */
+  startDrag(): void {
+    const address = this.gripSignal()?.address;
+
+    if (address != null) {
+      this.arranger.start(address, this._gripElement);
+    }
+  }
+
+  /**
    * A click on the grip that drags nothing selects its section, and gives it the focus that the press took away.
    */
   selectGrip(): void {
     const address = this.gripSignal()?.address;
 
     if (address != null) {
+      if (this._gripElement != null) {
+        this._canvas.setUsed(this._gripElement);
+      }
+
       this._session.setSelection([address]);
 
       if (this._canvas.hasNoFocus()) {
-        this._canvas.focusOn(address, this._canvas.isInPanel(this._canvas.sectionOf(address)?.element));
+        this._canvas.focusOn(address);
       }
     }
   }
@@ -263,19 +298,20 @@ export class DbxEditorMarksComponent {
     const section = this._gripSection();
     const address = section?.addressSignal();
     let result: Maybe<DbxEditorMarkGrip>;
+    this._gripElement = section?.element;
 
     if (section != null && address != null) {
       const rect = section.element.getBoundingClientRect();
       const view = this._viewAround(section.element);
-      // taking the grip out would end its drag
-      const shown = this.arranger.isDragging() ? rect : { left: Math.max(rect.left, view.left), top: Math.max(rect.top, view.top), right: Math.min(rect.right, view.right), bottom: Math.min(rect.bottom, view.bottom) };
+      const isDragging = this.arranger.isDragging();
+      const shown = dbxEditorRectIntersection(rect, view);
       const box = this._boxOf(shown);
       const isInside = box.top < GRIP_ROOM || shown.top - view.top < GRIP_ROOM;
       const isCut = shown.top !== rect.top || shown.bottom !== rect.bottom || shown.left !== rect.left || shown.right !== rect.right;
       const hasRoom = !isCut || (box.width >= GRIP_ROOM && box.height >= (isInside ? GRIP_ROOM : 1));
 
-      if (hasRoom) {
-        result = { ...box, address, label: this.arranger.labelOf(address), isInside };
+      if (hasRoom || isDragging) {
+        result = { ...box, address, label: this.arranger.labelOf(address), isInside, isHidden: !hasRoom };
       }
     }
 
@@ -294,8 +330,8 @@ export class DbxEditorMarksComponent {
 
   private _gripSection(): Maybe<DbxEditorCanvasPart> {
     const dragged = this._sectionOf(this.arranger.draggedSignal());
-    const hovered = this._sectionOf(this._canvas.hoveredSignal());
-    const selected = this._sectionOf(this._session.selectionSignal().at(-1)?.address);
+    const hovered = this._canvas.hoveredSection();
+    const selected = this._sectionOf(this._session.selectionSignal().at(-1)?.address, hovered?.element); // the one around the pointer, when it is drawn more than once
     const isInSelected = hovered != null && selected?.element.contains(hovered.element) === true;
     const isProposalShown = this._session.proposalsSignal().some((x) => x.isShown); // nothing is where it is drawn
     const marked = isInSelected ? selected : (hovered ?? selected);
@@ -380,26 +416,23 @@ export class DbxEditorMarksComponent {
   private _visibleBoxOf(element: HTMLElement): Maybe<DbxEditorMarkBox & { readonly hasRoom: boolean }> {
     const rect = element.getBoundingClientRect();
     const view = this._viewAround(element);
-    const shown = { left: Math.max(rect.left, view.left), top: Math.max(rect.top, view.top), right: Math.min(rect.right, view.right), bottom: Math.min(rect.bottom, view.bottom) };
+    const shown = dbxEditorRectIntersection(rect, view);
     const box = this._boxOf(shown);
     return box.width < 0 || box.height < 0 ? undefined : { ...box, hasRoom: box.top >= PROPOSAL_ROOM && shown.top - view.top >= PROPOSAL_ROOM };
   }
 
-  private _sectionOf(address: Maybe<DbxEditorAddress>): Maybe<DbxEditorCanvasPart> {
-    return address == null ? undefined : this._canvas.sectionOf(address);
+  private _sectionOf(address: Maybe<DbxEditorAddress>, near?: Maybe<HTMLElement>): Maybe<DbxEditorCanvasPart> {
+    return address == null ? undefined : this._canvas.sectionOf(address, near);
   }
 
   private _measureRefusal({ address, error, element, place, isAtPlace }: DbxEditorCanvasRefusal): Maybe<DbxEditorMarkRefusal> {
     const section = this._canvas.sectionOf(address);
     const ownElement = section?.addressSignal() === address ? section.element : this._canvas.elementOf(address);
-    const shownAt = element?.isConnected ? element : ownElement;
-    let rect: Maybe<DbxEditorArrangeRect> = isAtPlace && place != null ? undefined : shownAt?.getBoundingClientRect();
-
-    if (rect == null && place != null) {
-      rect = this._canvas.rectInWindow(place);
-    }
-
-    return rect == null ? undefined : { ...this._boxOf(rect), error };
+    const shownElement = element?.isConnected ? element : ownElement;
+    const shownAt = isAtPlace && place != null ? undefined : shownElement;
+    const placeRect = place == null ? undefined : this._canvas.rectInWindow(place);
+    const rect: Maybe<DbxEditorArrangeRect> = shownAt?.getBoundingClientRect() ?? placeRect;
+    return rect == null ? undefined : { ...this._boxOf(rect), error, isInPanel: shownAt == null ? this._canvas.isOverPanel(rect) : this._canvas.isInPanel(shownAt) };
   }
 
   /**

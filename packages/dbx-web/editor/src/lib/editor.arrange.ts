@@ -246,8 +246,25 @@ function partsOf(items: readonly DbxEditorArrangeItem[], spanOf: (item: DbxEdito
   return parts;
 }
 
-function rectAround(rects: readonly DbxEditorArrangeRect[]): DbxEditorArrangeRect {
+/**
+ * The smallest box around some others.
+ *
+ * @param rects - The boxes. One at least.
+ * @returns The box.
+ */
+export function dbxEditorRectAround(rects: readonly DbxEditorArrangeRect[]): DbxEditorArrangeRect {
   return { left: Math.min(...rects.map((x) => x.left)), top: Math.min(...rects.map((x) => x.top)), right: Math.max(...rects.map((x) => x.right)), bottom: Math.max(...rects.map((x) => x.bottom)) };
+}
+
+/**
+ * What two boxes have in common.
+ *
+ * @param a - One box.
+ * @param b - The other one.
+ * @returns The box. Its right edge is left of its left one, or its lower one above its upper one, when they have nothing in common.
+ */
+export function dbxEditorRectIntersection(a: DbxEditorArrangeRect, b: DbxEditorArrangeRect): DbxEditorArrangeRect {
+  return { left: Math.max(a.left, b.left), top: Math.max(a.top, b.top), right: Math.min(a.right, b.right), bottom: Math.min(a.bottom, b.bottom) };
 }
 
 /**
@@ -260,7 +277,7 @@ function rectAround(rects: readonly DbxEditorArrangeRect[]): DbxEditorArrangeRec
 function groupOf(items: readonly DbxEditorArrangeItem[], isRtl: boolean): ArrangeGroup {
   const below = partsOf(items, ({ rect }) => [rect.top, rect.bottom]);
   const beside = partsOf(items, ({ rect }) => (isRtl ? [-rect.right, -rect.left] : [rect.left, rect.right]));
-  const rect = rectAround(items.map((x) => x.rect));
+  const rect = dbxEditorRectAround(items.map((x) => x.rect));
   let result: ArrangeGroup;
 
   if (items.length === 1) {

@@ -163,7 +163,10 @@ export class DbxEditorBoxesDirective<D = unknown, E = unknown> {
     // a press takes a box by its place, so what the pointer marks must not be only what lies on top there
     const onPointerMove = (event: PointerEvent) => {
       if (event.buttons === 0) {
-        canvas.setHovered(this._addressOf(boxes.boxAt(event)?.id) ?? canvas.partAround(event.target)?.addressSignal());
+        const id = boxes.boxAt(event)?.id;
+        const address = this._addressOf(id);
+        const part = address == null ? canvas.partAround(event.target) : undefined;
+        canvas.setHovered(address ?? part?.addressSignal(), part?.element ?? boxes.boxElementsSignal().get(id ?? ''));
       }
     };
     const element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;

@@ -1,9 +1,10 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { afterNextRender, computed, DestroyRef, DOCUMENT, inject, Injectable, Injector, signal } from '@angular/core';
+import { afterNextRender, computed, DestroyRef, DOCUMENT, inject, Injectable, Injector, NgZone, signal } from '@angular/core';
 import { areEqualPOJOValues, type ErrorInput, type Maybe, type Pixels } from '@dereekb/util';
 import { type DbxEditorAddress, type DbxEditorPlace } from './editor';
 import { type DbxEditorArrangeContainer, type DbxEditorArrangeDirection, type DbxEditorArrangePoint, type DbxEditorArrangeRect, type DbxEditorDropPlace, dbxEditorDropPlaceAt, dbxEditorNextPlace, type DbxEditorPlaceTakesFunction } from './editor.arrange';
 import { DbxEditorCanvas, type DbxEditorCanvasRefusal } from './editor.canvas';
+import { dbxEditorDragScroll } from './editor.scroll';
 import { DbxEditorSession } from './editor.session';
 
 /**
@@ -79,6 +80,8 @@ export const DBX_EDITOR_DRAGGED_IS_GONE_CODE = 'EDITOR_DRAGGED_IS_GONE';
  *
  * Afterwards it tells a screen reader where the section is now and brings it into view. A section that was dragged by its grip has the focus then, so that the keys go on with it.
  *
+ * During a drag, whatever scrolls around the sections does so while the pointer is near one of its edges: a list by itself, what is around it, and the page.
+ *
  * Why a move did not work shows below the section, or where it was dropped when the section is out of sight or gone. That is so for a place that takes no section too: it is not offered during the drag, and a drop there says why. A drop beside every container gives the drag up, without a word.
  */
 @Injectable()
@@ -93,6 +96,7 @@ export class DbxEditorArranger {
   private readonly _dragSignal = signal<Maybe<DbxEditorArrangerDrag>>(undefined);
   private readonly _refusalSignal = signal<Maybe<DbxEditorCanvasRefusal>>(undefined);
   private readonly _isGripOutSignal = signal(false);
+  private readonly _scroll = dbxEditorDragScroll({ canvas: this._canvas, window: this._document.defaultView, zone: inject(NgZone), pointOf: () => this._dragSignal()?.point });
 
   /**
    * The moves so far. One runs after the other, since each key press starts from where the one before it left the section.
@@ -127,7 +131,7 @@ export class DbxEditorArranger {
 
   constructor() {
     this._canvas.registerRefusal(this._refusalSignal);
-    this._destroyRef.onDestroy(() => this._listenForEscape(false));
+    this._destroyRef.onDestroy(() => this._stopListening());
   }
 
   // MARK: Pointer
@@ -144,14 +148,19 @@ export class DbxEditorArranger {
    * Begins a drag. The section is selected, so the panel shows it.
    *
    * @param address - The section.
+   * @param element - The element that is dragged, when the section is drawn more than once. None = the nearest to what was used last.
    */
-  start(address: DbxEditorAddress): void {
+  start(address: DbxEditorAddress, element?: Maybe<Element>): void {
+    if (element != null) {
+      this._canvas.setUsed(element);
+    }
+
     this.clearRefusal();
     this._dragSignal.set({ address, label: this.labelOf(address), from: this._rectOf(address) });
     this._session.setSelection([address]);
     this._canvas.setHovered(undefined);
     this._canvas.setDragged(address);
-    this._listenForEscape(true);
+    this._document.addEventListener('keydown', this._onKeydown, { capture: true });
   }
 
   /**
@@ -166,6 +175,7 @@ export class DbxEditorArranger {
       const { address } = drag;
       const place = dbxEditorDropPlaceAt({ address, point, containers: this._canvas.layout(), takes: this._takes(address) });
       this._dragSignal.set({ ...drag, point, place });
+      this._scroll.start(point);
     }
   }
 
@@ -176,11 +186,21 @@ export class DbxEditorArranger {
     const drag = this._dragSignal();
 
     if (drag != null && !drag.isDropped) {
-      if (this._session.nodeOf(drag.address) == null) {
+      const address = this._session.nodeOf(drag.address)?.address;
+
+      if (address == null) {
         this.cancel();
         this._refusalSignal.set({ address: drag.address, error: { code: DBX_EDITOR_DRAGGED_IS_GONE_CODE, message: `${drag.label} was removed meanwhile, so it cannot be moved.` }, place: this._droppedAt(drag) });
-      } else if (drag.point != null) {
-        this.dragTo(drag.point);
+      } else {
+        // somebody else may have moved it, and it can have another address then
+        if (address !== drag.address) {
+          this._dragSignal.set({ ...drag, address });
+          this._canvas.setDragged(address);
+        }
+
+        if (drag.point != null) {
+          this.dragTo(drag.point);
+        }
       }
     }
   }
@@ -207,11 +227,11 @@ export class DbxEditorArranger {
       } else {
         const dropped: DbxEditorArrangerDrag = { ...drag, isDropped: true };
         const droppedAt = this._droppedAt(drag); // before the page scrolls
-        this._listenForEscape(false);
+        this._stopListening();
         this._dragSignal.set(dropped);
 
         try {
-          await this._run(() => this._move(address, place, droppedAt));
+          await this._run(() => this._move(this._addressNow(address), place, droppedAt));
         } finally {
           if (this._dragSignal() === dropped) {
             this._endDrag();
@@ -285,18 +305,19 @@ export class DbxEditorArranger {
         await this._whenRendered();
       }
 
+      const section = this._addressNow(address); // the press before this one may have changed it
       const selected = this._session.selectionSignal().at(-1)?.address;
-      const place = this._nextPlace(address, direction, isSameLevel === true);
+      const place = this._nextPlace(section, direction, isSameLevel === true);
       this.clearRefusal();
 
-      if (selected == null || this._canvas.sectionOf(selected)?.addressSignal() !== address) {
-        this._session.setSelection([address]);
+      if (selected == null || this._canvas.sectionOf(selected)?.addressSignal() !== section) {
+        this._session.setSelection([section]);
       }
 
       if (place == null) {
-        this._announce(`${this.labelOf(address)} cannot go further ${direction === 1 ? 'down' : 'up'}`);
+        this._announce(`${this.labelOf(section)} cannot go further ${direction === 1 ? 'down' : 'up'}`);
       } else {
-        await this._move(address, place, this._rectOf(address));
+        await this._move(section, place, this._rectOf(section));
       }
     });
   }
@@ -314,6 +335,16 @@ export class DbxEditorArranger {
   }
 
   // MARK: Internal
+  /**
+   * The address a section has by now. An app may have what holds it in the address, so that a move changes it.
+   *
+   * @param address - The address it had.
+   * @returns The one its node names. The same when it names nothing any more.
+   */
+  private _addressNow(address: DbxEditorAddress): DbxEditorAddress {
+    return this._session.nodeOf(address)?.address ?? address;
+  }
+
   private _nextPlace(address: DbxEditorAddress, direction: DbxEditorArrangeDirection, isSameLevel: boolean): Maybe<DbxEditorPlace> {
     return dbxEditorNextPlace({ address, direction, isSameLevel, containers: this._canvas.layout(), takes: this._takes(address) });
   }
@@ -362,8 +393,9 @@ export class DbxEditorArranger {
 
       if (error == null) {
         await this._whenRendered();
-        canvas.sectionOf(address)?.element.scrollIntoView({ block: 'nearest' });
-        this._announce(this._movedText(address, holderBefore));
+        const moved = this._addressNow(address);
+        canvas.sectionOf(moved)?.element.scrollIntoView({ block: 'nearest' });
+        this._announce(this._movedText(moved, holderBefore));
       } else if (!isThere) {
         this._refusalSignal.set({ address, error, place: refusedAt, isAtPlace: this._isOutOfSight(address) });
       }
@@ -377,8 +409,7 @@ export class DbxEditorArranger {
    */
   private _focusOnDragged(address: DbxEditorAddress): void {
     if (this._canvas.hasNoFocus()) {
-      const element = this._canvas.sectionOf(address)?.element;
-      this._canvas.focusOn(address, this._canvas.isInPanel(element));
+      this._canvas.focusOn(this._addressNow(address));
     }
   }
 
@@ -407,7 +438,7 @@ export class DbxEditorArranger {
   }
 
   private _isInWindow(bottom: Pixels): boolean {
-    return bottom >= 0 && bottom + REFUSAL_ROOM <= (this._document.defaultView?.innerHeight ?? Infinity);
+    return bottom >= (this._canvas.barEdge() ?? 0) && bottom + REFUSAL_ROOM <= (this._document.defaultView?.innerHeight ?? Infinity);
   }
 
   /**
@@ -436,7 +467,9 @@ export class DbxEditorArranger {
   }
 
   private _holderOf(address: DbxEditorAddress): Maybe<DbxEditorArrangeContainer> {
-    return this._canvas.layout().find((x) => x.items.some((y) => y.address === address));
+    const holders = this._canvas.layout().filter((x) => x.items.some((y) => y.address === address));
+    const distance = Math.min(...holders.map((x) => x.distance ?? 0));
+    return holders.find((x) => (x.distance ?? 0) === distance);
   }
 
   /**
@@ -470,24 +503,21 @@ export class DbxEditorArranger {
   }
 
   private _endDrag(): void {
-    this._listenForEscape(false);
+    this._stopListening();
     this._dragSignal.set(undefined);
     this._canvas.setDragged(undefined);
+  }
+
+  private _stopListening(): void {
+    this._scroll.stop();
+    this._document.removeEventListener('keydown', this._onKeydown, { capture: true });
   }
 
   /**
    * While a drag runs, Escape belongs to it: neither the open draft nor the selection goes, and it works without `[dbxEditorKeys]`.
    *
-   * @param isListening - Whether a drag runs.
+   * @param event - The key press.
    */
-  private _listenForEscape(isListening: boolean): void {
-    this._document.removeEventListener('keydown', this._onKeydown, { capture: true });
-
-    if (isListening) {
-      this._document.addEventListener('keydown', this._onKeydown, { capture: true });
-    }
-  }
-
   private readonly _onKeydown = (event: KeyboardEvent) => {
     const address = this.draggedSignal();
 

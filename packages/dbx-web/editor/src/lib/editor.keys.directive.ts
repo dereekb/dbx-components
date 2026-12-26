@@ -102,7 +102,7 @@ export class DbxEditorKeysDirective {
 
       // the next key must not reach what is not selected any more, such as a box that the arrow keys move
       if (this._canvas.isInPage(activeElement)) {
-        this._canvas.focusOn(main.parent, this._canvas.isInPanel(activeElement));
+        this._canvas.focusOn(main.parent);
       }
     }
   }

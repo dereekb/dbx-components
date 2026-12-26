@@ -75,11 +75,12 @@ export function keepDbxEditorFocus(config: KeepDbxEditorFocusConfig): void {
     }
   };
 
-  const giveBack = ({ address, isInPanel, selected }: DbxEditorLastFocus) => {
+  const giveBack = ({ address: lastAddress, isInPanel, selected }: DbxEditorLastFocus) => {
     const main = mainAddress();
+    const address = lastAddress == null ? undefined : session.nodeOf(lastAddress)?.address; // a move may have changed it
 
     if (address != null && canvas.elementOf(address) != null) {
-      canvas.focusOn(address, isInPanel);
+      canvas.focusOn(address);
     } else if (isInPanel && selected === main) {
       canvas.focusOnPanel();
     } else {

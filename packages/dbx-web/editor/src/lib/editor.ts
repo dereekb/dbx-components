@@ -498,6 +498,8 @@ export interface DbxEditorDocumentSource<D, E, U = unknown> {
    * What an address names in this document, or nothing when it names nothing.
    *
    * It is synchronous, since it only looks something up in a document that is already here.
+   *
+   * The node may have another address than the one asked for. An app with the holder in the address answers with the new one for a section that was moved, and the editor goes on with that.
    */
   nodeOf(document: D, address: DbxEditorAddress): Maybe<DbxEditorNode>;
   /**

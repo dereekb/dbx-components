@@ -70,17 +70,51 @@ export class TestPageComponent {
   }
 }
 
+/**
+ * A list of what lies directly on the page, with the addresses it has there. It scrolls by itself.
+ */
+@Component({
+  selector: 'dbx-test-list',
+  template: `
+    <div class="list" style="overflow-y: auto" dbxEditorContainer>
+      @for (section of sectionsIn(); track section.id) {
+        <div [attr.data-row]="section.id" [dbxEditorSection]="section.id">{{ section.id }}</div>
+      }
+    </div>
+  `,
+  imports: [DbxEditorContainerDirective, DbxEditorSectionDirective]
+})
+export class TestListComponent {
+  readonly page = input<Maybe<TestPage>>();
+
+  sectionsIn() {
+    const page = this.page();
+    return page == null ? [] : testSectionsIn(page);
+  }
+}
+
 export const TEST_TOOLS: readonly DbxEditorTool<TestPage, TestEdit>[] = [
   { name: 'section.hide', label: 'Hide', kinds: ['heading', 'text'], max: 10, edits: ({ selection }) => selection.map((x) => ({ op: 'section.hide', section: x.address, hidden: true })) },
   { name: 'section.break', label: 'Break', kinds: ['heading'], edits: () => [{ op: 'section.remove', section: 'nope' }] }
 ];
+
+/**
+ * Where a second drawing of the sections is, in a list.
+ */
+export type TestListPlace = 'page' | 'panel';
 
 @Component({
   template: `
     <dbx-editor-frame [dbxEditor]="source()" #editor="dbxEditor" [dbxEditorSaveMode]="saveMode()" [dbxEditorBackup]="backup()" dbxEditorKeys>
       <dbx-editor-bar bar saveText="Publish"></dbx-editor-bar>
       <dbx-test-page [page]="editor.session.documentSignal()" [isRowPointerOnly]="isRowPointerOnly()"></dbx-test-page>
+      @if (listIn() === 'page') {
+        <dbx-test-list [page]="editor.session.documentSignal()"></dbx-test-list>
+      }
       <div panel>
+        @if (listIn() === 'panel') {
+          <dbx-test-list [page]="editor.session.documentSignal()"></dbx-test-list>
+        }
         <dbx-editor-tool-panel [tools]="tools()"></dbx-editor-tool-panel>
         <dbx-editor-move-buttons></dbx-editor-move-buttons>
         <dbx-editor-problem-list></dbx-editor-problem-list>
@@ -90,13 +124,14 @@ export const TEST_TOOLS: readonly DbxEditorTool<TestPage, TestEdit>[] = [
       </div>
     </dbx-editor-frame>
   `,
-  imports: [DbxEditorBarComponent, DbxEditorChangeListComponent, DbxEditorDirective, DbxEditorEntryListComponent, DbxEditorFrameComponent, DbxEditorKeysDirective, DbxEditorMoveButtonsComponent, DbxEditorProblemListComponent, DbxEditorToolPanelComponent, TestPageComponent]
+  imports: [DbxEditorBarComponent, DbxEditorChangeListComponent, DbxEditorDirective, DbxEditorEntryListComponent, DbxEditorFrameComponent, DbxEditorKeysDirective, DbxEditorMoveButtonsComponent, DbxEditorProblemListComponent, DbxEditorToolPanelComponent, TestListComponent, TestPageComponent]
 })
 export class TestEditorHostComponent {
   readonly source = signal<Maybe<TestSource>>(undefined);
   readonly saveMode = signal<DbxEditorSaveMode>('manual');
   readonly backup = signal<Maybe<boolean>>(undefined);
   readonly isRowPointerOnly = signal(false);
+  readonly listIn = signal<Maybe<TestListPlace>>(undefined);
   readonly tools = signal<readonly DbxEditorTool<TestPage, TestEdit>[]>(TEST_TOOLS);
 }
 
@@ -135,6 +170,8 @@ function mouseEvent(type: string, clientX: number, clientY: number): MouseEvent 
 /**
  * Gives the page a layout, which jsdom does not have: 400 wide, each section 50 high and a row of columns 100 high, 10 apart. The sections of a row lie side by side in it, 10 from its edges.
  *
+ * The list is beside it, from 500 to 700 and 90 high. Its rows are 30 high, and follow its `scrollTop`.
+ *
  * It is worked out from the DOM each time, so it follows the page.
  *
  * @param element - The element to measure.
@@ -153,6 +190,10 @@ export function testRectOf(element: Element): DOMRect {
       400,
       sections.reduce((sum, x) => sum + heightOf(x) + 10, -10)
     );
+  } else if (element.matches('.list')) {
+    result = new DOMRect(500, 0, 200, 90);
+  } else if (parent?.matches('.list')) {
+    result = new DOMRect(500, 30 * Array.from(parent.children).indexOf(element) - parent.scrollTop, 200, 30);
   } else if (parent?.matches('.sections')) {
     const before = Array.from(parent.children).slice(0, Array.from(parent.children).indexOf(element));
     result = new DOMRect(
@@ -176,6 +217,7 @@ export interface OpenTestComponentInput extends TestSourceInput {
    * Whether the row of columns takes sections by pointer only.
    */
   readonly isRowPointerOnly?: Maybe<boolean>;
+  readonly listIn?: Maybe<TestListPlace>;
   readonly tools?: Maybe<readonly DbxEditorTool<TestPage, TestEdit>[]>;
   readonly providers?: Maybe<readonly (Provider | EnvironmentProviders)[]>;
 }
@@ -327,6 +369,7 @@ export async function openTestPage(saveMode: DbxEditorSaveMode, input?: OpenTest
   fixture.componentInstance.saveMode.set(saveMode);
   fixture.componentInstance.backup.set(input?.backup);
   fixture.componentInstance.isRowPointerOnly.set(input?.isRowPointerOnly === true);
+  fixture.componentInstance.listIn.set(input?.listIn);
   fixture.componentInstance.source.set(server.source(input));
 
   if (input?.tools != null) {

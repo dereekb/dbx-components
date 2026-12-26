@@ -58,7 +58,7 @@ interface DbxEditorFrameSizes {
   selector: 'dbx-editor-frame',
   exportAs: 'dbxEditorFrame',
   template: `
-    <div class="dbx-editor-frame-bar" (dbxResized)="onBarResized($event)"><ng-content select="[bar]"></ng-content></div>
+    <div #bar class="dbx-editor-frame-bar" (dbxResized)="onBarResized($event)"><ng-content select="[bar]"></ng-content></div>
     <div class="dbx-editor-frame-body">
       <div #canvas class="dbx-editor-frame-canvas">
         <dbx-loading [loading]="isLoadingSignal()" [error]="errorSignal()">
@@ -90,11 +90,13 @@ export class DbxEditorFrameComponent {
 
   readonly helpId = `dbx-editor-help-${(_dbxEditorFrameCount += 1)}`;
 
+  readonly barElement = viewChild.required<ElementRef<HTMLElement>>('bar');
   readonly canvasElement = viewChild.required<ElementRef<HTMLElement>>('canvas');
   readonly panelElement = viewChild.required<ElementRef<HTMLElement>>('panel');
 
   private readonly _element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly _editor = inject(DbxEditorDirective, { optional: true });
+  private readonly _canvas = inject(DbxEditorCanvas);
   private readonly _document = inject(DOCUMENT);
   private readonly _messagesElementSignal = signal<Maybe<HTMLElement>>(undefined);
   private readonly _sizesSignal = signal<DbxEditorFrameSizes>({ isStacked: false, messagesHeight: 0 }, { equal: areEqualPOJOValues });
@@ -151,14 +153,18 @@ export class DbxEditorFrameComponent {
   };
 
   constructor() {
-    const canvas = inject(DbxEditorCanvas);
+    const canvas = this._canvas;
     canvas.setHelpId(this.helpId);
     clean(() => {
       canvas.setHelpId(undefined);
       canvas.setPanelElement(undefined);
+      canvas.setBarElement(undefined);
     });
 
-    afterRenderEffect(() => canvas.setPanelElement(this.panelElement().nativeElement));
+    afterRenderEffect(() => {
+      canvas.setPanelElement(this.panelElement().nativeElement);
+      canvas.setBarElement(this.barElement().nativeElement);
+    });
     this._watchSizes();
   }
 
@@ -178,16 +184,18 @@ export class DbxEditorFrameComponent {
   /**
    * Scrolls the panel so that a part of it is in sight. It never scrolls the page, so under the page it does nothing.
    *
-   * Nor does it while somebody is busy in another part of the panel: a list there would jump away under the pointer.
+   * Nor does it while somebody is busy in another part of the panel, or drags a section there: a list would jump away under the pointer.
    *
    * @param element - The part.
    */
   showInPanel(element: HTMLElement): void {
     const panel = this.panelElement().nativeElement;
     const hovered = Array.from(panel.querySelectorAll(':hover')).at(-1); // the innermost one
+    const dragged = this._canvas.draggedSignal();
+    const isDraggedInPanel = dragged != null && this._canvas.isInPanel(this._canvas.sectionOf(dragged)?.element);
     const isBusyElsewhere = [this._document.activeElement, hovered].some((x) => x != null && panel.contains(x) && !element.contains(x) && !x.contains(element));
 
-    if (!this.isStackedSignal() && !isBusyElsewhere) {
+    if (!this.isStackedSignal() && !isBusyElsewhere && !isDraggedInPanel) {
       const shown = panel.getBoundingClientRect();
       const { top, bottom } = element.getBoundingClientRect();
 
