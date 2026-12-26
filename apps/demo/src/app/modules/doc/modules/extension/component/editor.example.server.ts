@@ -48,7 +48,10 @@ export interface DocExtensionEditorExampleModel<D, E> {
    */
   readonly documentOf: (cells: DocExtensionEditorExampleCells, document: D) => D;
   readonly nodeOf: (document: D, address: DbxEditorAddress) => Maybe<DbxEditorNode>;
-  readonly editsForMove?: Maybe<(document: D, move: DbxEditorMove) => Maybe<readonly E[]>>;
+  /**
+   * The edits that move a thing, or why it cannot go there.
+   */
+  readonly editsForMove?: Maybe<(document: D, move: DbxEditorMove) => Maybe<readonly E[] | DbxEditorRefused>>;
   /**
    * Where a thing is. With it, a proposal is marked where it would put something.
    */

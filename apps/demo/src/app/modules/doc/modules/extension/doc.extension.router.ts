@@ -58,9 +58,13 @@ export const DOC_EXTENSION_TABLE_STATE: Ng2StateDeclaration = {
 };
 
 export const DOC_EXTENSION_EDITOR_STATE: Ng2StateDeclaration = {
-  url: '/editor',
+  url: '/editor?section',
   name: 'doc.extension.editor',
-  component: DocExtensionEditorComponent
+  component: DocExtensionEditorComponent,
+  params: {
+    // follows the selected section, see docExtensionEditorExampleUrl. It is dynamic, so the page stays and the editor's bar lets it pass
+    section: { dynamic: true, value: null, squash: true }
+  }
 };
 
 export const DOC_EXTENSION_STRUCTURE_STATE: Ng2StateDeclaration = {

@@ -8,16 +8,24 @@
     </doc-feature-example>
     <doc-feature-example header="A page" hint="Sections that are typed in, moved and hidden right on the page. Changes collect until they are published.">
       <p>The panel lists what differs from the published page. What an agent proposes is marked where it would land. Its button shows it on the page, accepts it or declines it.</p>
+      <ul>
+        <li>Drag a section by its handle, on the page or in the list. Hold it at an edge to scroll there. Alt with an arrow key moves the one that has the focus.</li>
+        <li>For a long way, drop it at the end of the bar, where it is held. Go to its new place and drag it down from the bar. By keyboard, Cmd or Ctrl with X holds a section, also in the middle of a drag, and Cmd or Ctrl with V puts it down.</li>
+        <li>The footer takes only text. Drop a photo there to see how a place says why it does not take something.</li>
+        <li>Select a photo and press “Somebody else edits this place” to see what others change.</li>
+        <li>The URL names the selected section. It follows while something is not published, but a link in the menu asks first.</li>
+      </ul>
       <div class="dbx-button-wrap-group dbx-pt3">
         <dbx-button stroked [icon]="isEditingPage() ? 'visibility' : 'edit'" [text]="isEditingPage() ? 'Close the editor and show only the page' : 'Open the editor again'" (buttonClick)="isEditingPage.set(!isEditingPage())"></dbx-button>
       </div>
       <div class="doc-editor-example doc-editor-example-page">
         @if (isEditingPage()) {
           <div [dbxEditor]="pageSource" #pageEditor="dbxEditor" dbxEditorLabel="A page" dbxEditorSaveMode="manual" dbxEditorKeys>
-            <dbx-editor-frame>
+            <dbx-editor-frame docExtensionEditorExampleUrl>
               <dbx-editor-bar bar saveText="Publish"></dbx-editor-bar>
               <doc-extension-editor-example-page [page]="pageEditor.session.documentSignal()"></doc-extension-editor-example-page>
               <div panel>
+                <doc-extension-editor-example-section-list [page]="pageEditor.session.documentSignal()"></doc-extension-editor-example-section-list>
                 <dbx-editor-tool-panel [tools]="pageTools" emptyText="Select a section."></dbx-editor-tool-panel>
                 <dbx-editor-move-buttons></dbx-editor-move-buttons>
                 <dbx-editor-change-list [differenceText]="differenceText"></dbx-editor-change-list>

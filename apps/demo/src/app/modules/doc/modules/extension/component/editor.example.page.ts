@@ -8,6 +8,11 @@ export type DocExtensionEditorExampleSectionKind = 'heading' | 'text' | 'photo' 
 export const DOC_EXTENSION_EDITOR_EXAMPLE_SECTION_KINDS: readonly DocExtensionEditorExampleSectionKind[] = ['heading', 'text', 'photo', 'columns'];
 
 /**
+ * The address of the footer. It is a part of every page, and no section: it cannot be moved, hidden or removed, and it takes only texts.
+ */
+export const DOC_EXTENSION_EDITOR_EXAMPLE_FOOTER: DbxEditorAddress = 'footer';
+
+/**
  * One section of the example page.
  *
  * Its place is its own two fields, `container` and `order`. So two people who move two sections never touch the same place.
@@ -16,10 +21,14 @@ export interface DocExtensionEditorExampleSection {
   readonly id: string;
   readonly kind: DocExtensionEditorExampleSectionKind;
   /**
-   * The columns it lies in. None = the page itself.
+   * The columns it lies in, or the footer. None = the page itself.
    */
   readonly container?: Maybe<string>;
   readonly order: number;
+  /**
+   * For columns: whether the first section is a tall one, with the others stacked beside it.
+   */
+  readonly tall?: Maybe<boolean>;
   readonly hidden?: Maybe<boolean>;
   readonly text?: Maybe<string>;
   readonly photo?: Maybe<DocExtensionEditorExamplePhotoId>;
@@ -84,7 +93,7 @@ export function docExtensionEditorExamplePhotoOf(id: Maybe<string>): DocExtensio
  * The sections that lie directly in one place, in order.
  *
  * @param page - The page.
- * @param container - The columns that hold them. None = the page itself.
+ * @param container - The columns that hold them, or the footer. None = the page itself.
  * @returns The sections, hidden ones too.
  */
 export function docExtensionEditorExampleSectionsIn(page: DocExtensionEditorExamplePage, container?: Maybe<string>): DocExtensionEditorExampleSection[] {
@@ -103,7 +112,25 @@ export function docExtensionEditorExampleSectionOf(page: DocExtensionEditorExamp
   return page.sections.find((x) => x.id === id);
 }
 
-function labelOfDocExtensionEditorExampleSection({ kind, text, photo }: DocExtensionEditorExampleSection): string {
+/**
+ * The columns on the page that a section could go into.
+ *
+ * @param page - The page.
+ * @param address - The section.
+ * @returns The columns, without the ones that hold it already.
+ */
+export function docExtensionEditorExampleOtherColumns(page: DocExtensionEditorExamplePage, address: Maybe<DbxEditorAddress>): DocExtensionEditorExampleSection[] {
+  const container = docExtensionEditorExampleSectionOf(page, address)?.container;
+  return docExtensionEditorExampleSectionsIn(page).filter((x) => x.kind === 'columns' && !x.hidden && x.id !== container);
+}
+
+/**
+ * What a person calls a section.
+ *
+ * @param section - The section.
+ * @returns The label, cut when it is long.
+ */
+export function labelOfDocExtensionEditorExampleSection({ kind, text, photo, tall }: DocExtensionEditorExampleSection): string {
   let label: string;
 
   switch (kind) {
@@ -111,7 +138,7 @@ function labelOfDocExtensionEditorExampleSection({ kind, text, photo }: DocExten
       label = docExtensionEditorExamplePhotoOf(photo).label;
       break;
     case 'columns':
-      label = 'Columns';
+      label = tall ? 'Tall columns' : 'Columns';
       break;
     default:
       label = text?.trim() || (kind === 'heading' ? 'Empty heading' : 'Empty text');
@@ -122,7 +149,7 @@ function labelOfDocExtensionEditorExampleSection({ kind, text, photo }: DocExten
 }
 
 /**
- * `text-1` names a section, and `text-1/text` the text in it.
+ * `text-1` names a section, `text-1/text` the text in it, and `footer` the footer.
  *
  * @param page - The page.
  * @param address - The address.
@@ -133,7 +160,9 @@ function docExtensionEditorExamplePageNodeOf(page: DocExtensionEditorExamplePage
   const section = docExtensionEditorExampleSectionOf(page, address);
   let result: Maybe<DbxEditorNode>;
 
-  if (section != null && slot == null) {
+  if (address === DOC_EXTENSION_EDITOR_EXAMPLE_FOOTER) {
+    result = { address, kind: 'footer', label: 'Footer' };
+  } else if (section != null && slot == null) {
     result = { address, kind: section.kind, label: labelOfDocExtensionEditorExampleSection(section), parent: section.container };
   } else if (section != null && slot === 'text' && section.text != null) {
     result = { address, kind: `${section.kind}.text`, label: 'Text', parent: section.id };
@@ -167,9 +196,11 @@ export function docExtensionEditorExampleOrderBefore(rest: readonly { readonly i
 function refusalForDocExtensionEditorExamplePlace(page: DocExtensionEditorExamplePage, section: Pick<DocExtensionEditorExampleSection, 'id' | 'kind'>, { container, before }: DocExtensionEditorExamplePlace): Maybe<DbxEditorRefused> {
   let result: Maybe<DbxEditorRefused>;
 
-  if (container != null && section.kind === 'columns') {
+  if (container === DOC_EXTENSION_EDITOR_EXAMPLE_FOOTER && section.kind !== 'text') {
+    result = dbxEditorRefused({ code: 'ONLY_TEXT', message: 'The footer takes only text.', at: section.id });
+  } else if (container != null && section.kind === 'columns') {
     result = dbxEditorRefused({ code: 'NO_COLUMNS_IN_COLUMNS', message: 'Columns cannot go into columns.', at: section.id });
-  } else if (container != null && !page.sections.some((x) => x.id === container && x.kind === 'columns')) {
+  } else if (container != null && container !== DOC_EXTENSION_EDITOR_EXAMPLE_FOOTER && !page.sections.some((x) => x.id === container && x.kind === 'columns')) {
     result = dbxEditorRefused({ code: 'NO_SUCH_CONTAINER', message: 'Those columns are not on the page any more.', at: container });
   } else if (before === section.id || (before != null && !docExtensionEditorExampleSectionsIn(page, container).some((x) => x.id === before))) {
     result = dbxEditorRefused({ code: 'NO_SUCH_PLACE', message: 'The section it should go before is not there any more.', at: before });
@@ -194,6 +225,8 @@ function editDocExtensionEditorExamplePage(page: DocExtensionEditorExamplePage, 
     const { section: id, kind, container } = edit;
     const refused = found == null ? refusalForDocExtensionEditorExamplePlace(page, { id, kind }, edit) : dbxEditorRefused({ code: 'EXISTS', message: 'That section is on the page already.', at: id });
     result = refused ?? { sections: [...page.sections, { id, kind, container, order: orderForDocExtensionEditorExamplePlace(page, id, edit), ...DOC_EXTENSION_EDITOR_EXAMPLE_NEW_SECTIONS[kind] }] };
+  } else if (edit.section === DOC_EXTENSION_EDITOR_EXAMPLE_FOOTER) {
+    result = dbxEditorRefused({ code: 'FOOTER', message: 'The footer is a part of every page. Only the texts in it can change.', at: edit.section });
   } else if (found == null) {
     result = dbxEditorRefused({ code: 'NO_SUCH_SECTION', message: 'That section is not on the page any more.', at: edit.section });
   } else {
@@ -222,10 +255,14 @@ function editDocExtensionEditorExamplePage(page: DocExtensionEditorExamplePage, 
 function cellsOfDocExtensionEditorExamplePage(page: DocExtensionEditorExamplePage): DocExtensionEditorExampleCells {
   const cells: DocExtensionEditorExampleCells = {};
 
-  page.sections.forEach(({ id, kind, container, order, hidden, text, photo }) => {
+  page.sections.forEach(({ id, kind, container, order, tall, hidden, text, photo }) => {
     cells[`${id}#kind`] = kind;
     cells[`${id}#place`] = { container: container ?? null, order };
     cells[`${id}#hidden`] = hidden === true;
+
+    if (tall != null) {
+      cells[`${id}#tall`] = tall;
+    }
 
     if (text != null) {
       cells[`${id}/text`] = text;
@@ -249,6 +286,7 @@ function docExtensionEditorExamplePageOf(cells: DocExtensionEditorExampleCells):
       id,
       kind: cells[`${id}#kind`] as DocExtensionEditorExampleSectionKind,
       ...(cells[`${id}#place`] as Pick<DocExtensionEditorExampleSection, 'container' | 'order'>),
+      tall: cells[`${id}#tall`] as Maybe<boolean>,
       hidden: cells[`${id}#hidden`] as boolean,
       text: cells[`${id}/text`] as Maybe<string>,
       photo: cells[`${id}#photo`] as Maybe<DocExtensionEditorExamplePhotoId>
@@ -256,10 +294,16 @@ function docExtensionEditorExamplePageOf(cells: DocExtensionEditorExampleCells):
   };
 }
 
-function docExtensionEditorExampleEditsForMove(page: DocExtensionEditorExamplePage, { address, container, before }: DbxEditorMove): Maybe<readonly DocExtensionEditorExamplePageEdit[]> {
+/**
+ * The edits of a move, or why the section cannot go there. A drop there shows that sentence.
+ *
+ * @param page - The page.
+ * @param move - The section and its new place.
+ * @returns The edits, or why not. None = it is no section.
+ */
+function docExtensionEditorExampleEditsForMove(page: DocExtensionEditorExamplePage, { address, container, before }: DbxEditorMove): Maybe<readonly DocExtensionEditorExamplePageEdit[] | DbxEditorRefused> {
   const section = page.sections.find((x) => x.id === address);
-  const isAllowed = section != null && refusalForDocExtensionEditorExamplePlace(page, section, { container, before }) == null;
-  return isAllowed ? [{ op: 'section.move', section: address, container, before }] : undefined;
+  return section == null ? undefined : (refusalForDocExtensionEditorExamplePlace(page, section, { container, before }) ?? [{ op: 'section.move', section: address, container, before }]);
 }
 
 /**
@@ -357,7 +401,18 @@ const DOC_EXTENSION_EDITOR_EXAMPLE_PAGE: DocExtensionEditorExamplePage = {
     { id: 'row-text', kind: 'text', container: 'row', order: 2, text: 'This text lies beside a photo. Both can leave the columns, and other sections can go in.' },
     { id: 'packing', kind: 'heading', order: 4, text: 'What to bring' },
     { id: 'packing-text', kind: 'text', order: 5, text: 'Water, a map and something warm.' },
-    { id: 'photo', kind: 'photo', order: 6, photo: 'harbor' }
+    { id: 'photo', kind: 'photo', order: 6, photo: 'harbor' },
+    { id: 'stay', kind: 'heading', order: 7, text: 'Where to stay' },
+    { id: 'huts', kind: 'columns', order: 8, tall: true },
+    { id: 'huts-photo', kind: 'photo', container: 'huts', order: 1, photo: 'desert' },
+    { id: 'huts-near', kind: 'text', container: 'huts', order: 2, text: 'The near hut has eight beds and a stove.' },
+    { id: 'huts-far', kind: 'text', container: 'huts', order: 3, text: 'The far hut is two hours on, with a view over the valley.' },
+    { id: 'huts-camp', kind: 'text', container: 'huts', order: 4, text: 'Tents are fine beside both.' },
+    { id: 'way', kind: 'heading', order: 9, text: 'The way there' },
+    { id: 'way-train', kind: 'text', order: 10, text: 'The first train leaves at seven, and the last one back at nine.' },
+    { id: 'way-photo', kind: 'photo', order: 11, photo: 'hills' },
+    { id: 'way-bus', kind: 'text', order: 12, text: 'A bus goes from the station to the first hut.' },
+    { id: 'contact', kind: 'text', container: DOC_EXTENSION_EDITOR_EXAMPLE_FOOTER, order: 1, text: 'Questions? Write to us before you pack.' }
   ]
 };
 
@@ -396,7 +451,7 @@ export function docExtensionEditorExamplePage(): DocExtensionEditorExample<DocEx
       const columns = docExtensionEditorExampleSectionsIn(page).find((x) => x.kind === 'columns');
       const first = docExtensionEditorExampleSectionsIn(page).find((x) => x.id !== section?.id);
       const isIntoColumns = section?.container == null && section?.kind !== 'columns' && columns != null;
-      return docExtensionEditorExampleEditsForMove(page, { address: section?.id ?? address, container: isIntoColumns ? columns.id : undefined, before: isIntoColumns ? undefined : first?.id });
+      return [{ op: 'section.move', section: section?.id ?? address, container: isIntoColumns ? columns.id : undefined, before: isIntoColumns ? undefined : first?.id }];
     }
   };
 }

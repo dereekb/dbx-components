@@ -16,8 +16,10 @@ import {
   type DocExtensionEditorExamplePageTool,
   type DocExtensionEditorExamplePhotoId,
   type DocExtensionEditorExampleSectionKind,
+  docExtensionEditorExampleOtherColumns,
   docExtensionEditorExampleSectionOf,
-  docExtensionEditorExampleSectionsIn
+  docExtensionEditorExampleSectionsIn,
+  labelOfDocExtensionEditorExampleSection
 } from './editor.example.page';
 import { DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_BUTTON_TOOLS, DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_LABEL, type DocExtensionEditorExamplePictureTool } from './editor.example.picture';
 
@@ -127,6 +129,33 @@ export class DocExtensionEditorExampleAddToolComponent {
   });
 }
 
+/**
+ * Puts a section into columns with a button, for somebody who cannot drag it there. It is the same edit that a drop makes.
+ */
+@Component({
+  selector: 'doc-extension-editor-example-into-tool',
+  template: `
+    <div class="dbx-button-wrap-group">
+      @for (columns of columnsSignal(); track columns.id) {
+        <dbx-button dbxAction [dbxActionValue]="columns.id" dbxActionSnackbarError [dbxActionHandler]="handleMove" dbxActionButton stroked icon="view_column" [text]="columns.text"></dbx-button>
+      }
+    </div>
+  `,
+  imports: [DbxActionModule, DbxActionSnackbarErrorDirective, DbxButtonComponent]
+})
+export class DocExtensionEditorExampleIntoToolComponent {
+  private readonly _session = inject(DbxEditorSession) as DocExtensionEditorExamplePageSession;
+  private readonly _section = this._session.selectionSignal().at(-1)?.address ?? '';
+
+  readonly columnsSignal = computed(() => {
+    const document = this._session.documentSignal();
+    const columns = document == null ? [] : docExtensionEditorExampleOtherColumns(document, this._section);
+    return columns.map((x) => ({ id: x.id, text: `Into the ${labelOfDocExtensionEditorExampleSection(x).toLowerCase()}` }));
+  });
+
+  readonly handleMove = dbxEditorWork((container: string) => this._session.commit({ label: 'Move into columns', edits: [{ op: 'section.move', section: this._section, container }] }));
+}
+
 @Component({
   selector: 'doc-extension-editor-example-hidden-tool',
   template: `
@@ -158,6 +187,13 @@ export const DOC_EXTENSION_EDITOR_EXAMPLE_PAGE_TOOLS: readonly DocExtensionEdito
   { name: 'section.text', label: 'Text', kinds: ['heading', 'text'], component: { componentClass: DocExtensionEditorExampleTextToolComponent } },
   { name: 'section.photo', label: 'Photo', kinds: ['photo'], component: { componentClass: DocExtensionEditorExamplePhotoToolComponent } },
   ...DOC_EXTENSION_EDITOR_EXAMPLE_PAGE_BUTTON_TOOLS,
+  {
+    name: 'section.move',
+    label: 'Move into columns',
+    kinds: ['heading', 'text', 'photo'],
+    show: ({ document, selection }) => docExtensionEditorExampleOtherColumns(document, selection.at(-1)?.address).length > 0,
+    component: { componentClass: DocExtensionEditorExampleIntoToolComponent }
+  },
   { name: 'section.add', label: 'Add a section', kinds: DOC_EXTENSION_EDITOR_EXAMPLE_SECTION_KINDS, min: 0, component: { componentClass: DocExtensionEditorExampleAddToolComponent } },
   { name: 'section.show', label: 'Hidden sections', kinds: DOC_EXTENSION_EDITOR_EXAMPLE_SECTION_KINDS, min: 0, show: ({ document }) => document.sections.some((x) => x.hidden), component: { componentClass: DocExtensionEditorExampleHiddenToolComponent } }
 ];

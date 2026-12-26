@@ -7,10 +7,11 @@ import { DocFeatureExampleComponent } from '../../shared/component/feature.examp
 import { DocFeatureLayoutComponent } from '../../shared/component/feature.layout.component';
 import { DocExtensionEditorExampleControlsComponent } from '../component/editor.example.controls.component';
 import { docExtensionEditorExampleDifferenceText, docExtensionEditorExamplePage } from '../component/editor.example.page';
-import { DocExtensionEditorExamplePageComponent } from '../component/editor.example.page.component';
+import { DocExtensionEditorExamplePageComponent, DocExtensionEditorExampleSectionListComponent } from '../component/editor.example.page.component';
 import { docExtensionEditorExamplePicture } from '../component/editor.example.picture';
 import { DocExtensionEditorExampleBoxListComponent, DocExtensionEditorExamplePictureComponent } from '../component/editor.example.picture.component';
 import { DOC_EXTENSION_EDITOR_EXAMPLE_PAGE_TOOLS, DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_TOOLS } from '../component/editor.example.tools.component';
+import { DocExtensionEditorExampleUrlDirective } from '../component/editor.example.url.directive';
 
 @Component({
   templateUrl: './editor.component.html',
@@ -31,6 +32,8 @@ import { DOC_EXTENSION_EDITOR_EXAMPLE_PAGE_TOOLS, DOC_EXTENSION_EDITOR_EXAMPLE_P
     DocExtensionEditorExampleControlsComponent,
     DocExtensionEditorExamplePageComponent,
     DocExtensionEditorExamplePictureComponent,
+    DocExtensionEditorExampleSectionListComponent,
+    DocExtensionEditorExampleUrlDirective,
     DocFeatureExampleComponent,
     DocFeatureLayoutComponent
   ]

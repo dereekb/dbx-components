@@ -1,8 +1,28 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, input } from '@angular/core';
-import { DbxEditorContainerDirective, DbxEditorSectionDirective, DbxEditorTextDirective } from '@dereekb/dbx-web/editor';
+import { Component, computed, input } from '@angular/core';
+import { DbxEditorContainerDirective, DbxEditorSectionDirective, DbxEditorSelectableDirective, DbxEditorTextDirective } from '@dereekb/dbx-web/editor';
 import { type Maybe } from '@dereekb/util';
-import { DOC_EXTENSION_EDITOR_EXAMPLE_HEADING_TEXT, DOC_EXTENSION_EDITOR_EXAMPLE_TEXT, type DocExtensionEditorExamplePage, docExtensionEditorExamplePhotoOf, type DocExtensionEditorExampleSection, docExtensionEditorExampleSectionsIn } from './editor.example.page';
+import {
+  DOC_EXTENSION_EDITOR_EXAMPLE_FOOTER,
+  DOC_EXTENSION_EDITOR_EXAMPLE_HEADING_TEXT,
+  DOC_EXTENSION_EDITOR_EXAMPLE_TEXT,
+  type DocExtensionEditorExamplePage,
+  docExtensionEditorExamplePhotoOf,
+  type DocExtensionEditorExampleSection,
+  docExtensionEditorExampleSectionsIn,
+  labelOfDocExtensionEditorExampleSection
+} from './editor.example.page';
+
+/**
+ * The sections in one place that are not hidden, in order.
+ *
+ * @param page - The page.
+ * @param container - The columns that hold them, or the footer. None = the page itself.
+ * @returns The sections.
+ */
+function shownDocExtensionEditorExampleSectionsIn(page: Maybe<DocExtensionEditorExamplePage>, container?: string): readonly DocExtensionEditorExampleSection[] {
+  return page == null ? [] : docExtensionEditorExampleSectionsIn(page, container).filter((x) => !x.hidden);
+}
 
 /**
  * The example page as an app draws it for everybody. The editor's directives do nothing when no editor is around.
@@ -15,6 +35,11 @@ import { DOC_EXTENSION_EDITOR_EXAMPLE_HEADING_TEXT, DOC_EXTENSION_EDITOR_EXAMPLE
         <ng-container [ngTemplateOutlet]="sectionTemplate" [ngTemplateOutletContext]="{ $implicit: section }"></ng-container>
       }
     </article>
+    <footer class="doc-editor-footer" [dbxEditorSelectable]="footer" [dbxEditorContainer]="footer">
+      @for (section of sectionsIn(footer); track section.id) {
+        <ng-container [ngTemplateOutlet]="sectionTemplate" [ngTemplateOutletContext]="{ $implicit: section }"></ng-container>
+      }
+    </footer>
     <ng-template #sectionTemplate let-section>
       @switch (section.kind) {
         @case ('heading') {
@@ -27,7 +52,7 @@ import { DOC_EXTENSION_EDITOR_EXAMPLE_HEADING_TEXT, DOC_EXTENSION_EDITOR_EXAMPLE
           <figure class="doc-editor-photo" [attr.data-section]="section.id" [dbxEditorSection]="section.id"><img [src]="photoOf(section).url" [alt]="photoOf(section).label" /></figure>
         }
         @case ('columns') {
-          <div class="doc-editor-columns" [attr.data-section]="section.id" [dbxEditorSection]="section.id" [dbxEditorContainer]="section.id">
+          <div class="doc-editor-columns" [class.doc-editor-columns-tall]="section.tall" [style.--doc-editor-stacked]="stackedIn(section)" [attr.data-section]="section.id" [dbxEditorSection]="section.id" [dbxEditorContainer]="section.id">
             @for (x of sectionsIn(section.id); track x.id) {
               <ng-container [ngTemplateOutlet]="sectionTemplate" [ngTemplateOutletContext]="{ $implicit: x }"></ng-container>
             }
@@ -37,6 +62,10 @@ import { DOC_EXTENSION_EDITOR_EXAMPLE_HEADING_TEXT, DOC_EXTENSION_EDITOR_EXAMPLE
     </ng-template>
   `,
   styles: `
+    :host {
+      display: block;
+    }
+
     .doc-editor-page {
       display: flex;
       flex-direction: column;
@@ -76,18 +105,108 @@ import { DOC_EXTENSION_EDITOR_EXAMPLE_HEADING_TEXT, DOC_EXTENSION_EDITOR_EXAMPLE
       border-radius: 0.5rem;
       background: var(--mat-sys-surface-container);
     }
+
+    .doc-editor-columns-tall {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, max(14rem, 40%)), 1fr));
+    }
+
+    .doc-editor-columns-tall > :first-child {
+      grid-row: span var(--doc-editor-stacked);
+    }
+
+    .doc-editor-columns-tall > .doc-editor-photo:first-child img {
+      aspect-ratio: 3 / 4;
+    }
+
+    .doc-editor-footer {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      min-height: 3rem;
+      padding: 1.5rem;
+      background: var(--mat-sys-surface-container-high);
+    }
   `,
-  imports: [DbxEditorContainerDirective, DbxEditorSectionDirective, DbxEditorTextDirective, NgTemplateOutlet]
+  imports: [DbxEditorContainerDirective, DbxEditorSectionDirective, DbxEditorSelectableDirective, DbxEditorTextDirective, NgTemplateOutlet]
 })
 export class DocExtensionEditorExamplePageComponent {
   readonly page = input<Maybe<DocExtensionEditorExamplePage>>();
 
+  readonly footer = DOC_EXTENSION_EDITOR_EXAMPLE_FOOTER;
   readonly headingText = DOC_EXTENSION_EDITOR_EXAMPLE_HEADING_TEXT;
   readonly text = DOC_EXTENSION_EDITOR_EXAMPLE_TEXT;
   readonly photoOf = (section: DocExtensionEditorExampleSection) => docExtensionEditorExamplePhotoOf(section.photo);
 
   sectionsIn(container?: string): readonly DocExtensionEditorExampleSection[] {
-    const page = this.page();
-    return page == null ? [] : docExtensionEditorExampleSectionsIn(page, container).filter((x) => !x.hidden);
+    return shownDocExtensionEditorExampleSectionsIn(this.page(), container);
   }
+
+  /**
+   * How many sections are stacked beside the tall one.
+   *
+   * @param section - The columns.
+   * @returns The count, at least 1.
+   */
+  stackedIn(section: DocExtensionEditorExampleSection): number {
+    return Math.max(1, this.sectionsIn(section.id).length - 1);
+  }
+}
+
+interface DocExtensionEditorExampleSectionRow {
+  readonly id: string;
+  readonly label: string;
+  readonly isColumns: boolean;
+}
+
+/**
+ * A list of the sections for the panel, for finding and arranging them on a long page. A row stands for the same section as on the page. The list scrolls by itself.
+ *
+ * The row of columns takes what is dropped on it. The arrow keys go past it, since a section would be gone from the list without a word.
+ */
+@Component({
+  selector: 'doc-extension-editor-example-section-list',
+  template: `
+    <p class="dbx-hint">Sections in order. Drop one on a row of columns to put it in there.</p>
+    <ol class="doc-editor-section-list" dbxEditorContainer aria-label="Sections in order">
+      @for (row of rowsSignal(); track row.id) {
+        @if (row.isColumns) {
+          <li class="doc-editor-section-row" [attr.data-row]="row.id" [dbxEditorSection]="row.id" [dbxEditorContainer]="row.id" dbxEditorContainerPointerOnly>{{ row.label }}</li>
+        } @else {
+          <li class="doc-editor-section-row" [attr.data-row]="row.id" [dbxEditorSection]="row.id">{{ row.label }}</li>
+        }
+      }
+    </ol>
+  `,
+  styles: `
+    .doc-editor-section-list {
+      max-height: 15rem;
+      margin: 0 0 1rem;
+      padding: 2px;
+      overflow-y: auto;
+      list-style: none;
+    }
+
+    .doc-editor-section-row {
+      padding: 0.5rem 0.75rem;
+      overflow: hidden;
+      border-bottom: 1px solid var(--mat-sys-outline-variant);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  `,
+  imports: [DbxEditorContainerDirective, DbxEditorSectionDirective]
+})
+export class DocExtensionEditorExampleSectionListComponent {
+  readonly page = input<Maybe<DocExtensionEditorExamplePage>>();
+
+  readonly rowsSignal = computed(() => {
+    const page = this.page();
+
+    return shownDocExtensionEditorExampleSectionsIn(page).map((section): DocExtensionEditorExampleSectionRow => {
+      const label = labelOfDocExtensionEditorExampleSection(section);
+      const isColumns = section.kind === 'columns';
+      const count = isColumns ? shownDocExtensionEditorExampleSectionsIn(page, section.id).length : 0;
+      return { id: section.id, isColumns, label: isColumns ? `${label} (${count === 1 ? '1 section' : `${count} sections`})` : label };
+    });
+  });
 }
