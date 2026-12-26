@@ -4,23 +4,11 @@
 set -e
 
 # Copy all .scss files from src to map to respective directories, or creating that directory if it does not exist
-echo "copying dbx-firebase scss files"
-cd dist/packages/dbx-firebase/src
+sh tools/scripts/copy-package-scss.sh dbx-firebase
 
-# Find and copy each .scss file, while echoing the action
-find * -type f -name "*.scss" -exec sh -c '
-  for filepath; do
-    dest_dir="../$(dirname "$filepath")"
-    dest_path="../$filepath"
-    mkdir -p "$dest_dir"
-    cp "$filepath" "$dest_path"
-    echo "Copied src/$filepath to $dest_path"
-  done
-' sh {} +
-
-# go up one directory and copy assets folder from src to access
+# copy the assets folder out of src so it can be accessed
 echo "copying dbx-firebase asset files"
-cd ../
+cd dist/packages/dbx-firebase
 mkdir -p src/assets
 cp -r src/assets assets
 
