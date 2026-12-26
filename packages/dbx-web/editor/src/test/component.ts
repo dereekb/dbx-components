@@ -9,12 +9,14 @@ import { DbxEditorDirective } from '../lib/editor.directive';
 import { DbxEditorEntryListComponent } from '../lib/editor.entry.list.component';
 import { DbxEditorFrameComponent } from '../lib/editor.frame.component';
 import { DbxEditorKeysDirective } from '../lib/editor.keys.directive';
+import { DbxEditorMoveButtonsComponent } from '../lib/editor.move.buttons.component';
 import { DbxEditorProblemListComponent } from '../lib/editor.problem.list.component';
+import { DbxEditorContainerDirective, DbxEditorSectionDirective } from '../lib/editor.section.directive';
 import { DbxEditorSelectableDirective } from '../lib/editor.selectable.directive';
 import { type DbxEditorSaveMode, type DbxEditorSession } from '../lib/editor.session';
 import { type DbxEditorTool } from '../lib/editor.tool';
 import { DbxEditorToolPanelComponent } from '../lib/editor.tool.panel.component';
-import { TEST_PAGE, type TestEdit, type TestPage, testSectionsIn, type TestUndo } from './page';
+import { TEST_PAGE, type TestEdit, type TestPage, testPageLayout, testSectionsIn, type TestUndo } from './page';
 import { TestServer, type TestSource, type TestSourceInput, waitMs } from './server';
 
 /**
@@ -23,27 +25,29 @@ import { TestServer, type TestSource, type TestSourceInput, waitMs } from './ser
 @Component({
   selector: 'dbx-test-page',
   template: `
-    @for (section of sectionsIn(); track section.id) {
-      <ng-container [ngTemplateOutlet]="one" [ngTemplateOutletContext]="{ $implicit: section }"></ng-container>
-    }
+    <div class="sections" dbxEditorContainer>
+      @for (section of sectionsIn(); track section.id) {
+        <ng-container [ngTemplateOutlet]="one" [ngTemplateOutletContext]="{ $implicit: section }"></ng-container>
+      }
+    </div>
     <a class="own" href="#top" tabindex="-1" aria-current="page" [dbxEditorSelectable]="'a/text'">Top</a>
     <p [dbxEditorSelectable]="'gone'">Not in the document</p>
     <ng-template #one let-section>
       @switch (section.kind) {
         @case ('heading') {
-          <h2 class="title" [id]="section.id" [dbxEditorSelectable]="section.id">
+          <h2 class="title" [id]="section.id" [dbxEditorSection]="section.id">
             <span [dbxEditorSelectable]="section.id + '/text'">{{ section.slots.text }}</span>
           </h2>
         }
         @case ('columns') {
-          <section [id]="section.id" [dbxEditorSelectable]="section.id">
+          <section [id]="section.id" [dbxEditorSection]="section.id" [dbxEditorContainer]="section.id">
             @for (x of sectionsIn(section.id); track x.id) {
               <ng-container [ngTemplateOutlet]="one" [ngTemplateOutletContext]="{ $implicit: x }"></ng-container>
             }
           </section>
         }
         @default {
-          <p [id]="section.id" [dbxEditorSelectable]="section.id">
+          <p [id]="section.id" [dbxEditorSection]="section.id">
             {{ section.slots.text ?? 'Photo' }}
             <a href="#more">More</a>
           </p>
@@ -51,7 +55,7 @@ import { TestServer, type TestSource, type TestSourceInput, waitMs } from './ser
       }
     </ng-template>
   `,
-  imports: [DbxEditorSelectableDirective, NgTemplateOutlet]
+  imports: [DbxEditorContainerDirective, DbxEditorSectionDirective, DbxEditorSelectableDirective, NgTemplateOutlet]
 })
 export class TestPageComponent {
   readonly page = input<Maybe<TestPage>>();
@@ -74,13 +78,14 @@ export const TEST_TOOLS: readonly DbxEditorTool<TestPage, TestEdit>[] = [
       <dbx-test-page [page]="editor.session.documentSignal()"></dbx-test-page>
       <div panel>
         <dbx-editor-tool-panel [tools]="tools()"></dbx-editor-tool-panel>
+        <dbx-editor-move-buttons></dbx-editor-move-buttons>
         <dbx-editor-problem-list></dbx-editor-problem-list>
         <dbx-editor-entry-list></dbx-editor-entry-list>
         <input class="field" aria-label="Field" />
       </div>
     </dbx-editor-frame>
   `,
-  imports: [DbxEditorBarComponent, DbxEditorDirective, DbxEditorEntryListComponent, DbxEditorFrameComponent, DbxEditorKeysDirective, DbxEditorProblemListComponent, DbxEditorToolPanelComponent, TestPageComponent]
+  imports: [DbxEditorBarComponent, DbxEditorDirective, DbxEditorEntryListComponent, DbxEditorFrameComponent, DbxEditorKeysDirective, DbxEditorMoveButtonsComponent, DbxEditorProblemListComponent, DbxEditorToolPanelComponent, TestPageComponent]
 })
 export class TestEditorHostComponent {
   readonly source = signal<Maybe<TestSource>>(undefined);
@@ -111,6 +116,48 @@ export class TestTransitionService {
   }
 }
 
+function mouseEvent(type: string, clientX: number, clientY: number): MouseEvent {
+  // without `buttons` and `detail` the CDK takes it for one of a screen reader
+  return new MouseEvent(type, { bubbles: true, cancelable: true, clientX, clientY, button: 0, buttons: type === 'mouseup' ? 0 : 1, detail: 1 });
+}
+
+/**
+ * Gives the page a layout, which jsdom does not have: 400 wide, each section 50 high and a row of columns 100 high, 10 apart. The sections of a row lie side by side in it, 10 from its edges.
+ *
+ * It is worked out from the DOM each time, so it follows the page.
+ *
+ * @param element - The element to measure.
+ * @returns Its box. Everything that is not a section or holds some is empty.
+ */
+export function testRectOf(element: Element): DOMRect {
+  const heightOf = (x: Element) => (x.tagName === 'SECTION' ? 100 : 50);
+  const parent = element.parentElement;
+  let result = new DOMRect();
+
+  if (element.matches('.sections, .dbx-editor-marks-layer')) {
+    const sections = Array.from(document.querySelector('.sections')?.children ?? []);
+    result = new DOMRect(
+      0,
+      0,
+      400,
+      sections.reduce((sum, x) => sum + heightOf(x) + 10, -10)
+    );
+  } else if (parent?.matches('.sections')) {
+    const before = Array.from(parent.children).slice(0, Array.from(parent.children).indexOf(element));
+    result = new DOMRect(
+      0,
+      before.reduce((sum, x) => sum + heightOf(x) + 10, 0),
+      400,
+      heightOf(element)
+    );
+  } else if (parent?.matches('.sections > section')) {
+    const width = 380 / parent.children.length;
+    result = new DOMRect(10 + width * Array.from(parent.children).indexOf(element), testRectOf(parent).top + 10, width - 10, 80);
+  }
+
+  return result;
+}
+
 export interface OpenTestComponentInput extends TestSourceInput {
   readonly server?: Maybe<TestServer>;
   readonly backup?: Maybe<boolean>;
@@ -138,6 +185,15 @@ export class TestEditorPage {
 
   get selected(): readonly string[] {
     return this.session.selectionSignal().map((x) => x.address);
+  }
+
+  /**
+   * The order of the page that is on show, such as `a b row(c d) e`.
+   *
+   * @returns The order.
+   */
+  get layout(): string {
+    return testPageLayout(this.session.documentSignal() as TestPage);
   }
 
   one(selector: string): HTMLElement {
@@ -190,6 +246,29 @@ export class TestEditorPage {
     target.dispatchEvent(event);
     await this.settle(10);
     return event;
+  }
+
+  /**
+   * Presses the mouse on the grip, and moves it from point to point. It stays pressed until `release`.
+   *
+   * @param points - Where to, in the window.
+   */
+  async drag(...points: readonly (readonly [number, number])[]): Promise<void> {
+    const grip = this.one('.dbx-editor-grip');
+    grip.dispatchEvent(mouseEvent('mousedown', 0, 0));
+    await this.dragTo([20, 0], ...points); // the CDK begins once the mouse has moved a little
+  }
+
+  async dragTo(...points: readonly (readonly [number, number])[]): Promise<void> {
+    for (const [x, y] of points) {
+      document.dispatchEvent(mouseEvent('mousemove', x, y));
+      await this.settle(5);
+    }
+  }
+
+  async release(x: number, y: number): Promise<void> {
+    document.dispatchEvent(mouseEvent('mouseup', x, y));
+    await this.settle();
   }
 
   async settle(ms = 30): Promise<void> {

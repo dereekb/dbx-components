@@ -12,7 +12,9 @@ import { type DbxEditorCommitResult, DbxEditorSession } from './editor.session';
  * |---|---|
  * | Cmd or Ctrl with Z | Undo. With Shift, or Ctrl with Y: Redo. While somebody types in a field, both stay the browser's own |
  * | Cmd or Ctrl with S | ends the open draft and saves, also while somebody types |
- * | Escape | drops the open draft. With none open, it selects what holds the selected thing, and at the end nothing |
+ * | Escape | ends a drag. Otherwise it drops the open draft. With none open, it selects what holds the selected thing, and at the end nothing |
+ *
+ * The keys that select and move a section belong to `[dbxEditor]`, since they need the focus on the page.
  *
  * A key that something else has handled already is left alone. With two editors on one screen, put it on one of them only.
  *

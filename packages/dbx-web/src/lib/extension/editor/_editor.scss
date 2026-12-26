@@ -6,7 +6,8 @@
 // transform on something of the page: the page has to look the same with the editor around it and without.
 //
 // Override points:
-//   --dbx-editor-mark-color   → outline of what is selected or under the pointer (`--mat-sys-primary`)
+//   --dbx-editor-mark-color   → outline of what is selected or under the pointer, the grip and the drop line (`--mat-sys-primary`)
+//   --dbx-editor-mark-text-color → text on the grip of a section (`--mat-sys-on-primary`)
 //   --dbx-editor-panel-width  → width of the panel beside the page (22rem)
 //   --dbx-editor-page-min-width → the panel goes under the page when less than this is left for the page (36rem)
 //   --dbx-editor-sticky-top   → where the bar and the panel stop when the page scrolls, such as below an app's own bar (0px)
@@ -15,6 +16,8 @@
   // MARK: Page
   .dbx-editor-selectable {
     cursor: pointer;
+    // what is brought into view stops below the bar, with room for its grip
+    scroll-margin-top: calc(var(--dbx-editor-sticky-top, 0px) + var(--dbx-editor-bar-height-current, 0px) + 2rem);
   }
 
   .dbx-editor-selectable-hovered {
@@ -46,6 +49,85 @@
 
   .dbx-editor-selectable-touched {
     animation: dbx-editor-touched 1.5s ease-out;
+  }
+
+  // MARK: Marks
+  // the layer covers the page, and only the grip and the refusal can be reached by the pointer
+  .dbx-editor-marks-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  // the upper edge of a section
+  .dbx-editor-mark {
+    position: absolute;
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    height: 0;
+  }
+
+  .dbx-editor-mark-inside {
+    align-items: flex-start;
+  }
+
+  .dbx-editor-grip {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: center;
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    height: 28px;
+    padding: 0 var(--dbx-padding-1);
+    border-radius: var(--mat-sys-corner-extra-small);
+    background-color: var(--dbx-editor-mark-color, var(--mat-sys-primary));
+    color: var(--dbx-editor-mark-text-color, var(--mat-sys-on-primary));
+    font: var(--mat-sys-label-medium);
+    cursor: grab;
+    pointer-events: auto;
+    touch-action: none;
+    user-select: none;
+  }
+
+  .dbx-editor-grip-icon.mat-icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+    line-height: 18px;
+  }
+
+  .dbx-editor-grip-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  // beside the pointer, so that the drop line can be seen
+  .dbx-editor-grip-preview {
+    max-width: 16rem;
+    margin: var(--dbx-padding-2);
+    pointer-events: none;
+  }
+
+  // the outline is all of it, since a line has no width or no height
+  .dbx-editor-drop-line {
+    position: absolute;
+    outline: 2px solid var(--dbx-editor-mark-color, var(--mat-sys-primary));
+    background-color: color-mix(in srgb, var(--dbx-editor-mark-color, var(--mat-sys-primary)) 16%, transparent);
+  }
+
+  .dbx-editor-move-refusal {
+    position: absolute;
+    box-sizing: border-box;
+    padding: 0 var(--dbx-padding-2);
+    border-radius: var(--mat-sys-corner-extra-small);
+    background-color: var(--mat-sys-error-container);
+    color: var(--mat-sys-on-error-container);
+    pointer-events: auto;
   }
 
   // MARK: Frame
@@ -128,6 +210,12 @@
   .dbx-editor-entry-list,
   .dbx-editor-problem-list {
     display: block;
+  }
+
+  .dbx-editor-move-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    padding: var(--dbx-padding-2) 0;
   }
 
   .dbx-editor-tool-panel-selection {

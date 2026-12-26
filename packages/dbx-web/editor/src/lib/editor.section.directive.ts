@@ -1,0 +1,86 @@
+import { Directive, ElementRef, inject, input } from '@angular/core';
+import { clean } from '@dereekb/dbx-core';
+import { type Maybe } from '@dereekb/util';
+import { type DbxEditorAddress } from './editor';
+import { DbxEditorCanvas } from './editor.canvas';
+import { DbxEditorSelectableDirective } from './editor.selectable.directive';
+
+/**
+ * Makes an element of the page stand for a section: a thing that can be selected, and moved within its `[dbxEditorContainer]` and into another one.
+ *
+ * It is a `[dbxEditorSelectable]` too, so an element has one of the two. With no `[dbxEditor]` around it, it does nothing at all.
+ *
+ * A person moves a section by the grip that shows on top of it, with Alt and the up or down arrow, or with `dbx-editor-move-buttons`. Each way asks the document source's `editsForMove` which places take it, and makes one change.
+ *
+ * @dbxWebComponent
+ * @dbxWebSlug editor-section
+ * @dbxWebCategory misc
+ * @dbxWebRelated editor, editor-container, editor-selectable, editor-move-buttons
+ * @dbxWebMinimalExample ```html
+ * <p [dbxEditorSection]="section.id">{{ section.text }}</p>
+ * ```
+ *
+ * @example
+ * ```html
+ * <main dbxEditorContainer>
+ *   @for (section of sections(); track section.id) {
+ *     <p [dbxEditorSection]="section.id">{{ section.text }}</p>
+ *   }
+ * </main>
+ * ```
+ */
+@Directive({
+  selector: '[dbxEditorSection]',
+  hostDirectives: [{ directive: DbxEditorSelectableDirective, inputs: ['dbxEditorSelectable: dbxEditorSection'] }]
+})
+export class DbxEditorSectionDirective {
+  constructor() {
+    const canvas = inject(DbxEditorCanvas, { optional: true });
+
+    if (canvas != null) {
+      clean(canvas.registerSection(inject<ElementRef<HTMLElement>>(ElementRef).nativeElement));
+    }
+  }
+}
+
+/**
+ * Makes an element of the page hold sections. A `[dbxEditorSection]` belongs to the nearest container around it, and one without any cannot be moved.
+ *
+ * With no address it is the document itself. An element can be a section and a container, such as a row of columns. With no `[dbxEditor]` around it, it does nothing at all.
+ *
+ * It does not say what it takes: the document source's `editsForMove` does, for a person and for an agent alike. Nor does it say which way it runs. That is read from the screen, so a row that stacks on a phone needs nothing.
+ *
+ * @dbxWebComponent
+ * @dbxWebSlug editor-container
+ * @dbxWebCategory misc
+ * @dbxWebRelated editor, editor-section
+ * @dbxWebMinimalExample ```html
+ * <main dbxEditorContainer>Body</main>
+ * ```
+ *
+ * @example
+ * ```html
+ * <section class="columns" [dbxEditorSection]="row.id" [dbxEditorContainer]="row.id">
+ *   @for (section of sectionsIn(row.id); track section.id) {
+ *     <p [dbxEditorSection]="section.id">{{ section.text }}</p>
+ *   }
+ * </section>
+ * ```
+ */
+@Directive({
+  selector: '[dbxEditorContainer]'
+})
+export class DbxEditorContainerDirective {
+  /**
+   * What holds the sections. None = the document itself.
+   */
+  readonly address = input<Maybe<DbxEditorAddress>>(undefined, { alias: 'dbxEditorContainer' });
+
+  constructor() {
+    const canvas = inject(DbxEditorCanvas, { optional: true });
+
+    if (canvas != null) {
+      clean(canvas.registerContainer({ element: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement, addressSignal: this.address }));
+    }
+  }
+}

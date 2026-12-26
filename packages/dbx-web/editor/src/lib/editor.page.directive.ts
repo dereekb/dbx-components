@@ -11,7 +11,10 @@ import { DbxEditorCanvas } from './editor.canvas';
  * ```html
  * <div [dbxEditor]="source">
  *   <dbx-editor-bar></dbx-editor-bar>
- *   <main dbxEditorPage><app-page [page]="page()"></app-page></main>
+ *   <div style="position: relative">
+ *     <main dbxEditorPage><app-page [page]="page()"></app-page></main>
+ *     <dbx-editor-marks></dbx-editor-marks>
+ *   </div>
  * </div>
  * ```
  */

@@ -15,12 +15,14 @@ import { DbxEditorSession } from './editor.session';
  * - `dbx-editor-selectable`, and beside it `-selected`, `-main` (the last one selected), `-hovered`, `-touched` (what the last change reached) and `-dragged`
  * - `tabindex`, `aria-current` and `aria-describedby`. One that the element has itself is left alone.
  *
+ * Use `[dbxEditorSection]` in its place for something that can be moved.
+ *
  * It never sets a role, so a heading stays a heading. An address that names nothing in the document cannot be selected.
  *
  * @dbxWebComponent
  * @dbxWebSlug editor-selectable
  * @dbxWebCategory misc
- * @dbxWebRelated editor, editor-frame
+ * @dbxWebRelated editor, editor-frame, editor-section
  * @dbxWebMinimalExample ```html
  * <h2 [dbxEditorSelectable]="section.id">{{ section.text }}</h2>
  * ```

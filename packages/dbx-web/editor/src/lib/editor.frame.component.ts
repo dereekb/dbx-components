@@ -4,6 +4,7 @@ import { DbxErrorReloadComponent, DbxLoadingComponent, DbxResizedDirective, type
 import { type Work } from '@dereekb/rxjs';
 import { of } from 'rxjs';
 import { DbxEditorCanvas } from './editor.canvas';
+import { DbxEditorMarksComponent } from './editor.marks.component';
 import { DbxEditorPageDirective } from './editor.page.directive';
 import { DbxEditorSession } from './editor.session';
 
@@ -43,18 +44,19 @@ let _dbxEditorFrameCount = 0;
       <div class="dbx-editor-frame-canvas">
         <dbx-loading [loading]="isLoadingSignal()" [error]="errorSignal()">
           <div class="dbx-editor-frame-page" dbxEditorPage><ng-content></ng-content></div>
+          <dbx-editor-marks></dbx-editor-marks>
           <dbx-error-reload error [message]="errorMessageSignal()" [reloadHandler]="handleReload"></dbx-error-reload>
         </dbx-loading>
       </div>
       <div class="dbx-editor-frame-panel" role="region" aria-label="Tools"><ng-content select="[panel]"></ng-content></div>
     </div>
-    <div class="cdk-visually-hidden" [id]="helpId">Press Enter to select. Press Escape to select what holds it.</div>
+    <div class="cdk-visually-hidden" [id]="helpId">Press Enter to select. Press Escape to select what holds it. Press Alt with the up or down arrow key to move a section.</div>
   `,
   host: {
     class: 'dbx-editor-frame',
     '[style.--dbx-editor-bar-height-current.px]': 'barHeightSignal()'
   },
-  imports: [DbxEditorPageDirective, DbxErrorReloadComponent, DbxLoadingComponent, DbxResizedDirective]
+  imports: [DbxEditorMarksComponent, DbxEditorPageDirective, DbxErrorReloadComponent, DbxLoadingComponent, DbxResizedDirective]
 })
 export class DbxEditorFrameComponent {
   readonly session = inject(DbxEditorSession);

@@ -1,6 +1,7 @@
 import { Injectable, type Signal, signal } from '@angular/core';
 import { type Maybe } from '@dereekb/util';
 import { type DbxEditorAddress } from './editor';
+import { type DbxEditorArrangeContainer, type DbxEditorArrangeItem } from './editor.arrange';
 
 /**
  * One element of the page that stands for a thing in the document.
@@ -14,7 +15,18 @@ export interface DbxEditorCanvasPart {
 }
 
 /**
- * Removes a {@link DbxEditorCanvasPart} from its canvas.
+ * One element of the page that holds sections.
+ */
+export interface DbxEditorCanvasContainer {
+  readonly element: HTMLElement;
+  /**
+   * What the element stands for. None = the document itself.
+   */
+  readonly addressSignal: Signal<Maybe<DbxEditorAddress>>;
+}
+
+/**
+ * Removes a {@link DbxEditorCanvasPart}, a section or a {@link DbxEditorCanvasContainer} from its canvas.
  */
 export type DbxEditorCanvasUnregisterFunction = () => void;
 
@@ -30,6 +42,20 @@ export function isDbxEditorTypingTarget(target: Maybe<EventTarget>): boolean {
 }
 
 /**
+ * Whether an element is one that the editor draws on top of the page, such as the grip of a section.
+ *
+ * @param target - The element.
+ * @returns True when it lies in `<dbx-editor-marks>`.
+ */
+export function isDbxEditorMark(target: Maybe<EventTarget>): boolean {
+  return target instanceof Element && target.closest('.dbx-editor-marks') != null;
+}
+
+function compareDbxEditorCanvasElements(a: HTMLElement, b: HTMLElement): number {
+  return a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+}
+
+/**
  * Knows which elements of the page stand for what in the document, and what is marked on them.
  *
  * `[dbxEditor]` provides one for each editor. The page directives inject it as optional: when there is none, there is no editor around, and they do nothing.
@@ -37,6 +63,8 @@ export function isDbxEditorTypingTarget(target: Maybe<EventTarget>): boolean {
 @Injectable()
 export class DbxEditorCanvas {
   private readonly _partsSignal = signal<ReadonlyMap<HTMLElement, DbxEditorCanvasPart>>(new Map());
+  private readonly _sectionElementsSignal = signal<ReadonlySet<HTMLElement>>(new Set());
+  private readonly _containersSignal = signal<ReadonlyMap<HTMLElement, DbxEditorCanvasContainer>>(new Map());
   private readonly _pageElementSignal = signal<Maybe<HTMLElement>>(undefined);
   private readonly _helpIdSignal = signal<Maybe<string>>(undefined);
   private readonly _hoveredSignal = signal<Maybe<DbxEditorAddress>>(undefined);
@@ -94,7 +122,7 @@ export class DbxEditorCanvas {
   parts(): readonly DbxEditorCanvasPart[] {
     return Array.from(this._partsSignal().values())
       .filter((x) => x.addressSignal() != null)
-      .sort((a, b) => (a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+      .sort((a, b) => compareDbxEditorCanvasElements(a.element, b.element));
   }
 
   /**
@@ -144,6 +172,107 @@ export class DbxEditorCanvas {
    */
   isInPage(target: Maybe<EventTarget>): boolean {
     return target instanceof Element && (this._pageElementSignal()?.contains(target) === true || this.partAround(target) != null);
+  }
+
+  // MARK: Arranging
+  /**
+   * Says that the part of an element is a section, so that it can be moved.
+   *
+   * @param element - The element. It is a part as well.
+   * @returns Takes it back.
+   */
+  registerSection(element: HTMLElement): DbxEditorCanvasUnregisterFunction {
+    this._sectionElementsSignal.update((elements) => new Set(elements).add(element));
+
+    return () =>
+      this._sectionElementsSignal.update((elements) => {
+        const next = new Set(elements);
+        next.delete(element);
+        return next;
+      });
+  }
+
+  /**
+   * Adds a container.
+   *
+   * @param container - The container. An element is one container at most. It may be a section too.
+   * @returns Removes it again.
+   */
+  registerContainer(container: DbxEditorCanvasContainer): DbxEditorCanvasUnregisterFunction {
+    this._containersSignal.update((containers) => new Map(containers).set(container.element, container));
+
+    return () =>
+      this._containersSignal.update((containers) => {
+        const next = new Map(containers);
+
+        if (next.get(container.element) === container) {
+          next.delete(container.element);
+        }
+
+        return next;
+      });
+  }
+
+  /**
+   * The parts that are sections, in the order they have on the page right now.
+   *
+   * @returns The sections.
+   */
+  sections(): readonly DbxEditorCanvasPart[] {
+    const elements = this._sectionElementsSignal();
+    return this.parts().filter((x) => elements.has(x.element));
+  }
+
+  /**
+   * The innermost section around an element, or the element's own.
+   *
+   * @param target - The element.
+   * @returns The section.
+   */
+  sectionAround(target: Maybe<EventTarget>): Maybe<DbxEditorCanvasPart> {
+    const elements = this._sectionElementsSignal();
+    let part = this.partAround(target);
+
+    while (part != null && !elements.has(part.element)) {
+      part = this.partAround(part.element.parentElement);
+    }
+
+    return part;
+  }
+
+  /**
+   * Reads what is on the screen right now: every container with its sections, in reading order.
+   *
+   * @returns The containers.
+   */
+  layout(): readonly DbxEditorArrangeContainer[] {
+    const containers = this._containersSignal();
+    const itemsByContainer = new Map<Element, DbxEditorArrangeItem[]>();
+
+    this.sections().forEach(({ element, addressSignal }) => {
+      const address = addressSignal();
+      let around = element.parentElement;
+
+      while (around != null && !containers.has(around)) {
+        around = around.parentElement;
+      }
+
+      if (around != null && address != null) {
+        const items = itemsByContainer.get(around) ?? [];
+        items.push({ address, rect: element.getBoundingClientRect() });
+        itemsByContainer.set(around, items);
+      }
+    });
+
+    return Array.from(containers.values())
+      .sort((a, b) => compareDbxEditorCanvasElements(a.element, b.element))
+      .map(({ element, addressSignal }) => ({
+        address: addressSignal() || undefined, // the attribute with no value is an empty text
+        within: this.sectionAround(element)?.addressSignal(),
+        isRtl: getComputedStyle(element).direction === 'rtl',
+        rect: element.getBoundingClientRect(),
+        items: itemsByContainer.get(element) ?? []
+      }));
   }
 
   // MARK: Setup

@@ -2,8 +2,9 @@ import { Directive, effect, ElementRef, inject, input, NgZone, untracked } from 
 import { clean, cleanSubscription } from '@dereekb/dbx-core';
 import { type Maybe, type Milliseconds } from '@dereekb/util';
 import { type DbxEditorAddress, type DbxEditorDocumentSource } from './editor';
+import { DbxEditorArranger, dbxEditorMoveKeyOf } from './editor.arranger';
 import { injectDbxEditorLocalBackupKeeper } from './editor.backup';
-import { DbxEditorCanvas, isDbxEditorTypingTarget } from './editor.canvas';
+import { DbxEditorCanvas, isDbxEditorMark, isDbxEditorTypingTarget } from './editor.canvas';
 import { DEFAULT_DBX_EDITOR_SAVE_MODE, type DbxEditorSaveMode, DbxEditorSession } from './editor.session';
 import { DbxEditorStore } from './editor.store';
 
@@ -21,11 +22,12 @@ export const DBX_EDITOR_TOUCHED_TIME: Milliseconds = 1500;
  * - a click beside everything selects nothing
  * - a click on a link of the page selects, and does not follow the link
  * - Enter and Space select what has the focus
+ * - Alt with the up or down arrow moves the `[dbxEditorSection]` that has the focus. With Shift too, it stays on its level
  *
  * @dbxWebComponent
  * @dbxWebSlug editor
  * @dbxWebCategory misc
- * @dbxWebRelated editor-frame, editor-bar, editor-tool-panel, editor-entry-list, editor-problem-list, editor-keys, editor-selectable
+ * @dbxWebRelated editor-frame, editor-bar, editor-tool-panel, editor-entry-list, editor-problem-list, editor-keys, editor-selectable, editor-section, editor-container
  * @dbxWebMinimalExample ```html
  * <div [dbxEditor]="source">Body</div>
  * ```
@@ -46,13 +48,14 @@ export const DBX_EDITOR_TOUCHED_TIME: Milliseconds = 1500;
 @Directive({
   selector: '[dbxEditor]',
   exportAs: 'dbxEditor',
-  providers: [DbxEditorStore, { provide: DbxEditorSession, useExisting: DbxEditorStore }, DbxEditorCanvas],
+  providers: [DbxEditorStore, { provide: DbxEditorSession, useExisting: DbxEditorStore }, DbxEditorCanvas, DbxEditorArranger],
   host: {
     class: 'dbx-editor'
   }
 })
 export class DbxEditorDirective<D = unknown, E = unknown, U = unknown> {
   private readonly _canvas = inject(DbxEditorCanvas);
+  private readonly _arranger = inject(DbxEditorArranger);
   private readonly _store = inject(DbxEditorStore) as DbxEditorStore<D, E, U>;
   private readonly _backupKeeper = injectDbxEditorLocalBackupKeeper<E, U>();
 
@@ -115,6 +118,7 @@ export class DbxEditorDirective<D = unknown, E = unknown, U = unknown> {
     const element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     const zone = inject(NgZone);
     const canvas = this._canvas;
+    const arranger = this._arranger;
     const isAdding = (event: MouseEvent | KeyboardEvent) => event.shiftKey || event.metaKey || event.ctrlKey;
 
     const onClick = (event: MouseEvent) => {
@@ -124,20 +128,36 @@ export class DbxEditorDirective<D = unknown, E = unknown, U = unknown> {
           event.stopPropagation();
         }
 
+        arranger.clearRefusal();
         this._select(canvas.partAround(event.target)?.addressSignal(), isAdding(event));
       }
     };
 
     const onKeydown = (event: KeyboardEvent) => {
-      const part = (event.key === 'Enter' || event.key === ' ') && !event.defaultPrevented && !isDbxEditorTypingTarget(event.target) ? canvas.partOf(event.target) : undefined;
+      if (!event.defaultPrevented && !isDbxEditorTypingTarget(event.target)) {
+        const part = event.key === 'Enter' || event.key === ' ' ? canvas.partOf(event.target) : undefined;
+        const moveKey = dbxEditorMoveKeyOf(event);
+        const moved = moveKey == null ? undefined : canvas.sectionAround(event.target)?.addressSignal();
 
-      if (part != null) {
-        event.preventDefault();
-        this._select(part.addressSignal(), isAdding(event));
+        if (part != null) {
+          event.preventDefault();
+          this._select(part.addressSignal(), isAdding(event));
+        } else if (moveKey != null && moved != null) {
+          event.preventDefault();
+
+          if (!event.repeat) {
+            void arranger.moveBy(moved, moveKey.direction, moveKey.isSameLevel);
+          }
+        }
       }
     };
 
-    const onPointerOver = (event: Event) => canvas.setHovered(canvas.partAround(event.target)?.addressSignal());
+    // going onto the grip of a section does not leave the section. During a drag only the dragged one is marked
+    const onPointerOver = (event: Event) => {
+      if (!arranger.isDragging() && !isDbxEditorMark(event.target)) {
+        canvas.setHovered(canvas.partAround(event.target)?.addressSignal());
+      }
+    };
     const onPointerLeave = () => canvas.setHovered(undefined);
 
     // in the capture phase, since a link of the page may listen on itself
