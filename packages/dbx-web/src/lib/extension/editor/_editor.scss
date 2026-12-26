@@ -1,0 +1,173 @@
+// MARK: Mixin
+//
+// Everything is in `core()`, since none of it depends on the theme config.
+//
+// A mark on the page only uses an outline, a color or a layer on top. Never a border, margin, padding, size, position or
+// transform on something of the page: the page has to look the same with the editor around it and without.
+//
+// Override points:
+//   --dbx-editor-mark-color   → outline of what is selected or under the pointer (`--mat-sys-primary`)
+//   --dbx-editor-panel-width  → width of the panel beside the page (22rem)
+//   --dbx-editor-page-min-width → the panel goes under the page when less than this is left for the page (36rem)
+//   --dbx-editor-sticky-top   → where the bar and the panel stop when the page scrolls, such as below an app's own bar (0px)
+//   --dbx-editor-gap          → space between the page and the panel (`--dbx-padding-3`)
+@mixin core() {
+  // MARK: Page
+  .dbx-editor-selectable {
+    cursor: pointer;
+  }
+
+  .dbx-editor-selectable-hovered {
+    outline: 1px dashed var(--dbx-editor-mark-color, var(--mat-sys-primary));
+  }
+
+  .dbx-editor-selectable-selected {
+    outline: 2px dashed var(--dbx-editor-mark-color, var(--mat-sys-primary));
+  }
+
+  .dbx-editor-selectable-main {
+    outline: 2px solid var(--dbx-editor-mark-color, var(--mat-sys-primary));
+  }
+
+  .dbx-editor-selectable:focus-visible {
+    outline: 3px solid var(--dbx-editor-mark-color, var(--mat-sys-primary));
+  }
+
+  .dbx-editor-selectable-dragged {
+    opacity: 0.5;
+  }
+
+  // no `to`, so it fades to the color the element has itself
+  @keyframes dbx-editor-touched {
+    from {
+      background-color: color-mix(in srgb, var(--dbx-editor-mark-color, var(--mat-sys-primary)) 24%, transparent);
+    }
+  }
+
+  .dbx-editor-selectable-touched {
+    animation: dbx-editor-touched 1.5s ease-out;
+  }
+
+  // MARK: Frame
+  .dbx-editor-frame {
+    display: block;
+  }
+
+  .dbx-editor-frame-bar {
+    position: sticky;
+    top: var(--dbx-editor-sticky-top, 0px);
+    z-index: 2;
+    background-color: var(--mat-sys-surface);
+  }
+
+  // it wraps by itself. A container query would need a container around the page, and the page's own queries would see it
+  .dbx-editor-frame-body {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--dbx-editor-gap, var(--dbx-padding-3));
+  }
+
+  .dbx-editor-frame-canvas {
+    position: relative;
+    flex: 999 1 0;
+    min-width: min(100%, var(--dbx-editor-page-min-width, 36rem));
+  }
+
+  // margins of the page stay inside of it
+  .dbx-editor-frame-page {
+    display: flow-root;
+  }
+
+  .dbx-editor-frame-panel {
+    --dbx-editor-panel-top: calc(var(--dbx-editor-sticky-top, 0px) + var(--dbx-editor-bar-height-current, 0px));
+
+    position: sticky;
+    top: var(--dbx-editor-panel-top);
+    flex: 1 1 var(--dbx-editor-panel-width, 22rem);
+    min-width: 0;
+    max-height: calc(100vh - var(--dbx-editor-panel-top));
+    overflow: auto;
+    box-sizing: border-box;
+    padding: var(--dbx-padding-2);
+  }
+
+  // MARK: Bar
+  .dbx-editor-bar {
+    display: block;
+    padding: var(--dbx-padding-1) var(--dbx-padding-2);
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+  }
+
+  .dbx-editor-bar-row,
+  .dbx-editor-bar-message {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .dbx-editor-bar-status {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--dbx-padding-2);
+    margin-left: auto;
+  }
+
+  .dbx-editor-bar-message {
+    padding: var(--dbx-padding-1) 0;
+  }
+
+  // MARK: Panel
+  .dbx-editor-tool-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--dbx-padding-2);
+  }
+
+  .dbx-editor-tool-button,
+  .dbx-editor-entry-list,
+  .dbx-editor-problem-list {
+    display: block;
+  }
+
+  .dbx-editor-tool-panel-selection {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--dbx-padding-1);
+  }
+
+  .dbx-editor-tool-panel-label,
+  .dbx-editor-list-title,
+  .dbx-editor-row-title {
+    font: var(--mat-sys-title-small);
+  }
+
+  .dbx-editor-list-title {
+    padding: var(--dbx-padding-2) 0 var(--dbx-padding-1);
+  }
+
+  .dbx-editor-problem-list-title {
+    color: var(--mat-sys-error);
+  }
+
+  .dbx-editor-row {
+    padding: var(--dbx-padding-1) 0;
+    white-space: normal;
+  }
+
+  .dbx-editor-row-content {
+    display: block;
+    max-height: 10rem;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .dbx-editor-row-actions {
+    padding-top: var(--dbx-padding-1);
+  }
+}
+
+@mixin theme($theme-config) {
+}

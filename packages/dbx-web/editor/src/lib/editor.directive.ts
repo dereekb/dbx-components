@@ -1,0 +1,182 @@
+import { Directive, effect, ElementRef, inject, input, NgZone, untracked } from '@angular/core';
+import { clean, cleanSubscription } from '@dereekb/dbx-core';
+import { type Maybe, type Milliseconds } from '@dereekb/util';
+import { type DbxEditorAddress, type DbxEditorDocumentSource } from './editor';
+import { injectDbxEditorLocalBackupKeeper } from './editor.backup';
+import { DbxEditorCanvas, isDbxEditorTypingTarget } from './editor.canvas';
+import { DEFAULT_DBX_EDITOR_SAVE_MODE, type DbxEditorSaveMode, DbxEditorSession } from './editor.session';
+import { DbxEditorStore } from './editor.store';
+
+/**
+ * How long the places that a change reached stay marked.
+ */
+export const DBX_EDITOR_TOUCHED_TIME: Milliseconds = 1500;
+
+/**
+ * Opens a document in an editor, for everything inside the element.
+ *
+ * It provides the `DbxEditorSession`, which the page, the tools, the lists and the app's own parts inject. And it turns clicks and keys on the page into a selection:
+ *
+ * - a click selects the innermost `[dbxEditorSelectable]`, and with Shift, Cmd or Ctrl adds it or takes it out
+ * - a click beside everything selects nothing
+ * - a click on a link of the page selects, and does not follow the link
+ * - Enter and Space select what has the focus
+ *
+ * @dbxWebComponent
+ * @dbxWebSlug editor
+ * @dbxWebCategory misc
+ * @dbxWebRelated editor-frame, editor-bar, editor-tool-panel, editor-entry-list, editor-problem-list, editor-keys, editor-selectable
+ * @dbxWebMinimalExample ```html
+ * <div [dbxEditor]="source">Body</div>
+ * ```
+ *
+ * @example
+ * ```html
+ * <dbx-editor-frame [dbxEditor]="source" #editor="dbxEditor" dbxEditorSaveMode="manual" dbxEditorKeys>
+ *   <dbx-editor-bar bar saveText="Publish"></dbx-editor-bar>
+ *   <app-page [page]="editor.session.documentSignal()"></app-page>
+ *   <div panel>
+ *     <dbx-editor-tool-panel [tools]="tools"></dbx-editor-tool-panel>
+ *     <dbx-editor-problem-list></dbx-editor-problem-list>
+ *     <dbx-editor-entry-list></dbx-editor-entry-list>
+ *   </div>
+ * </dbx-editor-frame>
+ * ```
+ */
+@Directive({
+  selector: '[dbxEditor]',
+  exportAs: 'dbxEditor',
+  providers: [DbxEditorStore, { provide: DbxEditorSession, useExisting: DbxEditorStore }, DbxEditorCanvas],
+  host: {
+    class: 'dbx-editor'
+  }
+})
+export class DbxEditorDirective<D = unknown, E = unknown, U = unknown> {
+  private readonly _canvas = inject(DbxEditorCanvas);
+  private readonly _store = inject(DbxEditorStore) as DbxEditorStore<D, E, U>;
+  private readonly _backupKeeper = injectDbxEditorLocalBackupKeeper<E, U>();
+
+  /**
+   * The document. Another source opens another document, also when its id is the same, so keep the object for as long as the document is open.
+   */
+  readonly source = input<Maybe<DbxEditorDocumentSource<D, E, U>>>(undefined, { alias: 'dbxEditor' });
+  /**
+   * When it saves. Defaults to `each`.
+   */
+  readonly saveMode = input<Maybe<DbxEditorSaveMode>>(undefined, { alias: 'dbxEditorSaveMode' });
+  /**
+   * Whether unsaved changes are kept in this browser, and offered when the document opens again. Defaults to true.
+   *
+   * Turn it off for a computer that several people use. It counts for the documents that are opened after it, and needs `provideDbxStorage()`.
+   */
+  readonly backup = input<Maybe<boolean>>(undefined, { alias: 'dbxEditorBackup' });
+
+  /**
+   * The session, for the template around the page.
+   */
+  readonly session: DbxEditorSession<D, E, U> = this._store;
+
+  constructor() {
+    effect(() => {
+      const saveMode = this.saveMode() ?? DEFAULT_DBX_EDITOR_SAVE_MODE;
+      untracked(() => this._store.setSaveMode(saveMode));
+    });
+
+    effect(() => {
+      const source = this.source();
+
+      untracked(() => {
+        this._store.setBackupKeeper(this.backup() === false ? undefined : this._backupKeeper);
+        this._store.setSource(source);
+      });
+    });
+
+    this._listenToPage();
+    this._markTouched();
+  }
+
+  /**
+   * Selects one thing, or nothing.
+   *
+   * @param address - The thing. None = nothing.
+   * @param isAdding - Whether the rest stays selected. What is selected already is then taken out.
+   */
+  private _select(address: Maybe<DbxEditorAddress>, isAdding: boolean): void {
+    const selected = this.session.selectionSignal().map((x) => x.address);
+
+    if (!isAdding) {
+      this.session.setSelection(address == null ? [] : [address]);
+    } else if (address != null) {
+      this.session.setSelection(selected.includes(address) ? selected.filter((x) => x !== address) : [...selected, address]);
+    }
+  }
+
+  private _listenToPage(): void {
+    const element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const zone = inject(NgZone);
+    const canvas = this._canvas;
+    const isAdding = (event: MouseEvent | KeyboardEvent) => event.shiftKey || event.metaKey || event.ctrlKey;
+
+    const onClick = (event: MouseEvent) => {
+      if (canvas.isInPage(event.target)) {
+        if ((event.target as Element).closest('a, area') != null) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+
+        this._select(canvas.partAround(event.target)?.addressSignal(), isAdding(event));
+      }
+    };
+
+    const onKeydown = (event: KeyboardEvent) => {
+      const part = (event.key === 'Enter' || event.key === ' ') && !event.defaultPrevented && !isDbxEditorTypingTarget(event.target) ? canvas.partOf(event.target) : undefined;
+
+      if (part != null) {
+        event.preventDefault();
+        this._select(part.addressSignal(), isAdding(event));
+      }
+    };
+
+    const onPointerOver = (event: Event) => canvas.setHovered(canvas.partAround(event.target)?.addressSignal());
+    const onPointerLeave = () => canvas.setHovered(undefined);
+
+    // in the capture phase, since a link of the page may listen on itself
+    element.addEventListener('click', onClick, { capture: true });
+    element.addEventListener('keydown', onKeydown);
+    zone.runOutsideAngular(() => {
+      element.addEventListener('pointerover', onPointerOver, { passive: true });
+      element.addEventListener('pointerleave', onPointerLeave, { passive: true });
+    });
+
+    clean(() => {
+      element.removeEventListener('click', onClick, { capture: true });
+      element.removeEventListener('keydown', onKeydown);
+      element.removeEventListener('pointerover', onPointerOver);
+      element.removeEventListener('pointerleave', onPointerLeave);
+    });
+  }
+
+  private _markTouched(): void {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    // a change may name a place inside of what is drawn as one element
+    const partFor = (address: DbxEditorAddress) => {
+      let result: Maybe<DbxEditorAddress> = address;
+
+      while (result != null && this._canvas.elementOf(result) == null) {
+        result = this.session.nodeOf(result)?.parent;
+      }
+
+      return result;
+    };
+
+    cleanSubscription(
+      this.session.touched$.subscribe((touched) => {
+        clearTimeout(timer);
+        this._canvas.setTouched(touched.flatMap((x) => [x, partFor(x) ?? x])); // both, since something new is not drawn yet
+        timer = setTimeout(() => this._canvas.setTouched([]), DBX_EDITOR_TOUCHED_TIME);
+      })
+    );
+    clean(() => clearTimeout(timer));
+  }
+}

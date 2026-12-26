@@ -281,6 +281,10 @@ export abstract class DbxEditorSession<D = unknown, E = unknown, U = unknown> {
    * Every change that is made in this editor, once, at the moment it is shown. Its edits are what an agent would send to do the same.
    */
   abstract readonly changes$: Observable<DbxEditorChange<E, U>>;
+  /**
+   * What each change and each step of Undo reached, at the moment it is shown. The page marks these places for a moment.
+   */
+  abstract readonly touched$: Observable<readonly DbxEditorAddress[]>;
 
   abstract readonly loadingStateSignal: Signal<LoadingState<DbxEditorSnapshot<D>>>;
   abstract readonly documentSignal: Signal<Maybe<D>>;

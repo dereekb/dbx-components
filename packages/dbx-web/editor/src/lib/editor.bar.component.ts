@@ -1,0 +1,244 @@
+import { Component, computed, Directive, DOCUMENT, effect, inject, input } from '@angular/core';
+import { cleanSubscription, DbxActionContextStoreSourceInstance } from '@dereekb/dbx-core';
+import { DbxActionModule, DbxActionSnackbarErrorDirective, type DbxActionTransitionSafetyType, DbxActionTransitionSafetyDirective, DbxButtonComponent, DbxButtonSpacerDirective, DbxErrorComponent, DbxErrorSnackbarService } from '@dereekb/dbx-web';
+import { type Maybe, type ReadableError } from '@dereekb/util';
+import { TransitionService } from '@uirouter/core';
+import { combineLatest, filter } from 'rxjs';
+import { dbxEditorRefused } from './editor';
+import { type DbxEditorCommitResult, DbxEditorSession } from './editor.session';
+import { dbxEditorAuthorName, dbxEditorReplacedText, dbxEditorTimeText } from './editor.text';
+import { dbxEditorWork } from './editor.work';
+
+/**
+ * The text of the save button of a {@link DbxEditorBarComponent}.
+ */
+export const DEFAULT_DBX_EDITOR_BAR_SAVE_TEXT = 'Save';
+
+/**
+ * Config of a {@link DbxEditorBarComponent}. The individual inputs take precedence.
+ */
+export interface DbxEditorBarComponentConfig {
+  /**
+   * The text of the save button, such as "Publish". Defaults to {@link DEFAULT_DBX_EDITOR_BAR_SAVE_TEXT}.
+   */
+  readonly saveText?: Maybe<string>;
+}
+
+/**
+ * Keeps "is modified" of an action equal to whether the editor has something unsaved.
+ *
+ * The action cannot know by itself: it forgets that it was modified when a save works, also when something was edited during that save.
+ */
+@Directive({
+  selector: '[dbxEditorUnsavedAction]'
+})
+export class DbxEditorUnsavedActionDirective {
+  constructor() {
+    const session = inject(DbxEditorSession);
+    const source = inject(DbxActionContextStoreSourceInstance, { host: true });
+
+    cleanSubscription(
+      combineLatest([session.hasUnsaved$, source.isModified$])
+        .pipe(filter(([hasUnsaved, isModified]) => hasUnsaved !== isModified))
+        .subscribe(([hasUnsaved]) => source.setIsModified(hasUnsaved))
+    );
+  }
+}
+
+/**
+ * Undo, Redo and saving, and how the document is doing: what is unsaved, when it was last saved and by whom, a save that failed, a change that went over somebody else's, and unsaved changes that an earlier visit left in this browser.
+ *
+ * It also warns before unsaved changes are lost: when the tab closes, and when a page change inside the app would leave the editor. In `each` mode a page change waits for the save instead, and asks only when that does not work.
+ *
+ * What is put into it shows after the buttons.
+ *
+ * @dbxWebComponent
+ * @dbxWebSlug editor-bar
+ * @dbxWebCategory misc
+ * @dbxWebRelated editor, editor-frame, editor-keys
+ * @dbxWebMinimalExample ```html
+ * <dbx-editor-bar></dbx-editor-bar>
+ * ```
+ *
+ * @example
+ * ```html
+ * <dbx-editor-bar saveText="Publish"></dbx-editor-bar>
+ * ```
+ */
+@Component({
+  selector: 'dbx-editor-bar',
+  template: `
+    <div class="dbx-editor-bar-row">
+      <dbx-button dbxAction dbxActionValue dbxActionSnackbarError dbxActionButton [dbxActionButtonEcho]="false" [dbxActionDisabled]="undoDisabledSignal()" [dbxActionHandler]="handleUndo" icon="undo" [ariaLabel]="undoLabelSignal()" [attr.title]="undoLabelSignal()"></dbx-button>
+      <dbx-button-spacer></dbx-button-spacer>
+      <dbx-button dbxAction dbxActionValue dbxActionSnackbarError dbxActionButton [dbxActionButtonEcho]="false" [dbxActionDisabled]="redoDisabledSignal()" [dbxActionHandler]="handleRedo" icon="redo" [ariaLabel]="redoLabelSignal()" [attr.title]="redoLabelSignal()"></dbx-button>
+      <dbx-button-spacer></dbx-button-spacer>
+      @if (isManualSignal()) {
+        <dbx-button dbxAction dbxActionValue [dbxActionErrorHandler]="handleSaveError" dbxActionButton [dbxActionDisabled]="saveDisabledSignal()" [dbxActionHandler]="handleSave" raised color="primary" [text]="saveTextSignal()"></dbx-button>
+        <dbx-button-spacer></dbx-button-spacer>
+      }
+      <ng-content></ng-content>
+      <div class="dbx-editor-bar-status dbx-hint" role="status">
+        @for (text of statusTextsSignal(); track $index) {
+          <span class="dbx-editor-bar-status-text">{{ text }}</span>
+        }
+      </div>
+    </div>
+    <div class="dbx-editor-bar-messages" role="status">
+      @if (statusSignal().error; as error) {
+        <div class="dbx-editor-bar-message dbx-editor-bar-error">
+          <dbx-error [error]="error"></dbx-error>
+          <dbx-button-spacer></dbx-button-spacer>
+          <dbx-button dbxAction dbxActionValue [dbxActionErrorHandler]="handleSaveError" dbxActionButton [dbxActionHandler]="handleRetry" stroked icon="refresh" text="Retry"></dbx-button>
+        </div>
+      }
+      @if (backupTextSignal(); as text) {
+        <div class="dbx-editor-bar-message dbx-editor-bar-backup">
+          <span>{{ text }}</span>
+          <dbx-button-spacer></dbx-button-spacer>
+          <dbx-button dbxAction dbxActionValue dbxActionSnackbarError dbxActionButton [dbxActionHandler]="handleRestore" stroked text="Restore" ariaLabel="Restore the unsaved changes"></dbx-button>
+          <dbx-button-spacer></dbx-button-spacer>
+          <dbx-button (buttonClick)="session.discardBackup()" text="Discard" ariaLabel="Discard the unsaved changes"></dbx-button>
+        </div>
+      }
+      @for (text of replacedTextsSignal(); track text) {
+        <div class="dbx-editor-bar-message dbx-editor-bar-replaced">{{ text }}</div>
+      }
+    </div>
+    @if (hasRouter) {
+      <!-- an action of its own: an old success of the save button would let a page change through -->
+      <ng-container dbxAction dbxActionValue [dbxActionErrorHandler]="handleLeaveError" [dbxActionHandler]="handleLeave" [dbxActionTransitionSafety]="transitionSafetySignal()" dbxEditorUnsavedAction></ng-container>
+    }
+  `,
+  host: {
+    class: 'dbx-editor-bar'
+  },
+  imports: [DbxActionModule, DbxActionSnackbarErrorDirective, DbxActionTransitionSafetyDirective, DbxButtonComponent, DbxButtonSpacerDirective, DbxEditorUnsavedActionDirective, DbxErrorComponent]
+})
+export class DbxEditorBarComponent {
+  private readonly _errorSnackbar = inject(DbxErrorSnackbarService);
+
+  readonly session = inject(DbxEditorSession);
+  /**
+   * An app without a router has no page changes to wait for.
+   */
+  readonly hasRouter = inject(TransitionService, { optional: true }) != null;
+
+  readonly config = input<Maybe<DbxEditorBarComponentConfig>>();
+  readonly saveText = input<Maybe<string>>();
+
+  readonly statusSignal = this.session.statusSignal;
+
+  readonly saveTextSignal = computed(() => {
+    const config = this.config();
+    return this.saveText() ?? config?.saveText ?? DEFAULT_DBX_EDITOR_BAR_SAVE_TEXT;
+  });
+  readonly isManualSignal = computed(() => this.statusSignal().saveMode === 'manual');
+  readonly transitionSafetySignal = computed<DbxActionTransitionSafetyType>(() => (this.isManualSignal() ? 'dialog' : 'auto'));
+
+  readonly undoDisabledSignal = computed(() => this.statusSignal().undo == null);
+  readonly redoDisabledSignal = computed(() => this.statusSignal().redo == null);
+  readonly undoLabelSignal = computed(() => ['Undo', this.statusSignal().undo].join(' ').trim());
+  readonly redoLabelSignal = computed(() => ['Redo', this.statusSignal().redo].join(' ').trim());
+  readonly saveDisabledSignal = computed(() => {
+    const { unsaved, isDrafting } = this.statusSignal();
+    return unsaved.length === 0 && !isDrafting;
+  });
+
+  readonly statusTextsSignal = computed<readonly string[]>(() => {
+    const { save, unsaved, savedAt, savedBy } = this.statusSignal();
+    const count = unsaved.length;
+    const by = dbxEditorAuthorName(savedBy);
+    const texts: string[] = [];
+
+    if (save === 'saving') {
+      texts.push('Saving…');
+    } else if (count > 0) {
+      texts.push(`${count} unsaved change${count === 1 ? '' : 's'}`);
+    }
+
+    if (savedAt != null) {
+      texts.push(['Saved at', dbxEditorTimeText(savedAt), ...(by == null ? [] : ['by', by])].join(' '));
+    }
+
+    return texts;
+  });
+
+  readonly backupTextSignal = computed<Maybe<string>>(() => {
+    const { backup } = this.statusSignal();
+    return backup == null ? undefined : `Unsaved changes from ${dbxEditorTimeText(backup.at)} are still in this browser.`;
+  });
+
+  readonly replacedTextsSignal = computed<readonly string[]>(() => Array.from(new Set(this.statusSignal().replaced.map((x) => `Your change went over ${dbxEditorReplacedText(x)}. Undo brings it back.`))));
+
+  // MARK: Handlers
+  readonly handleUndo = dbxEditorWork(() => this.session.undo());
+  readonly handleRedo = dbxEditorWork(() => this.session.redo());
+  readonly handleSave = dbxEditorWork(() => this._save());
+  readonly handleRestore = dbxEditorWork(() => this.session.restoreBackup());
+  readonly handleRetry = dbxEditorWork(async () => {
+    let result: DbxEditorCommitResult;
+
+    if (this.statusSignal().save === 'failed') {
+      result = await this._save();
+    } else {
+      this.session.reload(); // it is the load that failed
+      result = { ok: true, touched: [], isSaved: true };
+    }
+
+    return result;
+  });
+  /**
+   * Lets a page change through only when nothing is left that would be lost.
+   */
+  readonly handleLeave = dbxEditorWork(async () => {
+    const result = await this._save();
+    return result.ok && this.session.hasUnsavedSignal() ? dbxEditorRefused({ code: 'EDITOR_STILL_UNSAVED', message: 'Some changes are not saved yet.' }) : result;
+  });
+  /**
+   * The bar shows a save that did not get through by itself, for as long as it lasts.
+   *
+   * @param error - Why the save did not work.
+   * @returns Nothing.
+   */
+  readonly handleSaveError = (error: Maybe<ReadableError>) => {
+    if (error != null && this.statusSignal().save !== 'failed') {
+      this._errorSnackbar.showSnackbarError(error);
+    }
+  };
+  /**
+   * The dialog that asks whether to leave shows the error.
+   *
+   * @returns Nothing.
+   */
+  readonly handleLeaveError = () => undefined;
+
+  constructor() {
+    const window = inject(DOCUMENT).defaultView;
+
+    // only while something is unsaved: a page that always listens is kept out of the browser's cache for going back
+    effect((onCleanup) => {
+      if (this.session.hasUnsavedSignal() && window != null) {
+        const onBeforeUnload = (event: BeforeUnloadEvent) => {
+          event.preventDefault();
+          // eslint-disable-next-line @typescript-eslint/no-deprecated -- browsers from before 2023 only look at this
+          event.returnValue = true;
+        };
+
+        window.addEventListener('beforeunload', onBeforeUnload);
+        onCleanup(() => window.removeEventListener('beforeunload', onBeforeUnload));
+      }
+    });
+  }
+
+  /**
+   * Saves, and refuses when no answer came. For a button that is not a success.
+   *
+   * @returns The answer.
+   */
+  private async _save(): Promise<DbxEditorCommitResult> {
+    const result = await this.session.save();
+    const { error } = this.statusSignal();
+    return result.ok && !result.isSaved ? dbxEditorRefused({ code: error?.code ?? 'EDITOR_NOT_SAVED', message: error?.message ?? 'The changes are not saved yet.' }) : result;
+  }
+}

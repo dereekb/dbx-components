@@ -1,0 +1,105 @@
+import { booleanAttribute, Directive, inject, input } from '@angular/core';
+import { outputToObservable } from '@angular/core/rxjs-interop';
+import { cleanSubscription } from '@dereekb/dbx-core';
+import { DbxErrorSnackbarService, DbxWindowKeyDownListenerDirective } from '@dereekb/dbx-web';
+import { DbxEditorCanvas, isDbxEditorTypingTarget } from './editor.canvas';
+import { type DbxEditorCommitResult, DbxEditorSession } from './editor.session';
+
+/**
+ * The keys of an editor, wherever the focus is. Put it on the `[dbxEditor]` element, or inside it.
+ *
+ * | Key | Does |
+ * |---|---|
+ * | Cmd or Ctrl with Z | Undo. With Shift, or Ctrl with Y: Redo. While somebody types in a field, both stay the browser's own |
+ * | Cmd or Ctrl with S | ends the open draft and saves, also while somebody types |
+ * | Escape | drops the open draft. With none open, it selects what holds the selected thing, and at the end nothing |
+ *
+ * A key that something else has handled already is left alone. With two editors on one screen, put it on one of them only.
+ *
+ * @dbxWebComponent
+ * @dbxWebSlug editor-keys
+ * @dbxWebCategory misc
+ * @dbxWebRelated editor, editor-bar
+ * @dbxWebMinimalExample ```html
+ * <div [dbxEditor]="source" dbxEditorKeys>Body</div>
+ * ```
+ *
+ * @example
+ * ```html
+ * <div [dbxEditor]="source" [dbxEditorKeys]="isEditing()">Body</div>
+ * ```
+ */
+@Directive({
+  selector: '[dbxEditorKeys]',
+  hostDirectives: [DbxWindowKeyDownListenerDirective]
+})
+export class DbxEditorKeysDirective {
+  private readonly _session = inject(DbxEditorSession);
+  private readonly _canvas = inject(DbxEditorCanvas);
+  private readonly _errorSnackbar = inject(DbxErrorSnackbarService);
+
+  /**
+   * Whether the keys work. Defaults to true.
+   */
+  readonly enabled = input(true, { alias: 'dbxEditorKeys', transform: booleanAttribute });
+
+  constructor() {
+    const listener = inject(DbxWindowKeyDownListenerDirective, { self: true });
+    cleanSubscription(outputToObservable(listener.dbxWindowKeyDownListener).subscribe((x) => this._onKeydown(x)));
+  }
+
+  private _onKeydown(event: KeyboardEvent): void {
+    if (this.enabled() && !event.defaultPrevented) {
+      const isCommand = (event.metaKey || event.ctrlKey) && !event.altKey;
+      const isTyping = isDbxEditorTypingTarget(event.target);
+      const key = event.key.toLowerCase(); // with Shift the key is `Z`
+
+      if (key === 'escape') {
+        this._goOut(event, isTyping);
+      } else if (isCommand && key === 's') {
+        event.preventDefault();
+        void this._run(() => this._session.save(), false); // a save that failed shows in the bar
+      } else if (isCommand && !isTyping && key === 'z') {
+        event.preventDefault();
+        this._undoOrRedo(event.shiftKey);
+      } else if (isCommand && !isTyping && key === 'y') {
+        event.preventDefault();
+        this._undoOrRedo(true);
+      }
+    }
+  }
+
+  private _undoOrRedo(isRedo: boolean): void {
+    const status = this._session.statusSignal();
+
+    if (isRedo && status.redo != null) {
+      void this._run(() => this._session.redo(), true);
+    } else if (!isRedo && (status.undo != null || status.isDrafting)) {
+      void this._run(() => this._session.undo(), status.undo != null);
+    }
+  }
+
+  private _goOut(event: KeyboardEvent, isTyping: boolean): void {
+    const main = this._session.selectionSignal().at(-1);
+
+    if (this._session.cancelDraft()) {
+      event.preventDefault();
+    } else if (main != null && (!isTyping || this._canvas.isInPage(event.target))) {
+      // Escape in a field of the panel must not close the form somebody is typing in
+      event.preventDefault();
+      this._session.setSelection(main.parent == null ? [] : [main.parent]);
+    }
+  }
+
+  private async _run(run: () => Promise<DbxEditorCommitResult>, showRefusal: boolean): Promise<void> {
+    try {
+      const result = await run();
+
+      if (!result.ok && showRefusal) {
+        this._errorSnackbar.showSnackbarError(result.refusal);
+      }
+    } catch (e) {
+      this._errorSnackbar.showSnackbarError(e as Error);
+    }
+  }
+}

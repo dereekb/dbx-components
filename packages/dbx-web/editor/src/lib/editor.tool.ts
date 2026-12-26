@@ -73,3 +73,16 @@ export interface DbxEditorComponentTool<D> extends DbxEditorToolInfo<D> {
  * ```
  */
 export type DbxEditorTool<D, E> = DbxEditorEditTool<D, E> | DbxEditorComponentTool<D>;
+
+/**
+ * Whether a tool takes what is selected.
+ *
+ * @param tool - The tool.
+ * @param input - The document and the selection.
+ * @returns True when the tool shows.
+ */
+export function dbxEditorToolTakesSelection<D>(tool: DbxEditorToolInfo<D>, input: DbxEditorToolInput<D>): boolean {
+  const { selection } = input;
+  const isCountOk = selection.length >= (tool.min ?? 1) && selection.length <= (tool.max ?? 1);
+  return isCountOk && selection.every((x) => tool.kinds.includes(x.kind)) && (tool.show?.(input) ?? true);
+}

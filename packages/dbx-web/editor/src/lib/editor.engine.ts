@@ -117,6 +117,10 @@ export interface DbxEditorEngineConfig<D, E, U> {
    * Called for each change that is made here, right after it shows.
    */
   readonly onChange: (change: DbxEditorChange<E, U>) => void;
+  /**
+   * Called with what a change or a step of Undo reached, right after it shows.
+   */
+  readonly onTouch: (touched: readonly DbxEditorAddress[]) => void;
 }
 
 interface DbxEditorEngineRebaseInput<D, E, U> {
@@ -522,6 +526,7 @@ export class DbxEditorEngine<D, E, U> {
           replacedBySave: []
         });
         this._config.onChange(change);
+        this._config.onTouch(answer.touched);
         result = step;
       }
     }
@@ -594,6 +599,7 @@ export class DbxEditorEngine<D, E, U> {
         // it was never sent, so take it out and run the later ones again
         const rebased = await this._rebase({ next: saved, expected: saved.document, from: { past, steps: steps.filter((x) => x !== step) } });
         this._patch({ ...rebased, future: [...this._state.future, last.change] });
+        this._config.onTouch(step.applied.touched);
         result = { ok: true, touched: step.applied.touched, isSaved: this._state.steps.length === 0 };
       } else {
         // it is stored, or was sent and may be. Only a revert can take it back
@@ -624,6 +630,7 @@ export class DbxEditorEngine<D, E, U> {
 
         this._patch({ past, steps: [...this._state.steps, revert], future: [...this._state.future, redo], replacedBySave: [] });
         this._config.onChange(change);
+        this._config.onTouch(answer.touched);
         result = revert;
       } else {
         // the step is used up, so the next Undo goes on. One that only broke can be tried again

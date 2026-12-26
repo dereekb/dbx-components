@@ -74,6 +74,7 @@ function dbxEditorProjector<S, T>(inputs: (state: S) => readonly unknown[], make
 @Injectable()
 export class DbxEditorStore<D = unknown, E = unknown, U = unknown> extends ComponentStore<DbxEditorEngineState<D, E, U>> implements DbxEditorSession<D, E, U>, OnDestroy {
   private readonly _changes = new Subject<DbxEditorChange<E, U>>();
+  private readonly _touched = new Subject<readonly DbxEditorAddress[]>();
   private _engine: Maybe<DbxEditorEngine<D, E, U>>;
   private _saveMode: DbxEditorSaveMode = DEFAULT_DBX_EDITOR_SAVE_MODE;
   private _backupKeeper: Maybe<DbxEditorBackupKeeper<E, U>>;
@@ -136,6 +137,7 @@ export class DbxEditorStore<D = unknown, E = unknown, U = unknown> extends Compo
   readonly status$: Observable<DbxEditorStatus<E, U>> = this.select(this._statusOf);
   readonly hasUnsaved$: Observable<boolean> = this.select(this._hasUnsavedOf);
   readonly changes$: Observable<DbxEditorChange<E, U>> = this._changes.asObservable();
+  readonly touched$: Observable<readonly DbxEditorAddress[]> = this._touched.asObservable();
 
   readonly loadingStateSignal: Signal<LoadingState<DbxEditorSnapshot<D>>> = this.selectSignal(this._loadingStateOf);
   readonly documentSignal: Signal<Maybe<D>> = this.selectSignal((x) => dbxEditorEngineShownDocument(x));
@@ -153,6 +155,7 @@ export class DbxEditorStore<D = unknown, E = unknown, U = unknown> extends Compo
     this._engine = undefined;
     engine?.close();
     this._changes.complete();
+    this._touched.complete();
     super.ngOnDestroy();
   }
 
@@ -186,6 +189,11 @@ export class DbxEditorStore<D = unknown, E = unknown, U = unknown> extends Compo
             onChange: (change) => {
               if (this._engine === engine) {
                 this._changes.next(change);
+              }
+            },
+            onTouch: (touched) => {
+              if (this._engine === engine) {
+                this._touched.next(touched);
               }
             }
           });

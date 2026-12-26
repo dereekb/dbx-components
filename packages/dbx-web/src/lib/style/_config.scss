@@ -194,6 +194,8 @@ $default-notice-color: #f28600;
     'help': 1,
     // mapbox enabled by default
     'mapbox': 1,
+    // editor enabled by default
+    'editor': 1,
     // llm (dbx-form/llm) enabled by default
     'llm': 1
   );
@@ -231,4 +233,8 @@ $default-notice-color: #f28600;
 
 @function get-dbx-extension-mapbox-enabled($theme-config) {
   @return get-dbx-extension-config-var($theme-config, 'mapbox');
+}
+
+@function get-dbx-extension-editor-enabled($theme-config) {
+  @return get-dbx-extension-config-var($theme-config, 'editor');
 }
