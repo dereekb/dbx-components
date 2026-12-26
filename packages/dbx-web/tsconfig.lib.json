@@ -12,6 +12,7 @@
     "calendar/**",
     "table/**",
     "layout-boxes/**",
+    "editor/**",
     "**/*.spec.ts",
     "vite.config.ts",
     "vite.config.mts",

@@ -55,6 +55,14 @@
         "out": "packages/dbx-cli/generated/dereekb-dbx-web.ui-components.mcp.generated.json"
       },
       {
+        "project": "packages/dbx-web/editor",
+        "source": "@dereekb/dbx-web/editor",
+        "module": "@dereekb/dbx-web/editor",
+        "include": ["src/lib/**/*.ts"],
+        "exclude": ["**/*.spec.ts", "**/*.test.ts"],
+        "out": "packages/dbx-cli/generated/dereekb-dbx-web-editor.ui-components.mcp.generated.json"
+      },
+      {
         "project": "packages/dbx-web/layout-boxes",
         "source": "@dereekb/dbx-web/layout-boxes",
         "module": "@dereekb/dbx-web/layout-boxes",

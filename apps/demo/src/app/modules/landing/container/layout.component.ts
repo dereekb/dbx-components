@@ -98,6 +98,10 @@ export class LandingLayoutComponent {
           description: 'Data table components'
         },
         {
+          name: '@dereekb/dbx-web/editor',
+          description: 'A document editor that a person and an agent share'
+        },
+        {
           name: '@dereekb/dbx-web/layout-boxes',
           description: 'A picture with boxes that can be moved and resized'
         }
