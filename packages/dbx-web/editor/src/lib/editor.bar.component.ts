@@ -166,7 +166,14 @@ export class DbxEditorBarComponent {
 
   readonly backupTextSignal = computed<Maybe<string>>(() => {
     const { backup } = this.statusSignal();
-    return backup == null ? undefined : `Unsaved changes from ${dbxEditorTimeText(backup.at)} are still in this browser.`;
+    let result: Maybe<string>;
+
+    if (backup != null) {
+      const at = dbxEditorTimeText(backup.at);
+      result = backup.visits > 1 ? `Unsaved changes from ${backup.visits} earlier visits, the last from ${at}, are still in this browser.` : `Unsaved changes from ${at} are still in this browser.`;
+    }
+
+    return result;
   });
 
   readonly replacedTextsSignal = computed<readonly string[]>(() => Array.from(new Set(this.statusSignal().replaced.map((x) => `Your change went over ${dbxEditorReplacedText(x)}. Undo brings it back.`))));

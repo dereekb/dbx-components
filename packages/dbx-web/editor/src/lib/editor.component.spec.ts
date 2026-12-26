@@ -107,6 +107,22 @@ describe('[dbxEditor] and its parts', () => {
       expect(x.one('#a > span').classList).toContain('dbx-editor-selectable-touched');
       expect(x.one('#e').classList).not.toContain('dbx-editor-selectable-touched');
     });
+
+    it('should mark what somebody else changed as news, and nothing of its own', async () => {
+      const x = await open('manual');
+      const marked = (name: string) => Array.from(x.element.querySelectorAll(`.dbx-editor-selectable-${name}`)).map((y) => y.id || y.parentElement?.id);
+      await commitText(x, 'b', 'B1');
+      await x.settle(5);
+      expect([marked('touched'), marked('news')]).toEqual([['b'], []]);
+
+      x.server.editByOther([setTestText('e', 'Ana'), setTestText('b', 'Ana')]);
+      await x.settle(5);
+      expect([marked('touched'), marked('news')]).toEqual([['b', 'e'], ['e']]); // b still shows the own change
+
+      await commitText(x, 'e', 'E1');
+      await x.settle(5);
+      expect([marked('touched'), marked('news')]).toEqual([['e'], []]);
+    });
   });
 
   // MARK: Selecting

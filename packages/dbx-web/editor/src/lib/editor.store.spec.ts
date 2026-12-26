@@ -443,7 +443,7 @@ describe('DbxEditorStore', () => {
 
       backupKeeper.texts = texts;
       const two = await open(mode, { server, backupKeeper });
-      expect(two.status.backup?.sent?.count).toBe(1);
+      expect(two.status.backup?.changes.length).toBe(1);
       await two.store.restoreBackup();
       await two.store.save();
 
@@ -460,7 +460,7 @@ describe('DbxEditorStore', () => {
       server.troubles.push('fail-before');
 
       expect(refusalOf(await x.store.restoreBackup())?.code).toBe('EDITOR_BACKUP_NOT_CHECKED');
-      expect([x.status.backup?.visit, x.text('a')]).toEqual(['earlier', 'A']);
+      expect([x.status.backup?.visits, x.text('a')]).toEqual([1, 'A']);
 
       expect((await x.store.restoreBackup()).ok).toBe(true);
       expect([x.status.backup, x.text('a')]).toEqual([undefined, 'kept']);
@@ -949,17 +949,63 @@ describe('DbxEditorStore', () => {
       expect(backupKeeper.backups.map((y) => y.changes[0].type === 'edit' && y.changes[0].edits)).toEqual([[setTestText('b', 'newer')]]);
     });
 
-    it('should offer one backup after the other, the oldest first', async () => {
+    it('should offer what several visits left at once, and let the later one win at the same place', async () => {
+      const backupKeeper = new TestBackupKeeper();
+      backupKeeper.write('page-1', { ...earlierBackup('one', [[setTestText('a', '1')], [setTestText('b', '1')]]), at: new Date(1000) });
+      backupKeeper.write('page-1', { ...earlierBackup('two', [[setTestText('b', '2')]]), at: new Date(2000) });
+      const x = await open('manual', { backupKeeper });
+      expect([x.status.backup?.visits, x.status.backup?.at, x.status.backup?.changes.length]).toEqual([2, new Date(2000), 3]);
+
+      expect((await x.store.restoreBackup()).ok).toBe(true);
+      expect([x.status.backup, x.text('a'), x.text('b'), x.unsavedCount]).toEqual([undefined, '1', '2', 3]);
+      expect(backupKeeper.backups.map((y) => y.changes.length)).toEqual([3]); // this visit keeps them now
+      expect(refusalOf(await x.store.restoreBackup())?.code).toBe('EDITOR_NO_BACKUP');
+
+      await x.store.undo();
+      expect(x.text('b')).toBe('1');
+    });
+
+    it('should run the changes of a backup once when it is restored twice at the same time', async () => {
+      const backupKeeper = new TestBackupKeeper();
+      backupKeeper.write('page-1', earlierBackup('one', [[addTestText('new', 'a')], [setTestText('a', '1')]]));
+      const x = await open('manual', { backupKeeper });
+      await Promise.all([x.store.restoreBackup(), x.store.restoreBackup()]);
+      expect([x.unsavedCount, x.undoCount, x.status.problems.length, x.layout]).toEqual([2, 2, 0, 'new a b row(c d) e']);
+      expect(backupKeeper.backups.map((y) => y.changes.length)).toEqual([2]);
+    });
+
+    it('should drop what every visit left when it is discarded', async () => {
       const backupKeeper = new TestBackupKeeper();
       backupKeeper.write('page-1', earlierBackup('one', [[setTestText('a', '1')]]));
       backupKeeper.write('page-1', earlierBackup('two', [[setTestText('b', '2')]]));
       const x = await open('manual', { backupKeeper });
-      expect(x.status.backup?.visit).toBe('one');
-      await x.store.restoreBackup();
-      expect([x.status.backup?.visit, x.text('a'), x.text('b')]).toEqual(['two', '1', 'B']);
-      await x.store.restoreBackup();
-      expect([x.status.backup, x.text('a'), x.text('b')]).toEqual([undefined, '1', '2']);
-      expect(refusalOf(await x.store.restoreBackup())?.code).toBe('EDITOR_NO_BACKUP');
+      x.store.discardBackup();
+      expect([x.status.backup, backupKeeper.texts, x.text('a')]).toEqual([undefined, [], 'A']);
+    });
+
+    it('should keep the later visits on offer when it cannot be found out whether one of them was stored', async () => {
+      const backupKeeper = new TestBackupKeeper();
+      const server = new TestServer(TEST_PAGE);
+      backupKeeper.write('page-1', earlierBackup('one', [[setTestText('a', '1')]]));
+      backupKeeper.write('page-1', { ...earlierBackup('two', [[setTestText('b', '2')]]), sent: { id: 'sent-2', baseRevision: 1, count: 1 } });
+      server.editByOther([setTestText('d', 'theirs')]);
+      const x = await open('manual', { server, backupKeeper });
+      server.troubles.push('fail-before');
+
+      expect(refusalOf(await x.store.restoreBackup())?.code).toBe('EDITOR_BACKUP_NOT_CHECKED');
+      expect([x.status.backup?.visits, x.text('a'), x.text('b')]).toEqual([1, '1', 'B']);
+      expect((await x.store.restoreBackup()).ok).toBe(true);
+      expect([x.status.backup, x.text('b')]).toEqual([undefined, '2']);
+    });
+
+    it('should leave no problem and no step of Undo for what changes nothing any more', async () => {
+      const backupKeeper = new TestBackupKeeper();
+      const server = new TestServer(TEST_PAGE);
+      backupKeeper.write('page-1', earlierBackup('earlier', [[setTestText('a', 'same')]]));
+      server.editByOther([setTestText('a', 'same')]);
+      const x = await open('manual', { server, backupKeeper });
+      expect((await x.store.restoreBackup()).ok).toBe(true);
+      expect([x.status.backup, x.status.problems, x.unsavedCount, x.undoCount, backupKeeper.texts]).toEqual([undefined, [], 0, 0, []]);
     });
   });
 

@@ -1466,6 +1466,19 @@
       "componentScope": "editor"
     },
     {
+      "cssVariable": "--dbx-editor-news-color",
+      "source": "dbx-web",
+      "role": "color",
+      "intents": [
+        "editor news color"
+      ],
+      "description": "Component-scoped override point (`editor`) read in `packages/dbx-web/src/lib/extension/editor/_editor.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `var(--mat-sys-tertiary)`.",
+      "defaults": {
+        "light": "var(--mat-sys-tertiary)"
+      },
+      "componentScope": "editor"
+    },
+    {
       "cssVariable": "--dbx-editor-page-min-width",
       "source": "dbx-web",
       "role": "size",
@@ -1514,6 +1527,19 @@
       "description": "Component-scoped override point (`editor`) read in `packages/dbx-web/src/lib/extension/editor/_editor.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `0px`.",
       "defaults": {
         "light": "0px"
+      },
+      "componentScope": "editor"
+    },
+    {
+      "cssVariable": "--dbx-editor-touched-color-current",
+      "source": "dbx-web",
+      "role": "color",
+      "intents": [
+        "editor touched color current"
+      ],
+      "description": "Component-scoped token (`editor`) declared in `packages/dbx-web/src/lib/extension/editor/_editor.scss`. Add a sassdoc `///` block above the declaration for richer guidance.",
+      "defaults": {
+        "light": "var(--dbx-editor-mark-color, var(--mat-sys-primary))"
       },
       "componentScope": "editor"
     },

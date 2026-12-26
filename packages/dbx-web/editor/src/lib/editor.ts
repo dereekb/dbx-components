@@ -197,6 +197,12 @@ export interface DbxEditorRefusal extends ReadableError {
    * The thing the refusal is about.
    */
   readonly at?: Maybe<DbxEditorAddress>;
+  /**
+   * Set when it was refused only because the document is already as the change would make it.
+   *
+   * A change that runs again, after news or out of a backup, is then dropped without a word, since nothing is lost.
+   */
+  readonly isAlreadyDone?: Maybe<boolean>;
 }
 
 /**
@@ -310,6 +316,12 @@ export interface DbxEditorSaved<D, E, U = unknown> {
    * The editor adds the `undo` that `apply` answered to an entry that has none. A server that accepts a save made on an older revision has to answer each entry's `undo` itself, since what the editor holds was worked out on the older document.
    */
   readonly entries?: Maybe<readonly DbxEditorEntry<E, U>[]>;
+  /**
+   * What each change went over, in order: a newer save of the same place.
+   *
+   * A server that accepts a save made on an older revision should say it. Without it the editor marks only what reached it through `snapshot$` before the answer.
+   */
+  readonly replaced?: Maybe<readonly Maybe<DbxEditorReplaced>[]>;
   readonly notes?: Maybe<readonly string[]>;
 }
 
@@ -356,6 +368,21 @@ export interface DbxEditorDifference {
   readonly label?: Maybe<string>;
   readonly before?: unknown;
   readonly after?: unknown;
+}
+
+// MARK: Redo
+/**
+ * An entry that a `revert` took back, and that a person wants again.
+ */
+export interface DbxEditorUndone<E, U = unknown> {
+  /**
+   * The entry, as the save of the `revert` answered it.
+   */
+  readonly entry: DbxEditorEntry<E, U>;
+  /**
+   * What `apply` answered as the `undo` of the `revert`. It leads back to the document with the entry in it.
+   */
+  readonly undo?: Maybe<U>;
 }
 
 // MARK: Source
@@ -434,6 +461,14 @@ export interface DbxEditorDocumentSource<D, E, U = unknown> {
    * It is synchronous, since a place asks it during a drag whether it takes the thing. It is also the only rule about what goes where, so a person and an agent are held to the same one.
    */
   editsForMove?(document: D, move: DbxEditorMove): Maybe<readonly E[]>;
+  /**
+   * The change that puts an entry back after a `revert` took it out: for Redo, and for the Undo of a `revert`. None, or nothing answered = the edits of the entry run again, as a new change.
+   *
+   * It is needed when running the edits again is not the same, above all when they create something and the document gives it a new id. The next steps of Redo name the old one, and would be refused.
+   *
+   * An edit that names the id itself needs nothing of this.
+   */
+  changeForRedo?(undone: DbxEditorUndone<E, U>): Maybe<DbxEditorChange<E, U>>;
   /**
    * Closes a pending entry without running it. None = proposals cannot be declined.
    */

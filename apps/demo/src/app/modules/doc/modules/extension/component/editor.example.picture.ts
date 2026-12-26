@@ -17,6 +17,10 @@ export interface DocExtensionEditorExampleBox {
 
 export interface DocExtensionEditorExamplePicture {
   readonly boxes: readonly DocExtensionEditorExampleBox[];
+  /**
+   * The number of the next box. It only goes up, also when a box is undone. So no two boxes ever have the same id.
+   */
+  readonly nextNumber: number;
 }
 
 /**
@@ -26,7 +30,7 @@ export type DocExtensionEditorExamplePictureEdit =
   | { readonly op: 'box.place'; readonly id: string; readonly box: DbxLayoutBox }
   | { readonly op: 'box.label'; readonly id: string; readonly label: string }
   | { readonly op: 'box.kind'; readonly id: string; readonly kind: DocFormLayoutBoxKind }
-  | { readonly op: 'box.add'; readonly id: string; readonly kind: DocFormLayoutBoxKind; readonly label: string; readonly box: DbxLayoutBox }
+  | { readonly op: 'box.add'; readonly kind: DocFormLayoutBoxKind; readonly label: string; readonly box: DbxLayoutBox }
   | { readonly op: 'box.remove'; readonly id: string };
 
 /**
@@ -46,15 +50,17 @@ function docExtensionEditorExamplePictureNodeOf(picture: DocExtensionEditorExamp
 }
 
 function editDocExtensionEditorExamplePicture(picture: DocExtensionEditorExamplePicture, edit: DocExtensionEditorExamplePictureEdit): DocExtensionEditorExamplePicture | DbxEditorRefused {
-  const { id } = edit;
-  const found = picture.boxes.find((x) => x.id === id);
-  const change = (next: Partial<DocExtensionEditorExampleBox>): DocExtensionEditorExamplePicture => ({ boxes: picture.boxes.map((x) => (x === found ? { ...x, ...next } : x)) });
+  const { boxes, nextNumber } = picture;
+  const id = edit.op === 'box.add' ? `box-${nextNumber}` : edit.id;
+  const found = boxes.find((x) => x.id === id);
+  const change = (next: Partial<DocExtensionEditorExampleBox>): DocExtensionEditorExamplePicture => ({ ...picture, boxes: boxes.map((x) => (x === found ? { ...x, ...next } : x)) });
   let result: DocExtensionEditorExamplePicture | DbxEditorRefused;
 
   if (edit.op === 'box.add') {
-    result = found == null ? { boxes: [...picture.boxes, { id, kind: edit.kind, label: edit.label, box: edit.box }] } : dbxEditorRefused({ code: 'EXISTS', message: 'That box is on the picture already.', at: id });
+    result = { boxes: [...boxes, { id, kind: edit.kind, label: edit.label, box: edit.box }], nextNumber: nextNumber + 1 };
   } else if (found == null) {
-    result = dbxEditorRefused({ code: 'NO_SUCH_BOX', message: 'That box is not on the picture any more.', at: id });
+    // when somebody else removed it meanwhile, nothing is left to do for a second Remove
+    result = dbxEditorRefused({ code: 'NO_SUCH_BOX', message: 'That box is not on the picture any more.', at: id, isAlreadyDone: edit.op === 'box.remove' });
   } else {
     switch (edit.op) {
       case 'box.place':
@@ -67,7 +73,7 @@ function editDocExtensionEditorExamplePicture(picture: DocExtensionEditorExample
         result = change({ kind: edit.kind });
         break;
       case 'box.remove':
-        result = { boxes: picture.boxes.filter((x) => x !== found) };
+        result = { ...picture, boxes: boxes.filter((x) => x !== found) };
         break;
     }
   }
@@ -88,27 +94,19 @@ export const DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_MODEL: DocExtensionEditorExamp
 
     return cells;
   },
-  documentOf: (cells) => ({
+  documentOf: (cells, { nextNumber }) => ({
+    nextNumber,
     boxes: Object.keys(cells)
       .filter((x) => x.endsWith('#kind'))
       .map((x) => x.slice(0, -'#kind'.length))
       .map((id) => ({ id, kind: cells[`${id}#kind`] as DocFormLayoutBoxKind, label: cells[`${id}#label`] as string, box: cells[`${id}#box`] as DbxLayoutBox }))
   }),
-  nodeOf: docExtensionEditorExamplePictureNodeOf
+  nodeOf: docExtensionEditorExamplePictureNodeOf,
+  namesNewThings: true
 };
 
 // MARK: Tools
 export type DocExtensionEditorExamplePictureTool = DbxEditorTool<DocExtensionEditorExamplePicture, DocExtensionEditorExamplePictureEdit>;
-
-function docExtensionEditorExampleBoxId(picture: DocExtensionEditorExamplePicture): string {
-  let number = picture.boxes.length + 1;
-
-  while (picture.boxes.some((x) => x.id === `box-${number}`)) {
-    number += 1;
-  }
-
-  return `box-${number}`;
-}
 
 /**
  * The tools of the picture that are only a button.
@@ -117,11 +115,12 @@ export const DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_BUTTON_TOOLS: readonly DocExte
   { name: 'box.kind-thing', label: 'Make it a thing', icon: 'category', kinds: ['person'], edits: ({ selection }) => selection.map((x) => ({ op: 'box.kind', id: x.address, kind: 'thing' })) },
   { name: 'box.kind-person', label: 'Make it a person', icon: 'person', kinds: ['thing'], edits: ({ selection }) => selection.map((x) => ({ op: 'box.kind', id: x.address, kind: 'person' })) },
   { name: 'box.remove', label: 'Remove', icon: 'delete', kinds: ['person', 'thing'], edits: ({ selection }) => selection.map((x) => ({ op: 'box.remove', id: x.address })) },
-  { name: 'box.add', label: 'Add a box', icon: 'add_box', kinds: ['person', 'thing'], min: 0, edits: ({ document }) => [{ op: 'box.add', id: docExtensionEditorExampleBoxId(document), kind: 'thing', label: 'New box', box: DEFAULT_DBX_LAYOUT_BOX_NEW_BOX }] }
+  { name: 'box.add', label: 'Add a box', icon: 'add_box', kinds: ['person', 'thing'], min: 0, edits: () => [{ op: 'box.add', kind: 'thing', label: 'New box', box: DEFAULT_DBX_LAYOUT_BOX_NEW_BOX }] }
 ];
 
 // MARK: Example
 const DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE: DocExtensionEditorExamplePicture = {
+  nextNumber: 4,
   boxes: [
     { id: 'box-1', kind: 'person', label: 'Ada', box: { x: 0.1, y: 0.35, w: 0.16, h: 0.6 } },
     { id: 'box-2', kind: 'thing', label: 'House', box: { x: 0.57, y: 0.25, w: 0.32, h: 0.5 } },

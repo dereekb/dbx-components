@@ -8,6 +8,7 @@
 // Override points:
 //   --dbx-editor-mark-color   → outline of what is selected or under the pointer, the grip and the drop line (`--mat-sys-primary`)
 //   --dbx-editor-mark-text-color → text on the grip of a section (`--mat-sys-on-primary`)
+//   --dbx-editor-news-color   → what somebody else changed a moment ago (`--mat-sys-tertiary`)
 //   --dbx-editor-panel-width  → width of the panel beside the page (22rem)
 //   --dbx-editor-page-min-width → the panel goes under the page when less than this is left for the page (36rem)
 //   --dbx-editor-sticky-top   → where the bar and the panel stop when the page scrolls, such as below an app's own bar (0px)
@@ -43,12 +44,18 @@
   // no `to`, so it fades to the color the element has itself
   @keyframes dbx-editor-touched {
     from {
-      background-color: color-mix(in srgb, var(--dbx-editor-mark-color, var(--mat-sys-primary)) 24%, transparent);
+      background-color: color-mix(in srgb, var(--dbx-editor-touched-color-current) 24%, transparent);
     }
   }
 
+  // each marked element sets the color, so it does not get the one of a marked element around it
   .dbx-editor-selectable-touched {
+    --dbx-editor-touched-color-current: var(--dbx-editor-mark-color, var(--mat-sys-primary));
     animation: dbx-editor-touched 1.5s ease-out;
+  }
+
+  .dbx-editor-selectable-news {
+    --dbx-editor-touched-color-current: var(--dbx-editor-news-color, var(--mat-sys-tertiary));
   }
 
   // MARK: Marks

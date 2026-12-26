@@ -1,4 +1,4 @@
-import { Injectable, type Signal, signal } from '@angular/core';
+import { computed, Injectable, type Signal, signal } from '@angular/core';
 import { type Maybe } from '@dereekb/util';
 import { type DbxEditorAddress } from './editor';
 import { type DbxEditorArrangeContainer, type DbxEditorArrangeItem } from './editor.arrange';
@@ -70,7 +70,8 @@ export class DbxEditorCanvas {
   private readonly _helpIdSignal = signal<Maybe<string>>(undefined);
   private readonly _hoveredSignal = signal<Maybe<DbxEditorAddress>>(undefined);
   private readonly _draggedSignal = signal<Maybe<DbxEditorAddress>>(undefined);
-  private readonly _touchedSignal = signal<ReadonlySet<DbxEditorAddress>>(new Set());
+  private readonly _ownTouchedSignal = signal<ReadonlySet<DbxEditorAddress>>(new Set());
+  private readonly _newsSignal = signal<ReadonlySet<DbxEditorAddress>>(new Set());
 
   /**
    * The element around the whole page, when there is one. See `[dbxEditorPage]`.
@@ -89,9 +90,13 @@ export class DbxEditorCanvas {
    */
   readonly draggedSignal = this._draggedSignal.asReadonly();
   /**
-   * What the last change reached.
+   * What somebody else changed a moment ago.
    */
-  readonly touchedSignal = this._touchedSignal.asReadonly();
+  readonly newsSignal = this._newsSignal.asReadonly();
+  /**
+   * What the last change reached, and what is in `newsSignal`.
+   */
+  readonly touchedSignal: Signal<ReadonlySet<DbxEditorAddress>> = computed(() => new Set([...Array.from(this._ownTouchedSignal()), ...Array.from(this._newsSignal())]));
 
   // MARK: Parts
   /**
@@ -338,11 +343,24 @@ export class DbxEditorCanvas {
   }
 
   /**
-   * Sets what the last change reached.
+   * Sets what the last change that was made here reached. That is no news any more.
    *
    * @param addresses - The things.
    */
   setTouched(addresses: readonly DbxEditorAddress[]): void {
-    this._touchedSignal.set(new Set(addresses));
+    this._ownTouchedSignal.set(new Set(addresses));
+
+    if (addresses.some((x) => this._newsSignal().has(x))) {
+      this.setNews(Array.from(this._newsSignal()).filter((x) => !addresses.includes(x)));
+    }
+  }
+
+  /**
+   * Sets what somebody else changed.
+   *
+   * @param addresses - The things.
+   */
+  setNews(addresses: readonly DbxEditorAddress[]): void {
+    this._newsSignal.set(new Set(addresses));
   }
 }

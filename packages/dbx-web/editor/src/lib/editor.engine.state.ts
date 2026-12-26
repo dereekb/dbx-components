@@ -17,27 +17,66 @@ export interface DbxEditorEngineStep<D, E, U> {
   readonly change: DbxEditorChange<E, U>;
   readonly applied: DbxEditorApplied<D, U>;
   /**
-   * The step this one takes back. Set when it was made while that one was sent and had no answer.
+   * The step this one takes back.
    */
   readonly takesBack?: Maybe<DbxEditorEngineStepId>;
+  /**
+   * Whether it makes something again that `takesBack` took out of the document.
+   */
+  readonly isRemake?: Maybe<boolean>;
   readonly replaced?: Maybe<DbxEditorReplaced>;
 }
 
 /**
- * One step of Undo.
+ * One step of Undo or of Redo: a change that was made here, and what leads back from it.
  */
 export interface DbxEditorEnginePast<E, U> {
   readonly stepId: DbxEditorEngineStepId;
+  /**
+   * What the step did. A `revert` took its entry back, and everything else put its edits into the document.
+   *
+   * It is not always what was sent: an app may answer a `revert` for making a step again.
+   */
   readonly change: DbxEditorChange<E, U>;
   readonly touched: readonly DbxEditorAddress[];
   /**
-   * What a revert takes back. Set once the step is saved.
+   * The entry the step became. Set once the step is saved.
    */
   readonly entry?: Maybe<DbxEditorEntry<E, U>>;
+  /**
+   * What `apply` answered as the `undo` of the step, by its last run. Set once the step is saved.
+   */
+  readonly undo?: Maybe<U>;
   /**
    * Somebody else changed its place since it was saved, so it stays as it is.
    */
   readonly isOvertaken?: Maybe<boolean>;
+  /**
+   * The step of Redo that made it. While this one was not sent, Undo only goes back to that.
+   */
+  readonly redoOf?: Maybe<DbxEditorEngineFuture<E, U>>;
+}
+
+/**
+ * One step of Redo.
+ */
+export interface DbxEditorEngineFuture<E, U> {
+  /**
+   * What Undo took back.
+   */
+  readonly undone: DbxEditorEnginePast<E, U>;
+  /**
+   * The step that Undo made for it. None = the change was never sent, so it was only taken out.
+   */
+  readonly by?: Maybe<DbxEditorEnginePast<E, U>>;
+}
+
+/**
+ * The steps of Undo and of Redo, the last one next.
+ */
+export interface DbxEditorEngineRecords<E, U> {
+  readonly past: readonly DbxEditorEnginePast<E, U>[];
+  readonly future: readonly DbxEditorEngineFuture<E, U>[];
 }
 
 /**
@@ -95,20 +134,26 @@ export interface DbxEditorEngineKnownEntry<U> {
 /**
  * Everything a document's engine knows. It is replaced as a whole, once for each thing that happens.
  */
-export interface DbxEditorEngineState<D, E, U> {
+export interface DbxEditorEngineState<D, E, U> extends DbxEditorEngineRecords<E, U> {
   readonly saveMode: DbxEditorSaveMode;
 
   // changed only inside the lane for edits
   readonly saved: Maybe<DbxEditorSnapshot<D>>;
   readonly steps: readonly DbxEditorEngineStep<D, E, U>[];
-  readonly past: readonly DbxEditorEnginePast<E, U>[];
-  readonly future: readonly DbxEditorChange<E, U>[];
   readonly problems: readonly DbxEditorProblem<E, U>[];
   readonly outbox: Maybe<DbxEditorEngineOutbox<E, U>>;
   /**
    * The newest document that arrived while something was sent. It waits for the answer.
    */
   readonly news: Maybe<DbxEditorSnapshot<D>>;
+  /**
+   * The newest document that arrived while something was sent, and before one that has it in it. A save that is accepted on it goes over it.
+   */
+  readonly below: Maybe<DbxEditorSnapshot<D>>;
+  /**
+   * Whether a document arrived that has in it what was sent. Whatever arrives after that is newer than the save.
+   */
+  readonly isSentStored: boolean;
   /**
    * What the changes of the last save went over. It stays until the next change.
    */
@@ -124,7 +169,7 @@ export interface DbxEditorEngineState<D, E, U> {
   readonly draft: Maybe<DbxEditorEngineDraftPreview<D, E>>;
   readonly selection: readonly DbxEditorAddress[];
   /**
-   * What earlier visits left, the oldest first. The first one is on offer.
+   * What earlier visits left, the oldest first. All of them are one offer.
    */
   readonly backups: readonly DbxEditorBackup<E, U>[];
   readonly isSending: boolean;
@@ -135,7 +180,7 @@ export interface DbxEditorEngineState<D, E, U> {
 /**
  * The part of the state that a newer document below the unsaved changes can change.
  */
-export type DbxEditorEngineDocumentState<D, E, U> = Pick<DbxEditorEngineState<D, E, U>, 'saved' | 'steps' | 'past' | 'problems'>;
+export type DbxEditorEngineDocumentState<D, E, U> = Pick<DbxEditorEngineState<D, E, U>, 'saved' | 'steps' | 'past' | 'future' | 'problems'>;
 
 /**
  * The state of an editor that has not loaded anything.
@@ -155,6 +200,8 @@ export function initialDbxEditorEngineState<D, E, U>(saveMode: DbxEditorSaveMode
     problems: [],
     outbox: undefined,
     news: undefined,
+    below: undefined,
+    isSentStored: false,
     replacedBySave: [],
     known: {},
     loadingState: beginLoading(),
@@ -208,4 +255,17 @@ export function newestDbxEditorSnapshot<D>(current: Maybe<DbxEditorSnapshot<D>>,
  */
 export function isSameDbxEditorDocument<D>(a: D, b: D): boolean {
   return a === b || areEqualPOJOValues(a, b);
+}
+
+/**
+ * Changes every step of Undo and of Redo, those too that another one keeps.
+ *
+ * @param records - Undo and Redo.
+ * @param change - Changes one step.
+ * @returns Undo and Redo after it.
+ */
+export function mapDbxEditorEngineRecords<E, U>(records: DbxEditorEngineRecords<E, U>, change: (record: DbxEditorEnginePast<E, U>) => DbxEditorEnginePast<E, U>): DbxEditorEngineRecords<E, U> {
+  const changePast = (x: DbxEditorEnginePast<E, U>): DbxEditorEnginePast<E, U> => change(x.redoOf == null ? x : { ...x, redoOf: changeFuture(x.redoOf) });
+  const changeFuture = (x: DbxEditorEngineFuture<E, U>): DbxEditorEngineFuture<E, U> => ({ undone: changePast(x.undone), by: x.by == null ? undefined : changePast(x.by) });
+  return { past: records.past.map(changePast), future: records.future.map(changeFuture) };
 }

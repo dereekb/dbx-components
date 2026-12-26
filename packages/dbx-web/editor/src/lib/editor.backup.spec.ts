@@ -201,6 +201,19 @@ describe('the backup of an editor', () => {
     expect(localStorage.getItem(KEY)).toBeNull();
   });
 
+  it('should make one offer of what several visits left', async () => {
+    const { server } = await leaveUnsaved();
+    const between = await open({ server });
+    await between.session.commit({ label: 'Edit e', edits: [setTestText('e', 'left later')] });
+    between.fixture.destroy();
+
+    const x = await open({ server });
+    expect(x.text('.dbx-editor-bar-backup')).toMatch(/^Unsaved changes from 2 earlier visits, the last from .*, are still in this browser\./);
+    await x.press('Restore');
+    expect([x.text('#b'), x.text('#e')]).toEqual(['left behind More', 'left later More']);
+    expect(x.element.querySelector('.dbx-editor-bar-backup')).toBeNull();
+  });
+
   it('should drop it for good when it is discarded', async () => {
     await leaveUnsaved();
     const x = await open();

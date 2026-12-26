@@ -162,6 +162,24 @@ export interface DbxEditorBackup<E, U = unknown> {
 }
 
 /**
+ * What earlier visits left in this browser, as one offer.
+ */
+export interface DbxEditorBackupOffer<E, U = unknown> {
+  /**
+   * When the last of them was kept.
+   */
+  readonly at: Date;
+  /**
+   * How many visits left something.
+   */
+  readonly visits: number;
+  /**
+   * The changes of all of them, the oldest visit first.
+   */
+  readonly changes: readonly DbxEditorChange<E, U>[];
+}
+
+/**
  * Keeps the unsaved changes of each visit of a document.
  *
  * It must never throw. An editor whose backups cannot be kept works as one without any.
@@ -221,9 +239,9 @@ export interface DbxEditorStatus<E, U = unknown> {
    */
   readonly replaced: readonly DbxEditorReplaced[];
   /**
-   * Set while a backup waits for Restore or Discard.
+   * Set while what earlier visits left waits for Restore or Discard.
    */
-  readonly backup?: Maybe<DbxEditorBackup<E, U>>;
+  readonly backup?: Maybe<DbxEditorBackupOffer<E, U>>;
   readonly isDrafting: boolean;
   /**
    * The label of what Undo would do. None = there is nothing to undo.
@@ -285,6 +303,12 @@ export abstract class DbxEditorSession<D = unknown, E = unknown, U = unknown> {
    * What each change and each step of Undo reached, at the moment it is shown. The page marks these places for a moment.
    */
   abstract readonly touched$: Observable<readonly DbxEditorAddress[]>;
+  /**
+   * What somebody else changed, at the moment it is shown, with who and when. The page marks these places for a moment too, in another color.
+   *
+   * A place that an unsaved change went over is not in it, since nothing changes there on the page. `status.replaced` has it. It needs the source's `diff`.
+   */
+  abstract readonly news$: Observable<DbxEditorReplaced>;
 
   abstract readonly loadingStateSignal: Signal<LoadingState<DbxEditorSnapshot<D>>>;
   abstract readonly documentSignal: Signal<Maybe<D>>;
@@ -372,11 +396,13 @@ export abstract class DbxEditorSession<D = unknown, E = unknown, U = unknown> {
    */
   abstract discard(problemId: DbxEditorProblemId): Promise<void>;
   /**
-   * Runs the changes of the backup on the document as it is now. A change that no longer fits becomes a problem.
+   * Runs the changes of all backups on the document as it is now, the oldest visit first. So where two of them changed the same place, the later one stays.
+   *
+   * A change that no longer fits becomes a problem, and one that changes nothing any more is dropped.
    */
   abstract restoreBackup(): Promise<DbxEditorCommitResult>;
   /**
-   * Drops the backup for good.
+   * Drops the backups of all earlier visits for good.
    */
   abstract discardBackup(): void;
 

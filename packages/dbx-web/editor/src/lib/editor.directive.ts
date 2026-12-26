@@ -1,6 +1,7 @@
 import { Directive, effect, ElementRef, inject, input, NgZone, untracked } from '@angular/core';
 import { clean, cleanSubscription } from '@dereekb/dbx-core';
 import { type Maybe, type Milliseconds } from '@dereekb/util';
+import { map, type Observable } from 'rxjs';
 import { type DbxEditorAddress, type DbxEditorDocumentSource } from './editor';
 import { DbxEditorArranger, dbxEditorMoveKeyOf } from './editor.arranger';
 import { injectDbxEditorLocalBackupKeeper } from './editor.backup';
@@ -9,7 +10,7 @@ import { DEFAULT_DBX_EDITOR_SAVE_MODE, type DbxEditorSaveMode, DbxEditorSession 
 import { DbxEditorStore } from './editor.store';
 
 /**
- * How long the places that a change reached stay marked.
+ * How long the places that a change reached stay marked, also when somebody else made it.
  */
 export const DBX_EDITOR_TOUCHED_TIME: Milliseconds = 1500;
 
@@ -180,9 +181,10 @@ export class DbxEditorDirective<D = unknown, E = unknown, U = unknown> {
     });
   }
 
+  /**
+   * Marks for a moment what is changed here, and what somebody else changed.
+   */
   private _markTouched(): void {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-
     // a change may name a place inside of what is drawn as one element
     const partFor = (address: DbxEditorAddress) => {
       let result: Maybe<DbxEditorAddress> = address;
@@ -194,13 +196,20 @@ export class DbxEditorDirective<D = unknown, E = unknown, U = unknown> {
       return result;
     };
 
-    cleanSubscription(
-      this.session.touched$.subscribe((touched) => {
-        clearTimeout(timer);
-        this._canvas.setTouched(touched.flatMap((x) => [x, partFor(x) ?? x])); // both, since something new is not drawn yet
-        timer = setTimeout(() => this._canvas.setTouched([]), DBX_EDITOR_TOUCHED_TIME);
-      })
-    );
-    clean(() => clearTimeout(timer));
+    const mark = (places$: Observable<readonly DbxEditorAddress[]>, setMarked: (addresses: readonly DbxEditorAddress[]) => void) => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+
+      cleanSubscription(
+        places$.subscribe((places) => {
+          clearTimeout(timer);
+          setMarked(places.flatMap((x) => [x, partFor(x) ?? x])); // both, since something new is not drawn yet
+          timer = setTimeout(() => setMarked([]), DBX_EDITOR_TOUCHED_TIME);
+        })
+      );
+      clean(() => clearTimeout(timer));
+    };
+
+    mark(this.session.touched$, (x) => this._canvas.setTouched(x));
+    mark(this.session.news$.pipe(map((x) => x.at)), (x) => this._canvas.setNews(x));
   }
 }

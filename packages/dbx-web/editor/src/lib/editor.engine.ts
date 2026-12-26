@@ -4,7 +4,6 @@ import { BehaviorSubject, catchError, EMPTY, type Observable, of } from 'rxjs';
 import {
   DEFAULT_DBX_EDITOR_AUTHOR,
   type DbxEditorAddress,
-  type DbxEditorApplied,
   type DbxEditorApplyResult,
   type DbxEditorChange,
   type DbxEditorChangeset,
@@ -17,26 +16,31 @@ import {
   type DbxEditorListedEntry,
   type DbxEditorMove,
   type DbxEditorNode,
+  type DbxEditorReplaced,
   type DbxEditorRefusal,
   type DbxEditorRefused,
   type DbxEditorSaved,
   type DbxEditorSaveRefused,
   type DbxEditorSaveResult,
   type DbxEditorSnapshot,
+  type DbxEditorUndone,
   dbxEditorRefused
 } from './editor';
-import { type DbxEditorAnswerWhen, type DbxEditorBackupKeeper, type DbxEditorCommitInput, type DbxEditorCommitResult, type DbxEditorDraft, type DbxEditorDraftInput, type DbxEditorProblem, type DbxEditorProblemId, type DbxEditorSaveMode, type DbxEditorVisitId } from './editor.session';
+import { type DbxEditorAnswerWhen, type DbxEditorBackup, type DbxEditorBackupKeeper, type DbxEditorCommitInput, type DbxEditorCommitResult, type DbxEditorDraft, type DbxEditorDraftInput, type DbxEditorProblem, type DbxEditorProblemId, type DbxEditorSaveMode, type DbxEditorVisitId } from './editor.session';
 import {
   type DbxEditorEngineDocumentState,
   type DbxEditorEngineDraft,
+  type DbxEditorEngineFuture,
   type DbxEditorEngineKnownEntry,
   type DbxEditorEngineOutbox,
   type DbxEditorEnginePast,
+  type DbxEditorEngineRecords,
   type DbxEditorEngineState,
   type DbxEditorEngineStep,
   type DbxEditorEngineStepId,
   dbxEditorEngineShownDocument,
   dbxEditorEngineWorkingDocument,
+  mapDbxEditorEngineRecords,
   initialDbxEditorEngineState,
   isSameDbxEditorDocument,
   newestDbxEditorSnapshot
@@ -72,6 +76,17 @@ export function dbxEditorNotLoaded(): DbxEditorRefused {
  */
 function dbxEditorChangedSince(): DbxEditorRefused {
   return dbxEditorRefused({ code: 'EDITOR_CHANGED_SINCE', message: 'Somebody changed it since, so it stays as it is.' });
+}
+
+/**
+ * The refusal of taking back something that is taken back already.
+ *
+ * @returns The answer.
+ *
+ * @__NO_SIDE_EFFECTS__
+ */
+function dbxEditorTakenBackAlready(): DbxEditorRefused {
+  return dbxEditorRefused({ code: 'EDITOR_TAKEN_BACK_ALREADY', message: 'It was taken back already.' });
 }
 
 /**
@@ -121,7 +136,98 @@ export interface DbxEditorEngineConfig<D, E, U> {
    * Called with what a change or a step of Undo reached, right after it shows.
    */
   readonly onTouch: (touched: readonly DbxEditorAddress[]) => void;
+  /**
+   * Called with what somebody else changed, right after it shows.
+   */
+  readonly onNews: (news: DbxEditorReplaced) => void;
 }
+
+/**
+ * What the state is with another document below the unsaved changes, and what somebody else changed in it.
+ */
+interface DbxEditorEngineRebased<D, E, U> {
+  readonly state: DbxEditorEngineDocumentState<D, E, U>;
+  readonly news: readonly DbxEditorReplaced[];
+}
+
+/**
+ * What came of the unsaved steps when they ran again.
+ */
+interface DbxEditorEngineRerun<D, E, U> {
+  readonly steps: readonly DbxEditorEngineStep<D, E, U>[];
+  /**
+   * Those that no longer fit.
+   */
+  readonly lost: readonly DbxEditorProblem<E, U>[];
+  /**
+   * Those that had nothing left to do.
+   */
+  readonly done: readonly DbxEditorEngineStepId[];
+}
+
+/**
+ * The change that leads back from a step.
+ */
+interface DbxEditorEngineBack<E, U> {
+  readonly ok: true;
+  readonly change: DbxEditorChange<E, U>;
+  /**
+   * What it does, for the step after it. It differs from `change` when the app answered its own change for making something again.
+   */
+  readonly meaning: DbxEditorChange<E, U>;
+  readonly isRemake: boolean;
+}
+
+interface DbxEditorEngineGoBackInput<D, E, U> {
+  /**
+   * The step to go back from. None = it was never sent, so there is only something to make again.
+   */
+  readonly from: Maybe<DbxEditorEnginePast<E, U>>;
+  readonly back: DbxEditorEngineBack<E, U> | DbxEditorRefused;
+  /**
+   * What the state is when it was refused. The step is used up then, so that the next press goes on.
+   */
+  readonly usedUp: Partial<DbxEditorEngineState<D, E, U>>;
+  /**
+   * What the state is with the new step in it.
+   */
+  readonly made: (record: DbxEditorEnginePast<E, U>) => Partial<DbxEditorEngineState<D, E, U>>;
+}
+
+interface DbxEditorEngineOverNewsInput<D, E, U> {
+  /**
+   * What was saved.
+   */
+  readonly sent: readonly DbxEditorEngineStep<D, E, U>[];
+  /**
+   * The document that the save should have led to.
+   */
+  readonly expected: D;
+  /**
+   * The document that came back.
+   */
+  readonly next: DbxEditorSnapshot<D>;
+}
+
+/**
+ * What a save came to on the document that it went over.
+ */
+interface DbxEditorEngineOverNews<D, E, U> {
+  /**
+   * The steps that were sent, with what they went over.
+   */
+  readonly steps: readonly DbxEditorEngineStep<D, E, U>[];
+  /**
+   * The document with them in it, on that of somebody else.
+   */
+  readonly expected: D;
+  readonly news: readonly DbxEditorReplaced[];
+}
+
+/**
+ * What the answer of a save says about each step that was sent.
+ */
+type DbxEditorEngineSavedSteps<E, U> = ReadonlyMap<DbxEditorEngineStepId, DbxEditorUndone<E, U>>;
 
 interface DbxEditorEngineRebaseInput<D, E, U> {
   /**
@@ -151,7 +257,6 @@ interface DbxEditorEngineRunInput<E, U> {
    * The draft it ends.
    */
   readonly draft?: Maybe<DbxEditorEngineDraft<E>>;
-  readonly isRedo?: Maybe<boolean>;
   /**
    * The entry it takes back. A step of Undo for the same entry is over then.
    */
@@ -355,16 +460,41 @@ export class DbxEditorEngine<D, E, U> {
   // MARK: News
   private _receive(snapshot: DbxEditorSnapshot<D>): Promise<void> {
     return this._edits.run(async () => {
-      const { saved, outbox, news } = this._state;
+      const { saved, outbox, news, below } = this._state;
 
       if (saved == null) {
         this._patch({ saved: snapshot });
       } else if (outbox != null) {
-        this._patch({ news: newestDbxEditorSnapshot(news, snapshot) }); // it may be the save that is out
+        const isSentStored = this._state.isSentStored || (await this._isSentIn(outbox, snapshot));
+        this._patch({ isSentStored, below: isSentStored ? below : newestDbxEditorSnapshot(below, snapshot), news: newestDbxEditorSnapshot(news, snapshot) });
       } else if (snapshot.revision >= saved.revision) {
-        this._patch(await this._rebase({ next: snapshot, expected: saved.document }));
+        this._publish(await this._rebase({ next: snapshot, expected: saved.document }));
       }
     });
+  }
+
+  /**
+   * Whether what was sent is in a document that arrived during the save, so that running it again has nothing left to do. The answer of the save may still be on its way, or lost.
+   *
+   * @param outbox - What was sent.
+   * @param snapshot - The document.
+   * @returns True when it is.
+   */
+  private async _isSentIn(outbox: DbxEditorEngineOutbox<E, U>, snapshot: DbxEditorSnapshot<D>): Promise<boolean> {
+    const sent = this._state.steps.filter((x) => outbox.stepIds.includes(x.id));
+    const { steps } = await this._runAgain(sent, snapshot.document, { at: [] });
+    return steps.length === 0;
+  }
+
+  /**
+   * Publishes the state on another document, and then tells what somebody else changed in it.
+   *
+   * @param rebased - The state.
+   * @param change - What else is different.
+   */
+  private _publish(rebased: DbxEditorEngineRebased<D, E, U>, change?: Partial<DbxEditorEngineState<D, E, U>>): void {
+    this._patch({ ...rebased.state, ...change });
+    rebased.news.forEach((x) => this._config.onNews(x));
   }
 
   /**
@@ -373,62 +503,120 @@ export class DbxEditorEngine<D, E, U> {
    * @param input - The document, and what to compare it with.
    * @returns The new state.
    */
-  private async _rebase(input: DbxEditorEngineRebaseInput<D, E, U>): Promise<DbxEditorEngineDocumentState<D, E, U>> {
+  private async _rebase(input: DbxEditorEngineRebaseInput<D, E, U>): Promise<DbxEditorEngineRebased<D, E, U>> {
     const { next, expected } = input;
     const from: DbxEditorEngineDocumentState<D, E, U> = { ...this._state, ...input.from };
     const isExpected = isSameDbxEditorDocument(next.document, expected);
 
     // keep the object that is here when it holds the same, so nothing is drawn again
     const saved: DbxEditorSnapshot<D> = isExpected && next.document !== expected ? { ...next, document: expected } : next;
-    let result: DbxEditorEngineDocumentState<D, E, U>;
+    let result: DbxEditorEngineRebased<D, E, U>;
 
     if (isExpected && input.from == null && expected === from.saved?.document) {
-      result = { saved, steps: from.steps, past: from.past, problems: from.problems };
+      result = { state: { saved, steps: from.steps, past: from.past, future: from.future, problems: from.problems }, news: [] };
     } else {
-      const isAnythingToCompare = !isExpected && (from.steps.length > 0 || from.past.length > 0);
       const own = new Set(input.own);
-      const outside = new Set(isAnythingToCompare ? (await this._differences(expected, next.document)).filter((x) => !own.has(x)) : []);
-
-      const steps: DbxEditorEngineStep<D, E, U>[] = [];
-      const lost: DbxEditorProblem<E, U>[] = [];
-      let working = saved.document;
-
-      for (const step of from.steps) {
-        const answer = await this._apply(working, step.change);
-
-        if (answer.ok) {
-          const at = unique(answer.touched.filter((x) => outside.has(x)));
-          steps.push({ ...step, applied: answer, replaced: at.length > 0 ? { at, savedAt: next.savedAt, savedBy: next.savedBy } : step.replaced });
-          working = answer.document;
-        } else {
-          lost.push({ id: step.id, change: step.change, refusal: answer.refusal });
-        }
-      }
-
-      result = { saved, steps, past: this._rebasedPast(from.past, { steps, lost, outside }), problems: [...from.problems, ...lost] };
+      const outside = new Set(isExpected ? [] : (await this._differences(expected, next.document)).filter((x) => !own.has(x)));
+      const by = { savedAt: next.savedAt, savedBy: next.savedBy };
+      const rerun = await this._runAgain(from.steps, saved.document, { at: Array.from(outside), ...by });
+      result = { state: { saved, steps: rerun.steps, ...this._recordsAfter(from, rerun, outside), problems: [...from.problems, ...rerun.lost] }, news: this._newsBeside([{ at: Array.from(outside), ...by }], rerun.steps) };
     }
 
     return result;
   }
 
-  private _rebasedPast(past: readonly DbxEditorEnginePast<E, U>[], input: { readonly steps: readonly DbxEditorEngineStep<D, E, U>[]; readonly lost: readonly DbxEditorProblem<E, U>[]; readonly outside: ReadonlySet<DbxEditorAddress> }): readonly DbxEditorEnginePast<E, U>[] {
-    const touchedBySteps = new Map(input.steps.map((x) => [x.id, x.applied.touched]));
-    const lost = new Set(input.lost.map((x) => x.id));
+  /**
+   * The news without the places that unsaved steps went over, since nothing changes there on the page.
+   *
+   * @param news - The news.
+   * @param steps - The steps.
+   * @returns What is left to tell.
+   */
+  private _newsBeside(news: readonly DbxEditorReplaced[], steps: readonly DbxEditorEngineStep<D, E, U>[]): readonly DbxEditorReplaced[] {
+    const covered = new Set(steps.flatMap((x) => x.applied.touched));
+    return news.map((x) => ({ ...x, at: x.at.filter((y) => !covered.has(y)) })).filter((x) => x.at.length > 0);
+  }
 
-    return past
-      .filter((x) => !lost.has(x.stepId))
-      .map((x) => {
-        const touched = touchedBySteps.get(x.stepId);
-        let result = x;
+  /**
+   * Runs the unsaved steps on another document.
+   *
+   * @param steps - The steps.
+   * @param document - The document.
+   * @param news - What somebody else changed in it. A step in one of these places goes over it.
+   * @returns What came of them.
+   */
+  private async _runAgain(steps: readonly DbxEditorEngineStep<D, E, U>[], document: D, news: DbxEditorReplaced): Promise<DbxEditorEngineRerun<D, E, U>> {
+    const outside = new Set(news.at);
+    const kept: DbxEditorEngineStep<D, E, U>[] = [];
+    const lost: DbxEditorProblem<E, U>[] = [];
+    const done: DbxEditorEngineStepId[] = [];
+    let working = document;
 
-        if (touched != null) {
-          result = { ...x, touched };
-        } else if (x.entry != null && !x.isOvertaken && x.touched.some((y) => input.outside.has(y))) {
-          result = { ...x, isOvertaken: true };
-        }
+    for (const step of steps) {
+      const answer = await this._apply(working, step.change);
 
-        return result;
-      });
+      if (this._isAlreadyDone(step.change, answer, working)) {
+        done.push(step.id);
+      } else if (answer.ok) {
+        const at = unique(answer.touched.filter((x) => outside.has(x)));
+        kept.push({ ...step, applied: answer, replaced: at.length > 0 ? { ...news, at } : step.replaced });
+        working = answer.document;
+      } else {
+        lost.push({ id: step.id, change: step.change, refusal: answer.refusal });
+      }
+    }
+
+    return { steps: kept, lost, done };
+  }
+
+  /**
+   * Whether nothing is left to do for a change that runs again, since the document is already as it would make it.
+   *
+   * @param change - The change.
+   * @param answer - What came of it.
+   * @param document - The document it ran on.
+   * @returns True when it can be dropped with nothing lost.
+   */
+  private _isAlreadyDone(change: DbxEditorChange<E, U>, answer: DbxEditorApplyResult<D, U>, document: D): boolean {
+    let result: boolean;
+
+    if (answer.ok) {
+      // accepting or taking back an entry still changes the entry
+      result = change.type === 'edit' && answer.isFinishedBySave !== true && answer.touched.length === 0 && isSameDbxEditorDocument(answer.document, document);
+    } else {
+      result = answer.refusal.isAlreadyDone === true;
+    }
+
+    return result;
+  }
+
+  /**
+   * Undo and Redo after the unsaved steps ran again. A saved step whose place somebody else changed is overtaken, and a step that is gone has nothing to undo.
+   *
+   * @param from - Undo and Redo before it.
+   * @param rerun - What came of the steps.
+   * @param outside - The places that somebody else changed.
+   * @returns Undo and Redo.
+   */
+  private _recordsAfter(from: DbxEditorEngineRecords<E, U>, rerun: DbxEditorEngineRerun<D, E, U>, outside: ReadonlySet<DbxEditorAddress>): DbxEditorEngineRecords<E, U> {
+    const touchedByStep = new Map(rerun.steps.map((x) => [x.id, x.applied.touched]));
+    const lostIds = rerun.lost.map((x) => x.id);
+    const lost = new Set(lostIds);
+    const gone = new Set([...lostIds, ...rerun.done]);
+    const change = (record: DbxEditorEnginePast<E, U>): DbxEditorEnginePast<E, U> => {
+      const touched = touchedByStep.get(record.stepId);
+      let result = record;
+
+      if (touched != null) {
+        result = { ...record, touched };
+      } else if (record.entry != null && !record.isOvertaken && record.touched.some((x) => outside.has(x))) {
+        result = { ...record, isOvertaken: true };
+      }
+
+      return result;
+    };
+
+    return mapDbxEditorEngineRecords({ past: from.past.filter((x) => !gone.has(x.stepId)), future: from.future.filter((x) => x.by == null || !lost.has(x.by.stepId)) }, change);
   }
 
   // MARK: Changes
@@ -444,7 +632,32 @@ export class DbxEditorEngine<D, E, U> {
 
   revert(entry: DbxEditorEntry<E, U>): Promise<DbxEditorCommitResult> {
     const change: DbxEditorChange<E, U> = { type: 'revert', entry: this._plainEntry(entry), by: DEFAULT_DBX_EDITOR_AUTHOR, label: entry.label };
-    return this._run({ makeChange: () => (this._state.past.some((x) => x.isOvertaken && x.entry?.id === entry.id) ? dbxEditorChangedSince() : change), forgetEntry: entry.id });
+    return this._run({
+      makeChange: () => {
+        let result: DbxEditorChange<E, U> | DbxEditorRefused = change;
+
+        if (this._isTakenBack(entry.id)) {
+          result = dbxEditorTakenBackAlready();
+        } else if (this._state.past.some((x) => x.isOvertaken && x.entry?.id === entry.id)) {
+          result = dbxEditorChangedSince();
+        }
+
+        return result;
+      },
+      forgetEntry: entry.id
+    });
+  }
+
+  /**
+   * Whether an entry is out of the document already, by an unsaved step or by what the source lists. Two quick calls must not take it back twice.
+   *
+   * @param entryId - The entry.
+   * @returns True when it is.
+   */
+  private _isTakenBack(entryId: DbxEditorEntryId): boolean {
+    const { steps, sourceEntries } = this._state;
+    const last = steps.findLast((x) => x.change.type !== 'edit' && x.change.entry.id === entryId);
+    return last == null ? sourceEntries.some((x) => x.id === entryId && x.state === 'undone') : last.change.type === 'revert' && last.isRemake !== true;
   }
 
   async decline(entry: DbxEditorEntry<E, U>): Promise<DbxEditorDeclineResult> {
@@ -503,7 +716,6 @@ export class DbxEditorEngine<D, E, U> {
 
       // the draft ends together with the change, so nothing jumps back
       const isDraftOver = input.draft != null && this._state.draft?.draft === input.draft;
-      const future = input.isRedo ? this._state.future.slice(0, -1) : [];
 
       if ('ok' in change || !answer.ok) {
         result = answer as DbxEditorRefused;
@@ -511,27 +723,22 @@ export class DbxEditorEngine<D, E, U> {
         // a draft that broke stays open, since what was typed is only there
         if (isDraftOver && result.refusal.code !== DBX_EDITOR_APPLY_FAILED_CODE) {
           this._patch({ draft: undefined });
-        } else if (input.isRedo && result.refusal.code !== DBX_EDITOR_APPLY_FAILED_CODE) {
-          this._patch({ future });
         }
       } else {
         const step: DbxEditorEngineStep<D, E, U> = { id: this._nextStepId(), change, applied: answer };
         const past = this._state.past.filter((x) => input.forgetEntry == null || x.entry?.id !== input.forgetEntry);
-
-        this._patch({
-          ...(isDraftOver ? { draft: undefined } : undefined),
-          steps: [...this._state.steps, step],
-          past: [...past, { stepId: step.id, change, touched: answer.touched }],
-          future,
-          replacedBySave: []
-        });
-        this._config.onChange(change);
-        this._config.onTouch(answer.touched);
+        this._showStep(step, { ...(isDraftOver ? { draft: undefined } : undefined), past: [...past, { stepId: step.id, change, touched: answer.touched }], future: [] });
         result = step;
       }
     }
 
     return result;
+  }
+
+  private _showStep(step: DbxEditorEngineStep<D, E, U>, change: Partial<DbxEditorEngineState<D, E, U>>): void {
+    this._patch({ ...change, steps: [...this._state.steps, step], replacedBySave: [] });
+    this._config.onChange(step.change);
+    this._config.onTouch(step.applied.touched);
   }
 
   private async _answerForStep(step: DbxEditorEngineStep<D, E, U>, answerWhen: Maybe<DbxEditorAnswerWhen>): Promise<DbxEditorCommitResult> {
@@ -575,71 +782,166 @@ export class DbxEditorEngine<D, E, U> {
     return 'ok' in made ? made : this._answerForStep(made, 'shown');
   }
 
-  redo(): Promise<DbxEditorCommitResult> {
+  async redo(): Promise<DbxEditorCommitResult> {
     this.cancelDraft();
-    return this._run({
-      isRedo: true,
-      answerWhen: 'shown',
-      makeChange: () => this._state.future.at(-1) ?? dbxEditorRefused({ code: 'EDITOR_NOTHING_TO_REDO', message: 'There is nothing to redo.' })
-    });
+    const made = await this._edits.run(() => this._redoLast());
+    return 'ok' in made ? made : this._answerForStep(made, 'shown');
   }
 
   private async _undoLast(): Promise<DbxEditorCommitResult | DbxEditorEngineStep<D, E, U>> {
-    const { steps, saved, outbox } = this._state;
-    const last = this._state.past.at(-1);
-    const past = this._state.past.slice(0, -1);
+    const { past: allPast, future } = this._state;
+    const last = allPast.at(-1);
+    const past = allPast.slice(0, -1);
     let result: DbxEditorCommitResult | DbxEditorEngineStep<D, E, U>;
 
-    if (last == null || saved == null) {
+    if (last == null) {
       result = dbxEditorRefused({ code: 'EDITOR_NOTHING_TO_UNDO', message: 'There is nothing to undo.' });
+    } else if (this._isUnsent(last.stepId)) {
+      result = await this._takeOut(last.stepId, { past, future: [...future, last.redoOf ?? { undone: last }] });
     } else {
-      const step = steps.find((x) => x.id === last.stepId);
-
-      if (step != null && !outbox?.stepIds.includes(step.id)) {
-        // it was never sent, so take it out and run the later ones again
-        const rebased = await this._rebase({ next: saved, expected: saved.document, from: { past, steps: steps.filter((x) => x !== step) } });
-        this._patch({ ...rebased, future: [...this._state.future, last.change] });
-        this._config.onTouch(step.applied.touched);
-        result = { ok: true, touched: step.applied.touched, isSaved: this._state.steps.length === 0 };
-      } else {
-        // it is stored, or was sent and may be. Only a revert can take it back
-        result = await this._takeBack(last, step);
-      }
+      const back = last.isOvertaken ? dbxEditorChangedSince() : this._backFrom(last);
+      result = await this._goBack({ from: last, back, usedUp: { past }, made: (by) => ({ past, future: [...future, { undone: last, by }] }) });
     }
 
     return result;
   }
 
-  private async _takeBack(last: DbxEditorEnginePast<E, U>, step: Maybe<DbxEditorEngineStep<D, E, U>>): Promise<DbxEditorRefused | DbxEditorEngineStep<D, E, U>> {
-    const { change: lastChange } = last;
-    const entry = last.entry ?? (step == null ? undefined : this._entryForStep(step));
-    const document = this._workingDocument();
-    const past = this._state.past.slice(0, -1);
-    let result: DbxEditorRefused | DbxEditorEngineStep<D, E, U>;
+  /**
+   * Takes back what Undo did. So everything is as it was, and something that was created has the id that it had.
+   *
+   * @returns The answer, or the step it made.
+   */
+  private async _redoLast(): Promise<DbxEditorCommitResult | DbxEditorEngineStep<D, E, U>> {
+    const { past, future: allFuture } = this._state;
+    const last = allFuture.at(-1);
+    const future = allFuture.slice(0, -1);
+    let result: DbxEditorCommitResult | DbxEditorEngineStep<D, E, U>;
 
-    if (document == null || entry == null) {
+    if (last == null) {
+      result = dbxEditorRefused({ code: 'EDITOR_NOTHING_TO_REDO', message: 'There is nothing to redo.' });
+    } else if (last.by != null && this._isUnsent(last.by.stepId)) {
+      result = await this._takeOut(last.by.stepId, { past: [...past, last.undone], future });
+    } else {
+      const { by } = last;
+      result = await this._goBack({ from: by, back: this._againFrom(last), usedUp: { future }, made: (record) => ({ past: [...past, { ...record, redoOf: by == null ? undefined : last }], future }) });
+    }
+
+    return result;
+  }
+
+  /**
+   * The change that makes a step again.
+   *
+   * @param step - The step of Redo.
+   * @returns The change, or why there is none.
+   */
+  private _againFrom(step: DbxEditorEngineFuture<E, U>): DbxEditorEngineBack<E, U> | DbxEditorRefused {
+    const { by } = step;
+    const { change } = step.undone;
+    let result: DbxEditorEngineBack<E, U> | DbxEditorRefused;
+
+    if (by != null) {
+      // to make something again goes over what somebody else did there since, as every change of the current user does
+      result = by.isOvertaken && by.change.type !== 'revert' ? dbxEditorChangedSince() : this._backFrom(by);
+    } else if (change.type === 'revert' && this._isTakenBack(change.entry.id)) {
+      result = dbxEditorTakenBackAlready();
+    } else {
+      result = { ok: true, change, meaning: change, isRemake: false };
+    }
+
+    return result;
+  }
+
+  /**
+   * Whether a step can still be taken out, since nothing of it left this browser.
+   *
+   * @param stepId - The step.
+   * @returns True when it is unsaved and was not sent.
+   */
+  private _isUnsent(stepId: DbxEditorEngineStepId): boolean {
+    const { steps, outbox } = this._state;
+    return steps.some((x) => x.id === stepId) && !outbox?.stepIds.includes(stepId);
+  }
+
+  /**
+   * Takes a step out that was never sent, and runs the later ones again.
+   *
+   * @param stepId - The step.
+   * @param records - Undo and Redo after it.
+   * @returns The answer.
+   */
+  private async _takeOut(stepId: DbxEditorEngineStepId, records: DbxEditorEngineRecords<E, U>): Promise<DbxEditorCommitResult> {
+    const saved = this._state.saved as DbxEditorSnapshot<D>;
+    const step = this._state.steps.find((x) => x.id === stepId) as DbxEditorEngineStep<D, E, U>;
+    this._publish(await this._rebase({ next: saved, expected: saved.document, from: { ...records, steps: this._state.steps.filter((x) => x !== step) } }));
+    this._config.onTouch(step.applied.touched);
+    return { ok: true, touched: step.applied.touched, isSaved: this._state.steps.length === 0 };
+  }
+
+  /**
+   * The change that leads back from a step that is stored, or was sent and may be.
+   *
+   * @param record - The step.
+   * @returns The change, or why there is none.
+   */
+  private _backFrom(record: DbxEditorEnginePast<E, U>): DbxEditorEngineBack<E, U> | DbxEditorRefused {
+    const { change } = record;
+    const step = this._state.steps.find((x) => x.id === record.stepId);
+    const entry = record.entry ?? (step == null ? undefined : this._entryForStep(step));
+    let result: DbxEditorEngineBack<E, U> | DbxEditorRefused;
+
+    if (change.type === 'revert') {
+      result = this._remakeOf({ entry: record.entry ?? change.entry, undo: record.undo ?? step?.applied.undo }, change.label);
+    } else if (entry == null) {
       result = dbxEditorNotLoaded();
     } else {
-      // an app may keep one row for each entry, which cannot be taken back twice. So taking back a revert makes its edits again
-      const change: DbxEditorChange<E, U> = lastChange.type === 'revert' ? { type: 'edit', edits: lastChange.entry.edits, by: DEFAULT_DBX_EDITOR_AUTHOR, label: lastChange.label } : { type: 'revert', entry, by: DEFAULT_DBX_EDITOR_AUTHOR, label: lastChange.label };
-      const answer = last.isOvertaken ? dbxEditorChangedSince() : await this._apply(document, change);
+      const revert: DbxEditorChange<E, U> = { type: 'revert', entry, by: DEFAULT_DBX_EDITOR_AUTHOR, label: change.label };
+      result = { ok: true, change: revert, meaning: revert, isRemake: false };
+    }
 
-      if (answer.ok) {
-        const revert: DbxEditorEngineStep<D, E, U> = { id: this._nextStepId(), change, applied: answer, takesBack: last.stepId };
-        const redo: DbxEditorChange<E, U> = lastChange.type === 'accept' ? { type: 'edit', edits: lastChange.entry.edits, by: DEFAULT_DBX_EDITOR_AUTHOR, label: lastChange.label } : lastChange;
+    return result;
+  }
 
-        this._patch({ past, steps: [...this._state.steps, revert], future: [...this._state.future, redo], replacedBySave: [] });
-        this._config.onChange(change);
-        this._config.onTouch(answer.touched);
-        result = revert;
-      } else {
-        // the step is used up, so the next Undo goes on. One that only broke can be tried again
-        if (answer.refusal.code !== DBX_EDITOR_APPLY_FAILED_CODE) {
-          this._patch({ past });
-        }
+  /**
+   * The change that puts an entry back that was taken out. An app may keep one row for each entry, which cannot be taken back twice. So without an answer of the app its edits run again.
+   *
+   * @param undone - The entry, and what leads back to it.
+   * @param label - The label of the step.
+   * @returns The change.
+   */
+  private _remakeOf(undone: DbxEditorUndone<E, U>, label: Maybe<string>): DbxEditorEngineBack<E, U> {
+    const meaning: DbxEditorChange<E, U> = { type: 'edit', edits: undone.entry.edits, by: DEFAULT_DBX_EDITOR_AUTHOR, label };
+    const answered = this.source.changeForRedo?.(undone);
+    return { ok: true, change: answered == null ? meaning : { ...answered, label: answered.label ?? label }, meaning, isRemake: true };
+  }
 
-        result = answer;
+  /**
+   * Makes the step that leads back from another one.
+   *
+   * @param input - Where to go back from, and Undo and Redo after it.
+   * @returns The new step, or why there is none.
+   */
+  private async _goBack(input: DbxEditorEngineGoBackInput<D, E, U>): Promise<DbxEditorRefused | DbxEditorEngineStep<D, E, U>> {
+    const { from, back, usedUp, made } = input;
+    const document = this._workingDocument();
+    let result: DbxEditorRefused | DbxEditorEngineStep<D, E, U>;
+
+    if (document == null) {
+      result = dbxEditorNotLoaded();
+    } else if (back.ok) {
+      const answer = await this._apply(document, back.change);
+      result = answer.ok ? { id: this._nextStepId(), change: back.change, applied: answer, takesBack: from?.stepId, isRemake: back.isRemake } : answer;
+
+      if (!('ok' in result)) {
+        this._showStep(result, made({ stepId: result.id, change: back.meaning, touched: result.applied.touched }));
       }
+    } else {
+      result = back;
+    }
+
+    // one that only broke can be tried again
+    if ('ok' in result && result.refusal.code !== DBX_EDITOR_APPLY_FAILED_CODE) {
+      this._patch(usedUp);
     }
 
     return result;
@@ -746,7 +1048,7 @@ export class DbxEditorEngine<D, E, U> {
       if (changes.length > 0) {
         this._idCounter += 1;
         const changeset: DbxEditorChangeset<E, U> = { id: `${this.visit}-${this._idCounter}`, baseRevision: saved.revision, changes, ...(proposal == null ? undefined : { propose: true }) };
-        this._patch({ outbox: { changeset, stepIds: steps.map((x) => x.id) } });
+        this._patch({ outbox: { changeset, stepIds: steps.map((x) => x.id) }, isSentStored: false });
       }
     }
 
@@ -784,69 +1086,161 @@ export class DbxEditorEngine<D, E, U> {
   }
 
   private async _settleSaved(outbox: DbxEditorEngineOutbox<E, U>, answer: DbxEditorSaved<D, E, U>): Promise<void> {
-    const { steps, past, known } = this._state;
+    const { steps, known } = this._state;
     const saved = this._state.saved as DbxEditorSnapshot<D>;
-    const sent = steps.filter((x) => outbox.stepIds.includes(x.id));
-    const entries = new Map<DbxEditorEngineStepId, DbxEditorEntry<E, U>>(
+    const next = newestDbxEditorSnapshot(saved, answer.snapshot);
+    const sentAsMade = steps.filter((x) => outbox.stepIds.includes(x.id));
+    // compare with the document that was expected, not with the one before the save. Otherwise the editor's own edit looks like somebody else's
+    const over = await this._sentOverNews({ sent: sentAsMade, expected: sentAsMade.at(-1)?.applied.document ?? saved.document, next });
+    const sent = over.steps.map((x, i) => ({ ...x, replaced: answer.replaced?.[i] ?? x.replaced })); // the server knows better
+
+    const savedSteps: DbxEditorEngineSavedSteps<E, U> = new Map(
       sent.map((step, i) => {
         const entry: DbxEditorEntry<E, U> = answer.entries?.[i] ?? { ...this._entryForStep(step), id: `${outbox.changeset.id}/${i}`, at: answer.snapshot.savedAt };
-        return [step.id, { ...entry, undo: entry.undo ?? step.applied.undo }];
+        return [step.id, { entry: { ...entry, undo: entry.undo ?? step.applied.undo }, undo: step.applied.undo }];
       })
     );
 
     const nowKnown: Record<DbxEditorEntryId, DbxEditorEngineKnownEntry<U>> = { ...known };
     sent.forEach((x) => {
-      const entry = entries.get(x.id) as DbxEditorEntry<E, U>;
+      const { entry } = savedSteps.get(x.id) as DbxEditorUndone<E, U>;
       nowKnown[entry.id] = { undo: entry.undo, replaced: x.replaced };
     });
 
-    const from: Partial<DbxEditorEngineDocumentState<D, E, U>> = {
-      past: past.map((x) => (entries.has(x.stepId) ? { ...x, entry: entries.get(x.stepId) } : x)),
-      // a revert that was made before the answer now names the entry it takes back
-      steps: steps
-        .filter((x) => !entries.has(x.id))
-        .map((x) => {
-          const entry = x.takesBack == null ? undefined : entries.get(x.takesBack);
-          return entry != null && x.change.type === 'revert' ? { ...x, change: { ...x.change, entry } } : x;
-        })
-    };
+    // what the server says a change went over was there before it, so nobody changed the place since
+    const own = [...sent.filter((x) => x.applied.isFinishedBySave).flatMap((x) => x.applied.touched), ...(answer.replaced?.flatMap((x) => x?.at ?? []) ?? [])];
+    const rebased = await this._withNews(await this._rebase({ next, expected: over.expected, own, from: this._stateAfterSave(sent, savedSteps) }));
+    const news = [...this._newsBeside(over.news, rebased.state.steps), ...rebased.news];
+    this._publish({ ...rebased, news }, { outbox: undefined, news: undefined, below: undefined, known: nowKnown, replacedBySave: sent.flatMap((x) => (x.replaced ? [x.replaced] : [])) });
+  }
 
-    const rebased = await this._rebase({
-      next: newestDbxEditorSnapshot(saved, answer.snapshot),
-      // compare with the document that was expected, not with the one before the save. Otherwise the editor's own edit looks like somebody else's
-      expected: sent.at(-1)?.applied.document ?? saved.document,
-      own: sent.filter((x) => x.applied.isFinishedBySave).flatMap((x) => x.applied.touched),
-      from
+  /**
+   * Finds out what a save went over that was accepted on a newer document than the editor had. The changes run again on that one, so that their `undo` leads back to it.
+   *
+   * @param input - What was saved, and the documents to compare.
+   * @returns What it came to. It is as it was sent when it went over nothing, or when that cannot be told.
+   */
+  private async _sentOverNews(input: DbxEditorEngineOverNewsInput<D, E, U>): Promise<DbxEditorEngineOverNews<D, E, U>> {
+    const { sent, expected, next } = input;
+    const { below } = this._state;
+    const saved = this._state.saved as DbxEditorSnapshot<D>;
+    let result: DbxEditorEngineOverNews<D, E, U> = { steps: sent, expected, news: [] };
+
+    if (below != null && below.revision < next.revision) {
+      const { state, news } = await this._rebase({ next: below, expected: saved.document, from: { steps: sent, past: [], future: [] } });
+      const document = state.steps.at(-1)?.applied.document;
+
+      // a change that has nothing left to do was in that document already, so it is newer than the save
+      if (document != null && state.steps.length === sent.length) {
+        const newer = new Set(await this._differences(document, next.document)); // somebody changed those after the save
+        const isOver = state.steps.some((x) => x.replaced?.at.some((y) => !newer.has(y)));
+        result = isOver ? { steps: state.steps, expected: document, news } : result;
+      }
+    }
+
+    return result;
+  }
+
+  /**
+   * The steps that are still unsaved after a save, and Undo and Redo. What named a step that was sent now names its entry.
+   *
+   * The source may list an entry before the save that made it is answered. So a person can take it back in the list while a step of Undo already waits to do that, and only the answer tells that both mean the same. An entry cannot be taken back twice, so the first one stays.
+   *
+   * @param sent - What was saved.
+   * @param savedSteps - The entries it became.
+   * @returns The state to run the unsaved steps in.
+   */
+  private _stateAfterSave(sent: readonly DbxEditorEngineStep<D, E, U>[], savedSteps: DbxEditorEngineSavedSteps<E, U>): Pick<DbxEditorEngineDocumentState<D, E, U>, 'steps' | 'past' | 'future'> {
+    const named = this._state.steps.filter((x) => !savedSteps.has(x.id)).map((x) => this._withSavedEntry(x, savedSteps));
+    const { past, future } = mapDbxEditorEngineRecords(this._state, (x) => (savedSteps.has(x.stepId) ? { ...x, ...savedSteps.get(x.stepId), redoOf: undefined } : x));
+
+    const takenBack = new Set<DbxEditorEntryId>();
+    const again = new Set<DbxEditorEngineStepId>();
+
+    [...sent, ...named].forEach(({ id, change, isRemake }) => {
+      if (change.type === 'revert' && isRemake !== true) {
+        if (takenBack.has(change.entry.id)) {
+          again.add(id);
+        }
+
+        takenBack.add(change.entry.id);
+      } else if (change.type !== 'edit') {
+        takenBack.delete(change.entry.id);
+      }
     });
 
-    this._patch({ ...(await this._withNews(rebased)), outbox: undefined, news: undefined, known: nowKnown, replacedBySave: sent.flatMap((x) => (x.replaced ? [x.replaced] : [])) });
+    // what was taken back in the list has no step of its own any more, as with every other entry
+    const isTakenBackLater = (record: DbxEditorEnginePast<E, U>, index: number) => savedSteps.has(record.stepId) && past.slice(index + 1).some((x) => x.change.type === 'revert' && x.change.entry.id === record.entry?.id);
+
+    return { steps: named.filter((x) => !again.has(x.id)), past: past.filter((x, i) => !again.has(x.stepId) && !isTakenBackLater(x, i)), future };
+  }
+
+  /**
+   * Gives a step that was made before the answer of a save the entry it takes back, or makes again.
+   *
+   * @param step - The step.
+   * @param savedSteps - What the save made.
+   * @returns The step.
+   */
+  private _withSavedEntry(step: DbxEditorEngineStep<D, E, U>, savedSteps: DbxEditorEngineSavedSteps<E, U>): DbxEditorEngineStep<D, E, U> {
+    const { change, takesBack } = step;
+    const taken = takesBack == null ? undefined : savedSteps.get(takesBack);
+    let result = step;
+
+    if (step.isRemake) {
+      result = taken == null ? step : { ...step, change: this._remakeOf(taken, change.label).change };
+    } else if (change.type === 'revert') {
+      // one from the list knows the entry already, but maybe not what leads back from it
+      const entry = (taken ?? Array.from(savedSteps.values()).find((x) => x.entry.id === change.entry.id))?.entry;
+      result = entry == null ? step : { ...step, change: { ...change, entry } };
+    }
+
+    return result;
   }
 
   private async _settleNotSaved(outbox: DbxEditorEngineOutbox<E, U>, answer: DbxEditorConflict<D> | DbxEditorSaveRefused): Promise<void> {
-    const { steps, past, problems } = this._state;
+    const { steps, past, future, problems } = this._state;
     const saved = this._state.saved as DbxEditorSnapshot<D>;
 
-    // nothing was stored, so a change and its own revert cancel out
-    const undone = new Set(steps.flatMap((x) => (x.takesBack != null && outbox.stepIds.includes(x.takesBack) ? [x.id, x.takesBack] : [])));
-    const rest = steps.filter((x) => !undone.has(x.id));
-    let rebased: DbxEditorEngineDocumentState<D, E, U>;
+    // nothing was stored, so a step and the one that takes it back cancel out
+    const cancelled = new Set(steps.flatMap((x) => (x.takesBack != null && outbox.stepIds.includes(x.takesBack) ? [x.id, x.takesBack] : [])));
+    const rest = steps.filter((x) => !cancelled.has(x.id));
+    const records: DbxEditorEngineRecords<E, U> = {
+      past: past.map((x) => (cancelled.has(x.stepId) && x.redoOf != null ? x.redoOf.undone : x)),
+      future: future.map((x) => (x.by != null && cancelled.has(x.by.stepId) ? { undone: x.undone } : x))
+    };
+    let rebased: DbxEditorEngineRebased<D, E, U>;
 
     if ('conflict' in answer) {
-      rebased = await this._rebase({ next: newestDbxEditorSnapshot(saved, answer.conflict), expected: saved.document, from: { steps: rest } });
+      rebased = await this._rebase({ next: newestDbxEditorSnapshot(saved, answer.conflict), expected: saved.document, from: { ...records, steps: rest } });
     } else {
       const badId = outbox.stepIds[answer.index] ?? outbox.stepIds[0]; // a wrong index must not send the same changes forever
       const bad = rest.find((x) => x.id === badId);
-      const from: Partial<DbxEditorEngineDocumentState<D, E, U>> = bad == null ? { steps: rest } : { steps: rest.filter((x) => x !== bad), past: past.filter((x) => x.stepId !== badId), problems: [...problems, { id: bad.id, change: bad.change, refusal: answer.refusal }] };
+      const from: Partial<DbxEditorEngineDocumentState<D, E, U>> =
+        bad == null ? { ...records, steps: rest } : { steps: rest.filter((x) => x !== bad), past: records.past.filter((x) => x.stepId !== badId), future: records.future.filter((x) => x.by?.stepId !== badId), problems: [...problems, { id: bad.id, change: bad.change, refusal: answer.refusal }] };
       rebased = await this._rebase({ next: saved, expected: saved.document, from });
     }
 
-    this._patch({ ...(await this._withNews(rebased)), outbox: undefined, news: undefined });
+    this._publish(await this._withNews(rebased), { outbox: undefined, news: undefined, below: undefined });
   }
 
-  private async _withNews(state: DbxEditorEngineDocumentState<D, E, U>): Promise<DbxEditorEngineDocumentState<D, E, U>> {
+  /**
+   * Adds the document that waited for the answer of a save.
+   *
+   * @param rebased - The state after the answer.
+   * @returns The state with that document below it. The same one when there is none, or an older one.
+   */
+  private async _withNews(rebased: DbxEditorEngineRebased<D, E, U>): Promise<DbxEditorEngineRebased<D, E, U>> {
     const { news } = this._state;
-    const { saved } = state;
-    return news != null && saved != null && news.revision >= saved.revision ? this._rebase({ next: news, expected: saved.document, from: state }) : state;
+    const { saved } = rebased.state;
+    let result = rebased;
+
+    if (news != null && saved != null && news.revision >= saved.revision) {
+      const next = await this._rebase({ next: news, expected: saved.document, from: rebased.state });
+      result = { state: next.state, news: [...rebased.news, ...next.news] };
+    }
+
+    return result;
   }
 
   // MARK: Draft
@@ -1022,79 +1416,104 @@ export class DbxEditorEngine<D, E, U> {
   }
 
   discardBackup(): void {
-    const [backup, ...backups] = this._state.backups;
+    const { backups } = this._state;
 
-    if (backup != null) {
-      this._patch({ backups });
-      this._config.backupKeeper?.remove(this.source.id, backup.visit);
+    if (backups.length > 0) {
+      this._patch({ backups: [] });
+      backups.forEach((x) => this._config.backupKeeper?.remove(this.source.id, x.visit));
     }
   }
 
   async restoreBackup(): Promise<DbxEditorCommitResult> {
     const { saved, backups } = this._state;
-    const [backup] = backups;
-    let result: DbxEditorCommitResult;
+    const touched: DbxEditorAddress[] = [];
+    let result: Maybe<DbxEditorCommitResult>;
 
     if (saved == null) {
       result = dbxEditorNotLoaded();
-    } else if (backup == null) {
+    } else if (backups.length === 0) {
       result = dbxEditorRefused({ code: 'EDITOR_NO_BACKUP', message: 'There is nothing to restore.' });
-    } else {
-      const { sent } = backup;
-      let changes = backup.changes;
-      let failure: Maybe<DbxEditorRefused>;
+    }
 
-      // it was sent and may have been stored, so ask with the same id before anything else
-      if (sent != null && saved.revision !== sent.baseRevision) {
-        try {
-          const answer = await this._saves.run(() => this.source.save({ id: sent.id, baseRevision: sent.baseRevision, changes: changes.slice(0, sent.count) }));
+    for (const backup of backups) {
+      if (result == null) {
+        const left = await this._unstoredChangesOf(backup);
 
-          if (answer.ok) {
-            await this._receive(answer.snapshot);
-            changes = changes.slice(sent.count);
-          }
-        } catch (e) {
-          failure = dbxEditorRefused({ code: 'EDITOR_BACKUP_NOT_CHECKED', message: readErrorMessage(e) }); // the offer stays
+        if ('ok' in left) {
+          result = left; // the offer stays, with what is left of it
+        } else {
+          touched.push(...(await this._restore(backup.visit, left)));
         }
       }
+    }
 
-      result = failure ?? (await this._restore(backup.visit, changes));
+    if (this._state.saveMode === 'each' && touched.length > 0) {
+      await this._send();
+    }
+
+    return result ?? { ok: true, touched: unique(touched), isSaved: this._state.steps.length === 0 };
+  }
+
+  /**
+   * The changes of a backup without those that were stored after all. What was sent when its visit ended is asked for with the same id.
+   *
+   * @param backup - The backup.
+   * @returns The changes, or why it could not be found out.
+   */
+  private async _unstoredChangesOf(backup: DbxEditorBackup<E, U>): Promise<readonly DbxEditorChange<E, U>[] | DbxEditorRefused> {
+    const { sent, changes } = backup;
+    let result: readonly DbxEditorChange<E, U>[] | DbxEditorRefused = changes;
+
+    if (sent != null && this._state.saved?.revision !== sent.baseRevision) {
+      try {
+        const answer = await this._saves.run(() => this.source.save({ id: sent.id, baseRevision: sent.baseRevision, changes: changes.slice(0, sent.count) }));
+
+        if (answer.ok) {
+          await this._receive(answer.snapshot);
+          result = changes.slice(sent.count);
+        }
+      } catch (e) {
+        result = dbxEditorRefused({ code: 'EDITOR_BACKUP_NOT_CHECKED', message: readErrorMessage(e) });
+      }
     }
 
     return result;
   }
 
-  private async _restore(visit: DbxEditorVisitId, changes: readonly DbxEditorChange<E, U>[]): Promise<DbxEditorCommitResult> {
-    const touched = await this._edits.run(async () => {
-      const applied: DbxEditorApplied<D, U>[] = [];
+  /**
+   * Makes the changes of an earlier visit those of this one. It does nothing for a backup that is not on offer any more, so that two quick calls do not run its changes twice.
+   *
+   * @param visit - The visit.
+   * @param changes - Its changes that were not stored.
+   * @returns What they reached.
+   */
+  private _restore(visit: DbxEditorVisitId, changes: readonly DbxEditorChange<E, U>[]): Promise<readonly DbxEditorAddress[]> {
+    return this._edits.run(async () => {
+      const wanted = this._state.backups.some((x) => x.visit === visit) ? changes : [];
+      const touched: DbxEditorAddress[] = [];
       const steps = [...this._state.steps];
       const past = [...this._state.past];
       const problems = [...this._state.problems];
       let working = this._workingDocument() as D;
 
-      for (const change of changes) {
+      for (const change of wanted) {
         const id = this._nextStepId();
         const answer = await this._apply(working, change);
+        const isDone = this._isAlreadyDone(change, answer, working);
 
-        if (answer.ok) {
+        if (answer.ok && !isDone) {
           steps.push({ id, change, applied: answer });
           past.push({ stepId: id, change, touched: answer.touched });
-          applied.push(answer);
+          touched.push(...answer.touched);
           working = answer.document;
-        } else {
+        } else if (!answer.ok && !isDone) {
           problems.push({ id, change, refusal: answer.refusal });
         }
       }
 
-      this._patch({ steps, past, problems, future: [], replacedBySave: [], backups: this._state.backups.filter((x) => x.visit !== visit) });
+      this._patch({ ...(wanted.length > 0 ? { steps, past, problems, future: [], replacedBySave: [] } : undefined), backups: this._state.backups.filter((x) => x.visit !== visit) });
       this._config.backupKeeper?.remove(this.source.id, visit); // after this visit kept them itself
-      return unique(applied.flatMap((x) => x.touched));
+      return touched;
     });
-
-    if (this._state.saveMode === 'each') {
-      await this._send();
-    }
-
-    return { ok: true, touched, isSaved: this._state.steps.length === 0 };
   }
 }

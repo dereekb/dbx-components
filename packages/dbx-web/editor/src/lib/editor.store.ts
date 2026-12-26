@@ -3,10 +3,11 @@ import { ComponentStore } from '@ngrx/component-store';
 import { areEqualPOJOValues, isMaybeSo, type Maybe } from '@dereekb/util';
 import { filterMaybe, type LoadingState, successResult } from '@dereekb/rxjs';
 import { type Observable, Subject } from 'rxjs';
-import { type DbxEditorAddress, type DbxEditorChange, type DbxEditorDeclineResult, type DbxEditorDocumentId, type DbxEditorDocumentSource, type DbxEditorEntry, type DbxEditorListedEntry, type DbxEditorMove, type DbxEditorNode, type DbxEditorSnapshot } from './editor';
+import { type DbxEditorAddress, type DbxEditorChange, type DbxEditorDeclineResult, type DbxEditorDocumentId, type DbxEditorDocumentSource, type DbxEditorEntry, type DbxEditorListedEntry, type DbxEditorMove, type DbxEditorNode, type DbxEditorReplaced, type DbxEditorSnapshot } from './editor';
 import {
   DEFAULT_DBX_EDITOR_SAVE_MODE,
   type DbxEditorAnswerWhen,
+  type DbxEditorBackup,
   type DbxEditorBackupKeeper,
   type DbxEditorCommitInput,
   type DbxEditorCommitResult,
@@ -75,6 +76,7 @@ function dbxEditorProjector<S, T>(inputs: (state: S) => readonly unknown[], make
 export class DbxEditorStore<D = unknown, E = unknown, U = unknown> extends ComponentStore<DbxEditorEngineState<D, E, U>> implements DbxEditorSession<D, E, U>, OnDestroy {
   private readonly _changes = new Subject<DbxEditorChange<E, U>>();
   private readonly _touched = new Subject<readonly DbxEditorAddress[]>();
+  private readonly _news = new Subject<DbxEditorReplaced>();
   private _engine: Maybe<DbxEditorEngine<D, E, U>>;
   private _saveMode: DbxEditorSaveMode = DEFAULT_DBX_EDITOR_SAVE_MODE;
   private _backupKeeper: Maybe<DbxEditorBackupKeeper<E, U>>;
@@ -119,10 +121,10 @@ export class DbxEditorStore<D = unknown, E = unknown, U = unknown> extends Compo
         unsaved: x.steps.map((y) => y.change),
         problems: x.problems,
         replaced: [...x.steps.flatMap((y) => (y.replaced ? [y.replaced] : [])), ...x.replacedBySave],
-        backup: x.backups[0],
+        backup: x.backups.length === 0 ? undefined : { at: (x.backups.at(-1) as DbxEditorBackup<E, U>).at, visits: x.backups.length, changes: x.backups.flatMap((y) => y.changes) },
         isDrafting: x.draft != null,
         undo: undo == null ? undefined : undo.change.label || DEFAULT_DBX_EDITOR_CHANGE_LABEL,
-        redo: redo == null ? undefined : redo.label || DEFAULT_DBX_EDITOR_CHANGE_LABEL
+        redo: redo == null ? undefined : redo.undone.change.label || DEFAULT_DBX_EDITOR_CHANGE_LABEL
       };
     }
   );
@@ -138,6 +140,7 @@ export class DbxEditorStore<D = unknown, E = unknown, U = unknown> extends Compo
   readonly hasUnsaved$: Observable<boolean> = this.select(this._hasUnsavedOf);
   readonly changes$: Observable<DbxEditorChange<E, U>> = this._changes.asObservable();
   readonly touched$: Observable<readonly DbxEditorAddress[]> = this._touched.asObservable();
+  readonly news$: Observable<DbxEditorReplaced> = this._news.asObservable();
 
   readonly loadingStateSignal: Signal<LoadingState<DbxEditorSnapshot<D>>> = this.selectSignal(this._loadingStateOf);
   readonly documentSignal: Signal<Maybe<D>> = this.selectSignal((x) => dbxEditorEngineShownDocument(x));
@@ -156,6 +159,7 @@ export class DbxEditorStore<D = unknown, E = unknown, U = unknown> extends Compo
     engine?.close();
     this._changes.complete();
     this._touched.complete();
+    this._news.complete();
     super.ngOnDestroy();
   }
 
@@ -194,6 +198,11 @@ export class DbxEditorStore<D = unknown, E = unknown, U = unknown> extends Compo
             onTouch: (touched) => {
               if (this._engine === engine) {
                 this._touched.next(touched);
+              }
+            },
+            onNews: (news) => {
+              if (this._engine === engine) {
+                this._news.next(news);
               }
             }
           });

@@ -11,6 +11,11 @@ import { type DocExtensionEditorExample, type DocExtensionEditorExampleServerEdi
  */
 export const DOC_EXTENSION_EDITOR_EXAMPLE_LISTED_EDITS = 8;
 
+/**
+ * How much of the newest news is listed.
+ */
+export const DOC_EXTENSION_EDITOR_EXAMPLE_LISTED_NEWS = 5;
+
 interface DocExtensionEditorExampleListedEdit {
   readonly title: string;
   readonly text: string;
@@ -60,6 +65,19 @@ function listDocExtensionEditorExampleChange<E>(change: DbxEditorChange<E>): Doc
         }
       </div>
     </dbx-section>
+    <dbx-section [h]="4" header="A save that was made on an older document" hint="Let saving take 2000 ms, change something, and let somebody else edit the same place before it is saved.">
+      <div class="dbx-button-wrap-group">
+        <dbx-button text="The server answers with the newer one" [raised]="!takesOlderSavesSignal()" (buttonClick)="setTakesOlderSaves(false)"></dbx-button>
+        <dbx-button text="The server takes it" [raised]="takesOlderSavesSignal()" (buttonClick)="setTakesOlderSaves(true)"></dbx-button>
+      </div>
+    </dbx-section>
+    <dbx-section [h]="4" header="What somebody else changed" hint="The newest first. The page marks it for a moment, in another color than the own changes.">
+      @for (news of newsSignal(); track $index) {
+        <p class="doc-editor-news">{{ news }}</p>
+      } @empty {
+        <p class="dbx-hint">Nobody else changed anything yet.</p>
+      }
+    </dbx-section>
     <dbx-section [h]="4" header="The named edit of each gesture" hint="The newest first. An agent sends the same ones.">
       @for (edit of editsSignal(); track $index) {
         <p class="dbx-pb1">{{ edit.title }}</p>
@@ -82,6 +100,10 @@ function listDocExtensionEditorExampleChange<E>(change: DbxEditorChange<E>): Doc
       white-space: pre-wrap;
       overflow-wrap: anywhere;
     }
+
+    .doc-editor-news {
+      margin: 0;
+    }
   `,
   imports: [DbxButtonComponent, DbxErrorComponent, DbxSectionComponent, JsonPipe]
 })
@@ -101,9 +123,12 @@ export class DocExtensionEditorExampleControlsComponent<D, E> {
   private readonly _refusalSignal = signal<Maybe<DbxEditorRefusal>>(undefined);
   private readonly _saveTimeSignal = signal<Maybe<Milliseconds>>(undefined);
   private readonly _applyTimeSignal = signal<Maybe<Milliseconds>>(undefined);
+  private readonly _takesOlderSavesSignal = signal<Maybe<boolean>>(undefined);
+  private readonly _newsSignal = signal<readonly string[]>([]);
 
   readonly editsSignal = this._editsSignal.asReadonly();
   readonly refusalSignal = this._refusalSignal.asReadonly();
+  readonly newsSignal = this._newsSignal.asReadonly();
   readonly saveTimeSignal = computed(() => {
     const { server } = this.example();
     return this._saveTimeSignal() ?? server.saveTime;
@@ -111,6 +136,10 @@ export class DocExtensionEditorExampleControlsComponent<D, E> {
   readonly applyTimeSignal = computed(() => {
     const { server } = this.example();
     return this._applyTimeSignal() ?? server.applyTime;
+  });
+  readonly takesOlderSavesSignal = computed(() => {
+    const { server } = this.example();
+    return this._takesOlderSavesSignal() ?? server.takesOlderSaves;
   });
 
   /**
@@ -139,12 +168,13 @@ export class DocExtensionEditorExampleControlsComponent<D, E> {
       redo,
       problems: problems.map((x) => x.refusal.message),
       replaced: replaced.flatMap((x) => x.at),
-      hasBackup: backup != null
+      backupVisits: backup?.visits ?? 0
     };
   });
 
   constructor() {
     cleanSubscription(this.session.changes$.subscribe((change) => this._editsSignal.update((x) => [listDocExtensionEditorExampleChange(change), ...x].slice(0, DOC_EXTENSION_EDITOR_EXAMPLE_LISTED_EDITS))));
+    cleanSubscription(this.session.news$.subscribe(({ at, savedBy }) => this._newsSignal.update((x) => [`${savedBy ?? 'Somebody'} changed ${at.join(', ')}`, ...x].slice(0, DOC_EXTENSION_EDITOR_EXAMPLE_LISTED_NEWS))));
   }
 
   setSaveTime(time: Milliseconds): void {
@@ -155,6 +185,11 @@ export class DocExtensionEditorExampleControlsComponent<D, E> {
   setApplyTime(time: Milliseconds): void {
     this.example().server.applyTime = time;
     this._applyTimeSignal.set(time);
+  }
+
+  setTakesOlderSaves(takesOlderSaves: boolean): void {
+    this.example().server.takesOlderSaves = takesOlderSaves;
+    this._takesOlderSavesSignal.set(takesOlderSaves);
   }
 
   setTrouble(trouble: DocExtensionEditorExampleTrouble): void {

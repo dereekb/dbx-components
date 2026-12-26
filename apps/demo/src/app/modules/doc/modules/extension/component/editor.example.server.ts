@@ -1,4 +1,5 @@
 import {
+  DEFAULT_DBX_EDITOR_AUTHOR,
   type DbxEditorAddress,
   type DbxEditorAuthor,
   type DbxEditorChange,
@@ -10,6 +11,7 @@ import {
   type DbxEditorNode,
   type DbxEditorRefused,
   dbxEditorRefused,
+  type DbxEditorReplaced,
   type DbxEditorSaveResult,
   type DbxEditorSnapshot
 } from '@dereekb/dbx-web/editor';
@@ -40,9 +42,16 @@ export type DocExtensionEditorExampleUndo = readonly DocExtensionEditorExampleUn
 export interface DocExtensionEditorExampleModel<D, E> {
   readonly edit: (document: D, edit: E) => D | DbxEditorRefused;
   readonly cellsOf: (document: D) => DocExtensionEditorExampleCells;
-  readonly documentOf: (cells: DocExtensionEditorExampleCells) => D;
+  /**
+   * Makes a document of its places. What is no place, and so no part of an Undo, comes from the document as it is.
+   */
+  readonly documentOf: (cells: DocExtensionEditorExampleCells, document: D) => D;
   readonly nodeOf: (document: D, address: DbxEditorAddress) => Maybe<DbxEditorNode>;
   readonly editsForMove?: Maybe<(document: D, move: DbxEditorMove) => Maybe<readonly E[]>>;
+  /**
+   * Whether the document names what an edit adds. Running the edit again would then give it another name, so Redo puts the edit back that was undone.
+   */
+  readonly namesNewThings?: Maybe<boolean>;
 }
 
 interface DocExtensionEditorExampleRun<D> {
@@ -130,7 +139,7 @@ export function revertDocExtensionEditorExample<D, E>(model: DocExtensionEditorE
       }
     });
 
-    result = runOfDocExtensionEditorExample(model, document, model.documentOf(cells));
+    result = runOfDocExtensionEditorExample(model, document, model.documentOf(cells, document));
   } else {
     result = dbxEditorRefused({ code: 'CHANGED_SINCE', message: 'Somebody changed it since, so it stays as it is.', at: addressOfDocExtensionEditorExampleCell(changed.at) });
   }
@@ -167,6 +176,21 @@ function runDocExtensionEditorExampleChange<D, E>(model: DocExtensionEditorExamp
 export type DocExtensionEditorExampleTrouble = 'offline' | 'lost-answer' | 'refused';
 
 type DocExtensionEditorExampleEntry<E> = DbxEditorEntry<E, DocExtensionEditorExampleUndo>;
+
+/**
+ * What the server answers for a changeset, also when it is sent again.
+ */
+interface DocExtensionEditorExampleStored<E> {
+  readonly entries: readonly DocExtensionEditorExampleEntry<E>[];
+  readonly replaced: readonly Maybe<DbxEditorReplaced>[];
+}
+
+/**
+ * One write of the document, and the places it changed.
+ */
+interface DocExtensionEditorExampleWrite extends DbxEditorReplaced {
+  readonly revision: number;
+}
 
 function waitDocExtensionEditorExample(ms: Milliseconds): Promise<void> {
   return new Promise((resolve) => {
@@ -205,8 +229,13 @@ export class DocExtensionEditorExampleServer<D, E> {
    */
   applyTime: Milliseconds = 0;
   trouble: Maybe<DocExtensionEditorExampleTrouble>;
+  /**
+   * Whether it takes a save that was made on an older document, and says what it went over. Otherwise it answers with a conflict, and the editor saves again on the newer one.
+   */
+  takesOlderSaves = false;
 
-  private readonly _stored = new Map<DbxEditorChangesetId, readonly DocExtensionEditorExampleEntry<E>[]>();
+  private readonly _stored = new Map<DbxEditorChangesetId, DocExtensionEditorExampleStored<E>>();
+  private readonly _writes: DocExtensionEditorExampleWrite[] = [];
   private _entryCount = 0;
 
   constructor(
@@ -268,7 +297,8 @@ export class DocExtensionEditorExampleServer<D, E> {
         this._addEntries([{ ...entry, state: 'declined' }]);
         return { ok: true };
       },
-      ...(model.editsForMove == null ? undefined : { editsForMove: model.editsForMove })
+      ...(model.editsForMove == null ? undefined : { editsForMove: model.editsForMove }),
+      ...(model.namesNewThings ? { changeForRedo: ({ entry, undo }) => ({ type: 'revert', by: DEFAULT_DBX_EDITOR_AUTHOR, entry: { ...entry, undo } }) } : undefined)
     };
   }
 
@@ -300,10 +330,11 @@ export class DocExtensionEditorExampleServer<D, E> {
 
   private _run({ id, baseRevision, changes, propose }: DbxEditorChangeset<E, DocExtensionEditorExampleUndo>): DbxEditorSaveResult<D, E, DocExtensionEditorExampleUndo> {
     const entries: DocExtensionEditorExampleEntry<E>[] = [];
+    const replaced: Maybe<DbxEditorReplaced>[] = [];
     let document = this.document;
     let result: Maybe<DbxEditorSaveResult<D, E, DocExtensionEditorExampleUndo>>;
 
-    if (baseRevision !== this.snapshot$.value.revision) {
+    if (baseRevision !== this.snapshot$.value.revision && !this.takesOlderSaves) {
       result = { ok: false, conflict: this.snapshot$.value };
     }
 
@@ -312,6 +343,7 @@ export class DocExtensionEditorExampleServer<D, E> {
 
       if (run?.ok) {
         entries.push(this._makeEntry(change, propose ? undefined : run.undo));
+        replaced.push(this._replacedSince(baseRevision, run.touched));
         document = propose ? document : run.document;
       } else if (run != null) {
         result = { ...run, index };
@@ -319,7 +351,7 @@ export class DocExtensionEditorExampleServer<D, E> {
     });
 
     if (result == null) {
-      this._stored.set(id, entries);
+      this._stored.set(id, { entries, replaced });
       this._addEntries(entries);
 
       if (!propose) {
@@ -333,7 +365,19 @@ export class DocExtensionEditorExampleServer<D, E> {
   }
 
   private _savedResult(id: DbxEditorChangesetId): DbxEditorSaveResult<D, E, DocExtensionEditorExampleUndo> {
-    return { ok: true, snapshot: this.snapshot$.value, entries: this._stored.get(id) };
+    return { ok: true, snapshot: this.snapshot$.value, ...this._stored.get(id) };
+  }
+
+  /**
+   * The newest write that a change goes over.
+   *
+   * @param baseRevision - The document that the change was made on.
+   * @param touched - What the change reached.
+   * @returns The write. None = nobody changed these places since.
+   */
+  private _replacedSince(baseRevision: number, touched: readonly DbxEditorAddress[]): Maybe<DbxEditorReplaced> {
+    const write = this._writes.findLast((x) => x.revision > baseRevision && x.at.some((y) => touched.includes(y)));
+    return write == null ? undefined : { at: write.at.filter((x) => touched.includes(x)), savedAt: write.savedAt, savedBy: write.savedBy };
   }
 
   private _makeEntry(change: DbxEditorChange<E, DocExtensionEditorExampleUndo>, undo: Maybe<DocExtensionEditorExampleUndo>): DocExtensionEditorExampleEntry<E> {
@@ -344,6 +388,8 @@ export class DocExtensionEditorExampleServer<D, E> {
       result = { id: `e-${this._entryCount}`, state: undo == null ? 'pending' : 'applied', by: change.by, at: new Date(), label: change.label, edits: change.edits, undo };
     } else if (change.type === 'accept') {
       result = { ...change.entry, state: 'applied', undo };
+    } else if (this.entries$.value.find((x) => x.id === change.entry.id)?.state === 'undone') {
+      result = { ...change.entry, state: 'applied', undo }; // it is put back
     } else {
       result = { ...change.entry, state: 'undone' };
     }
@@ -363,7 +409,12 @@ export class DocExtensionEditorExampleServer<D, E> {
   }
 
   private _store(document: D, savedBy: DbxEditorAuthor): void {
-    this.snapshot$.next({ document, revision: this.snapshot$.value.revision + 1, savedAt: new Date(), savedBy });
+    const revision = this.snapshot$.value.revision + 1;
+    const savedAt = new Date();
+    const at = docExtensionEditorExampleDifferences(this.model, this.document, document).map((x) => addressOfDocExtensionEditorExampleCell(x.at));
+
+    this._writes.push({ revision, at: Array.from(new Set(at)), savedAt, savedBy });
+    this.snapshot$.next({ document, revision, savedAt, savedBy });
   }
 }
 
