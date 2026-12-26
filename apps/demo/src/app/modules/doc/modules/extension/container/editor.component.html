@@ -1,0 +1,52 @@
+<dbx-content-container>
+  <doc-feature-layout header="Editor Extension" hint="A document editor for a person and an agent. The app draws its own page, and the editor adds selecting, arranging, undo, saving and proposals around it.">
+    <doc-feature-example
+      [header]="isPicture() ? 'A picture with boxes' : 'A page'"
+      [hint]="isPicture() ? 'dbx-layout-boxes-canvas inside of [dbxEditor]. A drag is a draft that ends as one change, and each change is saved at once.' : 'Sections that are typed in, moved and hidden right on the page. Changes collect until they are published.'">
+      <div class="dbx-button-wrap-group dbx-pt3">
+        <dbx-button text="A page" [raised]="!isPicture()" (buttonClick)="isPicture.set(false)"></dbx-button>
+        <dbx-button text="A picture with boxes" [raised]="isPicture()" (buttonClick)="isPicture.set(true)"></dbx-button>
+        <dbx-button stroked [icon]="isEditing() ? 'visibility' : 'edit'" [text]="isEditing() ? 'Close the editor and show only the page' : 'Open the editor again'" (buttonClick)="isEditing.set(!isEditing())"></dbx-button>
+      </div>
+      @if (!isEditing()) {
+        <p class="dbx-hint">The same component with no editor around it, as it was last saved. What was not saved is offered when the editor opens again.</p>
+      }
+      <div class="doc-editor-example">
+        @if (isPicture()) {
+          @if (isEditing()) {
+            <div [dbxEditor]="pictureSource" #pictureEditor="dbxEditor" dbxEditorSaveMode="each" dbxEditorKeys>
+              <dbx-editor-frame>
+                <dbx-editor-bar bar></dbx-editor-bar>
+                <doc-extension-editor-example-picture [picture]="pictureEditor.session.documentSignal()"></doc-extension-editor-example-picture>
+                <div panel>
+                  <dbx-editor-tool-panel [tools]="pictureTools" emptyText="Select a box."></dbx-editor-tool-panel>
+                  <dbx-editor-problem-list></dbx-editor-problem-list>
+                  <dbx-editor-entry-list></dbx-editor-entry-list>
+                </div>
+              </dbx-editor-frame>
+              <doc-extension-editor-example-controls [example]="picture"></doc-extension-editor-example-controls>
+            </div>
+          } @else {
+            <doc-extension-editor-example-picture [picture]="savedPicture()"></doc-extension-editor-example-picture>
+          }
+        } @else if (isEditing()) {
+          <div [dbxEditor]="pageSource" #pageEditor="dbxEditor" dbxEditorSaveMode="manual" dbxEditorKeys>
+            <dbx-editor-frame>
+              <dbx-editor-bar bar saveText="Publish"></dbx-editor-bar>
+              <doc-extension-editor-example-page [page]="pageEditor.session.documentSignal()"></doc-extension-editor-example-page>
+              <div panel>
+                <dbx-editor-tool-panel [tools]="pageTools" emptyText="Select a section."></dbx-editor-tool-panel>
+                <dbx-editor-move-buttons></dbx-editor-move-buttons>
+                <dbx-editor-problem-list></dbx-editor-problem-list>
+                <dbx-editor-entry-list></dbx-editor-entry-list>
+              </div>
+            </dbx-editor-frame>
+            <doc-extension-editor-example-controls [example]="page"></doc-extension-editor-example-controls>
+          </div>
+        } @else {
+          <doc-extension-editor-example-page [page]="savedPage()"></doc-extension-editor-example-page>
+        }
+      </div>
+    </doc-feature-example>
+  </doc-feature-layout>
+</dbx-content-container>

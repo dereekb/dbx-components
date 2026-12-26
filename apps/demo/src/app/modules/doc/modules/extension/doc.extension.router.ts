@@ -5,6 +5,7 @@ import { DocExtensionHomeComponent } from './container/home.component';
 import { DocExtensionWidgetComponent } from './container/widget.component';
 import { DocExtensionMapboxComponent } from './container/mapbox.component';
 import { DocExtensionTableComponent } from './container/table.component';
+import { DocExtensionEditorComponent } from './container/editor.component';
 import { DocExtensionStructureComponent } from './container/structure.component';
 import { DocExtensionDownloadComponent } from './container/download.component';
 import { DocExtensionStorageFileComponent } from './container/storagefile.component';
@@ -54,6 +55,12 @@ export const DOC_EXTENSION_TABLE_STATE: Ng2StateDeclaration = {
   url: '/table',
   name: 'doc.extension.table',
   component: DocExtensionTableComponent
+};
+
+export const DOC_EXTENSION_EDITOR_STATE: Ng2StateDeclaration = {
+  url: '/editor',
+  name: 'doc.extension.editor',
+  component: DocExtensionEditorComponent
 };
 
 export const DOC_EXTENSION_STRUCTURE_STATE: Ng2StateDeclaration = {
@@ -142,6 +149,7 @@ export const STATES: Ng2StateDeclaration[] = [
   DOC_EXTENSION_WIDGET_STATE,
   DOC_EXTENSION_MAPBOX_STATE,
   DOC_EXTENSION_TABLE_STATE,
+  DOC_EXTENSION_EDITOR_STATE,
   DOC_EXTENSION_STRUCTURE_STATE,
   DOC_EXTENSION_DOWNLOAD_STATE,
   DOC_EXTENSION_STORAGE_FILE_STATE,

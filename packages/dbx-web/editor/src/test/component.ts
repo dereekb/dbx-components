@@ -10,6 +10,7 @@ import { DbxEditorEntryListComponent } from '../lib/editor.entry.list.component'
 import { DbxEditorFrameComponent } from '../lib/editor.frame.component';
 import { DbxEditorKeysDirective } from '../lib/editor.keys.directive';
 import { DbxEditorMoveButtonsComponent } from '../lib/editor.move.buttons.component';
+import { DbxEditorOwnSelectionDirective } from '../lib/editor.own.selection.directive';
 import { DbxEditorProblemListComponent } from '../lib/editor.problem.list.component';
 import { DbxEditorContainerDirective, DbxEditorSectionDirective } from '../lib/editor.section.directive';
 import { DbxEditorSelectableDirective } from '../lib/editor.selectable.directive';
@@ -32,6 +33,7 @@ import { TestServer, type TestSource, type TestSourceInput, waitMs } from './ser
     </div>
     <a class="own" href="#top" tabindex="-1" aria-current="page" [dbxEditorSelectable]="'a/text'">Top</a>
     <p [dbxEditorSelectable]="'gone'">Not in the document</p>
+    <div class="own-selection" dbxEditorOwnSelection><b class="own-box">Box</b></div>
     <ng-template #one let-section>
       @switch (section.kind) {
         @case ('heading') {
@@ -55,7 +57,7 @@ import { TestServer, type TestSource, type TestSourceInput, waitMs } from './ser
       }
     </ng-template>
   `,
-  imports: [DbxEditorContainerDirective, DbxEditorSectionDirective, DbxEditorSelectableDirective, NgTemplateOutlet]
+  imports: [DbxEditorContainerDirective, DbxEditorOwnSelectionDirective, DbxEditorSectionDirective, DbxEditorSelectableDirective, NgTemplateOutlet]
 })
 export class TestPageComponent {
   readonly page = input<Maybe<TestPage>>();

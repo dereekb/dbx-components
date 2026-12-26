@@ -81,7 +81,7 @@
     min-width: 0;
     max-width: 100%;
     height: 28px;
-    padding: 0 var(--dbx-padding-1);
+    padding: 0 var(--dbx-padding-2);
     border-radius: var(--mat-sys-corner-extra-small);
     background-color: var(--dbx-editor-mark-color, var(--mat-sys-primary));
     color: var(--dbx-editor-mark-text-color, var(--mat-sys-on-primary));
@@ -222,7 +222,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 0 var(--dbx-padding-1);
+    gap: 0 var(--dbx-padding-2);
   }
 
   .dbx-editor-tool-panel-label,

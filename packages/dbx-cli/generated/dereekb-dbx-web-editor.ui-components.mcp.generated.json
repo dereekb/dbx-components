@@ -44,7 +44,7 @@
       "selector": "[dbxEditor]",
       "className": "DbxEditorDirective",
       "module": "@dereekb/dbx-web/editor",
-      "description": "Opens a document in an editor, for everything inside the element.\n\nIt provides the `DbxEditorSession`, which the page, the tools, the lists and the app's own parts inject. And it turns clicks and keys on the page into a selection:\n\n- a click selects the innermost `[dbxEditorSelectable]`, and with Shift, Cmd or Ctrl adds it or takes it out\n- a click beside everything selects nothing\n- a click on a link of the page selects, and does not follow the link\n- Enter and Space select what has the focus\n- Alt with the up or down arrow moves the `[dbxEditorSection]` that has the focus. With Shift too, it stays on its level",
+      "description": "Opens a document in an editor, for everything inside the element.\n\nIt provides the `DbxEditorSession`, which the page, the tools, the lists and the app's own parts inject. And it turns clicks and keys on the page into a selection:\n\n- a click selects the innermost `[dbxEditorSelectable]`, and with Shift, Cmd or Ctrl adds it or takes it out\n- a click beside everything selects nothing\n- a click in a `[dbxEditorOwnSelection]` is left to the app\n- a click on a link of the page selects, and does not follow the link\n- Enter and Space select what has the focus\n- Alt with the up or down arrow moves the `[dbxEditorSection]` that has the focus. With Shift too, it stays on its level",
       "inputs": [
         {
           "name": "dbxEditor",
@@ -77,6 +77,7 @@
         "editor-problem-list",
         "editor-keys",
         "editor-selectable",
+        "editor-own-selection",
         "editor-section",
         "editor-container"
       ],
@@ -195,6 +196,24 @@
       ],
       "example": "<div panel>\n  <dbx-editor-tool-panel [tools]=\"tools\"></dbx-editor-tool-panel>\n  <dbx-editor-move-buttons></dbx-editor-move-buttons>\n</div>",
       "minimalExample": "<dbx-editor-move-buttons></dbx-editor-move-buttons>"
+    },
+    {
+      "slug": "editor-own-selection",
+      "category": "misc",
+      "kind": "directive",
+      "selector": "[dbxEditorOwnSelection]",
+      "className": "DbxEditorOwnSelectionDirective",
+      "module": "@dereekb/dbx-web/editor",
+      "description": "Marks a part of the page that decides itself what a click on it selects, such as a picture with boxes that lie on each other.\n\n`[dbxEditor]` then leaves the selection alone for every click inside of it. The part calls `setSelection` of the `DbxEditorSession`.\n\nIt does nothing when no editor is around.",
+      "inputs": [],
+      "outputs": [],
+      "relatedSlugs": [
+        "editor",
+        "editor-selectable",
+        "layout-boxes-canvas"
+      ],
+      "example": "<dbx-layout-boxes-canvas dbxEditorOwnSelection [items]=\"boxes()\" [selectedId]=\"selectedId()\" (selectedIdChange)=\"select($event)\"></dbx-layout-boxes-canvas>",
+      "minimalExample": "<div dbxEditorOwnSelection>Body</div>"
     },
     {
       "slug": "editor-problem-list",

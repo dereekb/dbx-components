@@ -156,6 +156,16 @@ describe('[dbxEditor] and its parts', () => {
       expect(x.selected).toEqual([]);
     });
 
+    it('should leave the selection alone for a click in a part that selects by itself', async () => {
+      const x = await openTestPage('manual');
+      x.session.setSelection(['b']);
+      await x.click('.own-box');
+      expect(x.selected).toEqual(['b']);
+
+      await x.click('.own-selection');
+      expect(x.selected).toEqual(['b']);
+    });
+
     it('should select what has the focus with Enter and Space', async () => {
       const x = await open('manual');
       const event = await x.key('Enter', {}, x.one('#b'));

@@ -1,0 +1,51 @@
+import { Component, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { DbxButtonComponent, DbxContentContainerDirective } from '@dereekb/dbx-web';
+import { DbxEditorBarComponent, DbxEditorDirective, DbxEditorEntryListComponent, DbxEditorFrameComponent, DbxEditorKeysDirective, DbxEditorMoveButtonsComponent, DbxEditorProblemListComponent, DbxEditorToolPanelComponent } from '@dereekb/dbx-web/editor';
+import { map } from 'rxjs';
+import { DocFeatureExampleComponent } from '../../shared/component/feature.example.component';
+import { DocFeatureLayoutComponent } from '../../shared/component/feature.layout.component';
+import { DocExtensionEditorExampleControlsComponent } from '../component/editor.example.controls.component';
+import { docExtensionEditorExamplePage } from '../component/editor.example.page';
+import { DocExtensionEditorExamplePageComponent } from '../component/editor.example.page.component';
+import { docExtensionEditorExamplePicture } from '../component/editor.example.picture';
+import { DocExtensionEditorExamplePictureComponent } from '../component/editor.example.picture.component';
+import { DOC_EXTENSION_EDITOR_EXAMPLE_PAGE_TOOLS, DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_TOOLS } from '../component/editor.example.tools.component';
+
+@Component({
+  templateUrl: './editor.component.html',
+  imports: [
+    DbxButtonComponent,
+    DbxContentContainerDirective,
+    DbxEditorBarComponent,
+    DbxEditorDirective,
+    DbxEditorEntryListComponent,
+    DbxEditorFrameComponent,
+    DbxEditorKeysDirective,
+    DbxEditorMoveButtonsComponent,
+    DbxEditorProblemListComponent,
+    DbxEditorToolPanelComponent,
+    DocExtensionEditorExampleControlsComponent,
+    DocExtensionEditorExamplePageComponent,
+    DocExtensionEditorExamplePictureComponent,
+    DocFeatureExampleComponent,
+    DocFeatureLayoutComponent
+  ]
+})
+export class DocExtensionEditorComponent {
+  readonly page = docExtensionEditorExamplePage();
+  readonly pageSource = this.page.server.source();
+  readonly pageTools = DOC_EXTENSION_EDITOR_EXAMPLE_PAGE_TOOLS;
+  readonly savedPage = toSignal(this.page.server.snapshot$.pipe(map((x) => x.document)));
+
+  readonly picture = docExtensionEditorExamplePicture();
+  readonly pictureSource = this.picture.server.source();
+  readonly pictureTools = DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_TOOLS;
+  readonly savedPicture = toSignal(this.picture.server.snapshot$.pipe(map((x) => x.document)));
+
+  /**
+   * One example at a time: with two editors on one page, both would answer the same keys.
+   */
+  readonly isPicture = signal(false);
+  readonly isEditing = signal(true);
+}

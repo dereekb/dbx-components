@@ -9,6 +9,7 @@ export * from './editor.frame.component';
 export * from './editor.keys.directive';
 export * from './editor.marks.component';
 export * from './editor.move.buttons.component';
+export * from './editor.own.selection.directive';
 export * from './editor.page.directive';
 export * from './editor.problem.list.component';
 export * from './editor.row.list.component';

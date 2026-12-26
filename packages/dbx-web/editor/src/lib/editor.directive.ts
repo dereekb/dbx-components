@@ -20,6 +20,7 @@ export const DBX_EDITOR_TOUCHED_TIME: Milliseconds = 1500;
  *
  * - a click selects the innermost `[dbxEditorSelectable]`, and with Shift, Cmd or Ctrl adds it or takes it out
  * - a click beside everything selects nothing
+ * - a click in a `[dbxEditorOwnSelection]` is left to the app
  * - a click on a link of the page selects, and does not follow the link
  * - Enter and Space select what has the focus
  * - Alt with the up or down arrow moves the `[dbxEditorSection]` that has the focus. With Shift too, it stays on its level
@@ -27,7 +28,7 @@ export const DBX_EDITOR_TOUCHED_TIME: Milliseconds = 1500;
  * @dbxWebComponent
  * @dbxWebSlug editor
  * @dbxWebCategory misc
- * @dbxWebRelated editor-frame, editor-bar, editor-tool-panel, editor-entry-list, editor-problem-list, editor-keys, editor-selectable, editor-section, editor-container
+ * @dbxWebRelated editor-frame, editor-bar, editor-tool-panel, editor-entry-list, editor-problem-list, editor-keys, editor-selectable, editor-own-selection, editor-section, editor-container
  * @dbxWebMinimalExample ```html
  * <div [dbxEditor]="source">Body</div>
  * ```
@@ -129,7 +130,10 @@ export class DbxEditorDirective<D = unknown, E = unknown, U = unknown> {
         }
 
         arranger.clearRefusal();
-        this._select(canvas.partAround(event.target)?.addressSignal(), isAdding(event));
+
+        if (!canvas.hasOwnSelection(event.target)) {
+          this._select(canvas.partAround(event.target)?.addressSignal(), isAdding(event));
+        }
       }
     };
 

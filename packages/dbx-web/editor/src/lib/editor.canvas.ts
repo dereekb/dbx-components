@@ -65,6 +65,7 @@ export class DbxEditorCanvas {
   private readonly _partsSignal = signal<ReadonlyMap<HTMLElement, DbxEditorCanvasPart>>(new Map());
   private readonly _sectionElementsSignal = signal<ReadonlySet<HTMLElement>>(new Set());
   private readonly _containersSignal = signal<ReadonlyMap<HTMLElement, DbxEditorCanvasContainer>>(new Map());
+  private readonly _ownSelectionElements = new Set<Element>();
   private readonly _pageElementSignal = signal<Maybe<HTMLElement>>(undefined);
   private readonly _helpIdSignal = signal<Maybe<string>>(undefined);
   private readonly _hoveredSignal = signal<Maybe<DbxEditorAddress>>(undefined);
@@ -172,6 +173,29 @@ export class DbxEditorCanvas {
    */
   isInPage(target: Maybe<EventTarget>): boolean {
     return target instanceof Element && (this._pageElementSignal()?.contains(target) === true || this.partAround(target) != null);
+  }
+
+  /**
+   * Adds an element that decides itself what a click on it selects.
+   *
+   * @param element - The element.
+   * @returns Removes it again.
+   */
+  registerOwnSelection(element: Element): DbxEditorCanvasUnregisterFunction {
+    this._ownSelectionElements.add(element);
+    return () => {
+      this._ownSelectionElements.delete(element);
+    };
+  }
+
+  /**
+   * Whether an element lies in one that decides itself what a click selects.
+   *
+   * @param target - The element.
+   * @returns True when the editor must leave the selection alone.
+   */
+  hasOwnSelection(target: Maybe<EventTarget>): boolean {
+    return target instanceof Element && Array.from(this._ownSelectionElements).some((x) => x.contains(target));
   }
 
   // MARK: Arranging
