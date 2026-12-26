@@ -9,6 +9,7 @@ import {
   type DbxEditorEntry,
   type DbxEditorMove,
   type DbxEditorNode,
+  type DbxEditorPlace,
   type DbxEditorRefused,
   dbxEditorRefused,
   type DbxEditorReplaced,
@@ -49,6 +50,10 @@ export interface DocExtensionEditorExampleModel<D, E> {
   readonly nodeOf: (document: D, address: DbxEditorAddress) => Maybe<DbxEditorNode>;
   readonly editsForMove?: Maybe<(document: D, move: DbxEditorMove) => Maybe<readonly E[]>>;
   /**
+   * Where a thing is. With it, a proposal is marked where it would put something.
+   */
+  readonly placeOf?: Maybe<(document: D, address: DbxEditorAddress) => Maybe<DbxEditorPlace>>;
+  /**
    * Whether the document names what an edit adds. Running the edit again would then give it another name, so Redo puts the edit back that was undone.
    */
   readonly namesNewThings?: Maybe<boolean>;
@@ -69,6 +74,17 @@ function isDocExtensionEditorExampleRefused(result: unknown): result is DbxEdito
 
 function addressOfDocExtensionEditorExampleCell(cell: string): DbxEditorAddress {
   return cell.split('#')[0];
+}
+
+/**
+ * What a person calls a place that belongs to the thing itself, such as "Photo" for `row-photo#photo`.
+ *
+ * @param cell - The place.
+ * @returns The label. None = the address says it all.
+ */
+function labelOfDocExtensionEditorExampleCell(cell: string): Maybe<string> {
+  const name = cell.split('#')[1];
+  return name == null ? undefined : `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
 }
 
 /**
@@ -292,12 +308,13 @@ export class DocExtensionEditorExampleServer<D, E> {
         return runDocExtensionEditorExampleChange(model, document, change);
       },
       save: (changeset) => this._save(changeset),
-      diff: async ({ before, after }) => docExtensionEditorExampleDifferences(model, before, after).map((x) => ({ at: addressOfDocExtensionEditorExampleCell(x.at), before: x.before, after: x.after })),
+      diff: async ({ before, after }) => docExtensionEditorExampleDifferences(model, before, after).map((x) => ({ at: addressOfDocExtensionEditorExampleCell(x.at), label: labelOfDocExtensionEditorExampleCell(x.at), before: x.before, after: x.after })),
       decline: async (entry) => {
         this._addEntries([{ ...entry, state: 'declined' }]);
         return { ok: true };
       },
       ...(model.editsForMove == null ? undefined : { editsForMove: model.editsForMove }),
+      ...(model.placeOf == null ? undefined : { placeOf: model.placeOf }),
       ...(model.namesNewThings ? { changeForRedo: ({ entry, undo }) => ({ type: 'revert', by: DEFAULT_DBX_EDITOR_AUTHOR, entry: { ...entry, undo } }) } : undefined)
     };
   }
@@ -436,6 +453,10 @@ export interface DocExtensionEditorExample<D, E> {
    * The edits that move what an address names somewhere else.
    */
   readonly move: (document: D, address: DbxEditorAddress) => Maybe<readonly E[]>;
+  /**
+   * The edits that add something new beside what an address names.
+   */
+  readonly add: (document: D, address: DbxEditorAddress) => readonly E[];
   /**
    * The edits that take what an address names out of the document.
    */

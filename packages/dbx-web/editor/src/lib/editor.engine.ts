@@ -1,4 +1,4 @@
-import { type Maybe, readErrorMessage, type ReadableError, toReadableError, unique } from '@dereekb/util';
+import { areEqualPOJOValues, type Maybe, readErrorMessage, type ReadableError, toReadableError, unique } from '@dereekb/util';
 import { beginLoading, errorResult, isLoadingStateFinishedLoadingWithDefinedValue, isLoadingStateWithError, type LoadingState, SubscriptionObject } from '@dereekb/rxjs';
 import { BehaviorSubject, catchError, EMPTY, type Observable, of } from 'rxjs';
 import {
@@ -9,10 +9,12 @@ import {
   type DbxEditorChangeset,
   type DbxEditorConflict,
   type DbxEditorDeclineResult,
+  type DbxEditorDifference,
   type DbxEditorDocumentSource,
   type DbxEditorEditChange,
   type DbxEditorEntry,
   type DbxEditorEntryId,
+  type DbxEditorListedDifference,
   type DbxEditorListedEntry,
   type DbxEditorMove,
   type DbxEditorNode,
@@ -38,13 +40,16 @@ import {
   type DbxEditorEngineState,
   type DbxEditorEngineStep,
   type DbxEditorEngineStepId,
+  dbxEditorEnginePendingEntries,
   dbxEditorEngineShownDocument,
   dbxEditorEngineWorkingDocument,
   mapDbxEditorEngineRecords,
   initialDbxEditorEngineState,
   isSameDbxEditorDocument,
-  newestDbxEditorSnapshot
+  newestDbxEditorSnapshot,
+  withoutClosedDbxEditorEngineTrials
 } from './editor.engine.state';
+import { dbxEditorLandingsOf } from './editor.landing';
 
 /**
  * How many times a save that was answered with a conflict goes out again by itself.
@@ -296,7 +301,11 @@ export class DbxEditorEngine<D, E, U> {
 
   private _state: DbxEditorEngineState<D, E, U>;
   private _idCounter = 0;
+  private _trialCounter = 0;
   private _hasBackup = false;
+  private _isClosed = false;
+  private _isTrying = false;
+  private _isComparing = false;
 
   constructor(private readonly _config: DbxEditorEngineConfig<D, E, U>) {
     this._state = initialDbxEditorEngineState<D, E, U>(_config.saveMode);
@@ -343,6 +352,7 @@ export class DbxEditorEngine<D, E, U> {
    */
   close(): void {
     void this.commitDraft(); // what somebody types or drags right now is unsaved work like the rest
+    this._isClosed = true;
     this._snapshotSub.destroy();
     this._entriesSub.destroy();
   }
@@ -397,6 +407,16 @@ export class DbxEditorEngine<D, E, U> {
       next = { ...next, saveError: undefined }; // there is nothing left to try again
     }
 
+    const isPendingChanged = next.steps !== before.steps || next.sourceEntries !== before.sourceEntries;
+
+    if (isPendingChanged || next.trials !== before.trials) {
+      next = withoutClosedDbxEditorEngineTrials(next);
+    }
+
+    if (next.steps.length === 0 && next.differences.length > 0) {
+      next = { ...next, differences: [] };
+    }
+
     this._state = next;
 
     if (next.steps !== before.steps || next.problems !== before.problems || next.outbox !== before.outbox) {
@@ -407,6 +427,14 @@ export class DbxEditorEngine<D, E, U> {
 
     if (isDocumentChanged) {
       this._refreshDraft();
+    }
+
+    if (isDocumentChanged || isPendingChanged) {
+      void this._tryProposals();
+    }
+
+    if (isDocumentChanged || next.saved !== before.saved) {
+      void this._compareWithSaved();
     }
   }
 
@@ -446,16 +474,153 @@ export class DbxEditorEngine<D, E, U> {
    * @returns The places. Empty when the source cannot tell.
    */
   private async _differences(before: D, after: D): Promise<readonly DbxEditorAddress[]> {
-    let result: readonly DbxEditorAddress[] = [];
+    return (await this._diff(before, after)).map((x) => x.at);
+  }
+
+  private async _diff(before: D, after: D): Promise<readonly DbxEditorDifference[]> {
+    let result: readonly DbxEditorDifference[] = [];
 
     try {
-      const differences = await this.source.diff?.({ before, after });
-      result = differences?.map((x) => x.at) ?? [];
+      result = (await this.source.diff?.({ before, after })) ?? [];
     } catch (e) {
       console.error('DbxEditor: the document source could not compare two documents.', e);
     }
 
     return result;
+  }
+
+  // MARK: Comparing with the saved document
+  /**
+   * Finds out what the unsaved changes make different. While it does, newer documents may come, so it goes on until it is up to date.
+   */
+  private async _compareWithSaved(): Promise<void> {
+    if (!this._isComparing && this.source.diff != null) {
+      this._isComparing = true;
+
+      try {
+        let compared: Maybe<{ readonly before: D; readonly after: D }>;
+        const next = () => {
+          const { saved, steps } = this._state;
+          const after = this._workingDocument();
+          const isUpToDate = saved == null || after == null || steps.length === 0 || (saved.document === compared?.before && after === compared.after);
+          return this._isClosed || isUpToDate ? undefined : { before: saved.document, after };
+        };
+        let comparison = next();
+
+        while (comparison != null) {
+          const { before, after } = comparison;
+          const differences = (await this._diff(before, after)).map((x) => this._listedDifference(x, before, after));
+          compared = comparison;
+          comparison = next();
+
+          if (comparison == null && this._state.steps.length > 0) {
+            this._patch({ differences });
+          }
+        }
+      } finally {
+        this._isComparing = false;
+      }
+    }
+  }
+
+  private _listedDifference(difference: DbxEditorDifference, before: D, after: D): DbxEditorListedDifference {
+    const { source } = this;
+    const nodeNow = source.nodeOf(after, difference.at);
+    const nodeSaved = source.nodeOf(before, difference.at);
+    const node = nodeNow ?? nodeSaved;
+    const stateNow = nodeSaved == null && nodeNow != null ? 'added' : 'changed';
+
+    return {
+      ...difference,
+      state: nodeSaved != null && nodeNow == null ? 'removed' : stateNow,
+      node,
+      parent: node?.parent == null ? undefined : source.nodeOf(nodeNow == null ? before : after, node.parent)
+    };
+  }
+
+  // MARK: Proposals
+  /**
+   * Finds out what accepting each pending entry would come to, one after the other. Those that were never tried go first, then the oldest trial.
+   */
+  private async _tryProposals(): Promise<void> {
+    if (!this._isTrying) {
+      this._isTrying = true;
+
+      try {
+        let entry = this._nextToTry();
+
+        while (entry != null) {
+          await this._try(entry);
+          entry = this._nextToTry();
+        }
+      } finally {
+        this._isTrying = false;
+      }
+    }
+  }
+
+  private _nextToTry(): Maybe<DbxEditorEntry<E, U>> {
+    const { trials } = this._state;
+    const numberOf = (x: DbxEditorEntry<E, U>) => trials[x.id]?.number ?? 0;
+    const old = this._isClosed || this._workingDocument() == null ? [] : dbxEditorEnginePendingEntries(this._state).filter((x) => !this._isTried(x));
+    return old.reduce<Maybe<DbxEditorEntry<E, U>>>((a, b) => (a == null || numberOf(b) < numberOf(a) ? b : a), undefined);
+  }
+
+  /**
+   * Whether the trial of an entry is one of the entry and the document as they are now.
+   *
+   * @param entry - The entry.
+   * @returns True when it is.
+   */
+  private _isTried(entry: DbxEditorEntry<E, U>): boolean {
+    const trial = this._state.trials[entry.id];
+    return trial != null && trial.on === this._workingDocument() && (trial.edits === entry.edits || areEqualPOJOValues(trial.edits, entry.edits));
+  }
+
+  private async _try(entry: DbxEditorEntry<E, U>): Promise<void> {
+    const document = this._workingDocument();
+
+    if (document != null) {
+      const result = await this._apply(document, this._acceptChange(entry));
+      const landings = result.ok ? dbxEditorLandingsOf({ source: this.source, document, proposed: result.document, touched: result.touched }) : [];
+      this._trialCounter += 1;
+      this._patch({ trials: { ...this._state.trials, [entry.id]: { on: document, edits: entry.edits, result, landings, number: this._trialCounter } } });
+    }
+  }
+
+  async showProposal(entryId?: Maybe<DbxEditorEntryId>): Promise<boolean> {
+    let result = false;
+
+    if (entryId == null) {
+      this._hideProposal();
+    } else {
+      await this.commitDraft();
+
+      // in the lane, so that no change that is on its way ends it right after it began
+      result = await this._edits.run(async () => {
+        const entry = dbxEditorEnginePendingEntries(this._state).find((x) => x.id === entryId);
+
+        if (entry != null && !this._isTried(entry)) {
+          await this._try(entry);
+        }
+
+        const isFitting = this._state.trials[entryId]?.result.ok === true;
+
+        if (isFitting) {
+          this._patch({ shownProposal: entryId });
+        }
+
+        return isFitting;
+      });
+    }
+
+    return result;
+  }
+
+  private _hideProposal(): void {
+    if (this._state.shownProposal != null) {
+      this._patch({ shownProposal: undefined });
+    }
   }
 
   // MARK: News
@@ -622,16 +787,25 @@ export class DbxEditorEngine<D, E, U> {
 
   // MARK: Changes
   async commit(input: DbxEditorCommitInput<E>): Promise<DbxEditorCommitResult> {
+    if (!input.propose) {
+      this._hideProposal();
+    }
+
     const change: DbxEditorEditChange<E> = { type: 'edit', edits: input.edits, by: input.by ?? DEFAULT_DBX_EDITOR_AUTHOR, label: input.label };
     return input.propose ? this._propose(change) : this._run({ makeChange: () => change, answerWhen: input.answerWhen });
   }
 
   accept(entry: DbxEditorEntry<E, U>): Promise<DbxEditorCommitResult> {
-    const change: DbxEditorChange<E, U> = { type: 'accept', entry: this._plainEntry(entry), by: DEFAULT_DBX_EDITOR_AUTHOR, label: entry.label };
+    const change = this._acceptChange(entry);
     return this._run({ makeChange: () => change });
   }
 
+  private _acceptChange(entry: DbxEditorEntry<E, U>): DbxEditorChange<E, U> {
+    return { type: 'accept', entry: this._plainEntry(entry), by: DEFAULT_DBX_EDITOR_AUTHOR, label: entry.label };
+  }
+
   revert(entry: DbxEditorEntry<E, U>): Promise<DbxEditorCommitResult> {
+    this._hideProposal();
     const change: DbxEditorChange<E, U> = { type: 'revert', entry: this._plainEntry(entry), by: DEFAULT_DBX_EDITOR_AUTHOR, label: entry.label };
     return this._run({
       makeChange: () => {
@@ -671,6 +845,7 @@ export class DbxEditorEngine<D, E, U> {
   }
 
   async move(move: DbxEditorMove, answerWhen?: Maybe<DbxEditorAnswerWhen>): Promise<DbxEditorCommitResult> {
+    this._hideProposal();
     await this.commitDraft();
 
     return this._run({
@@ -746,7 +921,8 @@ export class DbxEditorEngine<D, E, U> {
   }
 
   private _showStep(step: DbxEditorEngineStep<D, E, U>, change: Partial<DbxEditorEngineState<D, E, U>>): void {
-    this._patch({ ...change, steps: [...this._state.steps, step], replacedBySave: [] });
+    // together with the step, so that nothing moves when it accepts the proposal that is on show
+    this._patch({ ...change, shownProposal: undefined, steps: [...this._state.steps, step], replacedBySave: [] });
     this._config.onChange(step.change);
     this._config.onTouch(step.applied.touched);
   }
@@ -787,12 +963,14 @@ export class DbxEditorEngine<D, E, U> {
 
   // MARK: Undo and redo
   async undo(): Promise<DbxEditorCommitResult> {
+    this._hideProposal();
     this.cancelDraft();
     const made = await this._edits.run(() => this._undoLast());
     return 'ok' in made ? made : this._answerForStep(made, 'shown');
   }
 
   async redo(): Promise<DbxEditorCommitResult> {
+    this._hideProposal();
     this.cancelDraft();
     const made = await this._edits.run(() => this._redoLast());
     return 'ok' in made ? made : this._answerForStep(made, 'shown');
@@ -1256,6 +1434,7 @@ export class DbxEditorEngine<D, E, U> {
   // MARK: Draft
   beginDraft(input?: Maybe<DbxEditorDraftInput<E>>): DbxEditorDraft<E> {
     const previous = this._state.draft;
+    this._hideProposal();
     void this.commitDraft();
 
     const draft: DbxEditorEngineDraft<E> = { label: input?.label, by: input?.by ?? DEFAULT_DBX_EDITOR_AUTHOR, refusal$: new BehaviorSubject<Maybe<DbxEditorRefusal>>(undefined), isDirty: false, isRunning: previous != null };
@@ -1450,6 +1629,8 @@ export class DbxEditorEngine<D, E, U> {
   }
 
   async restoreBackup(): Promise<DbxEditorCommitResult> {
+    this._hideProposal();
+
     const { saved, backups } = this._state;
     const touched: DbxEditorAddress[] = [];
     let result: Maybe<DbxEditorCommitResult>;

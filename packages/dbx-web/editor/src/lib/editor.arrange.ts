@@ -1,5 +1,5 @@
 import { type Maybe, type Pixels } from '@dereekb/util';
-import { type DbxEditorAddress, type DbxEditorMove } from './editor';
+import { type DbxEditorAddress, type DbxEditorPlace } from './editor';
 
 /**
  * How much of a container's edge still belongs to what is around it. So a section can go beside a container that is as wide as the page.
@@ -55,11 +55,6 @@ export interface DbxEditorArrangeContainer {
   readonly rect: DbxEditorArrangeRect;
   readonly items: readonly DbxEditorArrangeItem[];
 }
-
-/**
- * Where a section goes, without the section.
- */
-export type DbxEditorPlace = Omit<DbxEditorMove, 'address'>;
 
 /**
  * The place under the pointer.
@@ -300,6 +295,33 @@ function placeInRow(input: PlaceInContainerInput): PlaceInContainer {
   const x = ((left ?? right) + (right ?? left)) / 2;
 
   return { index: items.indexOf(row.items[0]) + (isRtl ? row.items.length - passed : passed), line: { left: x, right: x, top: row.top, bottom: row.bottom } };
+}
+
+/**
+ * Finds where to mark a place that is known, such as the one a proposal moves a section to.
+ *
+ * @param containers - Every container.
+ * @param place - The place. When what it goes before is not on the screen, it counts as the last one.
+ * @returns The line, as in {@link DbxEditorDropPlace}. None = the container is not on the screen.
+ */
+export function dbxEditorLineOf(containers: readonly DbxEditorArrangeContainer[], place: DbxEditorPlace): Maybe<DbxEditorArrangeRect> {
+  const container = containers.find((x) => (x.address ?? undefined) === (place.container ?? undefined));
+  const items = container?.items ?? [];
+  const before = items.find((x) => x.address === place.before);
+  const item = before ?? items.at(-1);
+  let result = container?.rect;
+
+  if (container != null && item != null) {
+    const isRtl = container.isRtl === true;
+    const isAfter = before == null;
+    const { left, right, top, bottom } = item.rect;
+    const point: DbxEditorArrangePoint = { x: isAfter === isRtl ? left : right, y: isAfter ? bottom : top }; // the edge of the section that the place is at
+    const rows = rowsOf(items);
+    const row = rows.find((x) => x.items.includes(item)) as VisualRow;
+    result = (row.items.length === 1 ? placeBetweenRows : placeInRow)({ items, rows, row, point, isRtl }).line;
+  }
+
+  return result;
 }
 
 // MARK: Keyboard

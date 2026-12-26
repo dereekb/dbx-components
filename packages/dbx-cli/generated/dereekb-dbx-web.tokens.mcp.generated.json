@@ -1570,6 +1570,110 @@
       "componentScope": "editor"
     },
     {
+      "cssVariable": "--dbx-editor-proposal-card-width",
+      "source": "dbx-web",
+      "role": "size",
+      "intents": [
+        "editor proposal card width"
+      ],
+      "description": "Component-scoped token (`editor`) declared in `packages/dbx-web/src/lib/extension/editor/_editor.scss`. Add a sassdoc `///` block above the declaration for richer guidance.",
+      "defaults": {
+        "light": "min(100%, 22rem)"
+      },
+      "componentScope": "editor"
+    },
+    {
+      "cssVariable": "--dbx-editor-proposal-color",
+      "source": "dbx-web",
+      "role": "color",
+      "intents": [
+        "editor proposal color"
+      ],
+      "description": "Component-scoped override point (`editor`) read in `packages/dbx-web/src/lib/extension/editor/_editor.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `var(--mat-sys-tertiary)`.",
+      "defaults": {
+        "light": "var(--mat-sys-tertiary)"
+      },
+      "componentScope": "editor"
+    },
+    {
+      "cssVariable": "--dbx-editor-proposal-color-current",
+      "source": "dbx-web",
+      "role": "color",
+      "intents": [
+        "editor proposal color current"
+      ],
+      "description": "Component-scoped token (`editor`) declared in `packages/dbx-web/src/lib/extension/editor/_editor.scss`. Add a sassdoc `///` block above the declaration for richer guidance.",
+      "defaults": {
+        "light": "var(--mat-sys-outline)"
+      },
+      "componentScope": "editor"
+    },
+    {
+      "cssVariable": "--dbx-editor-proposal-left-current",
+      "source": "dbx-web",
+      "role": "misc",
+      "intents": [
+        "editor proposal left current"
+      ],
+      "description": "Component-scoped override point (`editor`) read in `packages/dbx-web/src/lib/extension/editor/_editor.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `0px`.",
+      "defaults": {
+        "light": "0px"
+      },
+      "componentScope": "editor"
+    },
+    {
+      "cssVariable": "--dbx-editor-proposal-left-resolved",
+      "source": "dbx-web",
+      "role": "misc",
+      "intents": [
+        "editor proposal left resolved"
+      ],
+      "description": "Component-scoped token (`editor`) declared in `packages/dbx-web/src/lib/extension/editor/_editor.scss`. Add a sassdoc `///` block above the declaration for richer guidance.",
+      "defaults": {
+        "light": "clamp(0px, var(--dbx-editor-proposal-left-current, 0px), 100% - 6rem)"
+      },
+      "componentScope": "editor"
+    },
+    {
+      "cssVariable": "--dbx-editor-proposal-text-color",
+      "source": "dbx-web",
+      "role": "color",
+      "intents": [
+        "editor proposal text color"
+      ],
+      "description": "Component-scoped override point (`editor`) read in `packages/dbx-web/src/lib/extension/editor/_editor.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `var(--mat-sys-on-tertiary)`.",
+      "defaults": {
+        "light": "var(--mat-sys-on-tertiary)"
+      },
+      "componentScope": "editor"
+    },
+    {
+      "cssVariable": "--dbx-editor-proposal-text-color-current",
+      "source": "dbx-web",
+      "role": "color",
+      "intents": [
+        "editor proposal text color current"
+      ],
+      "description": "Component-scoped token (`editor`) declared in `packages/dbx-web/src/lib/extension/editor/_editor.scss`. Add a sassdoc `///` block above the declaration for richer guidance.",
+      "defaults": {
+        "light": "var(--mat-sys-surface)"
+      },
+      "componentScope": "editor"
+    },
+    {
+      "cssVariable": "--dbx-editor-proposal-top-current",
+      "source": "dbx-web",
+      "role": "misc",
+      "intents": [
+        "editor proposal top current"
+      ],
+      "description": "Component-scoped override point (`editor`) read in `packages/dbx-web/src/lib/extension/editor/_editor.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `0px`.",
+      "defaults": {
+        "light": "0px"
+      },
+      "componentScope": "editor"
+    },
+    {
       "cssVariable": "--dbx-editor-refusal-left-current",
       "source": "dbx-web",
       "role": "misc",

@@ -28,6 +28,8 @@ const DBX_EDITOR_ENTRY_STATE_TEXTS: Readonly<Record<DbxEditorEntryState, Maybe<s
 /**
  * The edits the app keeps beside the document: the proposals that wait for a person, with Accept and Decline, and the recent ones, with Undo.
  *
+ * A proposal is marked on the page too, unless it does not fit any more. Then only this list has it, with the reason.
+ *
  * Undo here takes back any of them, whoever made it, while Undo in the bar only takes back what was done in this editor. The entries keep the order the document source gives them.
  *
  * @dbxWebComponent
@@ -85,10 +87,13 @@ export class DbxEditorEntryListComponent<E = unknown, U = unknown> {
 
   private _rowOf(entry: DbxEditorListedEntry<E, U>): DbxEditorRow {
     const { id, state, by, at, label, edits, replaced, isWaiting } = entry;
+    const proposed = this._session.proposalsSignal().find((x) => x.entry.id === id)?.result;
     const name = dbxEditorAuthorName(by);
     const atWord = name == null ? 'At' : 'at';
     const madeText = [...(name == null ? [] : ['By', name]), ...(at == null ? [] : [atWord, dbxEditorTimeText(at)])].join(' ');
-    const lines = [madeText, DBX_EDITOR_ENTRY_STATE_TEXTS[state], replaced == null ? undefined : `Replaced ${dbxEditorReplacedText(replaced)}`, isWaiting === true ? 'Not saved yet' : undefined].filter((x): x is string => Boolean(x));
+    const lines = [madeText, DBX_EDITOR_ENTRY_STATE_TEXTS[state], replaced == null ? undefined : `Replaced ${dbxEditorReplacedText(replaced)}`, isWaiting === true ? 'Not saved yet' : undefined, proposed?.ok === false ? `It does not fit any more: ${proposed.refusal.message}` : undefined].filter((x): x is string =>
+      Boolean(x)
+    );
 
     return {
       id,

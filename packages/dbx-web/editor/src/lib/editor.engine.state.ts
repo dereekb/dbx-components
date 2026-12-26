@@ -1,7 +1,21 @@
 import { areEqualPOJOValues, type Maybe, type ReadableError } from '@dereekb/util';
 import { beginLoading, type LoadingState } from '@dereekb/rxjs';
 import { type BehaviorSubject } from 'rxjs';
-import { type DbxEditorAddress, type DbxEditorApplied, type DbxEditorAuthor, type DbxEditorChange, type DbxEditorChangeset, type DbxEditorEntry, type DbxEditorEntryId, type DbxEditorRefusal, type DbxEditorReplaced, type DbxEditorSnapshot } from './editor';
+import {
+  type DbxEditorAddress,
+  type DbxEditorApplied,
+  type DbxEditorApplyResult,
+  type DbxEditorAuthor,
+  type DbxEditorChange,
+  type DbxEditorChangeset,
+  type DbxEditorEntry,
+  type DbxEditorEntryId,
+  type DbxEditorLanding,
+  type DbxEditorListedDifference,
+  type DbxEditorRefusal,
+  type DbxEditorReplaced,
+  type DbxEditorSnapshot
+} from './editor';
 import { type DbxEditorBackup, type DbxEditorCommitResult, type DbxEditorProblem, type DbxEditorSaveMode } from './editor.session';
 
 /**
@@ -132,6 +146,23 @@ export interface DbxEditorEngineKnownEntry<U> {
 }
 
 /**
+ * What came of running a pending entry, without making a change of it.
+ */
+export interface DbxEditorEngineTrial<D, E, U> {
+  /**
+   * The document it ran on.
+   */
+  readonly on: D;
+  readonly edits: readonly E[];
+  readonly result: DbxEditorApplyResult<D, U>;
+  readonly landings: readonly DbxEditorLanding[];
+  /**
+   * Counts the trials, so that the oldest one is made again first.
+   */
+  readonly number: number;
+}
+
+/**
  * Everything a document's engine knows. It is replaced as a whole, once for each thing that happens.
  */
 export interface DbxEditorEngineState<D, E, U> extends DbxEditorEngineRecords<E, U> {
@@ -175,6 +206,18 @@ export interface DbxEditorEngineState<D, E, U> extends DbxEditorEngineRecords<E,
   readonly isSending: boolean;
   readonly saveError: Maybe<ReadableError>;
   readonly sourceEntries: readonly DbxEditorEntry<E, U>[];
+  /**
+   * What accepting each pending entry would come to, by its id.
+   */
+  readonly trials: Readonly<Record<DbxEditorEntryId, DbxEditorEngineTrial<D, E, U>>>;
+  /**
+   * The pending entry whose document is on show. It always has a trial that fits.
+   */
+  readonly shownProposal: Maybe<DbxEditorEntryId>;
+  /**
+   * What the unsaved steps make different from the saved document.
+   */
+  readonly differences: readonly DbxEditorListedDifference[];
 }
 
 /**
@@ -211,7 +254,10 @@ export function initialDbxEditorEngineState<D, E, U>(saveMode: DbxEditorSaveMode
     backups: [],
     isSending: false,
     saveError: undefined,
-    sourceEntries: []
+    sourceEntries: [],
+    trials: {},
+    shownProposal: undefined,
+    differences: []
   };
 }
 
@@ -226,13 +272,50 @@ export function dbxEditorEngineWorkingDocument<D, E, U>(state: Pick<DbxEditorEng
 }
 
 /**
- * The document that is on show: with the unsaved changes and the open draft.
+ * The entries that an unsaved step accepts or takes back. There is nothing to decide about them until that is saved.
+ *
+ * @param state - The state.
+ * @returns Their ids.
+ */
+export function dbxEditorEngineWaitingEntries<D, E, U>(state: Pick<DbxEditorEngineState<D, E, U>, 'steps'>): ReadonlySet<DbxEditorEntryId> {
+  return new Set(state.steps.flatMap(({ change }) => (change.type === 'edit' ? [] : [change.entry.id])));
+}
+
+/**
+ * The entries that wait for a person.
+ *
+ * @param state - The state.
+ * @returns The entries, in the order of the source.
+ */
+export function dbxEditorEnginePendingEntries<D, E, U>(state: Pick<DbxEditorEngineState<D, E, U>, 'sourceEntries' | 'steps'>): readonly DbxEditorEntry<E, U>[] {
+  const waiting = dbxEditorEngineWaitingEntries(state);
+  return state.sourceEntries.filter((x) => x.state === 'pending' && !waiting.has(x.id));
+}
+
+/**
+ * Takes out the trials of the entries that are not pending any more, and ends the show of a proposal that cannot be accepted now.
+ *
+ * @param state - The state.
+ * @returns The state, or the same one when there is nothing to take out.
+ */
+export function withoutClosedDbxEditorEngineTrials<D, E, U>(state: DbxEditorEngineState<D, E, U>): DbxEditorEngineState<D, E, U> {
+  const pending = new Set(dbxEditorEnginePendingEntries(state).map((x) => x.id));
+  const kept = Object.entries(state.trials).filter(([id]) => pending.has(id));
+  const trials = kept.length === Object.keys(state.trials).length ? state.trials : Object.fromEntries(kept);
+  const shownProposal = state.shownProposal != null && trials[state.shownProposal]?.result.ok ? state.shownProposal : undefined;
+
+  return trials === state.trials && shownProposal === state.shownProposal ? state : { ...state, trials, shownProposal };
+}
+
+/**
+ * The document that is on show: with the unsaved changes and the open draft, or as a proposal would make it.
  *
  * @param state - The state.
  * @returns The document. None = it has not loaded.
  */
-export function dbxEditorEngineShownDocument<D, E, U>(state: Pick<DbxEditorEngineState<D, E, U>, 'saved' | 'steps' | 'draft'>): Maybe<D> {
-  return state.draft?.document ?? dbxEditorEngineWorkingDocument(state);
+export function dbxEditorEngineShownDocument<D, E, U>(state: Pick<DbxEditorEngineState<D, E, U>, 'saved' | 'steps' | 'draft' | 'trials' | 'shownProposal'>): Maybe<D> {
+  const proposed = state.shownProposal == null ? undefined : state.trials[state.shownProposal]?.result;
+  return state.draft?.document ?? (proposed?.ok ? proposed.document : dbxEditorEngineWorkingDocument(state));
 }
 
 /**

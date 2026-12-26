@@ -3,7 +3,22 @@ import { ComponentStore } from '@ngrx/component-store';
 import { areEqualPOJOValues, isMaybeSo, type Maybe } from '@dereekb/util';
 import { filterMaybe, type LoadingState, successResult } from '@dereekb/rxjs';
 import { type Observable, Subject } from 'rxjs';
-import { type DbxEditorAddress, type DbxEditorChange, type DbxEditorDeclineResult, type DbxEditorDocumentId, type DbxEditorDocumentSource, type DbxEditorEntry, type DbxEditorListedEntry, type DbxEditorMove, type DbxEditorNode, type DbxEditorReplaced, type DbxEditorSnapshot } from './editor';
+import {
+  type DbxEditorAddress,
+  type DbxEditorChange,
+  type DbxEditorDeclineResult,
+  type DbxEditorDocumentId,
+  type DbxEditorDocumentSource,
+  type DbxEditorEntry,
+  type DbxEditorEntryId,
+  type DbxEditorListedDifference,
+  type DbxEditorListedEntry,
+  type DbxEditorMove,
+  type DbxEditorNode,
+  type DbxEditorProposal,
+  type DbxEditorReplaced,
+  type DbxEditorSnapshot
+} from './editor';
 import {
   DEFAULT_DBX_EDITOR_SAVE_MODE,
   type DbxEditorAnswerWhen,
@@ -20,7 +35,7 @@ import {
   type DbxEditorStatus
 } from './editor.session';
 import { DbxEditorEngine, dbxEditorNotLoaded } from './editor.engine';
-import { type DbxEditorEngineState, dbxEditorEngineShownDocument, initialDbxEditorEngineState } from './editor.engine.state';
+import { dbxEditorEnginePendingEntries, type DbxEditorEngineState, dbxEditorEngineShownDocument, dbxEditorEngineWaitingEntries, initialDbxEditorEngineState } from './editor.engine.state';
 
 /**
  * What Undo and Redo call a change that has no label.
@@ -100,8 +115,21 @@ export class DbxEditorStore<D = unknown, E = unknown, U = unknown> extends Compo
   private readonly _entriesOf = dbxEditorProjector<DbxEditorEngineState<D, E, U>, readonly DbxEditorListedEntry<E, U>[]>(
     (x) => [x.sourceEntries, x.known, x.steps],
     ({ sourceEntries, known, steps }) => {
-      const waiting = new Set(steps.flatMap(({ change }) => (change.type === 'edit' ? [] : [change.entry.id])));
+      const waiting = dbxEditorEngineWaitingEntries({ steps });
       return sourceEntries.map((x) => ({ ...x, undo: x.undo ?? known[x.id]?.undo, replaced: known[x.id]?.replaced, isWaiting: waiting.has(x.id) }));
+    }
+  );
+
+  private readonly _proposalsOf = dbxEditorProjector<DbxEditorEngineState<D, E, U>, readonly DbxEditorProposal<D, E, U>[]>(
+    (x) => [this._entriesOf(x), x.trials, x.shownProposal],
+    (x) => {
+      const listed = new Map(this._entriesOf(x).map((y) => [y.id, y]));
+
+      return dbxEditorEnginePendingEntries(x).flatMap(({ id }) => {
+        const trial = x.trials[id];
+        const entry = listed.get(id);
+        return trial == null || entry == null ? [] : [{ entry, result: trial.result, landings: trial.landings, isShown: x.shownProposal === id }];
+      });
     }
   );
 
@@ -136,6 +164,8 @@ export class DbxEditorStore<D = unknown, E = unknown, U = unknown> extends Compo
   readonly document$: Observable<D> = this.select((x) => dbxEditorEngineShownDocument(x)).pipe(filterMaybe());
   readonly selection$: Observable<readonly DbxEditorNode[]> = this.select(this._selectionOf);
   readonly entries$: Observable<readonly DbxEditorListedEntry<E, U>[]> = this.select(this._entriesOf);
+  readonly proposals$: Observable<readonly DbxEditorProposal<D, E, U>[]> = this.select(this._proposalsOf);
+  readonly differences$: Observable<readonly DbxEditorListedDifference[]> = this.select((x) => x.differences);
   readonly status$: Observable<DbxEditorStatus<E, U>> = this.select(this._statusOf);
   readonly hasUnsaved$: Observable<boolean> = this.select(this._hasUnsavedOf);
   readonly changes$: Observable<DbxEditorChange<E, U>> = this._changes.asObservable();
@@ -146,6 +176,8 @@ export class DbxEditorStore<D = unknown, E = unknown, U = unknown> extends Compo
   readonly documentSignal: Signal<Maybe<D>> = this.selectSignal((x) => dbxEditorEngineShownDocument(x));
   readonly selectionSignal: Signal<readonly DbxEditorNode[]> = this.selectSignal(this._selectionOf);
   readonly entriesSignal: Signal<readonly DbxEditorListedEntry<E, U>[]> = this.selectSignal(this._entriesOf);
+  readonly proposalsSignal: Signal<readonly DbxEditorProposal<D, E, U>[]> = this.selectSignal(this._proposalsOf);
+  readonly differencesSignal: Signal<readonly DbxEditorListedDifference[]> = this.selectSignal((x) => x.differences);
   readonly statusSignal: Signal<DbxEditorStatus<E, U>> = this.selectSignal(this._statusOf);
   readonly hasUnsavedSignal: Signal<boolean> = this.selectSignal(this._hasUnsavedOf);
 
@@ -302,6 +334,10 @@ export class DbxEditorStore<D = unknown, E = unknown, U = unknown> extends Compo
 
   discardBackup(): void {
     this._engine?.discardBackup();
+  }
+
+  async showProposal(entryId?: Maybe<DbxEditorEntryId>): Promise<boolean> {
+    return this._engine?.showProposal(entryId) ?? false;
   }
 
   async accept(entry: DbxEditorEntry<E, U>): Promise<DbxEditorCommitResult> {

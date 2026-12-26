@@ -2,6 +2,7 @@
   <doc-feature-layout header="Editor Extension" hint="A document editor for a person and an agent. The app draws its own page, and the editor adds selecting, arranging, undo, saving and proposals around it.">
     <p class="dbx-hint">Both examples are open at once, each with its own document and its own Undo. The keys, such as Cmd or Ctrl with Z, go to the one that was used last. Its bar has a thick line and a keyboard icon.</p>
     <doc-feature-example header="A page" hint="Sections that are typed in, moved and hidden right on the page. Changes collect until they are published.">
+      <p>The panel lists what differs from the published page. What an agent proposes is marked where it would land. Its button shows it on the page, accepts it or declines it.</p>
       <div class="dbx-button-wrap-group dbx-pt3">
         <dbx-button stroked [icon]="isEditingPage() ? 'visibility' : 'edit'" [text]="isEditingPage() ? 'Close the editor and show only the page' : 'Open the editor again'" (buttonClick)="isEditingPage.set(!isEditingPage())"></dbx-button>
       </div>
@@ -14,6 +15,7 @@
               <div panel>
                 <dbx-editor-tool-panel [tools]="pageTools" emptyText="Select a section."></dbx-editor-tool-panel>
                 <dbx-editor-move-buttons></dbx-editor-move-buttons>
+                <dbx-editor-change-list [differenceText]="differenceText"></dbx-editor-change-list>
                 <dbx-editor-problem-list></dbx-editor-problem-list>
                 <dbx-editor-entry-list></dbx-editor-entry-list>
               </div>

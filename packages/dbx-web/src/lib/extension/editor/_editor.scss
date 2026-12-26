@@ -1,6 +1,8 @@
 // the first one is set only in an editor that the keys do not go to
 $mark-color: var(--dbx-editor-mark-color-current, var(--dbx-editor-mark-color, var(--mat-sys-primary)));
 $mark-text-color: var(--dbx-editor-mark-text-color-current, var(--dbx-editor-mark-text-color, var(--mat-sys-on-primary)));
+$proposal-color: var(--dbx-editor-proposal-color-current, var(--dbx-editor-proposal-color, var(--mat-sys-tertiary)));
+$proposal-text-color: var(--dbx-editor-proposal-text-color-current, var(--dbx-editor-proposal-text-color, var(--mat-sys-on-tertiary)));
 
 // MARK: Mixin
 //
@@ -14,6 +16,8 @@ $mark-text-color: var(--dbx-editor-mark-text-color-current, var(--dbx-editor-mar
 //                               It is gray (`--mat-sys-outline`) in an editor that the keys do not go to
 //   --dbx-editor-mark-text-color → text on the grip of a section (`--mat-sys-on-primary`)
 //   --dbx-editor-news-color   → what somebody else changed a moment ago (`--mat-sys-tertiary`)
+//   --dbx-editor-proposal-color → what a proposal would change, where it would land, and its button (`--mat-sys-tertiary`). Gray like the marks
+//   --dbx-editor-proposal-text-color → text on the button of a proposal (`--mat-sys-on-tertiary`)
 //   --dbx-editor-panel-width  → width of the panel beside the page (22rem)
 //   --dbx-editor-page-min-width → the panel goes under the page when less than this is left for the page (36rem)
 //   --dbx-editor-sticky-top   → where the bar and the panel stop when the page scrolls, such as below an app's own bar (0px)
@@ -32,6 +36,8 @@ $mark-text-color: var(--dbx-editor-mark-text-color-current, var(--dbx-editor-mar
   .dbx-editor-inactive {
     --dbx-editor-mark-color-current: var(--mat-sys-outline);
     --dbx-editor-mark-text-color-current: var(--mat-sys-surface);
+    --dbx-editor-proposal-color-current: var(--mat-sys-outline);
+    --dbx-editor-proposal-text-color-current: var(--mat-sys-surface);
   }
 
   // MARK: Page
@@ -39,6 +45,11 @@ $mark-text-color: var(--dbx-editor-mark-text-color-current, var(--dbx-editor-mar
     cursor: pointer;
     // what is brought into view stops below the bar, with room for its grip
     scroll-margin-top: calc(var(--dbx-editor-sticky-top, 0px) + var(--dbx-editor-bar-height-current, 0px) + 2rem);
+  }
+
+  // before the others, since what somebody does right now goes first
+  .dbx-editor-selectable-proposed {
+    outline: 2px dotted $proposal-color;
   }
 
   .dbx-editor-selectable-hovered {
@@ -175,6 +186,76 @@ $mark-text-color: var(--dbx-editor-mark-text-color-current, var(--dbx-editor-mar
     position: absolute;
     outline: 2px solid $mark-color;
     background-color: color-mix(in srgb, $mark-color 16%, transparent);
+  }
+
+  .dbx-editor-proposal-line {
+    outline: 2px dotted $proposal-color;
+    background-color: color-mix(in srgb, $proposal-color 12%, transparent);
+  }
+
+  // its button and its card are placed in the layer, so that the card can stay on the page at the right end
+  .dbx-editor-proposal {
+    display: contents;
+  }
+
+  .dbx-editor-proposal-button {
+    // at the right end of the page it keeps room for a name
+    --dbx-editor-proposal-left-resolved: clamp(0px, var(--dbx-editor-proposal-left-current, 0px), 100% - 6rem);
+
+    position: absolute;
+    left: var(--dbx-editor-proposal-left-resolved);
+    top: var(--dbx-editor-proposal-top-current, 0px);
+    display: flex;
+    align-items: center;
+    gap: var(--dbx-padding-1);
+    box-sizing: border-box;
+    max-width: min(12rem, 100% - var(--dbx-editor-proposal-left-resolved));
+    height: 24px;
+    margin: 0;
+    padding: 0 var(--dbx-padding-2);
+    border: none;
+    border-radius: var(--mat-sys-corner-extra-small);
+    background-color: $proposal-color;
+    color: $proposal-text-color;
+    font: var(--mat-sys-label-medium);
+    cursor: pointer;
+    pointer-events: auto;
+
+    &:focus-visible {
+      outline: 2px solid $proposal-color;
+      outline-offset: 2px;
+    }
+  }
+
+  .dbx-editor-proposal-button-shown {
+    text-decoration: underline;
+  }
+
+  .dbx-editor-proposal-icon.mat-icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+    line-height: 16px;
+  }
+
+  // over the buttons of the other proposals
+  .dbx-editor-proposal-card {
+    --dbx-editor-proposal-card-width: min(100%, 22rem);
+
+    position: absolute;
+    left: clamp(0px, var(--dbx-editor-proposal-left-current, 0px), 100% - var(--dbx-editor-proposal-card-width));
+    top: calc(var(--dbx-editor-proposal-top-current, 0px) + 26px);
+    z-index: 1;
+    box-sizing: border-box;
+    width: var(--dbx-editor-proposal-card-width);
+    padding: var(--dbx-padding-2);
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: var(--mat-sys-corner-small);
+    background-color: var(--mat-sys-surface-container-high);
+    color: var(--mat-sys-on-surface);
+    box-shadow: var(--mat-sys-level2);
+    pointer-events: auto;
   }
 
   // below the thing and as wide, or wide enough to be read. It stays on the page at the right end
@@ -344,6 +425,7 @@ $mark-text-color: var(--dbx-editor-mark-text-color-current, var(--dbx-editor-mar
   }
 
   .dbx-editor-tool-button,
+  .dbx-editor-change-list,
   .dbx-editor-entry-list,
   .dbx-editor-problem-list {
     display: block;

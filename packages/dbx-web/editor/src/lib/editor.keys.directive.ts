@@ -13,7 +13,7 @@ import { type DbxEditorCommitResult, DbxEditorSession } from './editor.session';
  * |---|---|
  * | Cmd or Ctrl with Z | Undo. With Shift, or Ctrl with Y: Redo. While somebody types in a field, both stay the browser's own |
  * | Cmd or Ctrl with S | ends the open draft and saves, also while somebody types |
- * | Escape | ends a drag. Otherwise it drops the open draft. With none open, it selects what holds the selected thing, and at the end nothing. When the focus is on the page, it goes along |
+ * | Escape | ends a drag. Otherwise it draws the page again when that shows a proposal, or drops the open draft. With none open, it selects what holds the selected thing, and at the end nothing. When the focus is on the page, it goes along |
  *
  * The keys that select and move a section belong to `[dbxEditor]`, since they need the focus on the page.
  *
@@ -89,7 +89,10 @@ export class DbxEditorKeysDirective {
   private _goOut(event: KeyboardEvent, isTyping: boolean): void {
     const main = this._session.selectionSignal().at(-1);
 
-    if (this._session.cancelDraft()) {
+    if (this._session.proposalsSignal().some((x) => x.isShown)) {
+      event.preventDefault();
+      void this._session.showProposal();
+    } else if (this._session.cancelDraft()) {
       event.preventDefault();
     } else if (main != null && (!isTyping || this._canvas.isInPage(event.target))) {
       // Escape in a field of the panel must not close the form somebody is typing in

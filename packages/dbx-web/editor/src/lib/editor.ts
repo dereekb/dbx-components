@@ -143,6 +143,11 @@ export interface DbxEditorMove {
   readonly before?: Maybe<DbxEditorAddress>;
 }
 
+/**
+ * Where a thing is or goes, without the thing.
+ */
+export type DbxEditorPlace = Omit<DbxEditorMove, 'address'>;
+
 // MARK: Change
 /**
  * What every {@link DbxEditorChange} has.
@@ -370,6 +375,66 @@ export interface DbxEditorDifference {
   readonly after?: unknown;
 }
 
+/**
+ * Whether the thing at a difference is new, gone, or there in both states.
+ */
+export type DbxEditorDifferenceState = 'added' | 'removed' | 'changed';
+
+/**
+ * A difference with what the editor knows about it. An app never sets these values.
+ */
+export interface DbxEditorListedDifference extends DbxEditorDifference {
+  readonly state: DbxEditorDifferenceState;
+  /**
+   * The thing as it is now, or as it was saved when it is gone. None = the address names nothing in either.
+   */
+  readonly node?: Maybe<DbxEditorNode>;
+  /**
+   * What holds the thing.
+   */
+  readonly parent?: Maybe<DbxEditorNode>;
+}
+
+// MARK: Proposal
+/**
+ * A place where a proposal puts something: a thing that is new, or that moves.
+ */
+export interface DbxEditorLanding {
+  /**
+   * The thing.
+   */
+  readonly address: DbxEditorAddress;
+  /**
+   * What holds it then. None = it lies directly in the document.
+   */
+  readonly container?: Maybe<DbxEditorAddress>;
+  /**
+   * What comes after it then and is in the document already, the nearest first. Empty = it goes last.
+   *
+   * There are several, since the nearest one may not be drawn.
+   */
+  readonly followers: readonly DbxEditorAddress[];
+}
+
+/**
+ * A pending entry, and what accepting it now would come to.
+ */
+export interface DbxEditorProposal<D, E, U = unknown> {
+  readonly entry: DbxEditorListedEntry<E, U>;
+  /**
+   * What `apply` answered for it on the document with the unsaved changes: the document and what it touches, or why it does not fit any more.
+   */
+  readonly result: DbxEditorApplyResult<D, U>;
+  /**
+   * Where it puts things. It needs the source's `placeOf`. Empty = it only changes what stays where it is, or it does not fit.
+   */
+  readonly landings: readonly DbxEditorLanding[];
+  /**
+   * Whether the page draws the document of this proposal right now. See `DbxEditorSession.showProposal`.
+   */
+  readonly isShown: boolean;
+}
+
 // MARK: Redo
 /**
  * An entry that a `revert` took back, and that a person wants again.
@@ -438,7 +503,7 @@ export interface DbxEditorDocumentSource<D, E, U = unknown> {
   /**
    * What the document would be after a change. It saves nothing and never changes its input. All edits run, or none do.
    *
-   * It runs for a commit, for each step of a drag, for a preview, and again when the document changed underneath. A change that is refused then leaves the document and becomes a problem for the person. A promise that rejects counts as a refusal.
+   * It runs for a commit, for each step of a drag, for a preview, for each pending entry (to know what accepting it would do), and again when the document changed underneath. A change that is refused then leaves the document and becomes a problem for the person. A promise that rejects counts as a refusal.
    *
    * A `revert` must be refused when its place was changed since. Comparing the value alone is not enough for a value that can come back, such as something that was hidden, shown and hidden again. The editor covers that case itself for the changes made in it, when there is a `diff`.
    */
@@ -461,6 +526,12 @@ export interface DbxEditorDocumentSource<D, E, U = unknown> {
    * It is synchronous, since a place asks it during a drag whether it takes the thing. It is also the only rule about what goes where, so a person and an agent are held to the same one.
    */
   editsForMove?(document: D, move: DbxEditorMove): Maybe<readonly E[]>;
+  /**
+   * Where a thing is: what holds it, and what comes right after it, also when that is not drawn. Nothing for a thing with no place of its own, such as a text in a section. It is the other half of `editsForMove`.
+   *
+   * With it, a proposal that moves or adds a thing is marked where the thing would land. None = it is marked at the thing itself, or at the page when the thing is new.
+   */
+  placeOf?(document: D, address: DbxEditorAddress): Maybe<DbxEditorPlace>;
   /**
    * The change that puts an entry back after a `revert` took it out: for Redo, and for the Undo of a `revert`. None, or nothing answered = the edits of the entry run again, as a new change.
    *

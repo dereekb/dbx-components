@@ -182,7 +182,13 @@ export class DbxEditorBarComponent {
     const { save, unsaved, savedAt, savedBy } = this.statusSignal();
     const count = unsaved.length;
     const by = dbxEditorAuthorName(savedBy);
+    const shown = this.session.proposalsSignal().find((x) => x.isShown);
     const texts: string[] = [];
+
+    if (shown != null) {
+      const author = dbxEditorAuthorName(shown.entry.by);
+      texts.push(author == null ? 'Shows a proposal' : `Shows a proposal by ${author}`);
+    }
 
     if (save === 'saving') {
       texts.push('Saving…');

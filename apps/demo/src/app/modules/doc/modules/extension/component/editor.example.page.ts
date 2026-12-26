@@ -1,4 +1,4 @@
-import { type DbxEditorAddress, type DbxEditorMove, type DbxEditorNode, type DbxEditorRefused, dbxEditorRefused, type DbxEditorTextConfig, type DbxEditorTool } from '@dereekb/dbx-web/editor';
+import { type DbxEditorAddress, type DbxEditorDifferenceTextFunction, type DbxEditorMove, type DbxEditorNode, type DbxEditorPlace, type DbxEditorRefused, dbxEditorRefused, type DbxEditorTextConfig, type DbxEditorTool, defaultDbxEditorDifferenceText } from '@dereekb/dbx-web/editor';
 import { type Maybe } from '@dereekb/util';
 import { type DocExtensionEditorExample, type DocExtensionEditorExampleCells, type DocExtensionEditorExampleModel, DocExtensionEditorExampleServer } from './editor.example.server';
 
@@ -262,12 +262,50 @@ function docExtensionEditorExampleEditsForMove(page: DocExtensionEditorExamplePa
   return isAllowed ? [{ op: 'section.move', section: address, container, before }] : undefined;
 }
 
+/**
+ * Where a section is. A hidden one counts too, since it is in the document.
+ *
+ * @param page - The page.
+ * @param address - The section.
+ * @returns The place. None = it is no section.
+ */
+function docExtensionEditorExamplePlaceOf(page: DocExtensionEditorExamplePage, address: DbxEditorAddress): Maybe<DbxEditorPlace> {
+  const section = page.sections.find((x) => x.id === address);
+  const beside = section == null ? [] : docExtensionEditorExampleSectionsIn(page, section.container);
+  return section == null ? undefined : { container: section.container, before: beside[beside.indexOf(section) + 1]?.id };
+}
+
+/**
+ * Says what a change made different. The number that keeps the order says nothing to a person.
+ *
+ * @param difference - What is different.
+ * @returns The text.
+ */
+export const docExtensionEditorExampleDifferenceText: DbxEditorDifferenceTextFunction = (difference) => {
+  let result: string;
+
+  switch (difference.label) {
+    case 'Place':
+      result = 'Moved';
+      break;
+    case 'Hidden':
+      result = difference.after === true ? 'Hidden from the page' : 'Shown again';
+      break;
+    default:
+      result = defaultDbxEditorDifferenceText(difference);
+      break;
+  }
+
+  return result;
+};
+
 export const DOC_EXTENSION_EDITOR_EXAMPLE_PAGE_MODEL: DocExtensionEditorExampleModel<DocExtensionEditorExamplePage, DocExtensionEditorExamplePageEdit> = {
   edit: editDocExtensionEditorExamplePage,
   cellsOf: cellsOfDocExtensionEditorExamplePage,
   documentOf: docExtensionEditorExamplePageOf,
   nodeOf: docExtensionEditorExamplePageNodeOf,
-  editsForMove: docExtensionEditorExampleEditsForMove
+  editsForMove: docExtensionEditorExampleEditsForMove,
+  placeOf: docExtensionEditorExamplePlaceOf
 };
 
 // MARK: Text
@@ -332,6 +370,11 @@ export function docExtensionEditorExamplePage(): DocExtensionEditorExample<DocEx
   return {
     remove: (_page, address) => [{ op: 'section.remove', section: address }],
     server: new DocExtensionEditorExampleServer('doc-extension-editor-page', DOC_EXTENSION_EDITOR_EXAMPLE_PAGE_MODEL, DOC_EXTENSION_EDITOR_EXAMPLE_PAGE),
+    // right above it, in the same columns
+    add: (page, address) => {
+      const section = docExtensionEditorExampleSectionOf(page, address);
+      return [{ op: 'section.add', section: `text-${Date.now().toString(36)}`, kind: 'text', container: section?.container, before: section?.id }];
+    },
     targets: (page) => page.sections.filter((x) => x.text != null).map((x) => x.id),
     rewrite: (page, address, by) => {
       const section = docExtensionEditorExampleSectionOf(page, address);

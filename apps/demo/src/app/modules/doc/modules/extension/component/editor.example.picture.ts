@@ -234,6 +234,7 @@ export function docExtensionEditorExamplePicture(): DocExtensionEditorExample<Do
   return {
     server: new DocExtensionEditorExampleServer('doc-extension-editor-picture', DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_MODEL, DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE),
     targets: (picture) => docExtensionEditorExampleBoxesOf(picture).map((x) => x.id),
+    add: () => [{ op: 'box.add', kind: 'thing', label: 'Bird', box: { x: 0.35, y: 0.1, w: 0.1, h: 0.1 } }],
     remove: (_picture, address) => [{ op: 'box.remove', id: address }],
     rewrite: (_picture, address, by) => [{ op: 'box.label', id: address, label: `Named by ${by}` }],
     move: (picture, address) => {

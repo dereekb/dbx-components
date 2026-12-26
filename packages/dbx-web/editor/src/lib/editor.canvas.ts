@@ -128,6 +128,16 @@ export class DbxEditorCanvas {
    */
   readonly refusalsSignal: Signal<readonly DbxEditorCanvasRefusal[]> = computed(() => this._refusalSourcesSignal().flatMap((x) => x() ?? []));
 
+  /**
+   * What the pending proposals touch, or only the one that is on show. For something that is not drawn itself, what holds it is in it too.
+   */
+  readonly proposedSignal: Signal<ReadonlySet<DbxEditorAddress>> = computed(() => {
+    const proposals = this._session?.proposalsSignal() ?? [];
+    const shown = proposals.filter((x) => x.isShown);
+    this._session?.documentSignal(); // what holds a thing depends on the document
+    return new Set((shown.length > 0 ? shown : proposals).flatMap(({ result }) => (result.ok ? result.touched.flatMap((x) => [x, this.drawnAddressOf(x) ?? x]) : [])));
+  });
+
   // MARK: Parts
   /**
    * Adds a part.
@@ -202,6 +212,22 @@ export class DbxEditorCanvas {
       .filter((x) => x.addressSignal() === address)
       .map((x) => x.element);
     return elements.find((x) => isInPanel != null && this.isInPanel(x) === isInPanel) ?? elements[0];
+  }
+
+  /**
+   * The thing itself when it is drawn, or else the nearest thing around it that is.
+   *
+   * @param address - The thing.
+   * @returns The address of what is drawn. None = nothing of it is, or the address names nothing.
+   */
+  drawnAddressOf(address: DbxEditorAddress): Maybe<DbxEditorAddress> {
+    let result: Maybe<DbxEditorAddress> = address;
+
+    while (result != null && this.elementOf(result) == null) {
+      result = this._session?.nodeOf(result)?.parent;
+    }
+
+    return result;
   }
 
   /**
@@ -376,14 +402,8 @@ export class DbxEditorCanvas {
    * @param isInPanel - Which one to take of a thing that is drawn on the page and in a list of the panel. None = the first.
    */
   focusOn(address: Maybe<DbxEditorAddress>, isInPanel?: Maybe<boolean>): void {
-    let around = address;
-    let element: Maybe<HTMLElement>;
-
-    while (around != null && element == null) {
-      element = this.elementOf(around, isInPanel);
-      around = this._session?.nodeOf(around)?.parent;
-    }
-
+    const drawn = address == null ? undefined : this.drawnAddressOf(address);
+    const element = drawn == null ? undefined : this.elementOf(drawn, isInPanel);
     (element ?? this._pageElementSignal())?.focus({ preventScroll: true });
   }
 

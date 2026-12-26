@@ -58,6 +58,8 @@ export class DbxEditorToolButtonComponent<D = unknown, E = unknown> {
   readonly handleRun = dbxEditorWork(async () => {
     const { label, edits } = this.tool();
     this._notesSignal.set([]);
+    // the edits are made of the document, and not of a proposal that is on show. It has to wait, since an action holds back what a store tells until its handler is through
+    await this._session.showProposal();
 
     const result = await this._session.commit({ label, edits: edits({ document: this._session.documentSignal() as D, selection: this._session.selectionSignal() }) });
 

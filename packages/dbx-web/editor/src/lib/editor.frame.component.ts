@@ -1,4 +1,4 @@
-import { afterRenderEffect, Component, computed, DOCUMENT, ElementRef, inject, NgZone, signal, untracked, viewChild } from '@angular/core';
+import { afterRenderEffect, Component, computed, DOCUMENT, ElementRef, inject, input, NgZone, signal, untracked, viewChild } from '@angular/core';
 import { clean } from '@dereekb/dbx-core';
 import { DbxErrorReloadComponent, DbxLoadingComponent, DbxResizedDirective, type ResizedEvent } from '@dereekb/dbx-web';
 import { type Work } from '@dereekb/rxjs';
@@ -9,6 +9,7 @@ import { DbxEditorDirective } from './editor.directive';
 import { DbxEditorMarksComponent } from './editor.marks.component';
 import { DbxEditorPageDirective } from './editor.page.directive';
 import { DbxEditorSession } from './editor.session';
+import { type DbxEditorChangeTextFunction } from './editor.text';
 
 let _dbxEditorFrameCount = 0;
 
@@ -62,7 +63,7 @@ interface DbxEditorFrameSizes {
       <div #canvas class="dbx-editor-frame-canvas">
         <dbx-loading [loading]="isLoadingSignal()" [error]="errorSignal()">
           <div class="dbx-editor-frame-page" dbxEditorPage><ng-content></ng-content></div>
-          <dbx-editor-marks></dbx-editor-marks>
+          <dbx-editor-marks [changeText]="changeText()"></dbx-editor-marks>
           <dbx-error-reload error [message]="errorMessageSignal()" [reloadHandler]="handleReload"></dbx-error-reload>
         </dbx-loading>
       </div>
@@ -82,6 +83,11 @@ interface DbxEditorFrameSizes {
 })
 export class DbxEditorFrameComponent {
   readonly session = inject(DbxEditorSession);
+  /**
+   * Says what a proposal holds, for its mark on the page. Defaults to its edits as JSON, since the editor cannot read them.
+   */
+  readonly changeText = input<Maybe<DbxEditorChangeTextFunction>>();
+
   readonly helpId = `dbx-editor-help-${(_dbxEditorFrameCount += 1)}`;
 
   readonly canvasElement = viewChild.required<ElementRef<HTMLElement>>('canvas');

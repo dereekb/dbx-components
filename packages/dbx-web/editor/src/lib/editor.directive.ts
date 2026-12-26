@@ -35,7 +35,7 @@ export const DBX_EDITOR_TOUCHED_TIME: Milliseconds = 1500;
  * @dbxWebComponent
  * @dbxWebSlug editor
  * @dbxWebCategory misc
- * @dbxWebRelated editor-frame, editor-bar, editor-tool-panel, editor-entry-list, editor-problem-list, editor-keys, editor-selectable, editor-own-selection, editor-section, editor-container
+ * @dbxWebRelated editor-frame, editor-bar, editor-tool-panel, editor-change-list, editor-entry-list, editor-problem-list, editor-keys, editor-selectable, editor-own-selection, editor-section, editor-container
  * @dbxWebMinimalExample ```html
  * <div [dbxEditor]="source">Body</div>
  * ```
@@ -233,24 +233,14 @@ export class DbxEditorDirective<D = unknown, E = unknown, U = unknown> {
    * Marks for a moment what is changed here, and what somebody else changed.
    */
   private _markTouched(): void {
-    // a change may name a place inside of what is drawn as one element
-    const partFor = (address: DbxEditorAddress) => {
-      let result: Maybe<DbxEditorAddress> = address;
-
-      while (result != null && this._canvas.elementOf(result) == null) {
-        result = this.session.nodeOf(result)?.parent;
-      }
-
-      return result;
-    };
-
     const mark = (places$: Observable<readonly DbxEditorAddress[]>, setMarked: (addresses: readonly DbxEditorAddress[]) => void) => {
       let timer: ReturnType<typeof setTimeout> | undefined;
 
       cleanSubscription(
         places$.subscribe((places) => {
           clearTimeout(timer);
-          setMarked(places.flatMap((x) => [x, partFor(x) ?? x])); // both, since something new is not drawn yet
+          // both, since something new is not drawn yet, and a change may name a place inside of what is drawn as one element
+          setMarked(places.flatMap((x) => [x, this._canvas.drawnAddressOf(x) ?? x]));
           timer = setTimeout(() => setMarked([]), DBX_EDITOR_TOUCHED_TIME);
         })
       );

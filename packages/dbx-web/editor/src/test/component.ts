@@ -5,6 +5,7 @@ import { provideDbxRouterWebUiRouterProviderConfig } from '@dereekb/dbx-web';
 import { type Maybe } from '@dereekb/util';
 import { TransitionService } from '@uirouter/core';
 import { DbxEditorBarComponent } from '../lib/editor.bar.component';
+import { DbxEditorChangeListComponent } from '../lib/editor.change.list.component';
 import { DbxEditorDirective } from '../lib/editor.directive';
 import { DbxEditorEntryListComponent } from '../lib/editor.entry.list.component';
 import { DbxEditorFrameComponent } from '../lib/editor.frame.component';
@@ -83,11 +84,12 @@ export const TEST_TOOLS: readonly DbxEditorTool<TestPage, TestEdit>[] = [
         <dbx-editor-move-buttons></dbx-editor-move-buttons>
         <dbx-editor-problem-list></dbx-editor-problem-list>
         <dbx-editor-entry-list></dbx-editor-entry-list>
+        <dbx-editor-change-list></dbx-editor-change-list>
         <input class="field" aria-label="Field" />
       </div>
     </dbx-editor-frame>
   `,
-  imports: [DbxEditorBarComponent, DbxEditorDirective, DbxEditorEntryListComponent, DbxEditorFrameComponent, DbxEditorKeysDirective, DbxEditorMoveButtonsComponent, DbxEditorProblemListComponent, DbxEditorToolPanelComponent, TestPageComponent]
+  imports: [DbxEditorBarComponent, DbxEditorChangeListComponent, DbxEditorDirective, DbxEditorEntryListComponent, DbxEditorFrameComponent, DbxEditorKeysDirective, DbxEditorMoveButtonsComponent, DbxEditorProblemListComponent, DbxEditorToolPanelComponent, TestPageComponent]
 })
 export class TestEditorHostComponent {
   readonly source = signal<Maybe<TestSource>>(undefined);

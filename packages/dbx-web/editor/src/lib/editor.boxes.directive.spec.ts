@@ -266,6 +266,21 @@ describe('[dbxEditorBoxes]', () => {
     expect([x.session.statusSignal().isDrafting, x.boxes[0].style.left, x.session.statusSignal().unsaved.length, x.selected]).toEqual([false, '0%', 0, ['a']]);
   });
 
+  it('should mark the box that a proposal would change', async () => {
+    const x = await open();
+    x.server.editByOther([setTestText('b', '40')], 'claude', true);
+    await x.settle();
+    const marked = () => Array.from(x.fixture.nativeElement.querySelectorAll('.dbx-layout-boxes-box')).map((y) => (y as Element).classList.contains('dbx-editor-selectable-proposed'));
+    expect(marked().filter(Boolean)).toHaveLength(1);
+
+    await x.session.showProposal('e-1');
+    await x.settle();
+    expect(marked().filter(Boolean)).toHaveLength(1);
+    await x.session.decline(x.session.proposalsSignal()[0].entry);
+    await x.settle();
+    expect(marked().filter(Boolean)).toHaveLength(0);
+  });
+
   it('should mark what was changed here, what somebody else changed, and what the pointer is over', async () => {
     const x = await open();
     await x.session.commit({ edits: [setTestText('b', '30')] });

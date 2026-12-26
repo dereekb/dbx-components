@@ -168,6 +168,11 @@ export function dbxEditorDragDraft<D, E, C extends DbxEditorDragChange>(config: 
 
   const step = (change: C): void => {
     const moving = movingSignal();
+
+    if (moving == null) {
+      void session?.showProposal(); // the edits are made of the document, and not of a proposal that is on show
+    }
+
     const document = session?.documentSignal();
 
     if (session != null && document != null && isNamed(change)) {

@@ -49,6 +49,7 @@ function listDocExtensionEditorExampleChange<E>(change: DbxEditorChange<E>): Doc
         <dbx-button stroked text="An agent moves it" (buttonClick)="move('agent', false)"></dbx-button>
         <dbx-button stroked text="An agent proposes an edit" (buttonClick)="rewrite('agent', true)"></dbx-button>
         <dbx-button stroked text="An agent proposes a move" (buttonClick)="move('agent', true)"></dbx-button>
+        <dbx-button stroked text="An agent proposes something new" (buttonClick)="add('agent', true)"></dbx-button>
       </div>
       <dbx-error [error]="refusalSignal()"></dbx-error>
     </dbx-section>
@@ -178,6 +179,8 @@ export class DocExtensionEditorExampleControlsComponent<D, E> {
       redo,
       problems: problems.map((x) => x.refusal.message),
       replaced: replaced.flatMap((x) => x.at),
+      proposals: this.session.proposalsSignal().map(({ entry, result, isShown }) => `${entry.id}: ${result.ok ? result.touched.join(', ') : result.refusal.message}${isShown ? ' (on show)' : ''}`),
+      differences: this.session.differencesSignal().length,
       backupVisits: backup?.visits ?? 0
     };
   });
@@ -240,6 +243,11 @@ export class DocExtensionEditorExampleControlsComponent<D, E> {
     const { server, move } = this.example();
     const target = this.targetSignal();
     this._send({ edits: (target == null ? undefined : move(server.document, target)) ?? [], by, label: 'Move', propose });
+  }
+
+  add(by: DbxEditorAuthor, propose: boolean): void {
+    const { server, add } = this.example();
+    this._send({ edits: add(server.document, this.targetSignal() ?? ''), by, label: 'Add', propose });
   }
 
   private _send(input: DocExtensionEditorExampleServerEditInput<E>): void {

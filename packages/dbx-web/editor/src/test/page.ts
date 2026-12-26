@@ -341,6 +341,19 @@ export function testEditsForMove(page: TestPage, move: DbxEditorMove): Maybe<rea
   return editTestPage(page, edits).ok ? edits : undefined;
 }
 
+/**
+ * Where a section is. A slot has no place of its own.
+ *
+ * @param page - The page.
+ * @param address - The address.
+ * @returns The place.
+ */
+export function testPlaceOf(page: TestPage, address: DbxEditorAddress): Maybe<TestPlace> {
+  const section = page.sections.find((x) => x.id === address);
+  const beside = section == null ? [] : testSectionsIn(page, section.container);
+  return section == null ? undefined : { container: section.container, before: beside[beside.indexOf(section) + 1]?.id };
+}
+
 // MARK: Fixtures
 /**
  * `a b row(c d) e`

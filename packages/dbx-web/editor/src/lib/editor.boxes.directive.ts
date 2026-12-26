@@ -25,7 +25,7 @@ export interface DbxEditorBoxesConfig<D, E> extends Pick<DbxEditorDragDraftConfi
  * - Moving and resizing a box is a draft that ends as one change. So is a key that is held down.
  * - Why a box cannot be where it is shows below it.
  * - The canvas is `nested` and takes `multiple` boxes, unless it says otherwise itself. A press takes the smallest box, a press on the selected one goes one level in, and Escape goes out again. Shift, Cmd or Ctrl adds a box.
- * - A box gets the classes that `[dbxEditorSelectable]` gives to other things: `dbx-editor-selectable-selected` (when it is not the main one), `-hovered`, `-touched` and `-news`.
+ * - A box gets the classes that `[dbxEditorSelectable]` gives to other things: `dbx-editor-selectable-selected` (when it is not the main one), `-hovered`, `-touched`, `-news` and `-proposed`.
  *
  * Every item needs an `id`. A box with none can be neither selected nor moved in the editor.
  *
@@ -108,6 +108,7 @@ export class DbxEditorBoxesDirective<D = unknown, E = unknown> {
       const hovered = canvas.hoveredSignal();
       const touched = canvas.touchedSignal();
       const news = canvas.newsSignal();
+      const proposed = canvas.proposedSignal();
 
       return new Map(
         Array.from(this._idsByAddressSignal()).map(([address, id]) => {
@@ -115,7 +116,8 @@ export class DbxEditorBoxesDirective<D = unknown, E = unknown> {
             ['selected', selected.has(address) && id !== mainId],
             ['hovered', hovered === address],
             ['touched', touched.has(address)],
-            ['news', news.has(address)]
+            ['news', news.has(address)],
+            ['proposed', proposed.has(address)]
           ];
 
           return [id, marks.filter(([, isSet]) => isSet).map(([name]) => `dbx-editor-selectable-${name}`)];

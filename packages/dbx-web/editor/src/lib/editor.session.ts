@@ -10,9 +10,12 @@ import {
   type DbxEditorDeclineResult,
   type DbxEditorDocumentId,
   type DbxEditorEntry,
+  type DbxEditorEntryId,
+  type DbxEditorListedDifference,
   type DbxEditorListedEntry,
   type DbxEditorMove,
   type DbxEditorNode,
+  type DbxEditorProposal,
   type DbxEditorRefusal,
   type DbxEditorRefused,
   type DbxEditorReplaced,
@@ -282,7 +285,7 @@ export abstract class DbxEditorSession<D = unknown, E = unknown, U = unknown> {
    */
   abstract readonly loadingState$: Observable<LoadingState<DbxEditorSnapshot<D>>>;
   /**
-   * The document to draw: saved, plus unsaved changes, plus the open draft. It emits nothing until the document is here.
+   * The document to draw: saved, plus unsaved changes, plus the open draft. While a proposal is on show, it is the document of that. It emits nothing until the document is here.
    */
   abstract readonly document$: Observable<D>;
   /**
@@ -293,6 +296,16 @@ export abstract class DbxEditorSession<D = unknown, E = unknown, U = unknown> {
    * The entries of the source, with what this editor knows about them.
    */
   abstract readonly entries$: Observable<readonly DbxEditorListedEntry<E, U>[]>;
+  /**
+   * What accepting each pending entry now would come to, in the order of the entries. They are worked out one at a time, and again when the document changes, but not for each step of a draft. One that was not worked out yet is not in it.
+   *
+   * An entry that an unsaved change accepts already is not in it either.
+   */
+  abstract readonly proposals$: Observable<readonly DbxEditorProposal<D, E, U>[]>;
+  /**
+   * What the unsaved changes make different from the saved document, without the open draft. It needs the source's `diff`.
+   */
+  abstract readonly differences$: Observable<readonly DbxEditorListedDifference[]>;
   abstract readonly status$: Observable<DbxEditorStatus<E, U>>;
   /**
    * Whether something would be lost if the editor closed now: an unsaved change, an open draft or a problem.
@@ -317,6 +330,8 @@ export abstract class DbxEditorSession<D = unknown, E = unknown, U = unknown> {
   abstract readonly documentSignal: Signal<Maybe<D>>;
   abstract readonly selectionSignal: Signal<readonly DbxEditorNode[]>;
   abstract readonly entriesSignal: Signal<readonly DbxEditorListedEntry<E, U>[]>;
+  abstract readonly proposalsSignal: Signal<readonly DbxEditorProposal<D, E, U>[]>;
+  abstract readonly differencesSignal: Signal<readonly DbxEditorListedDifference[]>;
   abstract readonly statusSignal: Signal<DbxEditorStatus<E, U>>;
   abstract readonly hasUnsavedSignal: Signal<boolean>;
 
@@ -410,6 +425,15 @@ export abstract class DbxEditorSession<D = unknown, E = unknown, U = unknown> {
   abstract discardBackup(): void;
 
   // MARK: Entries
+  /**
+   * Draws the page as it would be with a proposal accepted. Nothing is changed or saved.
+   *
+   * It ends with the next edit, draft or Undo, with Escape, and when the proposal is accepted, closed, or does not fit any more. Accepting it then moves nothing on the page.
+   *
+   * @param entryId - The pending entry. None = draw the document again. That happens at once.
+   * @returns Whether a proposal is on show now. It is not when the entry is not pending or does not fit.
+   */
+  abstract showProposal(entryId?: Maybe<DbxEditorEntryId>): Promise<boolean>;
   /**
    * Runs the edits of a pending entry and closes it.
    *

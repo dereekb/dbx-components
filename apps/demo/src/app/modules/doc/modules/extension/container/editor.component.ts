@@ -1,12 +1,12 @@
 import { Component, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { DbxButtonComponent, DbxContentContainerDirective } from '@dereekb/dbx-web';
-import { DbxEditorBarComponent, DbxEditorDirective, DbxEditorEntryListComponent, DbxEditorFrameComponent, DbxEditorKeysDirective, DbxEditorMoveButtonsComponent, DbxEditorProblemListComponent, DbxEditorToolPanelComponent } from '@dereekb/dbx-web/editor';
+import { DbxEditorBarComponent, DbxEditorChangeListComponent, DbxEditorDirective, DbxEditorEntryListComponent, DbxEditorFrameComponent, DbxEditorKeysDirective, DbxEditorMoveButtonsComponent, DbxEditorProblemListComponent, DbxEditorToolPanelComponent } from '@dereekb/dbx-web/editor';
 import { map } from 'rxjs';
 import { DocFeatureExampleComponent } from '../../shared/component/feature.example.component';
 import { DocFeatureLayoutComponent } from '../../shared/component/feature.layout.component';
 import { DocExtensionEditorExampleControlsComponent } from '../component/editor.example.controls.component';
-import { docExtensionEditorExamplePage } from '../component/editor.example.page';
+import { docExtensionEditorExampleDifferenceText, docExtensionEditorExamplePage } from '../component/editor.example.page';
 import { DocExtensionEditorExamplePageComponent } from '../component/editor.example.page.component';
 import { docExtensionEditorExamplePicture } from '../component/editor.example.picture';
 import { DocExtensionEditorExampleBoxListComponent, DocExtensionEditorExamplePictureComponent } from '../component/editor.example.picture.component';
@@ -18,6 +18,7 @@ import { DOC_EXTENSION_EDITOR_EXAMPLE_PAGE_TOOLS, DOC_EXTENSION_EDITOR_EXAMPLE_P
     DbxButtonComponent,
     DbxContentContainerDirective,
     DbxEditorBarComponent,
+    DbxEditorChangeListComponent,
     DbxEditorDirective,
     DbxEditorEntryListComponent,
     DbxEditorFrameComponent,
@@ -37,6 +38,7 @@ export class DocExtensionEditorComponent {
   readonly page = docExtensionEditorExamplePage();
   readonly pageSource = this.page.server.source();
   readonly pageTools = DOC_EXTENSION_EDITOR_EXAMPLE_PAGE_TOOLS;
+  readonly differenceText = docExtensionEditorExampleDifferenceText;
   readonly savedPage = toSignal(this.page.server.snapshot$.pipe(map((x) => x.document)));
 
   readonly picture = docExtensionEditorExamplePicture();

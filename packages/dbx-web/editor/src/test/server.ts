@@ -3,7 +3,7 @@ import { type LoadingState, successResult } from '@dereekb/rxjs';
 import { BehaviorSubject, map, type Observable } from 'rxjs';
 import { type DbxEditorChangeset, type DbxEditorChangesetId, type DbxEditorDocumentId, type DbxEditorDocumentSource, type DbxEditorEntry, type DbxEditorSaveResult, type DbxEditorSnapshot, dbxEditorRefused } from '../lib/editor';
 import { type DbxEditorBackup, type DbxEditorBackupKeeper } from '../lib/editor.session';
-import { editTestPage, runTestChange, type TestEdit, testEditsForMove, type TestPage, testPageDifferences, testPageNodeOf, type TestPageRunResult, type TestUndo } from './page';
+import { editTestPage, runTestChange, type TestEdit, testEditsForMove, type TestPage, testPageDifferences, testPageNodeOf, type TestPageRunResult, testPlaceOf, type TestUndo } from './page';
 
 export type TestEntry = DbxEditorEntry<TestEdit, TestUndo>;
 export type TestSource = DbxEditorDocumentSource<TestPage, TestEdit, TestUndo>;
@@ -35,6 +35,10 @@ export interface TestSourceInput {
    * How long `apply` takes.
    */
   readonly applyMs?: Maybe<number>;
+  /**
+   * Whether the source cannot say where a section is.
+   */
+  readonly hasNoPlaces?: Maybe<boolean>;
   readonly snapshot$?: Maybe<Observable<LoadingState<DbxEditorSnapshot<TestPage>>>>;
 }
 
@@ -111,6 +115,7 @@ export class TestServer {
       entries$: this.entries$,
       nodeOf: testPageNodeOf,
       editsForMove: testEditsForMove,
+      ...(input?.hasNoPlaces ? undefined : { placeOf: testPlaceOf }),
       apply: async ({ document, change }) => {
         if (input?.applyMs) {
           await waitMs(input.applyMs);

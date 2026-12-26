@@ -1,8 +1,8 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { afterNextRender, computed, DestroyRef, DOCUMENT, inject, Injectable, Injector, signal } from '@angular/core';
 import { areEqualPOJOValues, type ErrorInput, type Maybe } from '@dereekb/util';
-import { type DbxEditorAddress } from './editor';
-import { type DbxEditorArrangeContainer, type DbxEditorArrangeDirection, type DbxEditorArrangePoint, type DbxEditorArrangeRect, type DbxEditorDropPlace, dbxEditorDropPlaceAt, dbxEditorNextPlace, type DbxEditorPlace, type DbxEditorPlaceTakesFunction } from './editor.arrange';
+import { type DbxEditorAddress, type DbxEditorPlace } from './editor';
+import { type DbxEditorArrangeContainer, type DbxEditorArrangeDirection, type DbxEditorArrangePoint, type DbxEditorArrangeRect, type DbxEditorDropPlace, dbxEditorDropPlaceAt, dbxEditorNextPlace, type DbxEditorPlaceTakesFunction } from './editor.arrange';
 import { DbxEditorCanvas, type DbxEditorCanvasRefusal } from './editor.canvas';
 import { DbxEditorSession } from './editor.session';
 
@@ -273,6 +273,12 @@ export class DbxEditorArranger {
    */
   moveBy(address: DbxEditorAddress, direction: DbxEditorArrangeDirection, isSameLevel?: Maybe<boolean>): Promise<void> {
     return this._run(async () => {
+      // the places are read from the page, so it has to be the document again
+      if (this._session.proposalsSignal().some((x) => x.isShown)) {
+        void this._session.showProposal();
+        await this._whenRendered();
+      }
+
       const selected = this._session.selectionSignal().at(-1)?.address;
       const place = this._nextPlace(address, direction, isSameLevel === true);
       this.clearRefusal();

@@ -1,6 +1,6 @@
 import { formatToShortDateAndTimeString, formatToTimeString, isSameDateDay } from '@dereekb/date';
 import { type Maybe } from '@dereekb/util';
-import { DEFAULT_DBX_EDITOR_AUTHOR, type DbxEditorAuthor, type DbxEditorChange, type DbxEditorReplaced } from './editor';
+import { DEFAULT_DBX_EDITOR_AUTHOR, type DbxEditorAuthor, type DbxEditorChange, type DbxEditorListedDifference, type DbxEditorReplaced } from './editor';
 
 /**
  * Says what a change holds, in the app's own words. The editor cannot read an edit.
@@ -18,6 +18,26 @@ export type DbxEditorChangeTextFunction<E = unknown, U = unknown> = (change: Dbx
 export function defaultDbxEditorChangeText(change: DbxEditorChange<unknown>): string {
   const edits = change.type === 'edit' ? change.edits : change.entry.edits;
   return edits.map((x) => JSON.stringify(x)).join('\n');
+}
+
+/**
+ * Says what is different at a place, in the app's own words. The editor cannot read a value.
+ *
+ * None = there is nothing to show for it.
+ */
+export type DbxEditorDifferenceTextFunction = (difference: DbxEditorListedDifference) => Maybe<string>;
+
+/**
+ * Shows the values before and now, below the label of the difference. What is no text shows as JSON.
+ *
+ * @param difference - The difference.
+ * @returns The text.
+ */
+export function defaultDbxEditorDifferenceText(difference: DbxEditorListedDifference): string {
+  const { label, before, after } = difference;
+  const jsonOf = (value: unknown) => (value == null ? 'nothing' : JSON.stringify(value));
+  const textOf = (value: unknown) => (typeof value === 'string' ? value : jsonOf(value));
+  return [...(label ? [label] : []), `Before: ${textOf(before)}`, `Now: ${textOf(after)}`].join('\n');
 }
 
 /**

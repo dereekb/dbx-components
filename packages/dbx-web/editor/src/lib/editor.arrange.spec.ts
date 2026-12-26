@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type DbxEditorArrangeContainer, type DbxEditorArrangeDirection, type DbxEditorArrangeRect, type DbxEditorDropPlace, dbxEditorDropPlaceAt, dbxEditorNextPlace, type DbxEditorPlace, dbxEditorPlacesInOrder, type DbxEditorPlaceTakesFunction } from './editor.arrange';
+import { type DbxEditorArrangeContainer, type DbxEditorArrangeDirection, type DbxEditorArrangeRect, type DbxEditorDropPlace, dbxEditorDropPlaceAt, dbxEditorLineOf, dbxEditorNextPlace, dbxEditorPlacesInOrder, type DbxEditorPlaceTakesFunction } from './editor.arrange';
+import { type DbxEditorPlace } from './editor';
 
 function rect(...[left, top, width, height]: readonly [number, number, number, number]): DbxEditorArrangeRect {
   return { left, top, right: left + width, bottom: top + height };
@@ -190,5 +191,26 @@ describe('dbxEditorNextPlace()', () => {
 
   it('should have none for a section that is in no container', () => {
     expect(next('elsewhere', 1)).toBe('none');
+  });
+});
+
+describe('dbxEditorLineOf()', () => {
+  const RTL: readonly DbxEditorArrangeContainer[] = [PAGE, { ...ROW, isRtl: true, items: [ROW.items[1], ROW.items[0]] }];
+
+  it.each<[string, readonly DbxEditorArrangeContainer[], DbxEditorPlace, DbxEditorArrangeRect | undefined]>([
+    ['half way above what it goes before', WIDE, { before: 'b' }, rect(0, 55, 400, 0)],
+    ['at the upper edge of the first', WIDE, { before: 'a' }, rect(0, 0, 400, 0)],
+    ['below the last', WIDE, {}, rect(0, 280, 400, 0)],
+    ['between two side by side', WIDE, { container: 'row', before: 'd' }, rect(200, 130, 0, 80)],
+    ['after the last one side by side', WIDE, { container: 'row' }, rect(390, 130, 0, 80)],
+    ['before the first one side by side', WIDE, { container: 'row', before: 'c' }, rect(10, 130, 0, 80)],
+    ['before the first one from the right', RTL, { container: 'row', before: 'd' }, rect(390, 130, 0, 80)],
+    ['after the last one from the right', RTL, { container: 'row' }, rect(10, 130, 0, 80)],
+    ['between two that stack on a phone', NARROW, { container: 'row', before: 'd' }, rect(10, 170, 380, 0)],
+    ['around a container with nothing in it', [PAGE, { ...ROW, items: [] }], { container: 'row' }, ROW.rect],
+    ['at the end when what it goes before is not on the screen', WIDE, { before: 'hidden' }, rect(0, 280, 400, 0)],
+    ['nowhere when the container is not on the screen', WIDE, { container: 'gone' }, undefined]
+  ])('should put the line %s', (_name, containers, place, expected) => {
+    expect(dbxEditorLineOf(containers, place)).toEqual(expected);
   });
 });
