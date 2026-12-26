@@ -1,0 +1,181 @@
+{
+  "schema": 1,
+  "upstream": "dbx-components",
+  "version": "14.34.0",
+  "from": "v14.33.0-dev",
+  "to": "v14.34.0-dev",
+  "notes": [
+    {
+      "id": "14.34.0/notification-settings-card-grid/check",
+      "kind": "check",
+      "feature": "notification settings card grid",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "The notification settings list grid layout now renders labelled On/Off/Default buttons in 112px columns inside outlined group cards (was icon-only 56px). Apps that set --dbx-firebase-notification-settings-cell-width or style the old icon-only cells should re-check the layout.",
+      "commits": ["f08c34d21"],
+      "source": "session"
+    },
+    {
+      "id": "14.34.0/notification-settings-card-grid/check-2",
+      "kind": "check",
+      "feature": "notification settings card grid",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "The notification settings list grid layout no longer has column headers or fixed 56px icon-button columns: each row shows an even grid of labelled method buttons (method + state) inside outlined group cards. --dbx-firebase-notification-settings-cell-width is gone; use --dbx-firebase-notification-settings-cell-min-width (96px) for the minimum button width. Apps styling the old icon cells or .dbx-firebase-notification-settings-column-header should re-check.",
+      "commits": ["f08c34d21"],
+      "source": "session"
+    },
+    {
+      "id": "14.34.0/notification-settings-card-grid/adopt",
+      "kind": "adopt",
+      "feature": "notification settings card grid",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "DBX_FIREBASE_NOTIFICATION_SETTINGS_FORCED_CELL_ICON, DbxFirebaseNotificationSettingsListColumn and dbxFirebaseNotificationSettingsListColumns are deprecated (no longer used by the list); stop importing them.",
+      "commits": ["f08c34d21"],
+      "source": "session"
+    },
+    {
+      "id": "14.34.0/notification-settings-card-grid/new",
+      "kind": "new",
+      "feature": "notification settings card grid",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "New exports DBX_FIREBASE_NOTIFICATION_SETTINGS_GRID_ON_ICON, _GRID_ON_STYLE, _GRID_OFF_STYLE, _GRID_FORCED_TEXT; dbxFirebaseNotificationSettingsListGroupDelegate() now sets appearance 'card'.",
+      "commits": ["f08c34d21"],
+      "source": "session"
+    },
+    {
+      "id": "14.34.0/notification-settings-card-grid/new-2",
+      "kind": "new",
+      "feature": "notification settings card grid",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "New exports DBX_FIREBASE_NOTIFICATION_SETTINGS_GRID_ON_STYLE, _GRID_OFF_STYLE, _GRID_FORCED_TEXT, _GRID_UNAVAILABLE_TEXT and DbxFirebaseNotificationSettingsListViewItemCell.stateLabel; dbxFirebaseNotificationSettingsListGroupDelegate() now sets appearance 'card'.",
+      "commits": ["f08c34d21"],
+      "source": "session"
+    },
+    {
+      "id": "14.34.0/notification-delivery-settings-pits/check",
+      "kind": "check",
+      "feature": "notification delivery settings pits",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "dbx-firebase-notification-user-settings-delivery now wraps each delivery method's switch and its panel (phone number for texts, push devices) in a dbx-content-pit, with the panel directly under its switch. Apps that styled or positioned these panels around the old flat layout should re-check.",
+      "commits": ["f08c34d21"],
+      "source": "session"
+    },
+    {
+      "id": "14.34.0/notification-delivery-settings-pits/new",
+      "kind": "new",
+      "feature": "notification delivery settings pits",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "New exported types DbxFirebaseNotificationUserSettingsDeliveryMethodSwitchView and DbxFirebaseNotificationUserSettingsDeliverySection.",
+      "commits": ["f08c34d21"],
+      "source": "session"
+    },
+    {
+      "id": "14.34.0/notification-settings-card-chips/check",
+      "kind": "check",
+      "feature": "notification settings card chips",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "dbx-firebase-notification-settings-list now draws each group as an outlined card with a tinted all-caps header band and dividers between rows in both layouts; dbxFirebaseNotificationSettingsListGroupDelegate() defaults to the 'card' appearance (pass 'default' as the second argument for plain headers). The chips layout is now an even grid of method buttons (method + state). Apps that styled the list groups, headers or chips should re-check.",
+      "commits": ["f08c34d21"],
+      "source": "session"
+    },
+    {
+      "id": "14.34.0/notification-settings-card-chips/adopt",
+      "kind": "adopt",
+      "feature": "notification settings card chips",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "The chips layout of dbx-firebase-notification-settings-list now draws outlined card groups and an even grid of method buttons (method + state). When building your own group delegate for it, pass dbxFirebaseNotificationSettingsListGroupAppearance(layout) as the second argument of dbxFirebaseNotificationSettingsListGroupDelegate() so chips groups get the 'card' header band; dbx-firebase-notification-user-settings does this already.",
+      "commits": ["f08c34d21"],
+      "source": "session"
+    },
+    {
+      "id": "14.34.0/notification-settings-card-chips/new",
+      "kind": "new",
+      "feature": "notification settings card chips",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "New exports dbxFirebaseNotificationSettingsListGroupAppearance(), DBX_FIREBASE_NOTIFICATION_SETTINGS_CHIP_FORCED_TEXT, DBX_FIREBASE_NOTIFICATION_SETTINGS_CHIP_UNAVAILABLE_TEXT, DbxFirebaseNotificationSettingsListViewItemCell.stateLabel, and an optional appearance parameter on dbxFirebaseNotificationSettingsListGroupDelegate().",
+      "commits": ["f08c34d21"],
+      "source": "session"
+    },
+    {
+      "id": "14.34.0/notification-settings-list-layout-and-cell-mode/check",
+      "kind": "check",
+      "feature": "notification settings list layout and cell mode",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "A custom `DbxFirebaseNotificationSettingsListDelegate` keeps rendering grid/tristate unless it implements the new optional `layoutSignal` / `cellModeSignal`; verify that is what you want.",
+      "commits": ["f08c34d21"],
+      "source": "session"
+    },
+    {
+      "id": "14.34.0/notification-settings-list-layout-and-cell-mode/adopt",
+      "kind": "adopt",
+      "feature": "notification settings list layout and cell mode",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "For labelled on/off toggle chips with no selectable Default state, set `userSettings: { listLayout: 'chips', cellMode: 'onOff' }` in the app's dbx-firebase config (or the same two fields on the page's `[config]`). In `onOff` every toggle saves an explicit value.",
+      "commits": ["f08c34d21"],
+      "source": "session"
+    },
+    {
+      "id": "14.34.0/notification-settings-list-layout-and-cell-mode/new",
+      "kind": "new",
+      "feature": "notification settings list layout and cell mode",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "`DbxFirebaseNotificationUserSettingsConfig` gains `listLayout?: 'grid' | 'chips'` and `cellMode?: 'tristate' | 'onOff'`; `DbxFirebaseNotificationSettingsListDelegate` gains optional `layoutSignal` / `cellModeSignal`. Also new: `dbxFirebaseNotificationSettingsCellEffectiveValue()`, `dbxFirebaseNotificationSettingsCellRotatingButtonConfig()`, and the exported hint-part constants.",
+      "commits": ["f08c34d21"],
+      "source": "session"
+    },
+    {
+      "id": "14.34.0/notification-settings-texting-number-prefill/adopt",
+      "kind": "adopt",
+      "feature": "notification settings texting number prefill",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "Apps with a phone number on the user's profile can set prefillTextPhoneNumber: true in their notification user settings config and pass the profile phone as textPhoneNumberPrefill so the texting number is pre-filled instead of only shown as a placeholder.",
+      "commits": ["d8a4e1702"],
+      "source": "session"
+    },
+    {
+      "id": "14.34.0/notification-settings-texting-number-prefill/new",
+      "kind": "new",
+      "feature": "notification settings texting number prefill",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "DbxFirebaseNotificationUserSettingsConfig gains prefillTextPhoneNumber (default false) and textPhoneNumberPrefillHint; the store config accepts a textPhoneNumberPrefill observable. With the flag on and no saved texting number, the phone field starts filled in (prefill observable, else the auth phone number) and shows a hint; nothing is saved until the user presses Save.",
+      "commits": ["d8a4e1702"],
+      "source": "session"
+    },
+    {
+      "id": "14.34.0/notification-settings-copy-options/check",
+      "kind": "check",
+      "feature": "notification settings copy options",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "DbxFirebaseNotificationUserSettingsStore.hint$ is now Observable<Maybe<string>> (undefined when settingsHint is false). Code that reads it as a string must handle undefined.",
+      "commits": ["1ca3bf63b"],
+      "source": "session"
+    },
+    {
+      "id": "14.34.0/notification-settings-copy-options/check-2",
+      "kind": "check",
+      "feature": "notification settings copy options",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "dbx-firebase-notification-healthcheck-view no longer renders a separate 'Push notification devices' block below the report; the device list now renders inside the report's push section under a 'Devices' label. Check any styling or tests that targeted the old block.",
+      "commits": ["1ca3bf63b"],
+      "source": "session"
+    },
+    {
+      "id": "14.34.0/notification-settings-copy-options/adopt",
+      "kind": "adopt",
+      "feature": "notification settings copy options",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "Set the copy fields app-wide on provideDbxFirebaseNotifications({ userSettings }) or per view on the dbx-firebase-notification-user-settings [config], e.g. { textMessagesHeader: true, textPhoneNumberLabel: 'Mobile number', textPhoneNumberSaveText: 'Save number', settingsHint: false, noUnsavedChangesStatus: true, deliveryCheckDescription: true }.",
+      "commits": ["1ca3bf63b"],
+      "source": "session"
+    },
+    {
+      "id": "14.34.0/notification-settings-copy-options/new",
+      "kind": "new",
+      "feature": "notification settings copy options",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "DbxFirebaseNotificationUserSettingsConfig gains textMessagesHeader, textPhoneNumberLabel, textPhoneNumberSaveText, settingsHint, noUnsavedChangesStatus, unsavedChangesStatus, deliveryCheckButtonText and deliveryCheckDescription. The opt-in ones take DbxFirebaseNotificationUserSettingsOptionalText (string | boolean): a string is the text (empty hides it), true uses the dbx-firebase default wording, false hides it. Also new: the DEFAULT_DBX_FIREBASE_NOTIFICATION_* copy constants, DEFAULT_NOTIFICATION_HEALTH_CHECK_DIALOG_BUTTON_TEXT, dbxFirebaseNotificationUserSettingsOptionalText(), dbxFirebaseNotificationUserSettingsPhoneForgeField(), label on DbxFirebaseNotificationUserSettingsPhoneFormConfig, the store's textMessagesHeader$ / textPhoneNumberLabel$ / textPhoneNumberSaveText$ / deliveryCheckButtonText$ / deliveryCheckDescription$ / saveStatus$ selectors, and methodFooterTemplates on dbx-firebase-notification-healthcheck.",
+      "commits": ["1ca3bf63b"],
+      "source": "session"
+    }
+  ],
+  "undeclared": []
+}

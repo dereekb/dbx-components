@@ -1,0 +1,476 @@
+{
+  "schema": 1,
+  "upstream": "dbx-components",
+  "version": "14.32.0",
+  "from": "v14.31.0-dev",
+  "to": "v14.32.0-dev",
+  "notes": [
+    {
+      "id": "14.32.0/pojo-equality-primitives/check",
+      "kind": "check",
+      "feature": "pojo equality primitives",
+      "packages": ["@dereekb/util"],
+      "note": "areEqualPOJOValuesUsingPojoFilter now compares primitive values directly instead of running the copying pojo filter on them (which turned every primitive into {} so true equaled false). Code that relied on the old (buggy) equal result for primitives will now see them as different.",
+      "commits": ["a1c540830"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/notification-box-config-single-flag-updates/check",
+      "kind": "check",
+      "feature": "notification box config single-flag updates",
+      "packages": ["@dereekb/firebase", "@dereekb/firebase-server"],
+      "note": "updateNotificationUserNotificationBoxRecipientConfigIfChanged now detects a single flipped box flag (e.g. se true -> false); such NotificationUser bc updates were previously dropped silently and now save.",
+      "commits": ["a1c540830"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/notification-box-config-single-flag-updates/check-2",
+      "kind": "check",
+      "feature": "notification box config single-flag updates",
+      "packages": ["@dereekb/firebase", "@dereekb/firebase-server"],
+      "note": "updateNotificationUser now saves a box config update that only flips one existing flag (e.g. se true -> false). Before, it was silently dropped. Apps whose users toggle per-box settings will see those saves take effect and get synced.",
+      "commits": ["a1c540830"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/notification-delivery-check-run-check-placement/check",
+      "kind": "check",
+      "feature": "notification delivery check Run Check placement",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "dbx-firebase-notification-healthcheck-view now places the Run Check button in the report header by default (was below the report). Pass [runCheckPlacement]=\"'footer'\" (or 'both') on the view, runCheckPlacement on the dialog button/dialog config, or deliveryCheckRunCheckPlacement on the notification user settings config to keep the old layout.",
+      "commits": ["a1c540830"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/notification-delivery-check-counts/new",
+      "kind": "new",
+      "feature": "notification delivery check counts",
+      "packages": ["@dereekb/firebase", "@dereekb/firebase-server/model", "@dereekb/dbx-firebase"],
+      "note": "Each delivery method result carries ec/tc (\"Turned on for N of M notifications\"), shown on every method row. NotificationUserHealthCheckParams.templateTypes scopes the count; the settings component passes its visible rows automatically when showDeliveryCheckButton is on. Apps rendering the view directly may pass [templateTypes].",
+      "commits": ["a1c540830"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/notification-delivery-check-out-of-date-notice/new",
+      "kind": "new",
+      "feature": "notification delivery check out-of-date notice",
+      "packages": ["@dereekb/firebase", "@dereekb/dbx-firebase"],
+      "note": "NotificationUser.cuat (stamped by updateNotificationUser) and hc.v / hc.fat let notificationHealthCheckOutOfDateReason() flag stale checks; the view shows a notice under 'Last checked'. Every check stored before this release reads as out of date (VERSION) until the next full run — intended.",
+      "commits": ["a1c540830"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/pojo-filtered-equality/check",
+      "kind": "check",
+      "feature": "pojo-filtered equality",
+      "packages": ["@dereekb/util"],
+      "note": "areEqualPOJOValuesUsingPojoFilter no longer runs the pojo filter on primitives. Under a copying filter (filterNullAndUndefinedValues / filterOnlyUndefinedValues), differing booleans and numbers now compare unequal, as they always should have, and null/undefined no longer read as {}. Check any caller that relied on the old (wrong) equality.",
+      "commits": ["a1c540830"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/saving-the-texting-number-opts-the-user-in-to-texts/check",
+      "kind": "check",
+      "feature": "saving the texting number opts the user in to texts",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "Saving a phone number in `dbx-firebase-notification-user-settings` now also turns texts on (`gc.c[type].st = true`) for the view's account-level notification types that can be texted, when none of them sends texts yet. That save records `gc.tcat` and, with an `optInConfirmationBuilder`, texts the opt-in confirmation right away; before, both happened only once a type was switched on by hand. Users who already chose types keep their choices. Apps in `perBox` mode should keep per-box types out of the account-level rows (`groups` / `templateTypes` / `hiddenTemplateTypes`). Apps should also restrict `userConfigurableDeliveryMethods` on types that should never be texted, since those types would otherwise get texts turned on.",
+      "commits": ["5f1478f0b"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/saving-the-texting-number-opts-the-user-in-to-texts/new",
+      "kind": "new",
+      "feature": "saving the texting number opts the user in to texts",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "`DbxFirebaseNotificationUserSettingsStore.textOptInTemplateTypes$` and `textPhoneNumberUpdateParams(phoneNumber)`; `dbxFirebaseNotificationUserTextPhoneNumberUpdateParams()` accepts `textOptInTemplateTypes` and reads `gc.c`. Custom phone-number save UIs should build their params through the store method to get the opt-in.",
+      "commits": ["5f1478f0b"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/fcm-web-push-push-delivery-method/check",
+      "kind": "check",
+      "feature": "FCM web push (PUSH delivery method)",
+      "packages": ["@dereekb/firebase", "@dereekb/firebase-server"],
+      "note": "Exhaustive switches over NotificationDeliveryMethodDecisionSource must handle 'not_sent_by_template_type'. PUSH is now off unless resolveNotificationUidRecipientDelivery gets templateTypeDeliveryMethods listing it. Custom NotificationSendServiceHealthCheckServices receive two new optional request fields. SendNotificationResult/SendQueuedNotificationsResult gain sendPushNotificationsResult. NOTIFICATION_HEALTH_CHECK_VERSION is now 2, so stored checks read as out of date until re-run. With no pushSendService, behaviour is unchanged (ps NO_TRY).",
+      "commits": ["db6192194"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/fcm-web-push-push-delivery-method/check-2",
+      "kind": "check",
+      "feature": "FCM web push (PUSH delivery method)",
+      "packages": ["@dereekb/firebase"],
+      "note": "Exhaustive switches over NotificationDeliveryMethodDecisionSource must handle not_sent_by_template_type. Custom NotificationSendServiceHealthCheckServices receive two new optional request fields (probeTargets, acknowledgedProbeIds). NOTIFICATION_HEALTH_CHECK_VERSION is now 2, so stored checks read as out of date until re-run. With no pushSendService, behaviour is unchanged (ps NO_TRY).",
+      "commits": ["ab3880427"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/fcm-web-push-push-delivery-method/adopt",
+      "kind": "adopt",
+      "feature": "FCM web push (PUSH delivery method)",
+      "packages": ["@dereekb/firebase", "@dereekb/firebase-server"],
+      "note": "To send push: list PUSH in userConfigurableDeliveryMethods (or forcedDeliveryMethods) of the template types that should push; wire pushSendService: notificationPushSendService({ context, sender: fcmHttpV1SenderForFirebaseAdminApp(app), baseUrl }) into the app's NotificationSendService factory; add the three device handlers (register/update pass request.auth.uid as actingUid; roles 'update'); schedule cleanupStaleNotificationPushDevices; enable the Cloud Messaging API + Web Push certificate. The browser half ships in a later release.",
+      "commits": ["db6192194"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/fcm-web-push-push-delivery-method/adopt-2",
+      "kind": "adopt",
+      "feature": "FCM web push (PUSH delivery method)",
+      "packages": ["@dereekb/firebase", "@dereekb/firebase-server"],
+      "note": "To send push: (1) list PUSH on the template types that should push; (2) wire pushSendService (notificationPushSendService({ context, sender: fcmHttpV1SenderForFirebaseAdminApp(app), baseUrl })) into the app's NotificationSendService factory; (3) add the three NotificationUser device handlers (register/update self-only, remove owner-or-admin); (4) schedule cleanupStaleNotificationPushDevices; (5) complete the per-project console setup (dbx-push-notifications ref, setup doc). The browser half ships in a later release.",
+      "commits": ["ab3880427"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/fcm-web-push-push-delivery-method/new",
+      "kind": "new",
+      "feature": "FCM web push (PUSH delivery method)",
+      "packages": ["@dereekb/firebase"],
+      "note": "NotificationUser.pd/pdc, Notification.psr, NotificationMessage.pushContent + resolveNotificationMessagePushContent, notificationUser update specifiers registerPushDevice/updatePushDevice/removePushDevice, healthCheck probeTargets/acknowledgedProbeIds, FcmNotificationHealthCheckIssueCode, notificationUsersWithPushDevicesQuery, notificationTemplateTypeInfoSendsPush.",
+      "commits": ["db6192194"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/fcm-web-push-push-delivery-method/new-2",
+      "kind": "new",
+      "feature": "FCM web push (PUSH delivery method)",
+      "packages": ["@dereekb/firebase-server"],
+      "note": "fcmHttpV1Sender / fcmHttpV1SenderForFirebaseAdminApp (FCM HTTP v1 to FIDs with the Admin app credential; no firebase-admin 14 needed). /model: pushSendService, notificationPushSendService, ignoreSendNotificationPushSendService, NotificationServerActions.registerNotificationUserPushDevice/updateNotificationUserPushDevice/removeNotificationUserPushDevice/cleanupStaleNotificationPushDevices. /test: memoryFcmSender.",
+      "commits": ["db6192194"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/fcm-web-push-push-delivery-method/new-3",
+      "kind": "new",
+      "feature": "FCM web push (PUSH delivery method)",
+      "packages": ["@dereekb/firebase"],
+      "note": "NotificationUser.pd/pdc, Notification.psr, NotificationMessage.pushContent, the registerPushDevice/updatePushDevice/removePushDevice NotificationUser specifiers, healthCheck probeTargets/acknowledgedProbeIds, FcmNotificationHealthCheckIssueCode, notificationUsersWithPushDevicesQuery.",
+      "commits": ["ab3880427"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/fcm-web-push-push-delivery-method/new-4",
+      "kind": "new",
+      "feature": "FCM web push (PUSH delivery method)",
+      "packages": ["@dereekb/firebase-server"],
+      "note": "fcmHttpV1Sender / fcmHttpV1SenderForFirebaseAdminApp (FCM HTTP v1 REST sender, FID targets on firebase-admin 13); /model: pushSendService, notificationPushSendService, ignoreSendNotificationPushSendService, the register/update/removeNotificationUserPushDevice actions, cleanupStaleNotificationPushDevices; /test: memoryFcmSender. Agent docs ship as the dbx-push-notifications package ref.",
+      "commits": ["ab3880427"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/external-connection-allowed-extra-scopes/check",
+      "kind": "check",
+      "feature": "external connection allowed extra scopes",
+      "packages": ["@dereekb/firebase-server"],
+      "note": "A hand-built UserExternalConnectionResolvedProviderPolicy (a test fake, or a custom UserExternalConnectionProviderPolicyRegistry) must now include allowedExtraScopes ([] keeps today's behavior). A custom OAuth service that implements isReadOnlyScope is now checked against its policy's allowedExtraScopes at startup.",
+      "commits": ["c9833c456"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/external-connection-allowed-extra-scopes/adopt",
+      "kind": "adopt",
+      "feature": "external connection allowed extra scopes",
+      "packages": ["@dereekb/firebase-server"],
+      "note": "To let msgraph-cli read Teams channel messages: (1) add allowedExtraScopes: [MICROSOFT_GRAPH_CHANNEL_MESSAGE_READ_SCOPE] (or 'ChannelMessage.Read.All') to the Microsoft provider policy; (2) deploy; (3) only then have a tenant admin grant just that scope organization-wide (packages/microsoft/SETUP.md). Granting first refuses every connect and, after each connection's next token refresh, every mint (403 SCOPE_FORBIDDEN).",
+      "commits": ["c9833c456"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/external-connection-allowed-extra-scopes/new",
+      "kind": "new",
+      "feature": "external connection allowed extra scopes",
+      "packages": ["@dereekb/firebase-server"],
+      "note": "UserExternalConnectionProviderPolicy.allowedExtraScopes: provider scopes the connect's over-grant check ignores and every providerScopes token-mint ceiling counts as inside. For READ-ONLY scopes an organization grants tenant-wide (e.g. Microsoft ChannelMessage.Read.All). Defaults to [] (behavior unchanged). Also new: the optional isReadOnlyScope?() provider hook on AbstractUserExternalConnectionOAuthService, and assertUserExternalConnectionAllowedExtraScopesReadOnly(), which userExternalConnectionOAuthProviderRegistry() runs at startup.",
+      "commits": ["c9833c456"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/external-connection-allowed-extra-scopes/new-2",
+      "kind": "new",
+      "feature": "external connection allowed extra scopes",
+      "packages": ["@dereekb/microsoft", "@dereekb/firebase-server"],
+      "note": "isMicrosoftGraphReadOnlyScope(): true for Graph scopes whose operation is Read / ReadBasic / ReadFor… (and the OIDC scopes). The Microsoft OAuth adapter implements isReadOnlyScope with it, so a write-capable Graph scope (ReadWrite, Send, Create, Manage, …) in allowedExtraScopes fails app startup.",
+      "commits": ["c9833c456"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/microsoft-planner-read/check",
+      "kind": "check",
+      "feature": "microsoft planner read",
+      "packages": ["@dereekb/firebase", "@dereekb/dbx-firebase"],
+      "note": "MICROSOFT_GRAPH_READ_SCOPES (and so the Read + Write preset) now includes Tasks.Read. Mint ceilings built from the constants widen; existing connections keep minting. Each existing connection must reconnect once at its current level (its preset chip disappears until then), then run `msgraph-cli auth token-source refresh`. Add delegated Tasks.Read to the Entra app's API permissions.",
+      "commits": ["e5d14d52f"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/microsoft-planner-read/adopt",
+      "kind": "adopt",
+      "feature": "microsoft planner read",
+      "packages": ["@dereekb/firebase"],
+      "note": "Apps with custom Microsoft presets add Tasks.Read to gain msgraph-cli planner.",
+      "commits": ["e5d14d52f"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/microsoft-planner-read/new",
+      "kind": "new",
+      "feature": "microsoft planner read",
+      "packages": ["@dereekb/microsoft"],
+      "note": "New graph.planner.api (Planner types, MICROSOFT_GRAPH_PLANNER_READ_SCOPE, isMicrosoftGraphPlannerReadScopeGranted, request builders, listMyPlannerTasks, loadPlannerPlanContext, microsoftGraphPlannerTaskSummary and helpers) and msgraph-cli `planner tasks|task|plans|plan` (read only, Tasks.Read).",
+      "commits": ["e5d14d52f"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/notification-sms-allowlist-texts-only-for-sms-ready-template-types/required",
+      "kind": "required",
+      "feature": "Notification SMS allowlist (texts only for SMS-ready template types)",
+      "packages": ["@dereekb/firebase"],
+      "note": "List TEXT on every template type that should text: `userConfigurableDeliveryMethods: [...DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS, NotificationDeliveryMethod.TEXT]`. A type that does not list it never texts again. The runtime unlisted-delivery-methods warning and `dbx_notification_m_validate_app` name every type whose factory returns `textContent` without listing TEXT.",
+      "commits": ["364c22d1d"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/notification-sms-allowlist-texts-only-for-sms-ready-template-types/required-2",
+      "kind": "required",
+      "feature": "Notification SMS allowlist (texts only for SMS-ready template types)",
+      "packages": ["@dereekb/firebase"],
+      "note": "A template type with `onlyTextExplicitlyEnabledRecipients: false` that does not list TEXT now throws when the record is built (`assertNotificationTemplateTypeInfo`).",
+      "commits": ["364c22d1d"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/notification-sms-allowlist-texts-only-for-sms-ready-template-types/required-3",
+      "kind": "required",
+      "feature": "Notification SMS allowlist (texts only for SMS-ready template types)",
+      "packages": ["@dereekb/firebase-server"],
+      "note": "Code that calls `expandNotificationRecipients` directly and expects texts (or push) must pass `templateTypeDeliveryMethods`; unset now means no texts.",
+      "commits": ["364c22d1d"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/notification-sms-allowlist-texts-only-for-sms-ready-template-types/check",
+      "kind": "check",
+      "feature": "Notification SMS allowlist (texts only for SMS-ready template types)",
+      "packages": ["@dereekb/firebase"],
+      "note": "`DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS` is now `[EMAIL, NOTIFICATION_SUMMARY]`, so lists that spread it lose TEXT. `Notification.ots: false`, `explicitOptInTextSmsSendOnly`, a listed recipient's `st: true` and message-function global recipients no longer text a type that is not SMS-ready; its `ts` ends `NO_TRY`. Stored `st`/`sd` flags are kept and resume texting if the type later lists TEXT.",
+      "commits": ["364c22d1d"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/notification-sms-allowlist-texts-only-for-sms-ready-template-types/check-2",
+      "kind": "check",
+      "feature": "Notification SMS allowlist (texts only for SMS-ready template types)",
+      "packages": ["@dereekb/firebase-server"],
+      "note": "`gc.tcat` and the opt-in confirmation text only count an opt-in to an SMS-ready type.",
+      "commits": ["364c22d1d"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/notification-sms-allowlist-texts-only-for-sms-ready-template-types/check-3",
+      "kind": "check",
+      "feature": "Notification SMS allowlist (texts only for SMS-ready template types)",
+      "packages": ["@dereekb/dbx-firebase", "@dereekb/dbx-cli"],
+      "note": "Settings columns drop methods no shown template type lists. `dbxFirebaseNotificationSettingsDeliveryMethods()` now takes `{ ...config, typeInfos }`, and `cliNotificationDeliveryMethods()` reads the config's `templateTypeInfoRecord`.",
+      "commits": ["364c22d1d"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/notification-sms-allowlist-texts-only-for-sms-ready-template-types/check-4",
+      "kind": "check",
+      "feature": "Notification SMS allowlist (texts only for SMS-ready template types)",
+      "packages": ["@dereekb/firebase"],
+      "note": "`NOTIFICATION_HEALTH_CHECK_VERSION` is now 3, so stored checks read as out of date until re-run. For TEXT and PUSH the delivery check reports a method the checked types are not sent by as a single SKIPPED finding (`METHOD_DISABLED_FOR_TEMPLATE` with `notSentByTemplateType`, or the new `METHOD_NOT_SENT_BY_ANY_TEMPLATE` for the default type), with no test message.",
+      "commits": ["364c22d1d"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/notification-sms-allowlist-texts-only-for-sms-ready-template-types/adopt",
+      "kind": "adopt",
+      "feature": "Notification SMS allowlist (texts only for SMS-ready template types)",
+      "note": "Give each SMS-ready type a short `textContent` with a deep link (Twilio otherwise falls back to `content`). Apps with no SMS-ready type can drop `hiddenDeliveryMethods: [NotificationDeliveryMethod.TEXT]`, since the text column hides itself.",
+      "commits": ["364c22d1d"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/notification-sms-allowlist-texts-only-for-sms-ready-template-types/new",
+      "kind": "new",
+      "feature": "Notification SMS allowlist (texts only for SMS-ready template types)",
+      "packages": ["@dereekb/firebase"],
+      "note": "`notificationTemplateTypeInfoSendsText`, `TEMPLATE_TYPE_ALLOWLISTED_NOTIFICATION_DELIVERY_METHODS`, `applyTemplateTypeAllowlistToNotificationDeliveryMethodDecisions`, `DEFAULT_NOTIFICATION_SETTINGS_DELIVERY_METHOD_COLUMNS`, `notificationSettingsDeliveryMethodColumns`, `KnownNotificationHealthCheckIssueCode.METHOD_NOT_SENT_BY_ANY_TEMPLATE`, the `templateTypes` parameter of `hasNotificationDeliveryMethodOptIn` and the `textTemplateTypes` input of `notificationUserTextOptInConfirmationPhoneNumber`.",
+      "commits": ["364c22d1d"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/notification-sms-allowlist-texts-only-for-sms-ready-template-types/new-2",
+      "kind": "new",
+      "feature": "Notification SMS allowlist (texts only for SMS-ready template types)",
+      "packages": ["@dereekb/dbx-cli"],
+      "note": "Validator rule `NOTIF_TEMPLATE_TEXT_DEFAULT_WITHOUT_TEXT_DELIVERY_METHOD`; the notification validator now reads a spread of `DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS` as the defaults.",
+      "commits": ["364c22d1d"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/list-section-view/new",
+      "kind": "new",
+      "feature": "list section view",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "New dbx-list-section-view / dbx-list-section-list: a dbx-list of collapsible sections whose content is a dbx-injection config (typically an inner dbx-list). Group values ahead of time with dbxListSectionsFactory({ sectionKeysForValue, sectionInfoForKey, contentConfigForSection }); content components read their values with injectDbxListSectionContentContext(). Use [multi]=\"false\" for one open section at a time.",
+      "commits": ["348f32125"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/outlined-dbx-list-section-view/new",
+      "kind": "new",
+      "feature": "outlined dbx-list-section-view",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "dbx-list-section-list and dbx-list-section-view accept `appearance: 'outlined'`: each section header becomes an outlined, rounded card with a gap between cards, and the expanded content sits below it. The default 'flat' look is unchanged.",
+      "commits": ["569d99768"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/outlined-dbx-list-section-view/new-2",
+      "kind": "new",
+      "feature": "outlined dbx-list-section-view",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "Section headers take a background from --dbx-list-section-header-background, and the groups of a section's inner list are spaced by --dbx-list-section-group-gap (default --dbx-padding-4); set it to 0 to remove the gap.",
+      "commits": ["569d99768"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/outlined-dbx-list-section-view/new-3",
+      "kind": "new",
+      "feature": "outlined dbx-list-section-view",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "Sections carry .dbx-list-section-expanded / .dbx-list-section-collapsed. The open header can be styled with --dbx-list-section-header-expanded-background, --dbx-list-section-header-expanded-color and (outlined) --dbx-list-section-header-expanded-outline-color; all default to the regular header styling.",
+      "commits": ["569d99768"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/accordion-panel-outline/check",
+      "kind": "check",
+      "feature": "accordion panel outline",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "dbx-list-accordion-view panels now show a 1px outline ring (--dbx-list-accordion-view-panel-outline-color, default --dbx-divider-color) in both themes, on top of the elevation shadow. Check accordion lists that restyle panel shadows; set the token to transparent for the previous look.",
+      "commits": ["569d99768"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/accordion-panel-outline/check-2",
+      "kind": "check",
+      "feature": "accordion panel outline",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "dbx-list-accordion-view panels are now flat with a 1px hairline border (--dbx-list-accordion-view-panel-outline-color, default --dbx-divider-color) instead of Material's elevation shadow. Set --dbx-list-accordion-view-panel-elevation to a shadow value (e.g. var(--mat-sys-level2), not `none`) to bring elevation back. Check accordion lists that restyle panel shadows.",
+      "commits": ["569d99768"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/fcm-web-push-client/check",
+      "kind": "check",
+      "feature": "FCM web push client",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "DbxFirebaseAuthService.logOut() is now async: it awaits the registered before-logout hooks, then signs out. Callers that relied on sign-out completing synchronously, and custom fakes of DbxFirebaseAuthService, should await it or return a Promise.",
+      "commits": ["ffb51ff0f"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/fcm-web-push-client/check-2",
+      "kind": "check",
+      "feature": "FCM web push client",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "With push configured, the notification settings show a PUSH column and switch by default; apps that set deliveryMethods or switchableDeliveryMethods explicitly must add PUSH themselves. logOut() now awaits before-logout hooks (capped at 5 s). The delivery check sends probeTargets / acknowledgedProbeIds for PUSH. DbxFirebaseNotificationUserSettingsDeliveryMethodSwitch gains awaitingPushDevice (tests comparing switch objects need it).",
+      "commits": ["ffb51ff0f"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/fcm-web-push-client/adopt",
+      "kind": "adopt",
+      "feature": "FCM web push client",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "To enable web push, add the `assets/dbx-firebase-messaging-sw.js` asset from @dereekb/dbx-firebase at the app root (output '/'), add a no-cache header for /dbx-firebase-messaging-sw.js in firebase.json hosting, and set vapidKey plus notifications.push in the app config.",
+      "commits": ["ffb51ff0f"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/fcm-web-push-client/adopt-2",
+      "kind": "adopt",
+      "feature": "FCM web push client",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "To turn on browser push: (1) set firebase.vapidKey per environment from each Firebase project's Web Push certificate; (2) pass push: { optInTemplateTypes, handlers? } to provideDbxFirebaseNotifications, with enabled: false on preview builds; (3) add the asset entry { glob: 'dbx-firebase-messaging-sw.js', input: 'node_modules/@dereekb/dbx-firebase/assets', output: '/' }; (4) add a firebase.json no-cache header for /dbx-firebase-messaging-sw.js; (5) place dbx-firebase-push-notification-enable-button or -prompt at high-intent moments. The server half (pushSendService, the device handlers) must already be wired. See dbx-claude-ref dbx-push-notifications doc client.",
+      "commits": ["ffb51ff0f"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/fcm-web-push-client/new",
+      "kind": "new",
+      "feature": "FCM web push client",
+      "packages": ["@dereekb/dbx-firebase", "@dereekb/browser"],
+      "note": "New push module: provideDbxFirebaseNotifications({ push }), DbxFirebaseAppOptions.vapidKey, DbxFirebasePushDeviceService, DbxFirebasePushNotificationService, the push enable-button / prompt / device-status / device-list components, and browserAgentInfoLabel().",
+      "commits": ["ffb51ff0f"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/fcm-web-push-client/new-2",
+      "kind": "new",
+      "feature": "FCM web push client",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "Services DbxFirebasePushDeviceService, DbxFirebasePushNotificationService, DbxFirebaseMessagingService; config provideDbxFirebaseNotifications({ push }) and DbxFirebaseAppOptions.vapidKey; components dbx-firebase-push-notification-{item-view,enable-button,prompt,device-status,device-list}; the @dereekb/dbx-firebase/assets/dbx-firebase-messaging-sw.js worker; NotificationUserDocumentStore.registerPushDevice / updatePushDevice / removePushDevice; DbxFirebaseAuthService.registerBeforeLogOutHook.",
+      "commits": ["ffb51ff0f"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/fcm-web-push-client/new-3",
+      "kind": "new",
+      "feature": "FCM web push client",
+      "packages": ["@dereekb/browser"],
+      "note": "browserAgentInfoLabel() builds a readable device label such as 'Chrome on macOS'.",
+      "commits": ["ffb51ff0f"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/dev-server-nx-state-pre-launch/check",
+      "kind": "check",
+      "feature": "dev-server Nx state pre-launch",
+      "packages": ["@dereekb/dbx-components-cli"],
+      "note": "A project on the dbx-claude supervisor recipe should replace `serve.preLaunch: [\"npx\", \"nx\", \"reset\", \"--onlyWorkspaceData\"]` with `[\"node\", \"--disable-warning=ExperimentalWarning\", \"tools/scripts/prepare-container-nx-state.mjs\", \"--container\", \"<api>-server\"]`. Copy `tools/scripts/prepare-container-nx-state.mjs` from the dbx-components-cli root templates (`setup validate` lists it as missing until then), and make the same swap on `serve-server.sh`'s fallback line. The container trusts the host build's cache only when `nx.json` pins `cacheDirectory` into the checkout, as dbx-components does. Without that pin the script only clears stale task rows.",
+      "commits": ["573949dea"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/dev-server-nx-state-pre-launch/check-2",
+      "kind": "check",
+      "feature": "dev-server Nx state pre-launch",
+      "note": "After an Nx upgrade, re-check the `<machine-id>-v<N>.db` naming and the `running_tasks` / `task_invocations` / `cache_outputs` / `task_details` tables `prepare-container-nx-state.mjs` relies on.",
+      "commits": ["573949dea"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/dev-server-container-nx-state-prep/adopt",
+      "kind": "adopt",
+      "feature": "dev-server container Nx state prep",
+      "packages": ["@dereekb/dbx-components-cli"],
+      "note": "Projects on the dbx-claude serve supervisor should replace `serve.preLaunch: [\"npx\", \"nx\", \"reset\", \"--onlyWorkspaceData\"]` with `[\"node\", \"--disable-warning=ExperimentalWarning\", \"tools/scripts/prepare-container-nx-state.mjs\", \"--container\", \"<api>-server\"]`. Copy `tools/scripts/prepare-container-nx-state.mjs` from the dbx-components-cli root templates (`setup validate` lists it as missing until you do), and make the same swap on `serve-server.sh`'s plain-docker fallback line. The container trusts the host build's cache only when nx.json pins `cacheDirectory` into the checkout; without that pin the script only clears stale task rows. After an Nx upgrade, re-check the `<machine-id>-v<N>.db` naming and the running_tasks / task_invocations / cache_outputs / task_details tables the script relies on.",
+      "commits": ["573949dea"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/firebase-auth-error-codes/check",
+      "kind": "check",
+      "feature": "firebase auth error codes",
+      "packages": ["@dereekb/firebase"],
+      "note": "FirebaseAuthError.code is now FirebaseAuthErrorCode (SuggestedString of known codes) instead of the `${string}/${string}` template literal; code that assigned it to a FirebaseErrorCode-typed value may need a cast.",
+      "commits": ["31f654989"],
+      "source": "session"
+    },
+    {
+      "id": "14.32.0/firebase-auth-error-codes/new",
+      "kind": "new",
+      "feature": "firebase auth error codes",
+      "packages": ["@dereekb/firebase"],
+      "note": "New constants FIREBASE_AUTH_INVALID_CREDENTIAL_ERROR, FIREBASE_AUTH_TOO_MANY_REQUESTS_ERROR, FIREBASE_AUTH_USER_DISABLED_ERROR, FIREBASE_AUTH_INVALID_EMAIL_ERROR and type FirebaseAuthErrorCode; firebaseAuthErrorToReadableError now returns specific messages for them.",
+      "commits": ["31f654989"],
+      "source": "session"
+    }
+  ],
+  "undeclared": []
+}

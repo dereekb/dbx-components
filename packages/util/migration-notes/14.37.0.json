@@ -1,0 +1,298 @@
+{
+  "schema": 1,
+  "upstream": "dbx-components",
+  "version": "14.37.0",
+  "from": "v14.36.0-dev",
+  "to": "v14.37.0-dev",
+  "notes": [
+    {
+      "id": "14.37.0/shared-converter-fields-in-manifests/adopt",
+      "kind": "adopt",
+      "feature": "shared converter fields in manifests",
+      "packages": ["@dereekb/dbx-cli"],
+      "note": "The model extractor now resolves a converter's `fields` when it is a const in the same file, and expands `...spread` entries. Regenerate the app's CLI API manifest to pick up nested fields that were missing before; expect a larger diff for models that share field objects.",
+      "commits": ["645befa42"],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/calendar-index-exemptions/adopt",
+      "kind": "adopt",
+      "feature": "Calendar index exemptions",
+      "packages": ["@dereekb/firebase"],
+      "note": "Apps that use the Calendar model may add empty-index `fieldOverrides` for `cal.e` and `cal.r` to firestore.indexes.json, so the embedded event arrays do not use index entries. Skip this if the app queries on either field.",
+      "commits": ["645befa42"],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/manifest-extract-shared-converter-fields/adopt",
+      "kind": "adopt",
+      "feature": "manifest-extract shared converter fields",
+      "packages": ["@dereekb/dbx-cli"],
+      "note": "The generated CLI model manifest now includes fields declared through a same-file const or a spread in a converter's `fields`. Regenerate the app's API manifest to pick up nested fields that were missing before.",
+      "commits": ["645befa42"],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/layout-boxes-canvas-entry/check",
+      "kind": "check",
+      "feature": "layout boxes canvas entry",
+      "packages": ["@dereekb/dbx-web", "@dereekb/dbx-form"],
+      "note": "The canvas styles now come with the dbx-web extension styles instead of the dbx-form styles. An app that includes only the dbx-form styles has to include the dbx-web ones too. Escape during a drag and an interrupted drag now put the box back; an interrupted drag used to be kept.",
+      "commits": ["90e26e8ca"],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/layout-boxes-canvas-entry/adopt",
+      "kind": "adopt",
+      "feature": "layout boxes canvas entry",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "Give layout box items an `id` and bind `selectedId` when the list can change while the canvas is open. Listen to `boxMove` to follow a drag while it runs, and to `boxCancel` to drop that preview.",
+      "commits": ["90e26e8ca"],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/layout-boxes-canvas-entry/adopt-2",
+      "kind": "adopt",
+      "feature": "layout boxes canvas entry",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "dbx-layout-boxes-canvas has new outputs boxMove and boxCancel to preview a drag while it runs, and a selectedId model. Give items an optional id to keep the selection and a drag on their box when the list changes.",
+      "commits": ["90e26e8ca"],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/layout-boxes-canvas-entry/new",
+      "kind": "new",
+      "feature": "layout boxes canvas entry",
+      "packages": ["@dereekb/dbx-web", "@dereekb/dbx-form"],
+      "note": "dbx-layout-boxes-canvas and its geometry functions can be used without a form, from @dereekb/dbx-web/layout-boxes. @dereekb/dbx-form still exports the same names, so existing imports keep working. The canvas styles are now part of dbx-web's extension styles.",
+      "commits": ["90e26e8ca"],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/layout-boxes-canvas-entry/new-2",
+      "kind": "new",
+      "feature": "layout boxes canvas entry",
+      "packages": ["@dereekb/dbx-web", "@dereekb/dbx-form"],
+      "note": "The layout boxes canvas, its geometry and its value types can be imported from @dereekb/dbx-web/layout-boxes. The old imports from @dereekb/dbx-form are still exported.",
+      "commits": ["90e26e8ca"],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/layout-boxes-canvas-entry/new-3",
+      "kind": "new",
+      "feature": "layout boxes canvas entry",
+      "packages": ["@dereekb/dbx-web", "@dereekb/dbx-form"],
+      "note": "`dbx-layout-boxes-canvas` and its geometry can be imported from `@dereekb/dbx-web/layout-boxes` without dbx-form. The old imports from `@dereekb/dbx-form` keep working.",
+      "commits": ["90e26e8ca"],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/document-editor/required",
+      "kind": "required",
+      "feature": "document editor",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "Renamed since the first unreleased version: `DbxEditorArrangerRefusal` is `DbxEditorCanvasRefusal`, the class `dbx-editor-move-refusal` is `dbx-editor-refusal`, `refusalSignal` of `dbx-editor-marks` is `refusalsSignal`, and `replacedTextsSignal` of `dbx-editor-bar` is `replacedMessagesSignal`.",
+      "commits": ["a5a8f6482"],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/document-editor/check",
+      "kind": "check",
+      "feature": "document editor",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "Only for an app that already uses an unreleased build of `@dereekb/dbx-web/editor`: `DbxEditorStatus.backup` is a `DbxEditorBackupOffer` (`at`, `visits`, `changes`) for all earlier visits together, without `visit`, `baseRevision` and `sent`. A fake `DbxEditorSession` needs `news$`.",
+      "commits": ["bc61b83b6"],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/document-editor/check-2",
+      "kind": "check",
+      "feature": "document editor",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "Only for an app that already uses an unreleased build of `@dereekb/dbx-web/editor`: `DbxEditorDraft.update()` returns whether the draft took the edits, so a fake draft has to return a boolean. `refusal$` completes as soon as the draft is over, before a slow save has answered, and its last value is the refusal of its change. Closing a document commits the open draft. `.dbx-layout-boxes-box` no longer sets `outline: none`.",
+      "commits": ["9ca02717a"],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/document-editor/check-3",
+      "kind": "check",
+      "feature": "document editor",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "The messages of `dbx-editor-bar` are a layer below the bar, over the panel or over the top of the page when the panel is under it. Remove own styles that placed them, limited the height of the panel, or worked out when it goes under the page: use the class `dbx-editor-frame-stacked` and `--dbx-editor-view-height-current`.",
+      "commits": ["a5a8f6482"],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/document-editor/check-4",
+      "kind": "check",
+      "feature": "document editor",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "The page and the panel of the editor have `tabindex=\"-1\"`, and the editor gives the focus back when what had it goes. Remove own code that did that. A refused text or box on the page shows its reason there by itself.",
+      "commits": ["a5a8f6482"],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/document-editor/check-5",
+      "kind": "check",
+      "feature": "document editor",
+      "packages": ["@dereekb/dbx-web", "@dereekb/dbx-form"],
+      "note": "On a touch screen, a finger that moves at once on a layout box now scrolls the page. A tap selects the box, and a finger held for 300 ms drags it. This is also so in the layout boxes form field. A test that drags a box with pointerType 'touch' has to hold first.",
+      "commits": ["87e0adb12"],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/document-editor/check-6",
+      "kind": "check",
+      "feature": "document editor",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "The boxes of dbx-layout-boxes-canvas lie inside of .dbx-layout-boxes-canvas-view and .dbx-layout-boxes-canvas-stage now, no longer directly in the canvas. A style with a child selector (.dbx-layout-boxes-canvas > .dbx-layout-boxes-box) needs a descendant selector. A resize no longer makes a side that is under 2 % larger by itself.",
+      "commits": ["87e0adb12"],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/document-editor/check-7",
+      "kind": "check",
+      "feature": "document editor",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "apply of the document source now also runs for each pending entry when the document changes, one at a time, to know what accepting it would do. documentSignal and document$ of the session are the proposed document while a proposal is on show. A fake DbxEditorSession needs proposals$, proposalsSignal, differences$, differencesSignal and showProposal().",
+      "commits": ["61641b539"],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/document-editor/adopt",
+      "kind": "adopt",
+      "feature": "document editor",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "The styles of the editor are on by default. An app that does not use it can set 'editor': 0 in the extension part of its dbx theme config.",
+      "commits": ["782bcea48"],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/document-editor/adopt-2",
+      "kind": "adopt",
+      "feature": "document editor",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "Set [dbxEditorLabel] to the name of the document. The bar, the panel and the question before unsaved changes are lost then name it.",
+      "commits": ["15d3c250f"],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/document-editor/adopt-3",
+      "kind": "adopt",
+      "feature": "document editor",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "dbx-editor-change-list lists what the unsaved changes make different from the saved document. It needs the diff of the document source, and takes differenceText.",
+      "commits": ["61641b539"],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/document-editor/new",
+      "kind": "new",
+      "feature": "document editor",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "New secondary entry `@dereekb/dbx-web/editor`: write a `DbxEditorDocumentSource` for a document, and `DbxEditorStore` / `DbxEditorSession` hold its unsaved changes, drafts, undo and redo, proposals and selection, saving each change or on demand. The components around it follow in the same entry.",
+      "commits": ["4cdf7f1f5"],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/document-editor/new-2",
+      "kind": "new",
+      "feature": "document editor",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "The parts of @dereekb/dbx-web/editor: [dbxEditor], [dbxEditorSelectable], [dbxEditorPage], [dbxEditorKeys], dbx-editor-frame, dbx-editor-bar, dbx-editor-tool-panel, dbx-editor-entry-list and dbx-editor-problem-list. Unsaved changes are kept in the browser when the app has provideDbxStorage(); [dbxEditorBackup]=\"false\" turns that off.",
+      "commits": ["782bcea48"],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/document-editor/new-3",
+      "kind": "new",
+      "feature": "document editor",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "Sections of a page can be arranged: put `[dbxEditorSection]=\"address\"` on each section and `[dbxEditorContainer]` on what holds them (no address = the document itself), and answer `editsForMove` in the document source. `dbx-editor-frame` brings the grip and the drop line; an app with a frame of its own adds `<dbx-editor-marks>`. Add `<dbx-editor-move-buttons>` to the panel for people who can neither drag nor use a keyboard.",
+      "commits": ["1cce0f266"],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/document-editor/new-4",
+      "kind": "new",
+      "feature": "document editor",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "[dbxEditorOwnSelection] marks a part of the page that decides itself what a click selects, such as dbx-layout-boxes-canvas. It calls setSelection of the DbxEditorSession.",
+      "commits": ["80faf5f6d"],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/document-editor/new-5",
+      "kind": "new",
+      "feature": "document editor",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "`DbxEditorDocumentSource.changeForRedo` (optional): answer it when the document names what an edit creates, so Redo brings it back with the same id. `DbxEditorSaved.replaced` (optional): a server that accepts a save made on an older revision says what each change went over. `DbxEditorRefusal.isAlreadyDone` (optional): the document is already as the change would make it. `DbxEditorSession.news$` tells what somebody else changed, `DbxEditorCanvas.newsSignal` holds it for a moment, and the page marks it with the class `dbx-editor-selectable-news` (`--dbx-editor-news-color`).",
+      "commits": ["bc61b83b6"],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/document-editor/new-6",
+      "kind": "new",
+      "feature": "document editor",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "`[dbxEditorText]` with a constant `DbxEditorTextConfig` makes a text on the page, an `input` or a `textarea` one that is typed in as a draft. `dbxEditorDragDraft()` makes any drag, and a held key, one change. `[dbxEditorBoxes]` with a constant `DbxEditorBoxesConfig` joins `dbx-layout-boxes-canvas` with the editor around it: selection, drag and the classes `dbx-editor-selectable-hovered`, `-touched`, `-news` and `-selected` on a box. Without an editor around, all three only show the document. `DbxLayoutBoxesCanvasComponent` has `setOverlay()` and `boxElementsSignal`.",
+      "commits": ["9ca02717a"],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/document-editor/new-7",
+      "kind": "new",
+      "feature": "document editor",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "`DbxEditorCanvas` has `focusOn`, `focusOnPanel`, `hasNoFocus`, `sectionOf`, `isInPanel`, `registerRefusal` and `refusalsSignal`. `dbx-editor-frame` is exported as `dbxEditorFrame` with `isStackedSignal` and `showInPanel`.",
+      "commits": ["a5a8f6482"],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/document-editor/new-8",
+      "kind": "new",
+      "feature": "document editor",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "Several [dbxEditor] can be open on one screen. Put [dbxEditorKeys] on each: the keys go to the one that was pressed or had the focus last. DbxEditorRegistry (root) has editorsSignal and activeSignal. Style the classes dbx-editor-active and dbx-editor-inactive, which are set only while several are open.",
+      "commits": ["15d3c250f"],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/document-editor/new-9",
+      "kind": "new",
+      "feature": "document editor",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "dbx-layout-boxes-canvas takes nested (with parentId on the items), multiple (with selectedIds), zoomable (with zoom and dbx-layout-boxes-zoom-buttons) and minSide. All are off unless asked for. [dbxEditorBoxes] turns nested and multiple on; set [nested]=\"false\" or [multiple]=\"false\" on the canvas to keep the old press.",
+      "commits": ["87e0adb12"],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/document-editor/new-10",
+      "kind": "new",
+      "feature": "document editor",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "Pending proposals are marked on the page by dbx-editor-marks (dbx-editor-frame brings it), with Show on the page, Accept and Decline. Answer the optional placeOf(document, address) on the document source, so that a proposal that moves or adds something is marked where that would land. dbx-editor-frame and dbx-editor-marks take changeText to say what a proposal holds.",
+      "commits": ["61641b539"],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/layout-boxes-focus/check",
+      "kind": "check",
+      "feature": "layout boxes focus",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "When something else selects another box while one has the focus, `dbx-layout-boxes-canvas` moves the focus to that box, or to the canvas when none is selected.",
+      "commits": ["a5a8f6482"],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/action-transition-safety-prompt/new",
+      "kind": "new",
+      "feature": "action transition safety prompt",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "[dbxActionTransitionSafety] takes dbxActionTransitionSafetyPrompt, the sentence its dialog shows in place of \"You have unsaved changes on this page.\"",
+      "commits": ["15d3c250f"],
+      "source": "session"
+    }
+  ],
+  "undeclared": ["a4abcd0db fix(dbx-firebase): lay out push device buttons and rows correctly", "7956b26eb fix(build): fail dbx-* finalize scripts when a scss copy fails"]
+}

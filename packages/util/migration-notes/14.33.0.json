@@ -1,0 +1,206 @@
+{
+  "schema": 1,
+  "upstream": "dbx-components",
+  "version": "14.33.0",
+  "from": "v14.32.0-dev",
+  "to": "v14.33.0-dev",
+  "notes": [
+    {
+      "id": "14.33.0/loading-timeout-reload-widget/check",
+      "kind": "check",
+      "feature": "loading timeout reload widget",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "To keep a custom view for the code, register it as before: `register({ code: DBX_LOADING_TIMEOUT_ERROR_CODE, errorComponentClass })` replaces the default because `override` defaults to `true`. Register `errorComponentClass: null` to fall back to the plain `dbx-error` view.",
+      "commits": ["325ee54f9", "d7e514217"],
+      "source": "session"
+    },
+    {
+      "id": "14.33.0/loading-timeout-reload-widget/check-2",
+      "kind": "check",
+      "feature": "loading timeout reload widget",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "`DbxErrorWidgetService.getErrorWidgetIdentifiers()` now also returns `DBX_LOADING_TIMEOUT_ERROR_CODE`.",
+      "commits": ["325ee54f9", "d7e514217"],
+      "source": "session"
+    },
+    {
+      "id": "14.33.0/loading-timeout-reload-widget/adopt",
+      "kind": "adopt",
+      "feature": "loading timeout reload widget",
+      "packages": ["@dereekb/dbx-web", "@dereekb/rxjs"],
+      "note": "If your app registered its own inline widget for a loading-timeout code, emit `DBX_LOADING_TIMEOUT_ERROR_CODE` instead (for example `loadingTimeoutError()`), then delete your widget and its `DbxErrorWidgetService.register()` call.",
+      "commits": ["325ee54f9", "d7e514217"],
+      "source": "session"
+    },
+    {
+      "id": "14.33.0/loading-timeout-reload-widget/new",
+      "kind": "new",
+      "feature": "loading timeout reload widget",
+      "packages": ["@dereekb/rxjs"],
+      "note": "`DBX_LOADING_TIMEOUT_ERROR_CODE`, `DBX_LOADING_TIMEOUT_ERROR_MESSAGE` and `loadingTimeoutError(message?)`: a generic error code for a loading state that stayed loading too long, and a factory for its `ReadableErrorWithCode`. Emit it with `errorResult(loadingTimeoutError())`; spread it to attach `data`.",
+      "commits": ["325ee54f9", "d7e514217"],
+      "source": "session"
+    },
+    {
+      "id": "14.33.0/loading-timeout-reload-widget/new-2",
+      "kind": "new",
+      "feature": "loading timeout reload widget",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "`<dbx-error-reload>` (`DbxErrorReloadComponent`): an error message with a stroked Reload button below it. Inputs: `message`, `icon`, `buttonText`, `buttonIcon`, `config`, and `reloadHandler`, a `Work` the button runs through a `dbxAction` so it shows its working state. Without `reloadHandler` the button reloads the page. Put it in a `dbx-loading` `[error]` slot (`<dbx-error-reload error …>`) to retry one gate.",
+      "commits": ["325ee54f9", "d7e514217"],
+      "source": "session"
+    },
+    {
+      "id": "14.33.0/loading-timeout-reload-widget/new-3",
+      "kind": "new",
+      "feature": "loading timeout reload widget",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "`DbxLoadingTimeoutErrorWidgetComponent` is registered by default in `DbxErrorWidgetService` for `DBX_LOADING_TIMEOUT_ERROR_CODE`. Every `dbx-error` / `dbx-loading` that shows that code renders the message with an `hourglass_disabled` icon and a Reload button (full page reload).",
+      "commits": ["325ee54f9", "d7e514217"],
+      "source": "session"
+    },
+    {
+      "id": "14.33.0/firestore-persistence-default/check",
+      "kind": "check",
+      "feature": "Firestore persistence default",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "Firestore no longer turns on IndexedDB persistence by default. An app that set none of `firestorePersistence`, `enableIndexedDbPersistence` or `enableMultiTabIndexedDbPersistence` got the IndexedDB cache with the multi-tab manager; it now gets the memory cache. Effect: a fresh tab's first read no longer waits on another tab's lease, but reloads read from the server and offline reads are limited to the session. To keep the old behaviour, set `firestorePersistence: 'multi-tab'`. Apps already on `enableIndexedDbPersistence: false` see no change.",
+      "commits": ["df2f19fff"],
+      "source": "session"
+    },
+    {
+      "id": "14.33.0/firestorepersistence/adopt",
+      "kind": "adopt",
+      "feature": "firestorePersistence",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "Replace `enableIndexedDbPersistence` / `enableMultiTabIndexedDbPersistence` with `firestorePersistence: 'off' | 'single-tab' | 'multi-tab'`. The `enableIndexedDbPersistence: false` + `enableMultiTabIndexedDbPersistence: true` pair is `'off'`; the multi-tab flag never did anything there.",
+      "commits": ["df2f19fff"],
+      "source": "session"
+    },
+    {
+      "id": "14.33.0/document-store-loading-states/check",
+      "kind": "check",
+      "feature": "Document store loading states",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "A store whose input cannot resolve (for example a parent-linked store whose parent has no key) now emits `hasRef$` `false`, `currentExists$` `false`, and loading states; before, it emitted nothing. On a re-key or `clearRefs()`, the loading states go to loading at once instead of replaying the previous document's snapshot; during that time `exists$` / `currentExists$` are `false`, and `data$` no longer replays the previous document's data. A cleared parent now clears the child's document.",
+      "commits": ["df2f19fff"],
+      "source": "session"
+    },
+    {
+      "id": "14.33.0/locksetcomponentstore-destroy/check",
+      "kind": "check",
+      "feature": "LockSetComponentStore destroy",
+      "packages": ["@dereekb/dbx-core"],
+      "note": "Once the lock set releases after `ngOnDestroy()`, the store now also completes as a ComponentStore: `state$` completes, `destroy$` emits, and effects and updaters stop. Document stores release their Firestore listener, and collection stores destroy their loader. Check any subclass that keeps using the store after destroy.",
+      "commits": ["df2f19fff"],
+      "source": "session"
+    },
+    {
+      "id": "14.33.0/locksetcomponentstore-destroy/check-2",
+      "kind": "check",
+      "feature": "LockSetComponentStore destroy",
+      "packages": ["@dereekb/dbx-core"],
+      "note": "Once the lock set releases after ngOnDestroy(), the store now also completes as a ComponentStore: state$ completes, destroy$ emits, and effects and updaters stop. Document stores release their Firestore listener and collection stores destroy their loader. Subclasses overriding _destroyNow() should still call super._destroyNow().",
+      "commits": ["df2f19fff"],
+      "source": "session"
+    },
+    {
+      "id": "14.33.0/waitforserversnapshot/new",
+      "kind": "new",
+      "feature": "waitForServerSnapshot",
+      "packages": ["@dereekb/firebase", "@dereekb/dbx-firebase"],
+      "note": "Document stores accept waitForServerSnapshot: 'missing' | 'all' | { hold, timeout } (state or setWaitForServerSnapshot). It holds cached snapshots as loading until the server answers; the default timeout is 10 s counted from the first cached snapshot. DocumentSnapshot gains an optional metadata field (fromCache, hasPendingWrites), and snapshotStream(mode, options?) / accessor.stream(options?) accept includeMetadataChanges. The waitForServerSnapshot() rxjs operator is exported from @dereekb/firebase.",
+      "commits": ["df2f19fff"],
+      "source": "session"
+    },
+    {
+      "id": "14.33.0/external-connections-auth-role-connect-rule/check",
+      "kind": "check",
+      "feature": "external connections auth-role connect rule",
+      "packages": ["@dereekb/firebase-server/model", "@dereekb/dbx-firebase"],
+      "note": "If the app overrode `isAdminInAuthRoleSet` to show `adminOnly` rows to more users, set `adminRule` instead. If the app's external-connection admin is not `AUTH_ADMIN_ROLE`, set `adminRule` on both configs in the same change that moves handlers to `authRoles`, or its admins are refused. `isAdmin` on the assert and rows inputs is deprecated/optional and behaves as before when passed without `authRoles` (a provider with its own `canConnect` is refused). The registry now also throws at startup on `canConnect` + `signIn`. `UserExternalConnectionResolvedProviderPolicy` gained required `canConnect` / `connectRule`: a hand-built stub must add them or use `resolveUserExternalConnectionProviderPolicy()`.",
+      "appliesWhen": "apps with an `adminOnly` or `canConnect` external connection provider",
+      "why": "`adminOnly` now means the app-wide `adminRule`, which admits only AUTH_ADMIN_ROLE unless the app sets it",
+      "detect": {
+        "applies": [
+          {
+            "files": "**/userexternalconnection.module.ts",
+            "match": "^\\s*(?:adminOnly:\\s*true|canConnect:)"
+          }
+        ],
+        "needed": [
+          {
+            "files": "**/userexternalconnection.module.ts",
+            "match": "\\badminRule\\b",
+            "absent": true
+          }
+        ]
+      },
+      "commits": ["16d5e2da1"],
+      "source": "session"
+    },
+    {
+      "id": "14.33.0/external-connections-auth-role-connect-rule/adopt",
+      "kind": "adopt",
+      "feature": "external connections auth-role connect rule",
+      "packages": ["@dereekb/firebase", "@dereekb/firebase-server/model", "@dereekb/dbx-firebase"],
+      "note": "1) Declare once in the shared -firebase component: `export const appUserExternalConnectionAdminRule = userExternalConnectionAuthRoleRule({ roles: APP_ADMIN_ROLE })`. 2) Server: `appUserExternalConnectionModuleMetadata({ …, adminRule })`, keep `adminOnly: true` on policies. 3) Handlers: `authRoles: authRolesInRequest(request)` instead of `isAdmin` in read:authorizeState, read:data, update:data; use `isUserExternalConnectionProviderConnectableFunction({ oauthRegistry, policyRegistry, authRoles })` as the data filter. 4) create: `assertHasConnectableUserExternalConnectionProvider({ oauthRegistry, policyRegistry, authRoles: authRolesInRequest(request) })`. 5) Mint: `useFactory: (authService) => userExternalConnectionTokenAuthRolePredicate({ authService, canMint: appUserExternalConnectionAdminRule })`. 6) Web: `provideDbxFirebaseExternalConnections({ …, adminRule })` and restore `adminOnly: true` on rows for the chip. See the demo (`demoUserExternalConnectionAdminRule`).",
+      "appliesWhen": "apps with their own UserExternalConnection handlers",
+      "why": "`isAdmin` on the assert and rows inputs is deprecated",
+      "detect": {
+        "applies": [
+          {
+            "files": "**/function/userexternalconnection/*.ts",
+            "match": "UserExternalConnection"
+          }
+        ],
+        "needed": [
+          {
+            "files": ["**/function/userexternalconnection/*.ts", "!**/*.spec.ts"],
+            "match": "\\bauthRolesInRequest\\b",
+            "absent": true
+          }
+        ]
+      },
+      "commits": ["16d5e2da1"],
+      "source": "session"
+    },
+    {
+      "id": "14.33.0/external-connections-auth-role-connect-rule/new",
+      "kind": "new",
+      "feature": "external connections auth-role connect rule",
+      "packages": ["@dereekb/firebase"],
+      "note": "v14.33.x: `UserExternalConnectionAuthRoleRule` (`({ providerType, authRoles }) => boolean`), a sync rule over the caller's auth roles shared by server and web. Build with `userExternalConnectionAuthRoleRule({ roles, mode? })` (any of `roles` by default, `mode: 'all'` for every one; empty `roles` throws; a single string is one role). `defaultUserExternalConnectionAdminRule` admits `AUTH_ADMIN_ROLE`. Also `UserExternalConnectionProviderAccess` (`adminOnly`, `canConnect`), `userExternalConnectionProviderConnectRule()` and `isUserExternalConnectionConnectAllowed()`.",
+      "commits": ["16d5e2da1"],
+      "source": "session"
+    },
+    {
+      "id": "14.33.0/external-connections-auth-role-connect-rule/new-2",
+      "kind": "new",
+      "feature": "external connections auth-role connect rule",
+      "packages": ["@dereekb/firebase-server", "@dereekb/firebase-server/model"],
+      "note": "v14.33.x server: policy `canConnect` (wins over `adminOnly`); `appUserExternalConnectionModuleMetadata({ adminRule })` / `userExternalConnectionProviderPolicyRegistry(policies, { adminRule })` define who 'admin' means for `adminOnly` (default `AUTH_ADMIN_ROLE`); resolved policy `canConnect` + effective `connectRule`; `AssertUserExternalConnectionProviderConnectableInput.authRoles` with `authRolesInRequest(request)`; `isUserExternalConnectionProviderConnectable()`, `isUserExternalConnectionProviderConnectableFunction()` (read:data filter), `isUserExternalConnectionConnectAllowedByPolicy()`; `hasConnectableUserExternalConnectionProvider()` / `assertHasConnectableUserExternalConnectionProvider()` create gate (403 FORBIDDEN); `userExternalConnectionTokenAuthRolePredicate({ authService, canMint })` standard mint predicate (live roles once; requires canMint AND connectRule).",
+      "commits": ["16d5e2da1"],
+      "source": "session"
+    },
+    {
+      "id": "14.33.0/external-connections-auth-role-connect-rule/new-3",
+      "kind": "new",
+      "feature": "external connections auth-role connect rule",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "v14.33.x web: `DbxFirebaseExternalConnectionProvider.canConnect`, `DbxFirebaseExternalConnectionsConfig.adminRule` (`provideDbxFirebaseExternalConnections({ adminRule })`), `DbxFirebaseExternalConnectionRowsInput.authRoles` / `.adminRule`. `adminOnly` now means 'gated by the app adminRule' and still shows the 'Admin Only' chip; the connections list no longer consults `DbxFirebaseAuthService.isAdminInAuthRoleSet`.",
+      "commits": ["16d5e2da1"],
+      "source": "session"
+    },
+    {
+      "id": "14.33.0/list-group-card-appearance/new",
+      "kind": "new",
+      "feature": "list group card appearance",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "`appearance: 'card'` on a `dbxListTitleGroup` delegate, `dbx-list-section-view` or `dbx-list-section-list` draws each header as an all-caps band, with the hint beside the title and an optional detail at the right. Set the band's color and height with `--dbx-list-group-card-header-background` and `--dbx-list-group-card-header-min-height`.",
+      "commits": ["d7e514217", "6c39ada1b"],
+      "source": "manual"
+    }
+  ],
+  "undeclared": []
+}

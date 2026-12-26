@@ -3,6 +3,9 @@
   "version": "14.36.0",
   "type": "module",
   "sideEffects": false,
+  "dbxClaude": {
+    "migrationNotes": "migration-notes"
+  },
   "exports": {
     "./test": {
       "types": "./test/index.d.ts",

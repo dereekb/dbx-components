@@ -1,6 +1,6 @@
 ---
 name: package-refs
-description: "How a package ships its own agent docs (dbx-claude refs) inside its npm package, so the doc an agent reads matches the installed version. Covers the layout (`refs/<name>/REF.md` plus flat `references/<doc>.md` sub-docs), the `package.json` `dbxClaude.refs` declaration (only `name` + `triggers`; packages can only suggest), the rollup asset line, embedding the same files in a CLI bundle with `?raw` imports and an esbuild `.md` text loader, the shared `<cli> docs [topic]` command (`createPackageRefsDocsCommand`, renamable with `commandName` because `runCli` app CLIs reserve `docs` for the app API's docs), the `validatePackageRefs` spec, how dbx-claude discovers and resolves package refs (`references.packages`, precedence, ids, shadowing), and moving a bundled dbx-claude ref into its package. Also package services: the names-only service definitions (`services/<id>.json` + `dbxClaude.services`) of the external services and config a package's code reads, their field reference, the rollup / `ng-package.json` asset lines, and verifying them with `dbx-claude services check`. Ships with `@dereekb/dbx-cli`."
+description: "How a package ships its own agent docs (dbx-claude refs) inside its npm package, so the doc an agent reads matches the installed version. Covers the layout (`refs/<name>/REF.md` plus flat `references/<doc>.md` sub-docs), the `package.json` `dbxClaude.refs` declaration (only `name` + `triggers`; packages can only suggest), the rollup asset line, embedding the same files in a CLI bundle with `?raw` imports and an esbuild `.md` text loader, the shared `<cli> docs [topic]` command (`createPackageRefsDocsCommand`, renamable with `commandName` because `runCli` app CLIs reserve `docs` for the app API's docs), the `validatePackageRefs` spec, how dbx-claude discovers and resolves package refs (`references.packages`, precedence, ids, shadowing), and moving a bundled dbx-claude ref into its package. Also package services: the names-only service definitions (`services/<id>.json` + `dbxClaude.services`) of the external services and config a package's code reads, their field reference, the rollup / `ng-package.json` asset lines, and verifying them with `dbx-claude services check`. Also the release migration notes `@dereekb/util` ships (`migration-notes/<version>.json` + `dbxClaude.migrationNotes`): editing a record, writing a `detect` check, and dropping a note. Ships with `@dereekb/dbx-cli`."
 ---
 
 # Package-shipped refs
@@ -9,7 +9,8 @@ A package can ship its own agent docs ("refs") inside its npm package. dbx-claud
 project's installed dependencies, so the doc an agent reads always matches the installed version. A
 package with a CLI also embeds the same files in its bundle and prints them with `<cli> docs`. The
 same mechanism ships *service definitions*: names-only descriptions of the external services and env
-config the package's code reads (see "Package services").
+config the package's code reads (see "Package services"), and *release migration notes* (see "Release
+migration notes").
 
 This is for authors of `@dereekb/*` packages, and of any package a dbx-claude project consumes. The
 first adopters are `@dereekb/microsoft` (`msgraph-cli`) and `@dereekb/dbx-cli` (this doc).
@@ -265,6 +266,52 @@ ng-packagr resolves `input` from the `ng-package.json` folder, so Angular packag
 `dbx-claude services show <id>` reads right, and `dbx-claude services status` marks none of the
 package's keys as "not declared". After a build, `dist/packages/<pkg>/services/<id>.json`
 exists and the dist `package.json` keeps `dbxClaude.services`.
+
+## Release migration notes
+
+`@dereekb/util` ships what each release asks of an app: `packages/util/migration-notes/<version>.json`,
+declared with `"dbxClaude": { "migrationNotes": "migration-notes" }`. One package carries the notes of
+all `@dereekb/*` packages, and `util` is the one every app installs. An app lists what it still has to do
+with `dbx-claude migration-notes check` or the `dbx-claude-migration-notes` tool.
+
+**Where notes come from.** Sessions declare them with `dbx-claude-log` `migrationNotes`. The release
+train's prep commit writes the record of the new version and the matching block of `VERSION_MIGRATION.md`.
+Do not edit that block: the next write replaces it. `migrationNotes` in `.dbx-claude/dbx-claude.json`
+sets the folder, the doc, and which commits must declare notes.
+
+**Editing a record.** The file is the source of truth once it exists, so fix a note there:
+
+- Reword a note freely, but never change its `id`: apps store their decisions under it.
+- Add a missing note with `"source": "manual"` and its `commits`. A commit a note names leaves
+  `undeclared`.
+- Move a note that does not belong in the release (its change was reverted) to `dropped`, with a
+  `reason`. In the record of the next release, a deleted note comes back with the next write.
+- Set `"every": true` on a step that repeats on every upgrade, such as regenerating manifests.
+- The records are public on npm. Never name an app, its files or its open problems.
+
+Then run `dbx-claude migration-notes write`, which refreshes the doc and must not change the record.
+
+**`detect`** lets the check decide for an app instead of asking someone to look. Prefer one on every
+`required` and `check` note. It holds lists of probes, `{ "files": <globs>, "match"?: <regex>, "absent"?: true }`:
+
+- `applies`: the note concerns the app only when all of these match.
+- `needed`: work is left while any of these matches.
+- `done`: done when all of these match. Read only without `needed`.
+
+```json
+"detect": {
+  "applies": [{ "files": "apps/*-cli/project.json" }],
+  "needed": [{ "files": "apps/*-cli/project.json", "match": "\"thirdParty\":\\s*false" }]
+}
+```
+
+Test for the old state in `needed` rather than for one new form in `done`, and run the check against a
+real app that has the change and one that does not. `{version}` in a `match` is the version the app
+moves to. For a scaffolded file `detect` is the only way to decide, because apps do not install
+`@dereekb/dbx-components-cli`.
+
+**Build wiring.** `packages/util/rollup.config.cjs` copies the folder:
+`{ glob: '*.json', input: 'packages/util/migration-notes', output: 'migration-notes' }`.
 
 ## Moving a bundled dbx-claude ref into its package
 

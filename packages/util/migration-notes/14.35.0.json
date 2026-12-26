@@ -1,0 +1,258 @@
+{
+  "schema": 1,
+  "upstream": "dbx-components",
+  "version": "14.35.0",
+  "from": "v14.34.0-dev",
+  "to": "v14.35.0-dev",
+  "notes": [
+    {
+      "id": "14.35.0/openrouter-agent-1-x-migration/required",
+      "kind": "required",
+      "feature": "openrouter agent 1.x migration",
+      "packages": ["@dereekb/openrouter"],
+      "note": "@dereekb/openrouter no longer re-exports convertToolsToAPIFormat (it is not public in @openrouter/agent 1.x). Pass hosted tools through config.tools; they are wrapped with serverTool() and sent through callModel. Apps must install the @openrouter/agent ^1.3.2 peer next to @openrouter/sdk ^1.5.225.",
+      "commits": ["d9e3a3b67"],
+      "source": "session"
+    },
+    {
+      "id": "14.35.0/openrouter-agent-1-x-migration/check",
+      "kind": "check",
+      "feature": "openrouter agent 1.x migration",
+      "packages": ["@dereekb/openrouter", "@dereekb/openrouter/firebase-server"],
+      "note": "A manual tool (execute: false) without requireApproval now parks the run at AWAITING_ASYNC_TOOLS with its call in ptc, instead of completing without the tool result. Check run tasks that relied on the old behaviour.",
+      "commits": ["d9e3a3b67"],
+      "source": "session"
+    },
+    {
+      "id": "14.35.0/openrouter-agent-1-x-migration/check-2",
+      "kind": "check",
+      "feature": "openrouter agent 1.x migration",
+      "packages": ["@dereekb/openrouter"],
+      "note": "Apps that install @dereekb/openrouter must now also install the @openrouter/agent ^1.3.2 peer, and need @openrouter/sdk ^1.5.225. Agent-loop runs now cap at 5 steps by default (DEFAULT_OPENROUTER_MAX_STEPS) unless the config sets maxSteps; check that multi-step tool runs still finish within the cap.",
+      "commits": ["d9e3a3b67"],
+      "source": "session"
+    },
+    {
+      "id": "14.35.0/openrouter-agent-1-x-migration/new",
+      "kind": "new",
+      "feature": "openrouter agent 1.x migration",
+      "packages": ["@dereekb/openrouter"],
+      "note": "New exports: DEFAULT_OPENROUTER_MAX_STEPS (5, applied when maxSteps is unset), serverTool, and the ServerToolConfig type.",
+      "commits": ["d9e3a3b67"],
+      "source": "session"
+    },
+    {
+      "id": "14.35.0/package-service-definitions/new",
+      "kind": "new",
+      "feature": "package service definitions",
+      "packages": ["@dereekb/nestjs", "@dereekb/analytics", "@dereekb/dbx-analytics", "@dereekb/dbx-web", "@dereekb/dbx-firebase", "@dereekb/firebase-server", "@dereekb/zoho", "@dereekb/zoom", "@dereekb/calcom", "@dereekb/trello", "@dereekb/microsoft", "@dereekb/discord", "@dereekb/openrouter", "@dereekb/llm"],
+      "note": "@dereekb packages now ship services/<id>.json and declare them in package.json dbxClaude.services. A dbx-claude project that installs them gets the service registry (`dbx-claude services`) with no copy, and can add consumers in its own .dbx-claude/services.json.",
+      "commits": ["7fc761168", "0400c2503"],
+      "source": "session"
+    },
+    {
+      "id": "14.35.0/setup-zoho-env-keys/check",
+      "kind": "check",
+      "feature": "setup-zoho env keys",
+      "packages": ["@dereekb/dbx-components-cli"],
+      "note": "A project that already ran scripts/zoho/setup-zoho.mjs from an older CLI should delete the \"# === Zoho ===\" block it appended to .env.prod and .env.staging (those placeholder ZOHO_API_URL / ZOHO_<PRODUCT>_ACCOUNTS_* values shadow the CI credentials in deployed functions). New scaffolds get the fixed script, which writes only to .env.",
+      "commits": ["e47726607"],
+      "source": "session"
+    },
+    {
+      "id": "14.35.0/notification-short-links/check",
+      "kind": "check",
+      "feature": "notification short links",
+      "packages": ["@dereekb/firebase-server/model"],
+      "note": "sendNotification now sets inputContext.recipient.uid on email, text and notification summary messages for user recipients (previously push only). A message function that used recipient.uid to mean \"this is a push message\" must stop doing so. Entries created earlier without an owner (o: null) stay unowned until they expire (60 days by default); there is no data migration.",
+      "commits": ["1ab7444d0"],
+      "source": "session"
+    },
+    {
+      "id": "14.35.0/notification-short-links/check-2",
+      "kind": "check",
+      "feature": "notification short links",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "The short link page's snackbar now always shows a dismiss button (snackbarDismissLabel, default 'Close').",
+      "commits": ["1ab7444d0"],
+      "source": "session"
+    },
+    {
+      "id": "14.35.0/notification-short-links/adopt",
+      "kind": "adopt",
+      "feature": "notification short links",
+      "packages": ["@dereekb/firebase-server/model"],
+      "note": "Custom short domain (e.g. https://go.example.com/j-a8Kd02Lm): build the factory base with notificationShortLinkBaseUrl({ shortLinkUrl: process.env[NOTIFICATION_SHORT_LINK_URL_ENV_KEY], clientUrl, path }) and set NOTIFICATION_SHORT_LINK_URL only where the domain exists (usually .env.prod). Add a redirect-only hosting target (no public): { \"target\": \"shortlink-prod\", \"redirects\": [ { \"source\": \"/:key\", \"destination\": \"https://app.example.com/s/:key\", \"type\": 302 }, { \"source\": \"**\", \"destination\": \"https://app.example.com\", \"type\": 302 } ] } — use 302, Hosting defaults to 301 which browsers cache permanently. Add the .firebaserc target, run firebase hosting:sites:create <site>, connect the custom domain in the console, and deploy with firebase deploy --only hosting:shortlink-prod. CLIENT_APP_URL must be the URL people open (locally the Angular dev server).",
+      "commits": ["1ab7444d0"],
+      "source": "session"
+    },
+    {
+      "id": "14.35.0/notification-short-links/adopt-2",
+      "kind": "adopt",
+      "feature": "notification short links",
+      "packages": ["@dereekb/firebase/test"],
+      "note": "Add describeNotificationRedirectEntryFirestoreRulesTests({ f }) to your firestore rules spec (apps that limit unowned entries to admins pass unownedEntriesReadableBySignedInUsers: false, adminToken: <admin claims>). Without a rules spec, check by hand against the emulator: curl -H \"Authorization: Bearer <unsigned JWT with user_id>\" \"http://localhost:<firestorePort>/v1/projects/<id>/databases/(default)/documents/nre/<id>\" — expected owner 200, other user 403, no auth 403, missing id + signed in 404, missing id + no auth 403. If you passed an explicit owner as a stopgap because recipient.uid was missing on texts, you can return to uid: inputContext.recipient.uid (keep o for contact-only recipients).",
+      "commits": ["1ab7444d0"],
+      "source": "session"
+    },
+    {
+      "id": "14.35.0/notification-short-links/adopt-3",
+      "kind": "adopt",
+      "feature": "notification short links",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "Set snackbarPersistent: true in the redirect config (provideDbxFirebaseNotifications({ redirect })) to keep the expired / not-yours message until the person closes it; snackbarDuration <= 0 also means persistent. The default still closes after 6 seconds.",
+      "commits": ["1ab7444d0"],
+      "source": "session"
+    },
+    {
+      "id": "14.35.0/notification-short-links/new",
+      "kind": "new",
+      "feature": "notification short links",
+      "packages": ["@dereekb/firebase"],
+      "note": "notificationMessageInputContextForDeliveryMethod({ method, uid, name, emailAddress, phoneNumber, notificationSummaryId }) builds exactly the NotificationMessageInputContext the sender passes: uid + n + only the method's own address (e for email, t for text, s for summary, none for push). Use it in message-function specs instead of hand-written contexts.",
+      "commits": ["1ab7444d0"],
+      "source": "session"
+    },
+    {
+      "id": "14.35.0/notification-short-links/new-2",
+      "kind": "new",
+      "feature": "notification short links",
+      "packages": ["@dereekb/firebase-server/model"],
+      "note": "ExpandedNotificationRecipientBase.uid (set on email/text/summary entries of user recipients). NOTIFICATION_SHORT_LINK_URL_ENV_KEY ('NOTIFICATION_SHORT_LINK_URL'), DEFAULT_NOTIFICATION_SHORT_LINK_PATH ('/s') and notificationShortLinkBaseUrl({ shortLinkUrl, clientUrl, path }), which returns the short domain when set, else <clientUrl><path>.",
+      "commits": ["1ab7444d0"],
+      "source": "session"
+    },
+    {
+      "id": "14.35.0/notification-short-links/new-3",
+      "kind": "new",
+      "feature": "notification short links",
+      "packages": ["@dereekb/firebase/test", "@dereekb/firebase-server/test"],
+      "note": "describeNotificationRedirectEntryFirestoreRulesTests({ f, ownerUid?, otherUid?, ownershipKeyForUid?, unownedEntriesReadableBySignedInUsers?, adminToken? }) registers a reusable nre rules spec inside a firestoreRulesTestBuilder() suite. memoryNotificationTextSendService() / memoryNotificationEmailSendService() record every message for specs that go through sendNotification.",
+      "commits": ["1ab7444d0"],
+      "source": "session"
+    },
+    {
+      "id": "14.35.0/notification-short-links/new-4",
+      "kind": "new",
+      "feature": "notification short links",
+      "packages": ["@dereekb/dbx-cli"],
+      "note": "dbx_notification_m_validate_app warning NOTIF_REDIRECT_ENTRY_RULE_DENIES_MISSING_ENTRY: the match /nre/{...} block grants reads but has no resource == null, so the short link page shows the not-owner message for every expired link. DbxFirebaseNotificationRedirectComponent is now in the UI catalog (firebase-notification-redirect). The dbx-components-cli OIDC/MCP add-ons no longer add API rewrites to redirect-only hosting targets.",
+      "commits": ["1ab7444d0"],
+      "source": "session"
+    },
+    {
+      "id": "14.35.0/post-login-return-url/check",
+      "kind": "check",
+      "feature": "post-login return URL",
+      "packages": ["@dereekb/dbx-core"],
+      "note": "On by default for every app using provideDbxAppAuth / provideDbxAppAuthRouter: the built-in auth guards (enableHasAuthStateHook, enableHasAuthRoleHook, enableIsLoggedInHook) store the requested URL in sessionStorage under 'dbx.auth.returnUrl', and the loggedIn effect now calls goToReturnUrlOrApp() instead of goToApp(). Opt out with returnUrl: false. Give each app a distinct returnUrl.storageKey when several dbx apps share one origin.",
+      "commits": ["ba8a2f133"],
+      "source": "session"
+    },
+    {
+      "id": "14.35.0/post-login-return-url/check-2",
+      "kind": "check",
+      "feature": "post-login return URL",
+      "packages": ["@dereekb/dbx-core"],
+      "note": "DbxAppAuthRouterService now injects DbxAuthService and DbxAppAuthReturnUrlService. Tests that construct DbxAppAuthRouterService must provide a DbxAuthService (with authUserState$ and onLogOut$) and a DbxRouterService with transitions$ and params$.",
+      "commits": ["ba8a2f133"],
+      "source": "session"
+    },
+    {
+      "id": "14.35.0/post-login-return-url/check-3",
+      "kind": "check",
+      "feature": "post-login return URL",
+      "packages": ["@dereekb/dbx-core"],
+      "note": "DbxUIRouterService.go() now treats a string ref that starts with '/' as an in-app URL and navigates it with urlService.url() (resolving once handed off), instead of passing it to StateService.go() where it silently failed. Auth hook redirectTo SegueRefs now also pass their refOptions to $state.target.",
+      "commits": ["ba8a2f133"],
+      "source": "session"
+    },
+    {
+      "id": "14.35.0/post-login-return-url/adopt",
+      "kind": "adopt",
+      "feature": "post-login return URL",
+      "packages": ["@dereekb/dbx-core"],
+      "note": "Declare the return param (?target) on the login state, on any alias state the defaultRedirectTarget goes through, and on the onboarding state, so the target shows in the URL and survives a new tab. Replace hard-coded post-onboarding navigation (go('app')) with DbxAppAuthRouterService.goToReturnUrlOrApp().",
+      "commits": ["ba8a2f133"],
+      "source": "session"
+    },
+    {
+      "id": "14.35.0/post-login-return-url/new",
+      "kind": "new",
+      "feature": "post-login return URL",
+      "packages": ["@dereekb/dbx-core"],
+      "note": "New API: toSafeAuthReturnUrl, DbxAppAuthReturnUrl, DbxAppAuthReturnUrlConfig, DBX_APP_AUTH_RETURN_URL_CONFIG_TOKEN, DbxAppAuthReturnUrlService, defaultDbxAppAuthReturnUrlStorage, DbxAppAuthRouterService.goToReturnUrlOrApp(), AuthTransitionHookConfig.shouldCaptureReturnUrl, authTransitionRequestedUrl, readAuthTransitionReturnUrlParam, isUrlSourcedAuthTransition, and the returnUrl option on ProvideDbxAppAuthRouterConfig.",
+      "commits": ["ba8a2f133"],
+      "source": "session"
+    },
+    {
+      "id": "14.35.0/auth-emulator-through-localhost/check",
+      "kind": "check",
+      "feature": "auth emulator through localhost",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "The web app now reaches the Auth emulator at `localhost` when the configured emulator host is `0.0.0.0`. Change a Content-Security-Policy or a test that names `http://0.0.0.0:<auth port>`, or set `allow0000ToLocalhost: false` in the emulators config to keep the old address.",
+      "appliesWhen": "apps whose emulators config uses the host 0.0.0.0",
+      "why": "browsers partition the emulator iframe's storage when it is not same-site with the app, and getRedirectResult() then returns null",
+      "commits": ["403659a8f"],
+      "source": "manual"
+    },
+    {
+      "id": "14.35.0/env-prod-overrides-ci-values/check",
+      "kind": "check",
+      "feature": ".env.prod overrides CI values",
+      "packages": ["@dereekb/dbx-components-cli"],
+      "note": "Delete every secret and placeholder secret from `.env.prod` and `.env.staging`, and keep only plain values there. The deploy copies the file beside the generated `.env` and the Firebase CLI loads it last, so any key in it replaces the value CI set.",
+      "appliesWhen": "apps that keep a .env.prod or .env.staging with a secret, token or API key in it",
+      "detect": {
+        "applies": [
+          {
+            "files": [".env.prod", ".env.staging"],
+            "match": "^\\w*(?:SECRET|TOKEN|PASSWORD|API_KEY)\\w*="
+          }
+        ]
+      },
+      "commits": ["3708fdb2f"],
+      "source": "manual"
+    },
+    {
+      "id": "14.35.0/env-prod-overrides-ci-values/adopt",
+      "kind": "adopt",
+      "feature": ".env.prod overrides CI values",
+      "packages": ["@dereekb/dbx-components-cli"],
+      "note": "Copy `assertHasNoShadowedEnvironmentValues` and its call from the new `make-env.js` template. The build then stops when a key in `.env.<specifier>` contradicts the environment's `KEY_PROD` or `KEY_prod` value.",
+      "appliesWhen": "apps with their own make-env.js",
+      "detect": {
+        "applies": [
+          {
+            "files": "make-env.*"
+          }
+        ],
+        "done": [
+          {
+            "files": "make-env.*",
+            "match": "\\bassertHasNoShadowedEnvironmentValues\\b"
+          }
+        ]
+      },
+      "commits": ["3708fdb2f"],
+      "source": "manual"
+    }
+  ],
+  "dropped": [
+    {
+      "id": "14.35.0/package-services-validation/new",
+      "kind": "new",
+      "feature": "package services validation",
+      "note": "validatePackageServices({ packageRoot, modules?, ignoreConstants?, constantNameRegex? }) from @dereekb/dbx-cli checks a package's shipped services/<id>.json definitions and that its exported env-key constants are declared. Call it from a spec; add \"!dbx-cli\" to that project's implicitDependencies when its production code does not import dbx-cli.",
+      "reason": "reverted by 5d131fdc9 before the release"
+    },
+    {
+      "id": "14.35.0/package-refs-ng-package-asset/check",
+      "kind": "check",
+      "feature": "package refs ng-package asset",
+      "note": "validatePackageRefs now checks ng-package.json assets instead of rollup.config.cjs when the package has an ng-package.json; rollup packages are unchanged.",
+      "reason": "reverted by 5d131fdc9 before the release"
+    }
+  ],
+  "undeclared": ["9ebeb06a3 build(deps): bump dependencies across workspace packages", "5d131fdc9 refactor(dbx-cli): revert validatePackageServices and package specs"]
+}

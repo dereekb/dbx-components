@@ -1,0 +1,208 @@
+{
+  "schema": 1,
+  "upstream": "dbx-components",
+  "version": "14.31.0",
+  "from": "v14.30.0-dev",
+  "to": "v14.31.0-dev",
+  "notes": [
+    {
+      "id": "14.31.0/exactoptionalpropertytypes-support/check",
+      "kind": "check",
+      "feature": "exactOptionalPropertyTypes support",
+      "packages": ["@dereekb/util", "@dereekb/date"],
+      "note": "LimitDateTimeInstance.dateRange() no longer includes start/end keys that are undefined; fetchJson request init uses body: null instead of undefined. Check any toStrictEqual assertions on these values.",
+      "commits": ["ef686a7e6"],
+      "source": "session"
+    },
+    {
+      "id": "14.31.0/exactoptionalpropertytypes-support/check-2",
+      "kind": "check",
+      "feature": "exactOptionalPropertyTypes support",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "sanitizeDbxDialogContentConfig no longer sets panelClass: undefined when no panelClass is given, so a MAT_DIALOG_DEFAULT_OPTIONS.panelClass now applies to those dialogs.",
+      "commits": ["dc8ce1256"],
+      "source": "session"
+    },
+    {
+      "id": "14.31.0/exactoptionalpropertytypes-support/check-3",
+      "kind": "check",
+      "feature": "exactOptionalPropertyTypes support",
+      "packages": ["@dereekb/dbx-web"],
+      "note": "DbxTableViewDelegate.columnFooter is now an optional property instead of an optional method; object-literal delegates are unaffected, class implementations with narrower parameter types may need adjusting.",
+      "commits": ["dc8ce1256"],
+      "source": "session"
+    },
+    {
+      "id": "14.31.0/exactoptionalpropertytypes-support/check-4",
+      "kind": "check",
+      "feature": "exactOptionalPropertyTypes support",
+      "packages": ["@dereekb/firebase"],
+      "note": "SetOptionsMerge.merge is now optional (`merge?: boolean`) to match the Firestore SDKs; code that relied on it being a required key should still compile.",
+      "commits": ["dc8ce1256"],
+      "source": "session"
+    },
+    {
+      "id": "14.31.0/exactoptionalpropertytypes-support/new",
+      "kind": "new",
+      "feature": "exactOptionalPropertyTypes support",
+      "packages": ["@dereekb/util"],
+      "note": "New util types PartialWithUndefined<T>, DefinedValues<T>, NonNullableValues<T>. filterUndefinedValues() now returns DefinedValues<T> (or NonNullableValues<T> with filterNull=true), and filterFromPOJO(obj) with no config returns DefinedValues<T>.",
+      "commits": ["ef686a7e6"],
+      "source": "session"
+    },
+    {
+      "id": "14.31.0/exactoptionalpropertytypes/check",
+      "kind": "check",
+      "feature": "exactOptionalPropertyTypes",
+      "packages": ["@dereekb/util"],
+      "note": "`Building<T>` is now `PartialWithUndefined<Configurable<T>>`. In an app with exactOptionalPropertyTypes on, a value typed `Building<T>` no longer assigns to a strict `T`/`Maybe<T>` input (seen as an Angular template error); type it `Configurable<T>` when every key of T is optional. Apps without the flag see no change.",
+      "commits": ["27cafd18f"],
+      "source": "session"
+    },
+    {
+      "id": "14.31.0/exactoptionalpropertytypes/adopt",
+      "kind": "adopt",
+      "feature": "exactOptionalPropertyTypes",
+      "packages": ["@dereekb/util", "@dereekb/firebase", "@dereekb/dbx-web", "@dereekb/dbx-form", "@dereekb/dbx-firebase"],
+      "note": "dbx-components now compiles with exactOptionalPropertyTypes. Inbound config/input types accept an explicit `undefined` (`foo?: T | undefined`), except configs the library spreads over defaults, which stay strict on purpose. Apps can enable the flag in tsconfig.base.json; it also silences SonarJS S4782 on `?: Maybe<T>`. Sweep the app with tsc flag ON vs OFF before enabling it.",
+      "commits": ["27cafd18f", "e070a2ad8", "2866b517e", "ef2da443a", "f2f9f9314"],
+      "source": "session"
+    },
+    {
+      "id": "14.31.0/dereekb-llm-pre-release-api/new",
+      "kind": "new",
+      "feature": "@dereekb/llm pre-release API",
+      "packages": ["@dereekb/llm"],
+      "note": "Unreleased package; no consumer has published against it yet. New: defineLlmDecision<I, Q, D> descriptor type, maxOutputTokensByProvider / strategy defaultMaxOutputTokens, hintSchema, describeResponseSchemaHint, decision-request fields E on dispatcher hooks, fastFixMeta on miss rows, resolveLlmDefaultProviderId (/node), LLM_PROVIDER_COMPLETION_ONLY_KEYS, generic mapLlmModelSettings, isLlmSendFailureFinishReason. parseLlmQuotaMaxUsed is exported from the root (not /test); the OpenRouter decision strategy kind is 'openrouter-decisions'.",
+      "commits": ["918aa4070"],
+      "source": "session"
+    },
+    {
+      "id": "14.31.0/llm-pre-release-api-fixes/new",
+      "kind": "new",
+      "feature": "llm pre-release API fixes",
+      "packages": ["@dereekb/llm"],
+      "note": "@dereekb/llm is unpublished, so no consumer migration is required. New API: the defineLlmDecision descriptor type D, LlmStrategy.defaultMaxOutputTokens with maxOutputTokensByProvider, hintSchema, the dispatcher's describeResponseSchemaHint, the decision-request fields E, fastFixMeta, resolveLlmDefaultProviderId, LLM_PROVIDER_COMPLETION_ONLY_KEYS, a generic mapLlmModelSettings, and isLlmSendFailureFinishReason. The OpenRouter decision kind is 'openrouter-decisions'.",
+      "commits": ["918aa4070"],
+      "source": "session"
+    },
+    {
+      "id": "14.31.0/util-extra-set-removal/check",
+      "kind": "check",
+      "feature": "util extra-set removal",
+      "packages": ["@dereekb/util"],
+      "note": "@dereekb/util no longer declares extra-set as a peer dependency. An app that imported extra-set directly and relied on util's peer to install it must add extra-set to its own dependencies (pin ~3.2.3, or configure the JSR registry for 3.3+).",
+      "commits": ["66716152e", "a226890d2", "8fcd4eeb9", "6327db958"],
+      "source": "session"
+    },
+    {
+      "id": "14.31.0/exactoptionalpropertytypes-support/check-5",
+      "kind": "check",
+      "feature": "exactOptionalPropertyTypes support",
+      "packages": ["@dereekb/dbx-form", "@dereekb/dbx-firebase", "@dereekb/firebase-server"],
+      "note": "More values leave a key out instead of setting it to `undefined`: the props of several forge fields, `expiresAt` of `oauthResourceAuthInfoForVerifiedBearer()` and the update `sendNotification` writes. Check any `toStrictEqual` or `in` test on these values. Unset `assets` of an external connection login provider no longer overwrite the registered defaults.",
+      "commits": ["e070a2ad8", "2866b517e", "ef2da443a"],
+      "source": "manual"
+    },
+    {
+      "id": "14.31.0/pickable-maxpicks/check",
+      "kind": "check",
+      "feature": "pickable maxPicks",
+      "packages": ["@dereekb/dbx-form"],
+      "note": "A pickable chip or list field that already sets `maxPicks` now limits the picks. At the limit the unselected items are disabled, and select-all is hidden while `maxPicks` is below the number of loaded items.",
+      "appliesWhen": "apps that set maxPicks on a pickable field",
+      "why": "maxPicks was declared before, but never read",
+      "detect": {
+        "applies": [
+          {
+            "files": "**/*.ts",
+            "match": "\\bmaxPicks\\b"
+          }
+        ]
+      },
+      "commits": ["9b7f8bffb"],
+      "source": "manual"
+    },
+    {
+      "id": "14.31.0/pickable-maxpicks/check-2",
+      "kind": "check",
+      "feature": "pickable maxPicks",
+      "packages": ["@dereekb/dbx-form"],
+      "note": "Pickable fields changed how they write their value: the list keeps picks that the filter hides and values that are not loaded, select-all adds or removes the visible items instead of replacing the value, `asArrayValue: false` renders a single choice, and a refused pick no longer writes the field.",
+      "appliesWhen": "apps that use dbxForgePickableChipField or dbxForgePickableListField",
+      "detect": {
+        "applies": [
+          {
+            "files": "**/*.ts",
+            "match": "\\bdbxForgePickable(?:Chip|List)Field\\b"
+          }
+        ]
+      },
+      "commits": ["9b7f8bffb"],
+      "source": "manual"
+    },
+    {
+      "id": "14.31.0/pickable-maxpicks/check-3",
+      "kind": "check",
+      "feature": "pickable maxPicks",
+      "packages": ["@dereekb/dbx-form"],
+      "note": "A test that clicks a pickable chip must click its inner button, or use `MatChipOptionHarness`. The value of a chip or list option is now the item key.",
+      "appliesWhen": "apps with specs that click a pickable chip",
+      "detect": {
+        "applies": [
+          {
+            "files": "**/*.spec.ts",
+            "match": "mat-chip-option|MatChipOption"
+          }
+        ]
+      },
+      "commits": ["9b7f8bffb"],
+      "source": "manual"
+    },
+    {
+      "id": "14.31.0/pickable-maxpicks/check-4",
+      "kind": "check",
+      "feature": "pickable maxPicks",
+      "packages": ["@dereekb/dbx-form"],
+      "note": "Remove `changeSelectionModeToViewOnDisabled` from pickable field props. It was never read, and it is gone from the type.",
+      "detect": {
+        "needed": [
+          {
+            "files": "**/*.ts",
+            "match": "\\bchangeSelectionModeToViewOnDisabled\\b"
+          }
+        ]
+      },
+      "commits": ["9b7f8bffb"],
+      "source": "manual"
+    },
+    {
+      "id": "14.31.0/pickable-maxpicks/adopt",
+      "kind": "adopt",
+      "feature": "pickable maxPicks",
+      "packages": ["@dereekb/dbx-form"],
+      "note": "Replace a pick limit built from `sortItems` and `filterSelectedValues` with `maxPicks`. Add `maxLength` (and `validationMessages.maxLength`) to also refuse a longer value.",
+      "appliesWhen": "apps that limit the picks of a pickable field themselves",
+      "detect": {
+        "applies": [
+          {
+            "files": "**/*.ts",
+            "match": "\\bdbxForgePickable(?:Chip|List)Field\\b"
+          }
+        ]
+      },
+      "commits": ["9b7f8bffb"],
+      "source": "manual"
+    },
+    {
+      "id": "14.31.0/pickable-maxpicks/new",
+      "kind": "new",
+      "feature": "pickable maxPicks",
+      "packages": ["@dereekb/dbx-form"],
+      "note": "`maxPicks` on `dbxForgePickableChipField` and `dbxForgePickableListField` limits how many items can be picked.",
+      "commits": ["9b7f8bffb"],
+      "source": "manual"
+    }
+  ],
+  "undeclared": []
+}
