@@ -1,7 +1,7 @@
-import { afterRenderEffect, computed, Directive, effect, inject, input, untracked } from '@angular/core';
+import { afterRenderEffect, computed, Directive, effect, ElementRef, inject, input, NgZone, untracked } from '@angular/core';
 import { DbxLayoutBoxesCanvasComponent, type DbxLayoutBoxesBoxChange, type DbxLayoutBoxItemId } from '@dereekb/dbx-web/layout-boxes';
 import { clean } from '@dereekb/dbx-core';
-import { type Maybe } from '@dereekb/util';
+import { areEqualPOJOValues, type Maybe } from '@dereekb/util';
 import { type DbxEditorAddress } from './editor';
 import { DbxEditorCanvas, type DbxEditorCanvasRefusal } from './editor.canvas';
 import { dbxEditorDragDraft, type DbxEditorDragDraftConfig } from './editor.drag.draft';
@@ -24,13 +24,16 @@ export interface DbxEditorBoxesConfig<D, E> extends Pick<DbxEditorDragDraftConfi
  * - What is pressed on the canvas is selected in the editor, and the other way around.
  * - Moving and resizing a box is a draft that ends as one change. So is a key that is held down.
  * - Why a box cannot be where it is shows below it.
+ * - The canvas is `nested` and takes `multiple` boxes, unless it says otherwise itself. A press takes the smallest box, a press on the selected one goes one level in, and Escape goes out again. Shift, Cmd or Ctrl adds a box.
  * - A box gets the classes that `[dbxEditorSelectable]` gives to other things: `dbx-editor-selectable-selected` (when it is not the main one), `-hovered`, `-touched` and `-news`.
  *
  * Every item needs an `id`. A box with none can be neither selected nor moved in the editor.
  *
  * With no `[dbxEditor]` around it, the canvas only shows the boxes, as with `readonly`. So the same template draws the picture for its readers and in the editor.
  *
- * Do not bind `selectedId` or `selectedIndex` beside it, and do not add `dbxEditorOwnSelection`, which it brings itself.
+ * For boxes in boxes, give the items a `parentId`, and the nodes of the document the matching `parent`.
+ *
+ * Do not bind `selectedId`, `selectedIds` or `selectedIndex` beside it, and do not add `dbxEditorOwnSelection`, which it brings itself.
  *
  * @dbxWebComponent
  * @dbxWebSlug editor-boxes
@@ -96,6 +99,8 @@ export class DbxEditorBoxesDirective<D = unknown, E = unknown> {
   private _connect(session: DbxEditorSession<D, E>, canvas: DbxEditorCanvas): void {
     const boxes = this._boxes;
     const mainIdSignal = computed(() => this._idsByAddressSignal().get(session.selectionSignal().at(-1)?.address ?? ''));
+    // none of them is the main one when something else on the page is
+    const selectedIdsSignal = computed<readonly DbxLayoutBoxItemId[]>(() => (mainIdSignal() == null ? [] : session.selectionSignal().flatMap((x) => this._idsByAddressSignal().get(x.address) ?? [])), { equal: areEqualPOJOValues });
 
     const cssClassesSignal = computed<ReadonlyMap<DbxLayoutBoxItemId, string[]>>(() => {
       const mainId = mainIdSignal();
@@ -118,7 +123,7 @@ export class DbxEditorBoxesDirective<D = unknown, E = unknown> {
       );
     });
 
-    boxes.setOverlay(computed(() => ({ placedBox: this.drag.movingSignal(), cssClasses: cssClassesSignal() })));
+    boxes.setOverlay(computed(() => ({ placedBox: this.drag.movingSignal(), cssClasses: cssClassesSignal(), nested: true, multiple: true })));
 
     const refusalSignal = computed<Maybe<DbxEditorCanvasRefusal>>(() => {
       const error = this.drag.refusalSignal();
@@ -131,18 +136,37 @@ export class DbxEditorBoxesDirective<D = unknown, E = unknown> {
     clean(canvas.registerRefusal(refusalSignal));
 
     // it also tells about what is set below, which is selected already
-    boxes.selectedId.subscribe((id) => {
-      if ((id ?? undefined) !== mainIdSignal()) {
-        const address = this._addressOf(id);
+    boxes.selectedIds.subscribe((value) => {
+      const ids = value ?? [];
+      const selectedIds = selectedIdsSignal();
+
+      if (!areEqualPOJOValues(ids, selectedIds)) {
+        const others = boxes.isAddingToSelection ? session.selectionSignal().filter((x) => !this._idsByAddressSignal().has(x.address)) : [];
         this.drag.clearRefusal();
-        session.setSelection(address == null ? [] : [address]);
+        session.setSelection([...others.map((x) => x.address), ...ids.flatMap((id) => this._addressOf(id) ?? [])]);
+        const taken = selectedIdsSignal();
+
+        // a box that stands for nothing is not selected on the canvas either
+        if (!areEqualPOJOValues(ids, taken)) {
+          boxes.selectBoxes(taken);
+        }
       }
     });
 
     effect(() => {
-      const id = mainIdSignal();
-      untracked(() => boxes.selectedId.set(id));
+      const ids = selectedIdsSignal();
+      untracked(() => boxes.selectBoxes(ids));
     });
+
+    // a press takes a box by its place, so what the pointer marks must not be only what lies on top there
+    const onPointerMove = (event: PointerEvent) => {
+      if (event.buttons === 0) {
+        canvas.setHovered(this._addressOf(boxes.boxAt(event)?.id) ?? canvas.partAround(event.target)?.addressSignal());
+      }
+    };
+    const element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    inject(NgZone).runOutsideAngular(() => element.addEventListener('pointermove', onPointerMove, { passive: true }));
+    clean(() => element.removeEventListener('pointermove', onPointerMove));
 
     boxes.boxMove.subscribe((x) => this.drag.move(x));
     boxes.boxChange.subscribe((x) => this.drag.drop(x));

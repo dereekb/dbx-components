@@ -13,6 +13,10 @@ export interface DocExtensionEditorExampleBox {
   readonly id: string;
   readonly kind: DocFormLayoutBoxKind;
   readonly label: string;
+  /**
+   * The box that it lies in. When that one is moved, this one goes along. None = it lies on the picture itself.
+   */
+  readonly parent?: Maybe<string>;
   readonly box: DbxLayoutBox;
   /**
    * Where it comes in the list. The number on the picture counts along.
@@ -56,7 +60,7 @@ export function docExtensionEditorExampleBoxesOf(picture: DocExtensionEditorExam
  * @returns The items. Each has its id, so the selection and a drag stay on their box when the list changes.
  */
 export function docExtensionEditorExamplePictureItems(picture: DocExtensionEditorExamplePicture): DbxLayoutBoxesValue<DocFormLayoutBoxData> {
-  return docExtensionEditorExampleBoxesOf(picture).map(({ id, box, kind, label }) => ({ id, box, data: { kind, label } }));
+  return docExtensionEditorExampleBoxesOf(picture).map(({ id, parent, box, kind, label }) => ({ id, parentId: parent, box, data: { kind, label } }));
 }
 
 // MARK: Editing
@@ -67,7 +71,25 @@ const DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_SKY = 0.1;
 
 function docExtensionEditorExamplePictureNodeOf(picture: DocExtensionEditorExamplePicture, address: DbxEditorAddress): Maybe<DbxEditorNode> {
   const box = picture.boxes.find((x) => x.id === address);
-  return box == null ? undefined : { address, kind: box.kind, label: box.label };
+  const parent = picture.boxes.find((x) => x.id === box?.parent)?.id; // the box around it may be gone
+  return box == null ? undefined : { address, kind: box.kind, label: box.label, parent };
+}
+
+/**
+ * Places a box. What lies in it goes along when it is moved, and stays when it is resized.
+ *
+ * @param boxes - The boxes.
+ * @param id - The box.
+ * @param box - Where it goes.
+ * @returns The boxes.
+ */
+function placeDocExtensionEditorExampleBox(boxes: readonly DocExtensionEditorExampleBox[], id: string, box: DbxLayoutBox): readonly DocExtensionEditorExampleBox[] {
+  const from = boxes.find((x) => x.id === id)?.box;
+  const isMove = from != null && from.w === box.w && from.h === box.h;
+  const placed = boxes.map((x) => (x.id === id ? { ...x, box } : x));
+  const inside = isMove ? boxes.filter((x) => x.parent === id) : [];
+  // counted from where the box was, so nothing moves when the same edit runs again
+  return inside.reduce<readonly DocExtensionEditorExampleBox[]>((all, x) => placeDocExtensionEditorExampleBox(all, x.id, moveDbxLayoutBox(x.box, { x: box.x - (from?.x ?? 0), y: box.y - (from?.y ?? 0) })), placed);
 }
 
 function editDocExtensionEditorExamplePicture(picture: DocExtensionEditorExamplePicture, edit: DocExtensionEditorExamplePictureEdit): DocExtensionEditorExamplePicture | DbxEditorRefused {
@@ -96,7 +118,7 @@ function editDocExtensionEditorExamplePicture(picture: DocExtensionEditorExample
   } else {
     switch (edit.op) {
       case 'box.place':
-        result = change({ box: edit.box });
+        result = { ...picture, boxes: placeDocExtensionEditorExampleBox(boxes, id, edit.box) };
         break;
       case 'box.move':
         result = change({ order: orderBefore(edit.before) });
@@ -121,9 +143,10 @@ export const DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_MODEL: DocExtensionEditorExamp
   cellsOf: (picture) => {
     const cells: DocExtensionEditorExampleCells = {};
 
-    picture.boxes.forEach(({ id, kind, label, box, order }) => {
+    picture.boxes.forEach(({ id, kind, label, parent, box, order }) => {
       cells[`${id}#kind`] = kind;
       cells[`${id}#label`] = label;
+      cells[`${id}#parent`] = parent;
       cells[`${id}#box`] = box;
       cells[`${id}#order`] = order;
     });
@@ -135,7 +158,7 @@ export const DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_MODEL: DocExtensionEditorExamp
     boxes: Object.keys(cells)
       .filter((x) => x.endsWith('#kind'))
       .map((x) => x.slice(0, -'#kind'.length))
-      .map((id) => ({ id, kind: cells[`${id}#kind`] as DocFormLayoutBoxKind, label: cells[`${id}#label`] as string, box: cells[`${id}#box`] as DbxLayoutBox, order: cells[`${id}#order`] as number }))
+      .map((id) => ({ id, kind: cells[`${id}#kind`] as DocFormLayoutBoxKind, label: cells[`${id}#label`] as string, parent: cells[`${id}#parent`] as Maybe<string>, box: cells[`${id}#box`] as DbxLayoutBox, order: cells[`${id}#order`] as number }))
   }),
   nodeOf: docExtensionEditorExamplePictureNodeOf,
   editsForMove: (picture, { address, container, before }: DbxEditorMove) => {
@@ -173,24 +196,32 @@ function placeDocExtensionEditorExampleBoxes(picture: DocExtensionEditorExampleP
 export type DocExtensionEditorExamplePictureTool = DbxEditorTool<DocExtensionEditorExamplePicture, DocExtensionEditorExamplePictureEdit>;
 
 /**
+ * How many boxes a tool takes at once.
+ */
+const DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_MAX_BOXES = 20;
+
+/**
  * The tools of the picture that are only a button. A tool has the name of its edit, so some have the same one.
  */
 export const DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_BUTTON_TOOLS: readonly DocExtensionEditorExamplePictureTool[] = [
-  { name: 'box.kind', label: 'Make it a thing', icon: 'category', kinds: ['person'], edits: ({ selection }) => selection.map((x) => ({ op: 'box.kind', id: x.address, kind: 'thing' })) },
-  { name: 'box.kind', label: 'Make it a person', icon: 'person', kinds: ['thing'], edits: ({ selection }) => selection.map((x) => ({ op: 'box.kind', id: x.address, kind: 'person' })) },
-  { name: 'box.place', label: 'Move to the left edge', icon: 'align_horizontal_left', kinds: ['person', 'thing'], edits: ({ document, selection }) => placeDocExtensionEditorExampleBoxes(document, selection, () => 0) },
-  { name: 'box.place', label: 'Move to the right edge', icon: 'align_horizontal_right', kinds: ['person', 'thing'], edits: ({ document, selection }) => placeDocExtensionEditorExampleBoxes(document, selection, ({ w }) => 1 - w) },
-  { name: 'box.remove', label: 'Remove', icon: 'delete', kinds: ['person', 'thing'], edits: ({ selection }) => selection.map((x) => ({ op: 'box.remove', id: x.address })) },
+  { name: 'box.kind', label: 'Make it a thing', icon: 'category', kinds: ['person'], max: DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_MAX_BOXES, edits: ({ selection }) => selection.map((x) => ({ op: 'box.kind', id: x.address, kind: 'thing' })) },
+  { name: 'box.kind', label: 'Make it a person', icon: 'person', kinds: ['thing'], max: DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_MAX_BOXES, edits: ({ selection }) => selection.map((x) => ({ op: 'box.kind', id: x.address, kind: 'person' })) },
+  { name: 'box.place', label: 'Move to the left edge', icon: 'align_horizontal_left', kinds: ['person', 'thing'], max: DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_MAX_BOXES, edits: ({ document, selection }) => placeDocExtensionEditorExampleBoxes(document, selection, () => 0) },
+  { name: 'box.place', label: 'Move to the right edge', icon: 'align_horizontal_right', kinds: ['person', 'thing'], max: DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_MAX_BOXES, edits: ({ document, selection }) => placeDocExtensionEditorExampleBoxes(document, selection, ({ w }) => 1 - w) },
+  { name: 'box.remove', label: 'Remove', icon: 'delete', kinds: ['person', 'thing'], max: DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_MAX_BOXES, edits: ({ selection }) => selection.map((x) => ({ op: 'box.remove', id: x.address })) },
   { name: 'box.add', label: 'Add a box', icon: 'add_box', kinds: ['person', 'thing'], min: 0, edits: () => [{ op: 'box.add', kind: 'thing', label: 'New box', box: DEFAULT_DBX_LAYOUT_BOX_NEW_BOX }] }
 ];
 
 // MARK: Example
 const DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE: DocExtensionEditorExamplePicture = {
-  nextNumber: 4,
+  nextNumber: 7,
   boxes: [
     { id: 'box-1', kind: 'person', label: 'Ada', order: 1, box: { x: 0.1, y: 0.35, w: 0.16, h: 0.6 } },
     { id: 'box-2', kind: 'thing', label: 'House', order: 2, box: { x: 0.57, y: 0.25, w: 0.32, h: 0.5 } },
-    { id: 'box-3', kind: 'thing', label: 'Sun', order: 3, box: { x: 0.75, y: 0.08, w: 0.15, h: 0.24 } }
+    { id: 'box-3', kind: 'thing', label: 'Sun', order: 3, box: { x: 0.75, y: 0.08, w: 0.15, h: 0.24 } },
+    { id: 'box-4', kind: 'thing', label: 'Door', order: 4, parent: 'box-2', box: { x: 0.7, y: 0.55, w: 0.06, h: 0.2 } },
+    { id: 'box-5', kind: 'thing', label: 'Door knob', order: 5, parent: 'box-4', box: { x: 0.745, y: 0.645, w: 0.008, h: 0.014 } },
+    { id: 'box-6', kind: 'thing', label: 'Horizon', order: 6, box: { x: 0, y: 0.745, w: 1, h: 0.01 } }
   ]
 };
 

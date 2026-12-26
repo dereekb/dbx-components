@@ -41,6 +41,12 @@ export interface DbxLayoutBoxItem<T = unknown> {
    * A box with no id is known by its index.
    */
   readonly id?: Maybe<DbxLayoutBoxItemId>;
+  /**
+   * The id of the box that this one lies in, such as the box of a window in the box of its house. None = it lies on the canvas itself, as does one whose parent is not in the list.
+   *
+   * It decides what a press reaches when the canvas is `nested`. The place of a box is a fraction of the canvas either way.
+   */
+  readonly parentId?: Maybe<DbxLayoutBoxItemId>;
   readonly box: DbxLayoutBox;
   readonly data: T;
 }
@@ -69,7 +75,7 @@ export type DbxLayoutBoxCorner = 'nw' | 'ne' | 'sw' | 'se';
 export const DBX_LAYOUT_BOX_CORNERS: readonly DbxLayoutBoxCorner[] = ['nw', 'ne', 'sw', 'se'];
 
 /**
- * The smallest side a resize leaves on a box, as a fraction of the canvas.
+ * The smallest side a resize leaves on a box, as a fraction of the canvas. A box that is thinner already can stay as thin as it is.
  */
 export const DBX_LAYOUT_BOX_MIN_SIDE: PercentDecimal = 0.02;
 
@@ -97,6 +103,22 @@ export const DEFAULT_DBX_LAYOUT_BOX_NEW_BOX: DbxLayoutBox = { x: 0.35, y: 0.35, 
  * The canvas used when none is configured: a square.
  */
 export const DEFAULT_DBX_LAYOUT_BOXES_CANVAS_SIZE: DbxLayoutBoxesCanvasSize = { width: 1, height: 1 };
+
+// MARK: Zoom
+/**
+ * How large the picture of a canvas is drawn, where 1 shows all of it.
+ */
+export type DbxLayoutBoxesZoom = number;
+
+/**
+ * The largest zoom of a canvas.
+ */
+export const DBX_LAYOUT_BOXES_MAX_ZOOM: DbxLayoutBoxesZoom = 8;
+
+/**
+ * How much larger one press on a zoom button or key makes the picture.
+ */
+export const DBX_LAYOUT_BOXES_ZOOM_STEP = 1.5;
 
 // MARK: Presentation
 /**

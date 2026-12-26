@@ -2096,6 +2096,71 @@
       "componentScope": "layout-boxes"
     },
     {
+      "cssVariable": "--dbx-layout-boxes-canvas-zoom-current",
+      "source": "dbx-web",
+      "role": "misc",
+      "intents": [
+        "layout boxes canvas zoom current"
+      ],
+      "description": "Component-scoped override point (`layout-boxes`) read in `packages/dbx-web/src/lib/extension/layout-boxes/_layout-boxes.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `1`.",
+      "defaults": {
+        "light": "1"
+      },
+      "componentScope": "layout-boxes"
+    },
+    {
+      "cssVariable": "--dbx-layout-boxes-handle-press-edge-current",
+      "source": "dbx-web",
+      "role": "misc",
+      "intents": [
+        "layout boxes handle press edge current"
+      ],
+      "description": "Component-scoped token (`layout-boxes`) declared in `packages/dbx-web/src/lib/extension/layout-boxes/_layout-boxes.scss`. Add a sassdoc `///` block above the declaration for richer guidance.",
+      "defaults": {
+        "light": "calc((var(--dbx-layout-boxes-handle-press-size-current) - var(--dbx-layout-boxes-handle-size, 12px)) / 2)"
+      },
+      "componentScope": "layout-boxes"
+    },
+    {
+      "cssVariable": "--dbx-layout-boxes-handle-press-size-current",
+      "source": "dbx-web",
+      "role": "size",
+      "intents": [
+        "layout boxes handle press size current"
+      ],
+      "description": "Component-scoped token (`layout-boxes`) declared in `packages/dbx-web/src/lib/extension/layout-boxes/_layout-boxes.scss`. Add a sassdoc `///` block above the declaration for richer guidance.",
+      "defaults": {
+        "light": "var(--dbx-layout-boxes-handle-size, 12px)"
+      },
+      "componentScope": "layout-boxes"
+    },
+    {
+      "cssVariable": "--dbx-layout-boxes-handle-room-x-current",
+      "source": "dbx-web",
+      "role": "misc",
+      "intents": [
+        "layout boxes handle room x current"
+      ],
+      "description": "Component-scoped override point (`layout-boxes`) read in `packages/dbx-web/src/lib/extension/layout-boxes/_layout-boxes.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `1000`.",
+      "defaults": {
+        "light": "1000"
+      },
+      "componentScope": "layout-boxes"
+    },
+    {
+      "cssVariable": "--dbx-layout-boxes-handle-room-y-current",
+      "source": "dbx-web",
+      "role": "misc",
+      "intents": [
+        "layout boxes handle room y current"
+      ],
+      "description": "Component-scoped override point (`layout-boxes`) read in `packages/dbx-web/src/lib/extension/layout-boxes/_layout-boxes.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `1000`.",
+      "defaults": {
+        "light": "1000"
+      },
+      "componentScope": "layout-boxes"
+    },
+    {
       "cssVariable": "--dbx-layout-boxes-handle-size",
       "source": "dbx-web",
       "role": "size",
@@ -2105,6 +2170,32 @@
       "description": "Component-scoped override point (`layout-boxes`) read in `packages/dbx-web/src/lib/extension/layout-boxes/_layout-boxes.scss` — set it (from an app, or via the owning dbx directive where one exists) to override; unset, it falls back to `12px`.",
       "defaults": {
         "light": "12px"
+      },
+      "componentScope": "layout-boxes"
+    },
+    {
+      "cssVariable": "--dbx-layout-boxes-handle-x-current",
+      "source": "dbx-web",
+      "role": "misc",
+      "intents": [
+        "layout boxes handle x current"
+      ],
+      "description": "Component-scoped token (`layout-boxes`) declared in `packages/dbx-web/src/lib/extension/layout-boxes/_layout-boxes.scss`. Add a sassdoc `///` block above the declaration for richer guidance.",
+      "defaults": {
+        "light": "calc(var(--dbx-layout-boxes-handle-size, 12px) / -2)"
+      },
+      "componentScope": "layout-boxes"
+    },
+    {
+      "cssVariable": "--dbx-layout-boxes-handle-y-current",
+      "source": "dbx-web",
+      "role": "misc",
+      "intents": [
+        "layout boxes handle y current"
+      ],
+      "description": "Component-scoped token (`layout-boxes`) declared in `packages/dbx-web/src/lib/extension/layout-boxes/_layout-boxes.scss`. Add a sassdoc `///` block above the declaration for richer guidance.",
+      "defaults": {
+        "light": "calc(var(--dbx-layout-boxes-handle-size, 12px) / -2)"
       },
       "componentScope": "layout-boxes"
     },

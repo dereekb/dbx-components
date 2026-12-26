@@ -1,3 +1,12 @@
+// MARK: Variables
+$handle-size: var(--dbx-layout-boxes-handle-size, 12px);
+
+// the border of a box, which its handles are placed inside of
+$box-border-width: 2px;
+
+// a side of a box that is shorter on the screen has its handles outside of the box
+$small-box-size: 40px;
+
 // MARK: Mixin
 @mixin core() {
   // dbx-layout-boxes-canvas (@dereekb/dbx-web/layout-boxes)
@@ -18,6 +27,50 @@
     border-radius: var(--mat-sys-corner-extra-small);
   }
 
+  // the part that scrolls when the picture is zoomed. The canvas around it keeps its size
+  .dbx-layout-boxes-canvas-view {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+
+  .dbx-layout-boxes-canvas-stage {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .dbx-layout-boxes-canvas-zoomable {
+    container-type: size;
+    // one finger scrolls, and two zoom the picture instead of the page
+    touch-action: pan-x pan-y;
+
+    // of the canvas and not of the view, which is smaller by its scrollbars. That would change the shape of the picture
+    .dbx-layout-boxes-canvas-stage {
+      width: calc(100cqw * var(--dbx-layout-boxes-canvas-zoom-current, 1));
+      height: calc(100cqh * var(--dbx-layout-boxes-canvas-zoom-current, 1));
+    }
+  }
+
+  .dbx-layout-boxes-canvas-zoomed .dbx-layout-boxes-canvas-view {
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+
+  @media print {
+    .dbx-layout-boxes-canvas .dbx-layout-boxes-canvas-view {
+      overflow: hidden;
+    }
+
+    .dbx-layout-boxes-canvas .dbx-layout-boxes-canvas-stage {
+      width: 100%;
+      height: 100%;
+    }
+  }
+
   .dbx-layout-boxes-canvas-image {
     position: absolute;
     inset: 0;
@@ -32,9 +85,8 @@
 
     position: absolute;
     box-sizing: border-box;
-    border: 2px solid var(--dbx-layout-boxes-box-color-resolved);
+    border: $box-border-width solid var(--dbx-layout-boxes-box-color-resolved);
     background: color-mix(in srgb, var(--dbx-layout-boxes-box-color-resolved) var(--dbx-layout-boxes-box-fill-tone, 12%), transparent);
-    touch-action: none;
     cursor: move;
 
     &:focus-visible {
@@ -50,6 +102,25 @@
   .dbx-layout-boxes-box-selected {
     border-style: dashed;
     z-index: 1;
+    // the handles ask how large the box is on the screen
+    container: dbx-layout-boxes-box / size;
+  }
+
+  // selected beside the main one, which has the handles
+  .dbx-layout-boxes-box-also-selected {
+    border-style: dashed;
+  }
+
+  // lies in a box that has to be selected first
+  .dbx-layout-boxes-box-closed {
+    border-style: dotted;
+    background: none;
+    pointer-events: none;
+  }
+
+  // a finger picked it up
+  .dbx-layout-boxes-box-held {
+    box-shadow: var(--mat-sys-level4);
   }
 
   .dbx-layout-boxes-canvas-readonly .dbx-layout-boxes-box {
@@ -66,37 +137,88 @@
   }
 
   .dbx-layout-boxes-handle {
+    // how large it is for the pointer
+    --dbx-layout-boxes-handle-press-size-current: #{$handle-size};
+    // how far the press area is larger than the handle, on each side
+    --dbx-layout-boxes-handle-press-edge-current: calc((var(--dbx-layout-boxes-handle-press-size-current) - #{$handle-size}) / 2);
+    --dbx-layout-boxes-handle-x-current: calc(#{$handle-size} / -2);
+    --dbx-layout-boxes-handle-y-current: calc(#{$handle-size} / -2);
+
     position: absolute;
-    width: var(--dbx-layout-boxes-handle-size, 12px);
-    height: var(--dbx-layout-boxes-handle-size, 12px);
+    width: $handle-size;
+    height: $handle-size;
     background: var(--dbx-layout-boxes-box-color-resolved);
     border: 1px solid var(--mat-sys-surface);
     box-sizing: border-box;
     touch-action: none;
   }
 
+  @media (any-pointer: coarse) {
+    .dbx-layout-boxes-handle {
+      --dbx-layout-boxes-handle-press-size-current: max(24px, #{$handle-size});
+
+      &::before {
+        content: '';
+        position: absolute;
+        // counts from inside of the border
+        inset: calc(var(--dbx-layout-boxes-handle-press-edge-current) * -1 - 1px);
+      }
+    }
+  }
+
+  // On a side that is small on the screen, the handles lie outside of the box and leave room between them, so the box can still be moved.
+  // At the edge of the canvas they stay on it, or they would be cut off.
+  @container dbx-layout-boxes-box (max-width: #{$small-box-size}) {
+    .dbx-layout-boxes-handle {
+      --dbx-layout-boxes-handle-x-current: max(
+        calc(-1 * (#{$handle-size} + var(--dbx-layout-boxes-handle-press-edge-current) + max(0px, (var(--dbx-layout-boxes-handle-press-size-current) - 100cqw) / 2)) - #{$box-border-width}),
+        calc(-1 * var(--dbx-layout-boxes-handle-room-x-current, 1000) * (100cqw + #{$box-border-width * 2}) - #{$box-border-width})
+      );
+    }
+  }
+
+  @container dbx-layout-boxes-box (max-height: #{$small-box-size}) {
+    .dbx-layout-boxes-handle {
+      --dbx-layout-boxes-handle-y-current: max(
+        calc(-1 * (#{$handle-size} + var(--dbx-layout-boxes-handle-press-edge-current) + max(0px, (var(--dbx-layout-boxes-handle-press-size-current) - 100cqh) / 2)) - #{$box-border-width}),
+        calc(-1 * var(--dbx-layout-boxes-handle-room-y-current, 1000) * (100cqh + #{$box-border-width * 2}) - #{$box-border-width})
+      );
+    }
+  }
+
   .dbx-layout-boxes-handle-nw {
-    left: calc(var(--dbx-layout-boxes-handle-size, 12px) / -2);
-    top: calc(var(--dbx-layout-boxes-handle-size, 12px) / -2);
+    left: var(--dbx-layout-boxes-handle-x-current);
+    top: var(--dbx-layout-boxes-handle-y-current);
     cursor: nwse-resize;
   }
 
   .dbx-layout-boxes-handle-ne {
-    right: calc(var(--dbx-layout-boxes-handle-size, 12px) / -2);
-    top: calc(var(--dbx-layout-boxes-handle-size, 12px) / -2);
+    right: var(--dbx-layout-boxes-handle-x-current);
+    top: var(--dbx-layout-boxes-handle-y-current);
     cursor: nesw-resize;
   }
 
   .dbx-layout-boxes-handle-sw {
-    left: calc(var(--dbx-layout-boxes-handle-size, 12px) / -2);
-    bottom: calc(var(--dbx-layout-boxes-handle-size, 12px) / -2);
+    left: var(--dbx-layout-boxes-handle-x-current);
+    bottom: var(--dbx-layout-boxes-handle-y-current);
     cursor: nesw-resize;
   }
 
   .dbx-layout-boxes-handle-se {
-    right: calc(var(--dbx-layout-boxes-handle-size, 12px) / -2);
-    bottom: calc(var(--dbx-layout-boxes-handle-size, 12px) / -2);
+    right: var(--dbx-layout-boxes-handle-x-current);
+    bottom: var(--dbx-layout-boxes-handle-y-current);
     cursor: nwse-resize;
+  }
+
+  .dbx-layout-boxes-zoom-buttons {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  // as wide for 100 % as for 800 %, so that no button moves under the pointer
+  .dbx-layout-boxes-zoom-buttons-reset {
+    min-width: 5rem;
+    font-variant-numeric: tabular-nums;
   }
 }
 

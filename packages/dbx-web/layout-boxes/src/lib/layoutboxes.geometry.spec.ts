@@ -1,6 +1,22 @@
 import { describe, it, expect } from 'vitest';
-import { type DbxLayoutBox, type DbxLayoutBoxesValue, DEFAULT_DBX_LAYOUT_BOX_NEW_BOX, DBX_LAYOUT_BOX_MIN_SIDE } from './layoutboxes';
-import { addDbxLayoutBoxItem, boundDbxLayoutBox, countDbxLayoutBoxItems, dbxLayoutBoxesCanvasAspectRatio, isSameDbxLayoutBox, moveDbxLayoutBox, nudgeDbxLayoutBox, removeDbxLayoutBoxItem, resizeDbxLayoutBox, updateDbxLayoutBoxItemBox, updateDbxLayoutBoxItemData } from './layoutboxes.geometry';
+import { type DbxLayoutBox, type DbxLayoutBoxesValue, type DbxLayoutBoxItem, DEFAULT_DBX_LAYOUT_BOX_NEW_BOX, DBX_LAYOUT_BOX_MIN_SIDE } from './layoutboxes';
+import {
+  addDbxLayoutBoxItem,
+  boundDbxLayoutBox,
+  boundDbxLayoutBoxesZoom,
+  countDbxLayoutBoxItems,
+  dbxLayoutBoxAt,
+  dbxLayoutBoxesCanvasAspectRatio,
+  dbxLayoutBoxesReached,
+  dbxLayoutBoxInside,
+  isSameDbxLayoutBox,
+  moveDbxLayoutBox,
+  nudgeDbxLayoutBox,
+  removeDbxLayoutBoxItem,
+  resizeDbxLayoutBox,
+  updateDbxLayoutBoxItemBox,
+  updateDbxLayoutBoxItemData
+} from './layoutboxes.geometry';
 
 interface TestData {
   readonly kind: 'person' | 'thing';
@@ -209,5 +225,103 @@ describe('countDbxLayoutBoxItems()', () => {
   it('should return 0 for missing items', () => {
     expect(countDbxLayoutBoxItems(undefined)).toBe(0);
     expect(countDbxLayoutBoxItems(null)).toBe(0);
+  });
+});
+
+describe('thin boxes', () => {
+  const thin: DbxLayoutBox = { x: 0.5, y: 0.2, w: 0.005, h: 0.4 };
+
+  it('should not make a thin side larger by itself', () => {
+    expect(resizeDbxLayoutBox(thin, { corner: 'se', delta: { x: 0, y: 0.1 } })).toEqual({ x: 0.5, y: 0.2, w: 0.005, h: 0.5 });
+    expect(resizeDbxLayoutBox(thin, { corner: 'nw', delta: { x: 0.3, y: 0 } })).toEqual(thin);
+    expect(resizeDbxLayoutBox(thin, { corner: 'se', delta: { x: 0.1, y: 0 } }).w).toBe(0.105);
+  });
+
+  it('should take a smaller side when it is allowed', () => {
+    expect(resizeDbxLayoutBox(BOX, { corner: 'se', delta: { x: -1, y: -1 } }).w).toBe(DBX_LAYOUT_BOX_MIN_SIDE);
+    expect(resizeDbxLayoutBox(BOX, { corner: 'se', delta: { x: -1, y: -1 }, minSide: 0.004 })).toEqual({ x: 0.2, y: 0.2, w: 0.004, h: 0.004 });
+    expect(resizeDbxLayoutBox(BOX, { corner: 'se', delta: { x: -1, y: -1 }, minSide: 0 }).w).toBe(0.0001); // never nothing
+    expect(nudgeDbxLayoutBox({ ...BOX, w: 0.01 }, { key: 'ArrowLeft', altKey: true }, { minSide: 0.004 })?.w).toBe(0.004);
+  });
+});
+
+describe('zoom', () => {
+  it('should bound a zoom', () => {
+    expect([0.5, 1, 2.34567, 9, Number.NaN, undefined].map(boundDbxLayoutBoxesZoom)).toEqual([1, 1, 2.346, 8, 1, 1]);
+  });
+
+  it('should nudge by as much less as the picture is larger', () => {
+    expect(nudgeDbxLayoutBox(BOX, { key: 'ArrowRight' }, { zoom: 4 })?.x).toBe(0.2025);
+    expect(nudgeDbxLayoutBox(BOX, { key: 'ArrowRight', shiftKey: true }, { zoom: 2 })?.x).toBe(0.225);
+  });
+});
+
+describe('press', () => {
+  const item = (id: string, x: number, y: number, size: number, parentId?: string): DbxLayoutBoxItem => ({ id, parentId, box: { x, y, w: size, h: size }, data: {} });
+  // a house with a door that has a knob, a window beside the door, and a sun over a corner of the house
+  const house = item('house', 0.2, 0.2, 0.6);
+  const door = item('door', 0.3, 0.3, 0.3, 'house');
+  const knob = item('knob', 0.35, 0.35, 0.05, 'door');
+  const pane = item('window', 0.62, 0.3, 0.1, 'house');
+  const sun = item('sun', 0.7, 0.1, 0.2);
+  const items = [house, door, knob, pane, sun];
+  const idsOf = (x: Iterable<DbxLayoutBoxItem>) => Array.from(x, (y) => y.id).join(' ');
+  const flat = items.map((x) => ({ ...x, parentId: undefined }));
+
+  describe('dbxLayoutBoxesReached()', () => {
+    it('should reach the boxes on the way to the selected one, and those beside each of them', () => {
+      expect(idsOf(dbxLayoutBoxesReached(items, undefined))).toBe('house sun');
+      expect(idsOf(dbxLayoutBoxesReached(items, house))).toBe('house sun');
+      expect(idsOf(dbxLayoutBoxesReached(items, door))).toBe('house door window sun');
+      expect(idsOf(dbxLayoutBoxesReached(items, knob))).toBe('house door knob window sun');
+    });
+
+    it('should reach every box when none has a parent, or one that is not there', () => {
+      expect(dbxLayoutBoxesReached(flat, undefined).size).toBe(5);
+      expect(idsOf(dbxLayoutBoxesReached([door, pane, sun], undefined))).toBe('door window sun');
+    });
+
+    it('should come to an end when boxes lie in each other', () => {
+      const [a, b, c] = [item('a', 0, 0, 1, 'b'), item('b', 0, 0, 1, 'a'), item('c', 0, 0, 1, 'c')];
+      expect(idsOf(dbxLayoutBoxesReached([a, b, c], a))).toBe('a b');
+    });
+  });
+
+  describe('dbxLayoutBoxAt()', () => {
+    it('should take the smallest box at the point, whatever their order is', () => {
+      expect(dbxLayoutBoxAt(flat, { point: { x: 0.37, y: 0.37 } })?.id).toBe('knob');
+      expect(dbxLayoutBoxAt([...flat].reverse(), { point: { x: 0.37, y: 0.37 } })?.id).toBe('knob');
+      expect(dbxLayoutBoxAt(dbxLayoutBoxesReached(items, undefined), { point: { x: 0.37, y: 0.37 } })?.id).toBe('house');
+      expect(dbxLayoutBoxAt(items, { point: { x: 0.05, y: 0.95 } })).toBeUndefined();
+    });
+
+    it('should take the later one of two that are as large, since it is drawn over the other', () => {
+      expect(dbxLayoutBoxAt([item('a', 0, 0, 0.5), item('b', 0.1, 0.1, 0.5)], { point: { x: 0.3, y: 0.3 } })?.id).toBe('b');
+    });
+
+    it('should find a thin box beside it too, and no other box', () => {
+      const line: DbxLayoutBoxItem = { id: 'line', box: { x: 0.5, y: 0.2, w: 0.002, h: 0.4 }, data: {} };
+      const params = { point: { x: 0.52, y: 0.4 }, minSize: { x: 0.06, y: 0.06 } };
+      expect([dbxLayoutBoxAt([line], params)?.id, dbxLayoutBoxAt([line], { point: params.point })?.id]).toEqual(['line', undefined]);
+      expect(dbxLayoutBoxAt([item('a', 0.53, 0.2, 0.4)], params)).toBeUndefined();
+    });
+  });
+
+  describe('dbxLayoutBoxInside()', () => {
+    const inside = (from: DbxLayoutBoxItem, x: number, y: number, list = items) => dbxLayoutBoxInside(list, { item: from, point: { x, y } })?.id;
+
+    it('should go one level in', () => {
+      expect([inside(house, 0.37, 0.37), inside(door, 0.37, 0.37)]).toEqual(['door', 'knob']);
+    });
+
+    it('should take the next one beside it where nothing lies inside', () => {
+      expect([inside(house, 0.75, 0.25), inside(sun, 0.75, 0.25)]).toEqual(['sun', 'house']);
+      expect([inside(knob, 0.37, 0.37), inside(house, 0.25, 0.75)]).toEqual([undefined, undefined]);
+    });
+
+    it('should go through all boxes at a point when none has a parent, from the smallest to the largest', () => {
+      const [flatHouse, flatDoor, flatKnob] = flat;
+      expect([inside(flatKnob, 0.37, 0.37, flat), inside(flatDoor, 0.37, 0.37, flat), inside(flatHouse, 0.37, 0.37, flat)]).toEqual(['door', 'house', 'knob']);
+    });
   });
 });

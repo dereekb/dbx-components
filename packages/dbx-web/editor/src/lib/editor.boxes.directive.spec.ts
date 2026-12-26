@@ -102,8 +102,10 @@ class TestBoxesEditor {
     );
   }
 
-  async pointer(type: string, target: HTMLElement, clientX: number): Promise<void> {
-    const init = { clientX, clientY: 5, pointerId: 1, bubbles: true, cancelable: true };
+  async pointer(type: string, target: HTMLElement, clientX: number, more?: PointerEventInit): Promise<void> {
+    // a press takes a box by its place, and each box is a tenth lower than the one before
+    const clientY = Math.max(0, this.boxes.indexOf(target)) * 10 + 5;
+    const init = { clientX, clientY, pointerId: 1, bubbles: true, cancelable: true, ...more };
     target.dispatchEvent(typeof PointerEvent === 'undefined' ? new MouseEvent(type, init) : new PointerEvent(type, init));
     await this.settle();
   }
@@ -170,6 +172,47 @@ describe('[dbxEditorBoxes]', () => {
     await x.settle();
     await x.pointer('pointerdown', x.one('dbx-layout-boxes-canvas'), 90);
     expect([x.selected, x.selectedBox]).toEqual([[], undefined]);
+  });
+
+  it('should add boxes with Shift, and keep what else is selected beside them', async () => {
+    const x = await open();
+    const press = async (index: number, more?: PointerEventInit) => {
+      await x.pointer('pointerdown', x.boxes[index], 5, more);
+      await x.pointer('pointerup', x.boxes[index], 5, more);
+    };
+
+    await press(0);
+    await press(1, { shiftKey: true });
+    expect([x.selected, x.selectedBox, x.marks]).toEqual([['a', 'b'], 1, ['selected', '', '', '', '']]);
+
+    x.session.setSelection(['row', 'a', 'b']);
+    await x.settle();
+    await press(2, { metaKey: true });
+    expect([x.selected, x.selectedBox]).toEqual([['row', 'a', 'b', 'd'], 2]);
+    await press(0, { ctrlKey: true });
+    expect([x.selected, x.selectedBox]).toEqual([['row', 'b', 'd'], 2]);
+
+    await press(1);
+    expect([x.selected, x.selectedBox]).toEqual([['b'], 1]);
+  });
+
+  it('should take nothing for a box that stands for nothing', async () => {
+    const x = await open();
+    await x.pointer('pointerdown', x.boxes[4], 5);
+    expect([x.selected, x.selectedBox]).toEqual([[], undefined]);
+  });
+
+  it('should mark the box that a press would take, and not what lies on top there', async () => {
+    const x = await open();
+    await x.session.commit({ edits: [setTestText('b', '30')] });
+    await x.settle();
+    x.boxes[0].dispatchEvent(new PointerEvent('pointermove', { clientX: 35, clientY: 15, bubbles: true }));
+    await x.settle();
+    expect(x.canvas.hoveredSignal()).toBe('b');
+
+    // beside it, and still over the same element
+    x.one('.dbx-layout-boxes-canvas-stage').dispatchEvent(new PointerEvent('pointermove', { clientX: 90, clientY: 15, bubbles: true }));
+    expect(x.canvas.hoveredSignal()).toBeUndefined();
   });
 
   it('should make a drag one change, and keep the box where it was let go', async () => {

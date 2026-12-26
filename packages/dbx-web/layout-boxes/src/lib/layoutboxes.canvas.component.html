@@ -1,30 +1,41 @@
-@if (imageUrlSignal(); as imageUrl) {
-  <img class="dbx-layout-boxes-canvas-image" [src]="imageUrl" alt="" draggable="false" />
-}
-@for (drawn of boxesSignal(); track drawn.key; let boxIndex = $index) {
-  @let selected = boxIndex === selectedIndexSignal();
-  <div
-    #boxElement
-    class="dbx-layout-boxes-box"
-    [class]="drawn.cssClasses"
-    [dbxColor]="drawn.color"
-    [class.dbx-layout-boxes-box-selected]="selected"
-    [style.left.%]="drawn.box.x * 100"
-    [style.top.%]="drawn.box.y * 100"
-    [style.width.%]="drawn.box.w * 100"
-    [style.height.%]="drawn.box.h * 100"
-    role="button"
-    [attr.aria-label]="'Box ' + ($index + 1)"
-    [attr.aria-pressed]="selected"
-    [attr.tabindex]="readonlySignal() ? null : 0"
-    (focus)="onBoxFocus($index)"
-    (pointerdown)="dragStart($event, $index)"
-    (keydown)="onBoxKeydown($event, $index)">
-    <span class="dbx-layout-boxes-box-number">{{ $index + 1 }}</span>
-    @if (selected && !readonlySignal()) {
-      @for (corner of corners; track corner) {
-        <span [class]="'dbx-layout-boxes-handle dbx-layout-boxes-handle-' + corner" (pointerdown)="dragStart($event, boxIndex, corner)"></span>
-      }
+<div #view class="dbx-layout-boxes-canvas-view" [attr.tabindex]="zoomableSignal() && readonlySignal() ? 0 : null">
+  <div #stage class="dbx-layout-boxes-canvas-stage">
+    @if (imageUrlSignal(); as imageUrl) {
+      <img class="dbx-layout-boxes-canvas-image" [src]="imageUrl" alt="" draggable="false" />
+    }
+    @for (drawn of boxesSignal(); track drawn.key; let boxIndex = $index) {
+      @let selected = boxIndex === selectedIndexSignal();
+      <div
+        #boxElement
+        class="dbx-layout-boxes-box"
+        [class]="drawn.cssClasses"
+        [dbxColor]="drawn.color"
+        [class.dbx-layout-boxes-box-selected]="selected"
+        [class.dbx-layout-boxes-box-also-selected]="drawn.isAlsoSelected"
+        [class.dbx-layout-boxes-box-closed]="drawn.isClosed"
+        [class.dbx-layout-boxes-box-held]="drawn.isHeld"
+        [style.left.%]="drawn.box.x * 100"
+        [style.top.%]="drawn.box.y * 100"
+        [style.width.%]="drawn.box.w * 100"
+        [style.height.%]="drawn.box.h * 100"
+        role="button"
+        [attr.aria-label]="'Box ' + ($index + 1)"
+        [attr.aria-pressed]="selected || drawn.isAlsoSelected"
+        [attr.tabindex]="readonlySignal() ? null : 0"
+        (focus)="onBoxFocus($index)"
+        (pointerdown)="onBoxPointerDown($event, $index)"
+        (keydown)="onBoxKeydown($event, $index)">
+        <span class="dbx-layout-boxes-box-number">{{ $index + 1 }}</span>
+        @if (selected && !readonlySignal()) {
+          @for (corner of corners; track corner) {
+            <span
+              [class]="'dbx-layout-boxes-handle dbx-layout-boxes-handle-' + corner"
+              [style.--dbx-layout-boxes-handle-room-x-current]="roomBeside(drawn.box.x, drawn.box.w, corner.endsWith('w'))"
+              [style.--dbx-layout-boxes-handle-room-y-current]="roomBeside(drawn.box.y, drawn.box.h, corner.startsWith('n'))"
+              (pointerdown)="onBoxPointerDown($event, boxIndex, corner)"></span>
+          }
+        }
+      </div>
     }
   </div>
-}
+</div>

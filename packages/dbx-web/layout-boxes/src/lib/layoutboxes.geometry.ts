@@ -1,5 +1,19 @@
-import { type FilterFunction, type Maybe, type Vector, boundNumber, roundToPrecision } from '@dereekb/util';
-import { type DbxLayoutBox, type DbxLayoutBoxCorner, type DbxLayoutBoxItem, type DbxLayoutBoxesCanvasSize, type DbxLayoutBoxesValue, DEFAULT_DBX_LAYOUT_BOX_NEW_BOX, DBX_LAYOUT_BOX_MIN_SIDE, DBX_LAYOUT_BOX_NUDGE_SHIFT_STEP, DBX_LAYOUT_BOX_NUDGE_STEP, DBX_LAYOUT_BOX_PRECISION } from './layoutboxes';
+import { type FilterFunction, type Maybe, type PercentDecimal, type Vector, boundNumber, roundToPrecision } from '@dereekb/util';
+import {
+  type DbxLayoutBox,
+  type DbxLayoutBoxCorner,
+  type DbxLayoutBoxItem,
+  type DbxLayoutBoxesCanvasSize,
+  type DbxLayoutBoxesValue,
+  DEFAULT_DBX_LAYOUT_BOX_NEW_BOX,
+  DBX_LAYOUT_BOX_MIN_SIDE,
+  DBX_LAYOUT_BOX_NUDGE_SHIFT_STEP,
+  DBX_LAYOUT_BOX_NUDGE_STEP,
+  DBX_LAYOUT_BOX_PRECISION,
+  DBX_LAYOUT_BOXES_MAX_ZOOM,
+  type DbxLayoutBoxesZoom,
+  type DbxLayoutBoxItemId
+} from './layoutboxes';
 
 /*
  * The layout boxes geometry: pure functions over boxes and box lists. The layout boxes components call these and
@@ -89,13 +103,18 @@ export interface ResizeDbxLayoutBoxParams {
    * The drag, as fractions of the canvas width (x) and height (y).
    */
   readonly delta: Vector;
+  /**
+   * The smallest side the resize leaves, as a fraction of the canvas. Defaults to {@link DBX_LAYOUT_BOX_MIN_SIDE}.
+   */
+  readonly minSide?: Maybe<PercentDecimal>;
 }
 
 /**
  * Resizes a box by dragging one corner.
  *
- * The opposite corner stays fixed. The box never flips past it, never shrinks below {@link DBX_LAYOUT_BOX_MIN_SIDE},
- * and the dragged corner stays on the canvas.
+ * The opposite corner stays fixed. The box never flips past it, never shrinks below the smallest side, and the dragged
+ * corner stays on the canvas. A side that is under the smallest one already is not made larger by itself: it stays as it is
+ * until the corner is dragged away from it.
  *
  * @param box - The box to resize.
  * @param params - The corner and the drag.
@@ -107,23 +126,25 @@ export interface ResizeDbxLayoutBoxParams {
  * ```
  */
 export function resizeDbxLayoutBox(box: DbxLayoutBox, params: ResizeDbxLayoutBoxParams): DbxLayoutBox {
-  const { corner, delta } = params;
-  const min = DBX_LAYOUT_BOX_MIN_SIDE;
+  const { corner, delta, minSide } = params;
+  const min = Math.max(minSide ?? DBX_LAYOUT_BOX_MIN_SIDE, 10 ** -DBX_LAYOUT_BOX_PRECISION);
+  const minWidth = Math.min(min, box.w);
+  const minHeight = Math.min(min, box.h);
   let left = box.x;
   let top = box.y;
   let right = box.x + box.w;
   let bottom = box.y + box.h;
 
   if (corner === 'nw' || corner === 'sw') {
-    left = Math.min(Math.max(left + delta.x, 0), right - min);
+    left = Math.min(Math.max(left + delta.x, 0), right - minWidth);
   } else {
-    right = Math.max(Math.min(right + delta.x, 1), left + min);
+    right = Math.max(Math.min(right + delta.x, 1), left + minWidth);
   }
 
   if (corner === 'nw' || corner === 'ne') {
-    top = Math.min(Math.max(top + delta.y, 0), bottom - min);
+    top = Math.min(Math.max(top + delta.y, 0), bottom - minHeight);
   } else {
-    bottom = Math.max(Math.min(bottom + delta.y, 1), top + min);
+    bottom = Math.max(Math.min(bottom + delta.y, 1), top + minHeight);
   }
 
   return boundDbxLayoutBox({ x: left, y: top, w: right - left, h: bottom - top }) ?? box;
@@ -148,6 +169,20 @@ export interface NudgeDbxLayoutBoxParams {
 }
 
 /**
+ * How {@link nudgeDbxLayoutBox} nudges.
+ */
+export interface NudgeDbxLayoutBoxConfig {
+  /**
+   * The zoom the canvas is drawn at. A step is that much smaller, so that it stays the same on the screen. Defaults to 1.
+   */
+  readonly zoom?: Maybe<DbxLayoutBoxesZoom>;
+  /**
+   * The smallest side a resize leaves. Defaults to {@link DBX_LAYOUT_BOX_MIN_SIDE}.
+   */
+  readonly minSide?: Maybe<PercentDecimal>;
+}
+
+/**
  * Nudges a box with an arrow key.
  *
  * Each press moves the box {@link DBX_LAYOUT_BOX_NUDGE_STEP}, or {@link DBX_LAYOUT_BOX_NUDGE_SHIFT_STEP} with Shift. With
@@ -155,6 +190,7 @@ export interface NudgeDbxLayoutBoxParams {
  *
  * @param box - The box to nudge.
  * @param params - The key and its modifiers. A `KeyboardEvent` can be passed in directly.
+ * @param config - How large a step is, and how small a side can get.
  * @returns The nudged box, or `undefined` when the key is not an arrow key.
  *
  * @example
@@ -163,8 +199,8 @@ export interface NudgeDbxLayoutBoxParams {
  * nudgeDbxLayoutBox(box, { key: 'Enter' }); // undefined
  * ```
  */
-export function nudgeDbxLayoutBox(box: DbxLayoutBox, params: NudgeDbxLayoutBoxParams): Maybe<DbxLayoutBox> {
-  const step = params.shiftKey === true ? DBX_LAYOUT_BOX_NUDGE_SHIFT_STEP : DBX_LAYOUT_BOX_NUDGE_STEP;
+export function nudgeDbxLayoutBox(box: DbxLayoutBox, params: NudgeDbxLayoutBoxParams, config?: Maybe<NudgeDbxLayoutBoxConfig>): Maybe<DbxLayoutBox> {
+  const step = (params.shiftKey === true ? DBX_LAYOUT_BOX_NUDGE_SHIFT_STEP : DBX_LAYOUT_BOX_NUDGE_STEP) / (config?.zoom ?? 1);
   let delta: Maybe<Vector>;
 
   switch (params.key) {
@@ -188,7 +224,7 @@ export function nudgeDbxLayoutBox(box: DbxLayoutBox, params: NudgeDbxLayoutBoxPa
   let result: Maybe<DbxLayoutBox>;
 
   if (delta != null) {
-    result = params.altKey === true ? resizeDbxLayoutBox(box, { corner: 'se', delta }) : moveDbxLayoutBox(box, delta);
+    result = params.altKey === true ? resizeDbxLayoutBox(box, { corner: 'se', delta, minSide: config?.minSide }) : moveDbxLayoutBox(box, delta);
   }
 
   return result;
@@ -211,6 +247,150 @@ export function dbxLayoutBoxesCanvasAspectRatio(canvas: Maybe<DbxLayoutBoxesCanv
   const height = canvas?.height ?? 0;
   const isValid = Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0;
   return isValid ? width / height : 1;
+}
+
+/**
+ * Bounds a zoom to what a canvas can show: from 1, all of the picture, to {@link DBX_LAYOUT_BOXES_MAX_ZOOM}.
+ *
+ * @param zoom - The zoom.
+ * @returns The bounded zoom, or 1 when it is missing or not a number.
+ *
+ * @example
+ * ```ts
+ * boundDbxLayoutBoxesZoom(0.5); // 1
+ * ```
+ */
+export function boundDbxLayoutBoxesZoom(zoom: Maybe<DbxLayoutBoxesZoom>): DbxLayoutBoxesZoom {
+  return zoom == null || Number.isNaN(zoom) ? 1 : roundToPrecision(boundNumber(zoom, 1, DBX_LAYOUT_BOXES_MAX_ZOOM), 3);
+}
+
+// MARK: Press
+/**
+ * Input for {@link dbxLayoutBoxAt}.
+ */
+export interface DbxLayoutBoxAtParams {
+  /**
+   * The point, as fractions of the canvas.
+   */
+  readonly point: Vector;
+  /**
+   * How large each box counts at least, as fractions of the canvas. So a box that is thinner than a pointer is precise can be found beside it too.
+   */
+  readonly minSize?: Maybe<Vector>;
+}
+
+/**
+ * Finds the boxes at a point, the smallest first. Of two that are as large, the later one is first, since it is drawn over the other.
+ *
+ * @param items - The items to look in.
+ * @param params - The point, and how large a box counts at least.
+ * @returns The items at that point.
+ */
+function dbxLayoutBoxesAt<T>(items: Iterable<DbxLayoutBoxItem<T>>, params: DbxLayoutBoxAtParams): DbxLayoutBoxesValue<T> {
+  const { point, minSize } = params;
+  const isWithin = (value: number, [start, size]: readonly [number, number], min: Maybe<number>) => {
+    const room = Math.max(0, (min ?? 0) - size) / 2;
+    return value >= start - room && value <= start + size + room;
+  };
+
+  return Array.from(items)
+    .filter(({ box }) => isWithin(point.x, [box.x, box.w], minSize?.x) && isWithin(point.y, [box.y, box.h], minSize?.y))
+    .reverse()
+    .sort((a, b) => a.box.w * a.box.h - b.box.w * b.box.h);
+}
+
+/**
+ * Finds the smallest box at a point.
+ *
+ * @param items - The items to look in, such as the ones of {@link dbxLayoutBoxesReached}.
+ * @param params - The point, and how large a box counts at least.
+ * @returns The item, or `undefined` when there is no box at that point.
+ *
+ * @example
+ * ```ts
+ * dbxLayoutBoxAt([house, door], { point: { x: 0.5, y: 0.6 } }); // door
+ * ```
+ */
+export function dbxLayoutBoxAt<T>(items: Iterable<DbxLayoutBoxItem<T>>, params: DbxLayoutBoxAtParams): Maybe<DbxLayoutBoxItem<T>> {
+  return dbxLayoutBoxesAt(items, params)[0];
+}
+
+/**
+ * Finds the boxes that a press can take: the ones on the way to the selected box, and those beside each of them. What lies
+ * deeper is reached from the box around it, see {@link dbxLayoutBoxInside}.
+ *
+ * When no item has a `parentId`, that is every box.
+ *
+ * @param items - The items.
+ * @param selected - The selected item. None = only the boxes on the canvas itself.
+ * @returns The items that are reached.
+ *
+ * @example
+ * ```ts
+ * dbxLayoutBoxesReached([house, door, sun], undefined); // house and sun
+ * dbxLayoutBoxesReached([house, door, sun], door); // all three
+ * ```
+ */
+export function dbxLayoutBoxesReached<T>(items: DbxLayoutBoxesValue<T>, selected: Maybe<DbxLayoutBoxItem<T>>): ReadonlySet<DbxLayoutBoxItem<T>> {
+  const parentIdOf = dbxLayoutBoxParentIdFunction(items);
+  const itemsById = new Map(items.map((x) => [x.id, x]));
+  const levels = new Set<Maybe<DbxLayoutBoxItemId>>([undefined]);
+  let parentId = selected == null ? undefined : parentIdOf(selected);
+
+  // stops at a level that is there already, so boxes that lie in each other end too
+  while (parentId != null && !levels.has(parentId)) {
+    const parent = itemsById.get(parentId);
+    levels.add(parentId);
+    parentId = parent == null ? undefined : parentIdOf(parent);
+  }
+
+  return new Set(items.filter((x) => levels.has(parentIdOf(x))));
+}
+
+/**
+ * Input for {@link dbxLayoutBoxInside}.
+ */
+export interface DbxLayoutBoxInsideParams<T = unknown> extends DbxLayoutBoxAtParams {
+  /**
+   * The box to go in from.
+   */
+  readonly item: DbxLayoutBoxItem<T>;
+}
+
+/**
+ * Finds where a press on the selected box goes: one level in, to the smallest box inside of it at that point. With none
+ * there, to the next larger one beside it at that point, and from the largest to the smallest again. So each box at one point can be
+ * reached by pressing there again.
+ *
+ * @param items - The items.
+ * @param params - The selected item, the point, and how large a box counts at least.
+ * @returns The item to select, or `undefined` when there is no other one.
+ *
+ * @example
+ * ```ts
+ * dbxLayoutBoxInside([house, door], { item: house, point: { x: 0.5, y: 0.6 } }); // door
+ * ```
+ */
+export function dbxLayoutBoxInside<T>(items: DbxLayoutBoxesValue<T>, params: DbxLayoutBoxInsideParams<T>): Maybe<DbxLayoutBoxItem<T>> {
+  const { item } = params;
+  const parentIdOf = dbxLayoutBoxParentIdFunction(items);
+  const parentId = parentIdOf(item);
+  const there = dbxLayoutBoxesAt(items, params);
+  const inside = item.id == null ? undefined : there.find((x) => x !== item && parentIdOf(x) === item.id);
+  const beside = there.filter((x) => parentIdOf(x) === parentId);
+  const next = beside[(beside.indexOf(item) + 1) % beside.length] as Maybe<DbxLayoutBoxItem<T>>;
+  return inside ?? (next === item ? undefined : next);
+}
+
+/**
+ * Creates a function that says which box an item lies in.
+ *
+ * @param items - The items.
+ * @returns The function. It returns `undefined` for a box on the canvas itself, and for one whose parent is not in the items.
+ */
+function dbxLayoutBoxParentIdFunction<T>(items: DbxLayoutBoxesValue<T>): (item: DbxLayoutBoxItem<T>) => Maybe<DbxLayoutBoxItemId> {
+  const ids = new Set(items.map((x) => x.id));
+  return ({ parentId }) => (parentId != null && ids.has(parentId) ? parentId : undefined);
 }
 
 // MARK: Items

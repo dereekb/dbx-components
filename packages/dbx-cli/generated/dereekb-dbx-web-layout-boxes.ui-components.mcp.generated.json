@@ -12,7 +12,7 @@
       "selector": "dbx-layout-boxes-canvas",
       "className": "DbxLayoutBoxesCanvasComponent",
       "module": "@dereekb/dbx-web/layout-boxes",
-      "description": "Draws a list of layout boxes over a canvas of a given aspect, optionally over a picture.\n\nWhen editable, a box is moved by dragging it, resized by dragging a corner handle of the selected box, and nudged with\nthe arrow keys (Shift steps 5 times as far, Alt resizes from the bottom-right corner). Each finished change is\nemitted as a {@link DbxLayoutBoxesBoxChange}; the component holds no layout of its own beyond the drag in flight.\n\nTo show a drag elsewhere while it runs, listen to `boxMove`. A drag that emitted a `boxMove` always ends in exactly one\n`boxChange` (the box was dropped somewhere else) or `boxCancel` (the box is back where it was). Escape cancels a drag,\nand so does anything that takes the pointer away before it is released.\n\nGive the items an `id` when the list can change while the canvas is open: the selection and a drag then stay on their box\ninstead of on its place in the list.\n\nWhen something else selects another box while one has the focus, the focus goes along. So the arrow keys always move the\nselected box. With none selected, the canvas itself has the focus.\n\nWith `readonly` it works on its own as an overlay viewer.\n\nIn an editor for documents, `[dbxEditorBoxes]` of `@dereekb/dbx-web/editor` makes a drag one change and keeps the selections alike.",
+      "description": "Draws a list of layout boxes over a canvas of a given aspect, optionally over a picture.\n\nWhen editable, a box is moved by dragging it, resized by dragging a corner handle of the selected box, and nudged with\nthe arrow keys (Shift steps 5 times as far, Alt resizes from the bottom-right corner). Each finished change is\nemitted as a {@link DbxLayoutBoxesBoxChange}; the component holds no layout of its own beyond the drag in flight.\n\nTo show a drag elsewhere while it runs, listen to `boxMove`. A drag that emitted a `boxMove` always ends in exactly one\n`boxChange` (the box was dropped somewhere else) or `boxCancel` (the box is back where it was). Escape cancels a drag,\nand so does anything that takes the pointer away before it is released.\n\nGive the items an `id` when the list can change while the canvas is open: the selection and a drag then stay on their box\ninstead of on its place in the list.\n\nWhen something else selects another box while one has the focus, the focus goes along. So the arrow keys always move the\nselected box. With none selected, the canvas itself has the focus.\n\nA finger that moves at once scrolls the page, also when it starts on a box. A tap selects a box, and a finger that rests on a box for\na moment takes it along. A handle is dragged at once.\n\nWith `readonly` it works on its own as an overlay viewer.\n\n## Boxes in boxes\n\nWith `nested`, a press takes the smallest box that it reaches. It reaches the boxes on the way to the selected one, and those beside\neach of them. A press on the selected box drags it from any point. Let go without a move, it goes one level in: to the smallest\nbox inside of it at that point, or with none there to the next one beside it at that point. Enter goes one level in too. Give an item\na `parentId` to say which box it lies in. With no `parentId` at all, a press takes the smallest box of all.\n\nWhat a press cannot take yet has the class `dbx-layout-boxes-box-closed`. Tab reaches every box.\n\n## Several boxes\n\nWith `multiple`, a press with Shift, Cmd or Ctrl adds a box to the selected ones or takes it out. Bind `selectedIds` to get them. The\nlast one is the main one: it has the handles, and the arrow keys move it. A drag moves only the box that is pressed. Each item needs an `id`.\n\n## Zoom\n\nWith `zoomable`, Ctrl or Cmd with the wheel, a pinch, and the keys `+`, `-` and `0` zoom the picture inside of the canvas, which keeps its size.\nBoxes keep the width of their border and the size of their handles. When it is zoomed it scrolls like any other element. Put\n`dbx-layout-boxes-zoom-buttons` anywhere for a person with neither a wheel nor a trackpad.\n\nIn an editor for documents, `[dbxEditorBoxes]` of `@dereekb/dbx-web/editor` makes a drag one change and keeps the selections alike.",
       "inputs": [
         {
           "name": "items",
@@ -51,6 +51,40 @@
           "required": false
         },
         {
+          "name": "nested",
+          "type": "Maybe<boolean>",
+          "description": "Overrides the config's nested flag.",
+          "required": false,
+          "default": "undefined"
+        },
+        {
+          "name": "multiple",
+          "type": "Maybe<boolean>",
+          "description": "Overrides the config's multiple flag.",
+          "required": false,
+          "default": "undefined"
+        },
+        {
+          "name": "zoomable",
+          "type": "Maybe<boolean>",
+          "description": "Overrides the config's zoomable flag.",
+          "required": false,
+          "default": "undefined"
+        },
+        {
+          "name": "minSide",
+          "type": "Maybe<PercentDecimal>",
+          "description": "Overrides the config's smallest side.",
+          "required": false
+        },
+        {
+          "name": "zoom",
+          "type": "DbxLayoutBoxesZoom",
+          "description": "How large the picture is drawn, from 1 to {@link DBX_LAYOUT_BOXES_MAX_ZOOM}. It counts only when the canvas is `zoomable`.",
+          "required": false,
+          "default": "1"
+        },
+        {
           "name": "selectedIndex",
           "type": "Maybe<number>",
           "description": "The selected box index.\n\nWhen the items have ids it follows the selected box to its new index, and is cleared when that box is gone.",
@@ -60,6 +94,12 @@
           "name": "selectedId",
           "type": "Maybe<DbxLayoutBoxItemId>",
           "description": "The id of the selected box. Bind this or {@link selectedIndex}. The one that was set last counts, and the id when both were set.\n\nAn id that is not in the items selects nothing until a box with that id is there.",
+          "required": false
+        },
+        {
+          "name": "selectedIds",
+          "type": "Maybe<readonly DbxLayoutBoxItemId[]>",
+          "description": "The ids of all selected boxes, the main one last. Bind this one alone when the canvas takes `multiple`. Without it, only the last id counts.",
           "required": false
         }
       ],
@@ -80,8 +120,35 @@
           "description": "Emitted when a drag that emitted a {@link boxMove} ended with the box where it was: it was cancelled or interrupted, its box was\nremoved from the items, or it was dropped where it began."
         }
       ],
+      "relatedSlugs": [
+        "layout-boxes-zoom-buttons",
+        "editor-boxes"
+      ],
       "example": "<dbx-layout-boxes-canvas [items]=\"boxes()\" [canvas]=\"{ width: 16, height: 9 }\" [imageUrl]=\"pictureUrl\" [readonly]=\"true\"></dbx-layout-boxes-canvas>",
       "minimalExample": "<dbx-layout-boxes-canvas [items]=\"boxes()\" [canvas]=\"{ width: 16, height: 9 }\"></dbx-layout-boxes-canvas>"
+    },
+    {
+      "slug": "layout-boxes-zoom-buttons",
+      "category": "misc",
+      "kind": "component",
+      "selector": "dbx-layout-boxes-zoom-buttons",
+      "className": "DbxLayoutBoxesZoomButtonsComponent",
+      "module": "@dereekb/dbx-web/layout-boxes",
+      "description": "The buttons that zoom a `dbx-layout-boxes-canvas`: smaller, the whole picture, larger. The one in the middle says how large the picture is drawn.\n\nPut them anywhere on the page. The canvas has to be `zoomable`. Inside of the page of an editor for documents, add `dbxEditorOwnSelection`,\nso that pressing a button leaves the selection as it is.",
+      "inputs": [
+        {
+          "name": "canvas",
+          "type": "Pick<DbxLayoutBoxesCanvasComponent, 'zoomSignal' | 'zoomIn' | 'zoomOut' | 'resetZoom'>",
+          "description": "The canvas to zoom.",
+          "required": true
+        }
+      ],
+      "outputs": [],
+      "relatedSlugs": [
+        "layout-boxes-canvas"
+      ],
+      "example": "<dbx-layout-boxes-canvas #canvas [items]=\"boxes()\" [imageUrl]=\"pictureUrl\" zoomable></dbx-layout-boxes-canvas>\n<dbx-layout-boxes-zoom-buttons [canvas]=\"canvas\"></dbx-layout-boxes-zoom-buttons>",
+      "minimalExample": "<dbx-layout-boxes-zoom-buttons [canvas]=\"canvas\"></dbx-layout-boxes-zoom-buttons>"
     }
   ]
 }

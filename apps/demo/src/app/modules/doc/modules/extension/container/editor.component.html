@@ -27,6 +27,8 @@
       </div>
     </doc-feature-example>
     <doc-feature-example header="A picture with boxes" hint="dbx-layout-boxes-canvas inside of [dbxEditor]. A drag is a draft that ends as one change, and each change is saved at once.">
+      <p>The door lies in the house, and its knob in the door. A press takes the smallest box that it reaches, and a press on the selected one goes one level in. Enter goes in too, and Escape goes out. Shift, Cmd or Ctrl adds a box.</p>
+      <p>Zoom with Ctrl or Cmd and the wheel, with a pinch, with the keys +, - and 0, or with the buttons. A finger scrolls the page. Hold it on a box to drag the box.</p>
       <div class="dbx-button-wrap-group dbx-pt3">
         <dbx-button stroked [icon]="isEditingPicture() ? 'visibility' : 'edit'" [text]="isEditingPicture() ? 'Close the editor and show only the picture' : 'Open the editor again'" (buttonClick)="isEditingPicture.set(!isEditingPicture())"></dbx-button>
       </div>

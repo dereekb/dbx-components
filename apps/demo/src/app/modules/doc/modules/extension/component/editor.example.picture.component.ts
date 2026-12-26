@@ -1,17 +1,20 @@
 import { Component, computed, input } from '@angular/core';
-import { DbxEditorBoxesDirective, DbxEditorContainerDirective, DbxEditorSectionDirective, DbxEditorSelectableDirective } from '@dereekb/dbx-web/editor';
-import { DbxLayoutBoxesCanvasComponent } from '@dereekb/dbx-web/layout-boxes';
+import { DbxEditorBoxesDirective, DbxEditorContainerDirective, DbxEditorOwnSelectionDirective, DbxEditorSectionDirective, DbxEditorSelectableDirective } from '@dereekb/dbx-web/editor';
+import { DbxLayoutBoxesCanvasComponent, DbxLayoutBoxesZoomButtonsComponent } from '@dereekb/dbx-web/layout-boxes';
 import { type Maybe } from '@dereekb/util';
 import { DOC_FORM_LAYOUT_BOXES_SCENE_IMAGE_URL, docFormLayoutBoxStyle } from '../../form/component/layoutboxes.example';
 import { DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_BOXES, docExtensionEditorExampleBoxesOf, type DocExtensionEditorExamplePicture, docExtensionEditorExamplePictureItems } from './editor.example.picture';
 
 /**
- * The example picture with its boxes. With an editor around, the boxes can be moved and resized. Without one it only shows them.
+ * The example picture with its boxes. With an editor around, the boxes can be moved and resized. Without one it only shows them. It can be zoomed either way.
  */
 @Component({
   selector: 'doc-extension-editor-example-picture',
   template: `
-    <dbx-layout-boxes-canvas [items]="itemsSignal()" [canvas]="canvas" [imageUrl]="imageUrl" [itemStyle]="itemStyle" [dbxEditorBoxes]="boxesConfig"></dbx-layout-boxes-canvas>
+    <dbx-layout-boxes-canvas #boxes [items]="itemsSignal()" [canvas]="canvas" [imageUrl]="imageUrl" [itemStyle]="itemStyle" [minSide]="0.005" zoomable [dbxEditorBoxes]="boxesConfig"></dbx-layout-boxes-canvas>
+    <div class="doc-editor-picture-zoom">
+      <dbx-layout-boxes-zoom-buttons [canvas]="boxes" dbxEditorOwnSelection></dbx-layout-boxes-zoom-buttons>
+    </div>
     <ul class="doc-editor-picture-labels">
       @for (box of boxesSignal(); track box.id) {
         <li [dbxEditorSelectable]="box.id">{{ box.label }}</li>
@@ -19,16 +22,21 @@ import { DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_BOXES, docExtensionEditorExampleBo
     </ul>
   `,
   styles: `
+    .doc-editor-picture-zoom {
+      display: flex;
+      justify-content: flex-end;
+    }
+
     .doc-editor-picture-labels {
       display: flex;
       flex-wrap: wrap;
       gap: 0.5rem 1.5rem;
       margin: 0;
-      padding: 1rem 1.5rem;
+      padding: 0 1.5rem 1rem;
       list-style: none;
     }
   `,
-  imports: [DbxEditorBoxesDirective, DbxEditorSelectableDirective, DbxLayoutBoxesCanvasComponent]
+  imports: [DbxEditorBoxesDirective, DbxEditorOwnSelectionDirective, DbxEditorSelectableDirective, DbxLayoutBoxesCanvasComponent, DbxLayoutBoxesZoomButtonsComponent]
 })
 export class DocExtensionEditorExamplePictureComponent {
   readonly picture = input<Maybe<DocExtensionEditorExamplePicture>>();
