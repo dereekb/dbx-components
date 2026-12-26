@@ -52,7 +52,7 @@ describe('the focus in [dbxEditor]', () => {
   }
 
   beforeEach(() => {
-    vi.spyOn(Element.prototype, 'scrollIntoView' as never).mockImplementation((() => undefined) as never);
+    vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
