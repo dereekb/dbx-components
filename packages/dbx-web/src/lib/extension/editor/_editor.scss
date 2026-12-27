@@ -312,6 +312,17 @@ $proposal-text-color: var(--dbx-editor-proposal-text-color-current, var(--dbx-ed
     max-width: var(--dbx-editor-refusal-width-current);
   }
 
+  // before the drop it follows the pointer, so it must not be what lies below that
+  .dbx-editor-refusal-ahead {
+    pointer-events: none;
+  }
+
+  // the pointer and the preview are below it
+  .dbx-editor-refusal-above {
+    margin-top: -6px;
+    transform: translateY(-100%);
+  }
+
   // MARK: Frame
   .dbx-editor-frame {
     display: block;
@@ -525,6 +536,11 @@ $proposal-text-color: var(--dbx-editor-proposal-text-color-current, var(--dbx-ed
     display: flex;
     flex-direction: column;
     gap: var(--dbx-padding-2);
+  }
+
+  // a tool with nothing to say has no place, or its gap would show
+  .dbx-editor-tool-component:not(:has(> dbx-injection > :not(:empty))) {
+    display: none;
   }
 
   .dbx-editor-tool-button,

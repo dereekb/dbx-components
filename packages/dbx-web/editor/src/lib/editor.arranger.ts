@@ -2,16 +2,20 @@ import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { afterNextRender, computed, DestroyRef, DOCUMENT, inject, Injectable, Injector, NgZone, signal } from '@angular/core';
 import { cleanSubscription } from '@dereekb/dbx-core';
 import { areEqualPOJOValues, type ErrorInput, type Maybe, type Pixels } from '@dereekb/util';
-import { type DbxEditorAddress, type DbxEditorPlace } from './editor';
-import { type DbxEditorArrangeContainer, type DbxEditorArrangeDirection, type DbxEditorArrangePoint, type DbxEditorArrangeRect, type DbxEditorDropPlace, dbxEditorDropPlaceAt, dbxEditorNextPlace, type DbxEditorPlaceTakesFunction } from './editor.arrange';
+import { type DbxEditorAddress, type DbxEditorPlace, type DbxEditorRefusal } from './editor';
+import { type DbxEditorArrangeContainer, type DbxEditorArrangeDirection, type DbxEditorArrangePoint, type DbxEditorArrangeRect, DBX_EDITOR_REFUSAL_ROOM, type DbxEditorDropPlace, dbxEditorDropPlaceAt, dbxEditorNextPlace, type DbxEditorPlaceTakesFunction } from './editor.arrange';
 import { DbxEditorCanvas, type DbxEditorCanvasRefusal } from './editor.canvas';
 import { dbxEditorDragScroll } from './editor.scroll';
 import { DbxEditorSession } from './editor.session';
 
 /**
- * How much room why a move did not work needs below its section: it is 48 high, and begins 6 below.
+ * How far the preview of a drag reaches from the pointer: it is 28 high, with a margin of 8.
  */
-const REFUSAL_ROOM: Pixels = 54;
+const PREVIEW_ROOM: Pixels = 38;
+/**
+ * How far beside the pointer the preview begins.
+ */
+const PREVIEW_MARGIN: Pixels = 8;
 
 // MARK: Keys
 /**
@@ -96,6 +100,10 @@ export interface DbxEditorArrangerDrag {
    */
   readonly place?: Maybe<DbxEditorDropPlace>;
   /**
+   * Why nothing at the place takes the section, as a drop there would say it.
+   */
+  readonly refusal?: Maybe<DbxEditorRefusal>;
+  /**
    * Whether it was taken from the shelf, and not from the page.
    */
   readonly isFromShelf?: Maybe<boolean>;
@@ -141,7 +149,7 @@ export const DBX_EDITOR_DRAGGED_IS_GONE_CODE = 'EDITOR_DRAGGED_IS_GONE';
  *
  * A section can also be held, see {@link hold}, and put down later: after scrolling, or on another page of the document. It stays where it is in the document until then, so holding is no change. Putting it down is one move like every other.
  *
- * Why a move did not work shows below the section, or where it was dropped when the section is out of sight or gone. That is so for a place that takes no section too: it is not offered during the drag, and a drop there says why. A drop beside every container gives the drag up, without a word. Of a section that was held, it shows where that was put.
+ * Why a move did not work shows below the section, or where it was dropped when the section is out of sight or gone. That is so for a place that takes no section too: it is not offered during the drag, the reason shows at the pointer, and a drop there says it. A drop beside every container gives the drag up, without a word. Of a section that was held, it shows where that was put.
  */
 @Injectable()
 export class DbxEditorArranger {
@@ -178,6 +186,26 @@ export class DbxEditorArranger {
     () => {
       const place = this._dragSignal()?.place;
       return place?.isCurrent || place?.isRefused ? undefined : place;
+    },
+    { equal: areEqualPOJOValues }
+  );
+  /**
+   * Why the place under the pointer does not take the section, as a drop there would say it. Its `place` is what the pointer and the preview cover. None = it does, there is no place, the section is there already, or it was let go.
+   */
+  readonly refusedPlaceSignal = computed<Maybe<DbxEditorCanvasRefusal>>(
+    () => {
+      const drag = this._dragSignal();
+      const point = drag?.point;
+      let result: Maybe<DbxEditorCanvasRefusal>;
+
+      if (drag?.refusal != null && drag.place != null && point != null && !drag.isDropped) {
+        const start = point.x + PREVIEW_MARGIN;
+        const atPointer: DbxEditorArrangeRect = { left: start, right: start, top: point.y, bottom: point.y + PREVIEW_ROOM };
+        const { left, right } = this._canvas.isOverPanel(atPointer) ? drag.place.line : atPointer; // over the panel it is as wide as the row
+        result = { address: drag.address, error: drag.refusal, place: this._canvas.rectOnPage({ ...atPointer, left, right }), isAtPlace: true };
+      }
+
+      return result;
     },
     { equal: areEqualPOJOValues }
   );
@@ -263,7 +291,7 @@ export class DbxEditorArranger {
       const { address } = drag;
       const isOverShelf = this._isOnShelf(point);
       const place = isOverShelf ? undefined : dbxEditorDropPlaceAt({ address, point, containers: this._canvas.layout(), takes: this._takes(address) });
-      this._dragSignal.set({ ...drag, point, place, isOverShelf });
+      this._dragSignal.set({ ...drag, point, place, refusal: this._refusalAt(address, place), isOverShelf });
       this._scroll.start(point);
     }
   }
@@ -528,6 +556,18 @@ export class DbxEditorArranger {
     return ({ container, before }) => this._session.canMove({ address, container, before });
   }
 
+  /**
+   * Asks why nothing at a place takes a section. It is asked only there, so a place that does costs nothing more.
+   *
+   * @param address - The section.
+   * @param place - The place.
+   * @returns Why. None = it does, or the section is there already, which a drop does not say either.
+   */
+  private _refusalAt(address: DbxEditorAddress, place: Maybe<DbxEditorDropPlace>): Maybe<DbxEditorRefusal> {
+    const refusal = place?.isRefused ? this._session.refusalOfMove?.({ address, container: place.container, before: place.before }) : undefined;
+    return refusal?.isAlreadyDone ? undefined : refusal;
+  }
+
   private _run(move: () => Promise<void>): Promise<void> {
     const result = this._moves.then(() => (this._destroyRef.destroyed ? undefined : move()));
     this._moves = result.catch(() => undefined); // one that broke does not hold up the next
@@ -590,6 +630,7 @@ export class DbxEditorArranger {
     this._canvas.setHovered(undefined);
     this._canvas.setDragged(drag.address);
     this._document.addEventListener('keydown', this._onKeydown, { capture: true });
+    this._document.addEventListener('dragstart', this._onDragStart, { capture: true });
   }
 
   /**
@@ -742,7 +783,7 @@ export class DbxEditorArranger {
   }
 
   private _nearestInWindow(bottom: Pixels): Pixels {
-    return Math.max(this._canvas.barEdge() ?? 0, Math.min(bottom, (this._document.defaultView?.innerHeight ?? Infinity) - REFUSAL_ROOM));
+    return Math.max(this._canvas.barEdge() ?? 0, Math.min(bottom, (this._document.defaultView?.innerHeight ?? Infinity) - DBX_EDITOR_REFUSAL_ROOM));
   }
 
   /**
@@ -777,7 +818,7 @@ export class DbxEditorArranger {
   }
 
   /**
-   * Says where a section is now, such as "Heading moved into Columns, before Photo, 1 of 3".
+   * Says where a section is now, such as "Heading moved into Columns, before Photo, 1 of 3". A thing from outside may have become another one, which nothing on the page holds by its address.
    *
    * @param address - The section.
    * @param holderBefore - What held it before.
@@ -785,16 +826,17 @@ export class DbxEditorArranger {
    */
   private _movedText(address: DbxEditorAddress, holderBefore: Maybe<DbxEditorArrangeContainer>): string {
     const holder = this._holderOf(address);
-    const text = `${this.labelOf(address)} moved`;
-    let result = text;
+    const label = this.labelOf(address);
+    let result = `${label} is put down`;
 
     if (holder != null) {
+      const text = `${label} moved`;
       const { items, address: container, within } = holder;
       const index = items.findIndex((x) => x.address === address);
       const next = items[index + 1]?.address;
       const holderAddress = container != null && this._session.nodeOf(container) != null ? container : within;
       const holderText = holderAddress == null ? 'the page' : this.labelOf(holderAddress);
-      const isSameHolder = holderBefore?.address === container;
+      const isSameHolder = holderBefore != null && holderBefore.address === container;
 
       result = [isSameHolder ? text : `${text} into ${holderText}`, next == null ? 'at the end' : `before ${this.labelOf(next)}`, `${index + 1} of ${items.length}`].join(', ');
     }
@@ -815,7 +857,17 @@ export class DbxEditorArranger {
   private _stopListening(): void {
     this._scroll.stop();
     this._document.removeEventListener('keydown', this._onKeydown, { capture: true });
+    this._document.removeEventListener('dragstart', this._onDragStart, { capture: true });
   }
+
+  /**
+   * While a drag runs, the browser begins none of its own. The grip is gone from its place by the time the browser looks for something to drag there, so it finds what lies below, such as an image. Its drag would end this one.
+   *
+   * @param event - The start of the browser's drag.
+   */
+  private readonly _onDragStart = (event: Event) => {
+    event.preventDefault();
+  };
 
   /**
    * While a drag runs, Escape belongs to it: neither the open draft nor the selection goes, and it works without `[dbxEditorKeys]`. So does the key that holds a section, wherever the focus is.

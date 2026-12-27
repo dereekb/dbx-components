@@ -845,6 +845,12 @@ export class DbxEditorEngine<D, E, U> {
     return answer != null && !('ok' in answer) && answer.length > 0;
   }
 
+  refusalOfMove(move: DbxEditorMove): Maybe<DbxEditorRefusal> {
+    const document = this._workingDocument();
+    const change = document == null ? dbxEditorNotLoaded() : this._changeForMove(document, move);
+    return 'ok' in change ? change.refusal : undefined;
+  }
+
   async move(move: DbxEditorMove, answerWhen?: Maybe<DbxEditorAnswerWhen>): Promise<DbxEditorCommitResult> {
     this._hideProposal();
     await this.commitDraft();
@@ -866,8 +872,9 @@ export class DbxEditorEngine<D, E, U> {
     if (answer != null && 'ok' in answer) {
       result = answer;
     } else if (answer?.length) {
-      const label = this.source.nodeOf(document, address)?.label;
-      result = { type: 'edit', edits: answer, by: DEFAULT_DBX_EDITOR_AUTHOR, label: label ? `Move ${label}` : 'Move' };
+      const nodeLabel = this.source.nodeOf(document, address)?.label;
+      const label = this.source.labelForMove?.(document, move) || (nodeLabel ? `Move ${nodeLabel}` : 'Move');
+      result = { type: 'edit', edits: answer, by: DEFAULT_DBX_EDITOR_AUTHOR, label };
     } else {
       const place = this.source.placeOf?.(document, address);
       const isThere = place != null && (place.container ?? undefined) === (container ?? undefined) && (before === address || (place.before ?? undefined) === (before ?? undefined));

@@ -3,9 +3,11 @@ import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { TestBed } from '@angular/core/testing';
 import { expectNoA11yViolations } from '@dereekb/vitest';
 import { type OpenTestComponentInput, openTestPage, type TestEditorPage, testRectOf } from '../test/component';
-import { addTestText, setTestText, TEST_PAGE, type TestEdit } from '../test/page';
+import { addTestText, setTestText, TEST_PAGE, type TestEdit, testEditsForMove, testPageNodeOf } from '../test/page';
 import { TestServer } from '../test/server';
-import { type DbxEditorChange, dbxEditorRefused } from './editor';
+import { type DbxEditorAddress, type DbxEditorChange, dbxEditorRefused } from './editor';
+import { type DbxEditorArrangePoint } from './editor.arrange';
+import { DbxEditorArranger } from './editor.arranger';
 import { type DbxEditorSaveMode } from './editor.session';
 
 // The page: a (0-50), b (60-110), row (120-220) with c (10-190) and d (200-380) side by side, e (230-280).
@@ -307,7 +309,7 @@ describe('arranging', () => {
     ])('should not offer it, and say why at the drop, %s', async (_name, editsForMove, expected) => {
       const x = await openWithSelected('b', 'manual', { editsForMove });
       await x.drag([200, 275]);
-      expect([line(x), x.element.querySelector('.dbx-editor-refusal')]).toEqual([undefined, null]);
+      expect([line(x), x.element.querySelector('[role=alert] .dbx-editor-refusal')]).toEqual([undefined, null]);
 
       await x.release(200, 275);
       expect(x.text('[role=alert] .dbx-editor-refusal')).toContain(expected);
@@ -354,6 +356,140 @@ describe('arranging', () => {
       await x.drag([200, 275]);
       await x.release(200, 275);
       expect([x.element.querySelector('.dbx-editor-refusal'), x.layout]).toEqual([null, 'a b row(c d) e']);
+    });
+  });
+
+  // MARK: From outside
+  describe('with a thing from outside of the document', () => {
+    const guest: DbxEditorAddress = 'new/n1';
+    const sectionOf = (address: DbxEditorAddress) => address.split('/')[1];
+
+    // it has one place to go, and says so everywhere else
+    const input: OpenTestComponentInput = {
+      nodeOf: (page, address) => (address.startsWith('new/') ? (testPageNodeOf(page, sectionOf(address)) ?? { address, kind: 'new', label: 'A new text' }) : testPageNodeOf(page, address)),
+      editsForMove: (page, move) => {
+        const taken = move.address === guest ? [addTestText(sectionOf(guest), move.before)] : testEditsForMove(page, move);
+        return move.before === 'row' ? taken : dbxEditorRefused({ code: 'full', message: 'There is no room.' });
+      },
+      labelForMove: (_page, { address }) => (address === guest ? 'Add a text' : undefined)
+    };
+
+    const AT_END = { x: 200, y: 275 };
+    const ahead = (x: TestEditorPage) => x.element.querySelector<HTMLElement>('.dbx-editor-refusal-ahead');
+    const alertText = (x: TestEditorPage) => x.text('.dbx-editor-marks-layer > [role=alert]');
+
+    async function openWithGuest(more?: OpenTestComponentInput) {
+      const x = await open('manual', { ...input, ...more });
+      const arranger = x.root.children[0].injector.get(DbxEditorArranger);
+      const dragTo = async (point: DbxEditorArrangePoint) => {
+        arranger.dragTo(point);
+        await x.settle();
+      };
+      arranger.startHeld(guest);
+      await x.settle();
+      return { x, arranger, dragTo };
+    }
+
+    it('should be put down by the name of the app, and be selected', async () => {
+      const { x, arranger, dragTo } = await openWithGuest();
+      const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce');
+      await dragTo({ x: 200, y: 105 });
+      expect([ahead(x), line(x)?.length]).toEqual([null, 4]);
+
+      await arranger.drop();
+      await x.settle();
+      expect([x.layout, x.selected, x.session.statusSignal().undo]).toEqual(['a b n1 row(c d) e', ['n1'], 'Add a text']);
+      expect(announce.mock.calls.map((y) => y[0])).toEqual(['text n1 moved into the page, before columns row, 3 of 5']);
+    });
+
+    it('should not be called moved when nothing on the page holds it afterwards', async () => {
+      const { x, arranger, dragTo } = await openWithGuest({ nodeOf: (page, address) => (address === guest ? { address, kind: 'new', label: 'A new text' } : testPageNodeOf(page, address)) });
+      const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce');
+      await dragTo({ x: 200, y: 105 });
+      await arranger.drop();
+      await x.settle();
+      expect([x.layout, announce.mock.calls.map((y) => y[0])]).toEqual(['a b n1 row(c d) e', ['A new text is put down']]);
+    });
+
+    it('should show why a place does not take it before the drop, and the same after it', async () => {
+      const { x, arranger, dragTo } = await openWithGuest();
+      await dragTo(AT_END);
+      const sentence = ahead(x)?.textContent?.trim();
+      expect(sentence).toContain('There is no room.');
+      expect([ahead(x)?.getAttribute('aria-hidden'), ahead(x)?.closest('[role=alert]'), alertText(x)]).toEqual(['true', null, '']); // nothing is read out yet
+      expect([ahead(x)?.style.top, ahead(x)?.style.getPropertyValue('--dbx-editor-refusal-left-current')]).toEqual(['313px', '208px']); // below the preview
+
+      await dragTo({ x: 200, y: 105 });
+      expect(ahead(x)).toBeNull();
+      await dragTo(AT_END);
+      expect(ahead(x)).not.toBeNull();
+
+      await arranger.drop();
+      await x.settle();
+      expect([ahead(x), alertText(x), x.layout]).toEqual([null, sentence, 'a b row(c d) e']);
+    });
+
+    it('should show it above the pointer when there is no room below', async () => {
+      vi.stubGlobal('innerHeight', 350);
+      const { x, dragTo } = await openWithGuest();
+      await dragTo(AT_END);
+      expect([ahead(x)?.classList.contains('dbx-editor-refusal-above'), ahead(x)?.style.top]).toEqual([true, '275px']);
+    });
+
+    it('should show nothing beside every place, nor once it is given up', async () => {
+      const { x, arranger, dragTo } = await openWithGuest();
+      await dragTo(AT_END);
+      await dragTo({ x: 900, y: 900 });
+      expect(ahead(x)).toBeNull();
+      await dragTo(AT_END);
+      arranger.cancel();
+      await x.settle();
+      expect([ahead(x), alertText(x)]).toEqual([null, '']);
+    });
+
+    it('should still be dragged in a session that cannot say why before the drop', async () => {
+      const { x, arranger, dragTo } = await openWithGuest();
+      (x.session as { refusalOfMove?: unknown }).refusalOfMove = undefined;
+      await dragTo(AT_END);
+      expect([ahead(x), arranger.isDragging()]).toEqual([null, true]);
+      await arranger.drop();
+      await x.settle();
+      expect(alertText(x)).toContain('There is no room.');
+    });
+  });
+
+  // MARK: Native drag
+  describe('the drag of the browser', () => {
+    /**
+     * What Chrome does at the first mouse move, when something that can be dragged lies where the press was.
+     */
+    function browserDrag(target: Element): Event {
+      const event = new Event('dragstart', { bubbles: true, cancelable: true });
+      target.dispatchEvent(event);
+      return event;
+    }
+
+    it('should not begin while a section is dragged, neither on the page nor outside of the editor', async () => {
+      const x = await openWithSelected('b');
+      const image = x.one('.sections').appendChild(document.createElement('img'));
+      const outside = document.body.appendChild(document.createElement('img'));
+      const prevented = () => [image, outside].map((y) => browserDrag(y).defaultPrevented);
+
+      try {
+        expect(prevented()).toEqual([false, false]);
+        await x.drag([200, 45]);
+        expect(prevented()).toEqual([true, true]);
+        await x.release(200, 45);
+        expect(prevented()).toEqual([false, false]);
+
+        await x.drag([200, 105]);
+        expect(prevented()).toEqual([true, true]);
+        await x.key('Escape');
+        expect(prevented()).toEqual([false, false]);
+        await x.release(200, 105);
+      } finally {
+        outside.remove();
+      }
     });
   });
 
@@ -508,22 +644,33 @@ describe('arranging', () => {
   });
 
   // MARK: Accessibility
-  it('should have no accessibility violations with a grip, a drop line and a refusal on show', async () => {
+  describe('accessibility', () => {
     // both come from dbx-list itself, see editor.component.spec.ts
     const options = { rules: { 'aria-required-children': { enabled: false }, 'landmark-unique': { enabled: false } } };
-    const x = await openWithSelected('b', 'manual', { applyMs: 60 });
-    void x.session.commit({ edits: [{ op: 'section.remove', section: 'e' }] });
-    await x.drag([200, 235]);
-    await x.release(200, 235);
-    await x.settle(150);
-    expect(x.element.querySelector('.dbx-editor-refusal')).not.toBeNull();
-    await expectNoA11yViolations(x.element, options);
 
-    await x.drag([200, 45]);
-    expect(line(x)).toBeUndefined();
-    await x.dragTo([200, 10]);
-    expect(line(x)).toBeDefined();
-    await expectNoA11yViolations(x.element, options);
-    await x.key('Escape');
+    it('should have no violations with a grip, a drop line and a refusal on show', async () => {
+      const x = await openWithSelected('b', 'manual', { applyMs: 60 });
+      void x.session.commit({ edits: [{ op: 'section.remove', section: 'e' }] });
+      await x.drag([200, 235]);
+      await x.release(200, 235);
+      await x.settle(150);
+      expect(x.element.querySelector('.dbx-editor-refusal')).not.toBeNull();
+      await expectNoA11yViolations(x.element, options);
+
+      await x.drag([200, 45]);
+      expect(line(x)).toBeUndefined();
+      await x.dragTo([200, 10]);
+      expect(line(x)).toBeDefined();
+      await expectNoA11yViolations(x.element, options);
+      await x.key('Escape');
+    });
+
+    it('should have no violations over a place that takes no section', async () => {
+      const x = await openWithSelected('b', 'manual', { editsForMove: () => undefined });
+      await x.drag([200, 275]);
+      expect(x.element.querySelector('.dbx-editor-refusal-ahead')).not.toBeNull();
+      await expectNoA11yViolations(x.element, options);
+      await x.key('Escape');
+    });
   });
 });

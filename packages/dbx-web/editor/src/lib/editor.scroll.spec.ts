@@ -17,6 +17,14 @@ describe('dbxEditorScrollSpeed()', () => {
     expect([speedAt(648), speedAt(649), speedAt(52), speedAt(51)]).toEqual([900, 0, -900, 0]);
   });
 
+  it('should be the highest anywhere on a bar that lies over the start, and a little above what scrolls', () => {
+    const speedBelowBar = (at: number, outerStart: number) => Math.round(dbxEditorScrollSpeed({ at, start: 84, end: 600, outerStart }));
+    expect([0, 20, 36, 84].map((x) => speedBelowBar(x, 0))).toEqual([-900, -900, -900, -900]);
+    expect([speedBelowBar(108, 0), speedBelowBar(132, 0), speedBelowBar(600, 0)]).toEqual([-225, 0, 900]);
+    expect([speedBelowBar(-48, 0), speedBelowBar(-49, 0)]).toEqual([-900, 0]);
+    expect([speedBelowBar(30, 30), speedBelowBar(-18, 30), speedBelowBar(-19, 30)]).toEqual([-900, -900, 0]); // with a line of the app above it
+  });
+
   it('should leave half of a small list calm', () => {
     expect([speedAt(75, 0, 80), speedAt(60, 0, 80), speedAt(40, 0, 80), speedAt(20, 0, 80), speedAt(5, 0, 80)]).toEqual([506, 0, 0, 0, -506]);
   });
@@ -28,10 +36,12 @@ describe('dbxEditorScrollSpeed()', () => {
 
 describe('dbxEditorDragScroll()', () => {
   const page: DbxEditorArrangeRect = { left: 0, top: 0, right: 400, bottom: 600 };
+  const pageBelowBar: DbxEditorArrangeRect = { ...page, top: 84 };
 
   class TestScroller {
     scrollTop = 0;
     scrollLeft = 0;
+    top: number;
     readonly isScrollingX: boolean;
     readonly isScrollingY = true;
     readonly element = this as unknown as Element;
@@ -41,6 +51,7 @@ describe('dbxEditorDragScroll()', () => {
       readonly end: number,
       readonly box?: Maybe<() => DbxEditorArrangeRect>
     ) {
+      this.top = view.top;
       this.isScrollingX = view === page;
     }
 
@@ -148,6 +159,19 @@ describe('dbxEditorDragScroll()', () => {
     expect(outer.scrollTop).toBe(101); // what is below it stays where it is
     x.hold([200, 0], 100);
     expect(outer.scrollTop).toBe(100);
+  });
+
+  it('should go on up to the first place while the pointer is held on the bar, up to the edge', () => {
+    const outer: TestScroller = new TestScroller(pageBelowBar, 5000, () => ({ left: 0, top: 184 - outer.scrollTop, right: 400, bottom: 9000 }));
+    outer.top = 0;
+    outer.scrollTop = 1000;
+    const x = make(outer);
+    x.start({ x: 200, y: 300 });
+    x.hold([200, 300], 1);
+    x.hold([200, 0], 10);
+    expect(outer.scrollTop).toBe(910); // at full speed
+    x.hold([200, 0], 200);
+    expect(outer.scrollTop).toBe(100); // the first place is right below the bar
   });
 
   it('should not scroll at the edge where the drag began, until the pointer goes further or comes back', () => {

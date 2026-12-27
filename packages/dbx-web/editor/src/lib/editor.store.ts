@@ -15,6 +15,7 @@ import {
   type DbxEditorListedEntry,
   type DbxEditorMove,
   type DbxEditorNode,
+  type DbxEditorRefusal,
   type DbxEditorProposal,
   type DbxEditorReplaced,
   type DbxEditorSnapshot
@@ -306,6 +307,10 @@ export class DbxEditorStore<D = unknown, E = unknown, U = unknown> extends Compo
 
   canMove(move: DbxEditorMove): boolean {
     return this._engine?.canMove(move) ?? false;
+  }
+
+  refusalOfMove(move: DbxEditorMove): Maybe<DbxEditorRefusal> {
+    return this._engine == null ? dbxEditorNotLoaded().refusal : this._engine.refusalOfMove(move);
   }
 
   async move(move: DbxEditorMove, answerWhen?: Maybe<DbxEditorAnswerWhen>): Promise<DbxEditorCommitResult> {

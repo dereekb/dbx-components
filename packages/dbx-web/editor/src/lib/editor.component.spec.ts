@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, provideZonelessChangeDetection } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { errorResult, type LoadingState } from '@dereekb/rxjs';
@@ -6,11 +6,18 @@ import { type Maybe } from '@dereekb/util';
 import { expectNoA11yViolations } from '@dereekb/vitest';
 import { MatDialog } from '@angular/material/dialog';
 import { NEVER, of, Subject } from 'rxjs';
+import { join } from 'node:path';
+import { compileString } from 'sass';
 import { type OpenTestComponentInput, openTestPage, type TestEditorPage, TestPageComponent } from '../test/component';
 import { setTestText, TEST_PAGE, type TestPage } from '../test/page';
 import { TestServer } from '../test/server';
 import { type DbxEditorSnapshot } from './editor';
 import { type DbxEditorSaveMode, DbxEditorSession } from './editor.session';
+
+/**
+ * Where the style of the editor is, which an app gets with the one of dbx-web.
+ */
+const EDITOR_STYLE_PATH = join(import.meta.dirname, '../../../src/lib/extension/editor');
 
 /**
  * The HTML of an element without what the editor may put on it. Classes, `tabindex` and the like do not count, everything else does.
@@ -655,6 +662,60 @@ describe('[dbxEditor] and its parts', () => {
       await x.click('#e');
       expect(made).toEqual(['b', 'e']);
       expect(x.text('.custom')).toBe('Custom');
+    });
+  });
+
+  describe('a tool that shows nothing', () => {
+    const isTextShown = signal(false);
+    let style: HTMLStyleElement;
+
+    beforeEach(() => {
+      const { css } = compileString(`@use 'editor'; @include editor.core();`, { loadPaths: [EDITOR_STYLE_PATH] });
+      isTextShown.set(false);
+      style = document.head.appendChild(document.createElement('style'));
+      style.textContent = css;
+    });
+
+    afterEach(() => style.remove());
+
+    it('should take no place in the panel, until it has something to show', async () => {
+      @Component({
+        template: `
+          @if (isTextShown()) {
+            <p>Now there is</p>
+          }
+        `
+      })
+      class TestEmptyToolComponent {
+        readonly isTextShown = isTextShown;
+      }
+
+      @Component({
+        template: `
+          Only a text
+        `
+      })
+      class TestTextToolComponent {}
+
+      const x = await open('manual', {
+        tools: [
+          { name: 'empty', label: 'Empty', kinds: ['text'], component: { componentClass: TestEmptyToolComponent } },
+          { name: 'text', label: 'Text', kinds: ['text'], component: { componentClass: TestTextToolComponent } }
+        ]
+      });
+      await x.click('#b');
+      const shown = () => Array.from(x.element.querySelectorAll('.dbx-editor-tool-component'), (y) => [y.getAttribute('aria-label'), getComputedStyle(y).display !== 'none']);
+      expect(shown()).toEqual([
+        ['Empty', false],
+        ['Text', true]
+      ]);
+
+      isTextShown.set(true);
+      await x.settle();
+      expect(shown()).toEqual([
+        ['Empty', true],
+        ['Text', true]
+      ]);
     });
   });
 

@@ -38,6 +38,10 @@ export interface DbxEditorScrollSpeedInput {
    * The other edge.
    */
   readonly end: Pixels;
+  /**
+   * Where the scroller itself begins, when something lies over its start, such as a bar. In between it scrolls at full speed. None = at `start`.
+   */
+  readonly outerStart?: Maybe<Pixels>;
 }
 
 /**
@@ -47,23 +51,24 @@ export interface DbxEditorScrollSpeedInput {
  * @returns The way in a second. It is negative towards the start, and 0 away from both edges.
  */
 export function dbxEditorScrollSpeed(input: DbxEditorScrollSpeedInput): Pixels {
-  const { at, start, end } = input;
+  const { at, start, end, outerStart } = input;
   const rim = Math.min(SCROLL_RIM, (end - start) * SCROLL_RIM_PART);
   const depthAtStart = start + rim - at;
   const depthAtEnd = at - (end - rim);
   const depth = Math.max(depthAtStart, depthAtEnd);
-  const speed = rim > 0 && depth > 0 && depth <= rim + SCROLL_RIM ? SCROLL_SPEED * Math.min(1, depth / rim) ** 2 : 0;
+  const isNear = at >= Math.min(start, outerStart ?? start) - SCROLL_RIM && at <= end + SCROLL_RIM;
+  const speed = rim > 0 && depth > 0 && isNear ? SCROLL_SPEED * Math.min(1, depth / rim) ** 2 : 0;
   return speed > 0 && depthAtStart > depthAtEnd ? -speed : speed;
 }
 
-function speedOfDbxEditorScroller({ view, isScrollingX, isScrollingY }: DbxEditorCanvasScroller, { x, y }: DbxEditorArrangePoint, axis: DbxEditorScrollAxis): Pixels {
+function speedOfDbxEditorScroller({ view, top: outerStart, isScrollingX, isScrollingY }: DbxEditorCanvasScroller, { x, y }: DbxEditorArrangePoint, axis: DbxEditorScrollAxis): Pixels {
   const { left, top, right, bottom } = view;
   const isBesideX = x < left || x > right;
   const isBesideY = y < top || y > bottom;
   let speed: Pixels = 0;
 
   if (axis === 'y' && isScrollingY && !isBesideX) {
-    speed = dbxEditorScrollSpeed({ at: y, start: top, end: bottom });
+    speed = dbxEditorScrollSpeed({ at: y, start: top, end: bottom, outerStart });
   } else if (axis === 'x' && isScrollingX && !isBesideY) {
     speed = dbxEditorScrollSpeed({ at: x, start: left, end: right });
   }

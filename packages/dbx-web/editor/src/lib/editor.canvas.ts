@@ -59,6 +59,10 @@ export interface DbxEditorCanvasScroller {
    * What can be seen of what lies in it, in the window. The bar covers a part of it once the page scrolls below that.
    */
   readonly view: DbxEditorArrangeRect;
+  /**
+   * Its own upper edge in the window, which the bar may cover. It is the one of `view` when nothing does.
+   */
+  readonly top: Pixels;
   readonly isScrollingX: boolean;
   readonly isScrollingY: boolean;
 }
@@ -599,9 +603,11 @@ export class DbxEditorCanvas {
         let result: readonly DbxEditorCanvasScroller[] = [];
 
         if (isScrollingX || isScrollingY) {
-          const top = barEdge != null && element.contains(this._barElementSignal() ?? null) ? barEdge : 0;
-          const inWindow = { left: 0, top, right: defaultView?.innerWidth ?? Infinity, bottom: defaultView?.innerHeight ?? Infinity };
-          result = [{ element, view: dbxEditorRectIntersection(inWindow, this._viewIn(element, undefined, views)), isScrollingX, isScrollingY }];
+          const inWindow = { left: 0, top: 0, right: defaultView?.innerWidth ?? Infinity, bottom: defaultView?.innerHeight ?? Infinity };
+          const uncovered = dbxEditorRectIntersection(inWindow, this._viewIn(element, undefined, views));
+          const isBarInIt = barEdge != null && element.contains(this._barElementSignal() ?? null);
+          const view = isBarInIt ? dbxEditorRectIntersection({ ...inWindow, top: barEdge }, uncovered) : uncovered;
+          result = [{ element, view, top: uncovered.top, isScrollingX, isScrollingY }];
         }
 
         return result;

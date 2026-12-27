@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { firstValueFrom, map, of, Subject, throwError } from 'rxjs';
 import { beginLoading, errorResult, isLoadingStateLoading, type LoadingState, successResult } from '@dereekb/rxjs';
-import { dbxEditorRefused, type DbxEditorSnapshot } from './editor';
+import { type DbxEditorMove, dbxEditorRefused, type DbxEditorSnapshot } from './editor';
 import { type DbxEditorCommitResult, type DbxEditorSaveMode } from './editor.session';
-import { addTestText, editTestPage, setTestText, TEST_PAGE, type TestEdit, type TestPage } from '../test/page';
+import { addTestText, editTestPage, setTestText, TEST_PAGE, type TestEdit, testEditsForMove, type TestPage } from '../test/page';
 import { TestBackupKeeper, type TestEntry, TestServer, waitMs } from '../test/server';
 import { openTestEditor as openEditor, type OpenTestEditorInput, type TestEditor } from '../test/editor';
 
@@ -1113,6 +1113,32 @@ describe('DbxEditorStore', () => {
       await x.store.undo();
       await x.store.undo();
       expect(x.layout).toBe(START_LAYOUT);
+    });
+
+    it('should be called what the source says, also in the lists', async () => {
+      const x = await open('manual', { labelForMove: (_page, { address, container }) => (container == null ? undefined : `Place ${address} in ${container}`) });
+      await x.store.move({ address: 'b', container: 'row' });
+      expect([x.status.undo, x.status.unsaved.at(-1)?.label]).toEqual(['Place b in row', 'Place b in row']);
+
+      await x.store.move({ address: 'b', before: 'a' }); // it says nothing about this one
+      expect(x.status.undo).toBe('Move text b');
+    });
+
+    it('should say why a place does not take a thing, with what the move would answer', async () => {
+      const x = await open('manual', { editsForMove: (page, move) => (move.container === 'row' ? dbxEditorRefused({ code: 'full', message: 'There is no room.' }) : testEditsForMove(page, move)) });
+      const moves: readonly DbxEditorMove[] = [
+        { address: 'a', container: 'row' },
+        { address: 'a', container: 'b' }
+      ];
+
+      for (const move of moves) {
+        const before = x.store.refusalOfMove(move);
+        expect(before).toBeDefined();
+        expect(before).toEqual(refusalOf(await x.store.move(move)));
+      }
+
+      expect(x.store.refusalOfMove({ address: 'a', before: 'e' })).toBeUndefined();
+      expect([x.layout, x.status.undo]).toEqual([START_LAYOUT, undefined]);
     });
 
     it('should say whether a thing may go to a place', async () => {

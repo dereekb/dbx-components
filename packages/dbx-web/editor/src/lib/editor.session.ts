@@ -381,6 +381,14 @@ export abstract class DbxEditorSession<D = unknown, E = unknown, U = unknown> {
    */
   abstract canMove(move: DbxEditorMove): boolean;
   /**
+   * Why a thing may not go to a place: what {@link move} would answer. Nothing when it may.
+   *
+   * None = this session does not say it before the move. A drag then shows it only after the drop.
+   *
+   * @param move - The thing and the place.
+   */
+  refusalOfMove?(move: DbxEditorMove): Maybe<DbxEditorRefusal>;
+  /**
    * Moves one thing: commits what the source's `editsForMove` answers, as one change.
    *
    * @param move - The thing and the place.

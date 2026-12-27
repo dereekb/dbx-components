@@ -130,6 +130,7 @@ describe('DbxEditorCanvas', () => {
     it('should begin below the bar once the page scrolls under that', () => {
       canvas.setBarElement(one('bar'));
       expect([canvas.barEdge(), scrollers().at(-1)?.[1]]).toEqual([90, [0, 90, 1000, 650]]);
+      expect(canvas.scrollers().map((x) => x.top)).toEqual([90, 50]); // its own edge, which the bar covers
 
       one('bar').dataset['box'] = '0 -400 1000 40'; // at its own place, so it covers nothing
       expect([canvas.barEdge(), scrollers().at(-1)?.[1]]).toEqual([undefined, [0, 50, 1000, 650]]);

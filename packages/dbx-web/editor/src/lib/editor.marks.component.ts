@@ -5,7 +5,7 @@ import { clean } from '@dereekb/dbx-core';
 import { DbxErrorComponent } from '@dereekb/dbx-web';
 import { areEqualPOJOValues, type ErrorInput, type Maybe, type Pixels } from '@dereekb/util';
 import { type DbxEditorAddress, type DbxEditorEntryId, type DbxEditorLanding, type DbxEditorProposal } from './editor';
-import { type DbxEditorArrangeContainer, type DbxEditorArrangeRect, dbxEditorLineOf, dbxEditorRectIntersection } from './editor.arrange';
+import { type DbxEditorArrangeContainer, type DbxEditorArrangeRect, DBX_EDITOR_REFUSAL_ROOM, dbxEditorLineOf, dbxEditorRectIntersection } from './editor.arrange';
 import { DbxEditorArranger } from './editor.arranger';
 import { DbxEditorCanvas, type DbxEditorCanvasPart, type DbxEditorCanvasRefusal } from './editor.canvas';
 import { DbxEditorProposalMarkComponent } from './editor.proposal.mark.component';
@@ -88,6 +88,13 @@ interface DbxEditorMarkRefusal extends DbxEditorMarkBox {
   readonly error: ErrorInput;
 }
 
+interface DbxEditorMarkRefusedPlace extends DbxEditorMarkRefusal {
+  /**
+   * Whether it lies above the pointer, since there is no room in the window below it.
+   */
+  readonly isAbove: boolean;
+}
+
 /**
  * What the editor draws on top of the page: a grip with the name of a section, the line where it would land, and below a thing why it is not as somebody wanted it. That can be a move, a text or the place of a box.
  *
@@ -98,6 +105,8 @@ interface DbxEditorMarkRefusal extends DbxEditorMarkBox {
  * Each proposal that waits for a person has a small button with the name of its author: at the line where it would put something, or else at what it changes. Pressed, it says what the proposal holds, shows it on the page, accepts it or declines it. That opens above the button when there is room in sight, so that what the proposal is about can still be reached. One that does not fit any more is only in `dbx-editor-entry-list`.
  *
  * It is a layer, so nothing on the page changes its size or its place, not during a drag either: the grip is what is dragged, and the section stays where it is until it is dropped.
+ *
+ * While a section is dragged over a place that does not take it, the reason shows at the pointer. A screen reader hears it after the drop only.
  *
  * While a section is dragged near the edge of something that scrolls, such as a long list or the page, that scrolls.
  *
@@ -158,6 +167,20 @@ interface DbxEditorMarkRefusal extends DbxEditorMarkBox {
       @if (lineSignal(); as line) {
         <div class="dbx-editor-drop-line" [style.left.px]="line.left" [style.top.px]="line.top" [style.width.px]="line.width" [style.height.px]="line.height"></div>
       }
+      @if (refusedPlaceSignal(); as refusal) {
+        <!-- neither in the alert nor in reach, or a screen reader would read a sentence for each place that is passed. After the drop the alert says it -->
+        <div
+          class="dbx-editor-refusal dbx-editor-refusal-ahead"
+          aria-hidden="true"
+          inert
+          [class.dbx-editor-refusal-above]="refusal.isAbove"
+          [class.dbx-editor-refusal-in-panel]="refusal.isInPanel"
+          [style.--dbx-editor-refusal-left-current.px]="refusal.left"
+          [style.top.px]="refusal.isAbove ? refusal.top : refusal.top + refusal.height"
+          [style.--dbx-editor-refusal-width-current.px]="refusal.width">
+          <dbx-error [error]="refusal.error"></dbx-error>
+        </div>
+      }
       <div role="alert">
         @for (refusal of refusalsSignal(); track $index) {
           <div class="dbx-editor-refusal" [class.dbx-editor-refusal-in-panel]="refusal.isInPanel" [style.--dbx-editor-refusal-left-current.px]="refusal.left" [style.top.px]="refusal.top + refusal.height" [style.--dbx-editor-refusal-width-current.px]="refusal.width">
@@ -175,6 +198,7 @@ interface DbxEditorMarkRefusal extends DbxEditorMarkBox {
 export class DbxEditorMarksComponent {
   private readonly _session = inject(DbxEditorSession);
   private readonly _canvas = inject(DbxEditorCanvas);
+  private readonly _window = inject(DOCUMENT).defaultView;
 
   readonly arranger = inject(DbxEditorArranger);
 
@@ -187,6 +211,7 @@ export class DbxEditorMarksComponent {
 
   private readonly _gripSignal = signal<Maybe<DbxEditorMarkGrip>>(undefined, { equal: areEqualPOJOValues });
   private readonly _lineSignal = signal<Maybe<DbxEditorMarkBox>>(undefined, { equal: areEqualPOJOValues });
+  private readonly _refusedPlaceSignal = signal<Maybe<DbxEditorMarkRefusedPlace>>(undefined, { equal: areEqualPOJOValues });
   private readonly _flashesSignal = signal<readonly DbxEditorMarkFlash[]>([], { equal: areEqualPOJOValues });
   private readonly _refusalsSignal = signal<readonly DbxEditorMarkRefusal[]>([]);
   private readonly _proposalsSignal = signal<readonly DbxEditorMarkProposal[]>([], { equal: isSameDbxEditorMarkProposals });
@@ -203,6 +228,10 @@ export class DbxEditorMarksComponent {
 
   readonly gripSignal = this._gripSignal.asReadonly();
   readonly lineSignal = this._lineSignal.asReadonly();
+  /**
+   * Why the place under the pointer does not take what is dragged.
+   */
+  readonly refusedPlaceSignal = this._refusedPlaceSignal.asReadonly();
   readonly flashesSignal = this._flashesSignal.asReadonly();
   readonly refusalsSignal = this._refusalsSignal.asReadonly();
   readonly proposalsSignal = this._proposalsSignal.asReadonly();
@@ -237,6 +266,7 @@ export class DbxEditorMarksComponent {
         }
 
         this._lineSignal.set(place == null ? undefined : this._boxOf(place.line));
+        this._refusedPlaceSignal.set(this._measureRefusedPlace(this.arranger.refusedPlaceSignal()));
       }
     });
 
@@ -290,7 +320,7 @@ export class DbxEditorMarksComponent {
   }
 
   private _watchShifts(): void {
-    const { defaultView } = inject(DOCUMENT);
+    const defaultView = this._window;
     const onShift = () => this._shiftCountSignal.update((x) => x + 1);
 
     inject(NgZone).runOutsideAngular(() => {
@@ -479,6 +509,18 @@ export class DbxEditorMarksComponent {
 
   private _sectionOf(address: Maybe<DbxEditorAddress>, near?: Maybe<HTMLElement>): Maybe<DbxEditorCanvasPart> {
     return address == null ? undefined : this._canvas.sectionOf(address, near);
+  }
+
+  private _measureRefusedPlace(refusal: Maybe<DbxEditorCanvasRefusal>): Maybe<DbxEditorMarkRefusedPlace> {
+    const measured = refusal == null ? undefined : this._measureRefusal(refusal);
+    let result: Maybe<DbxEditorMarkRefusedPlace>;
+
+    if (measured != null && refusal?.place != null) {
+      const { bottom } = this._canvas.rectInWindow(refusal.place);
+      result = { ...measured, isAbove: bottom + DBX_EDITOR_REFUSAL_ROOM > (this._window?.innerHeight ?? Infinity) };
+    }
+
+    return result;
   }
 
   private _measureRefusal({ address, error, element, place, isAtPlace }: DbxEditorCanvasRefusal): Maybe<DbxEditorMarkRefusal> {

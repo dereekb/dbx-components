@@ -531,6 +531,12 @@ export interface DbxEditorDocumentSource<D, E, U = unknown> {
    */
   editsForMove?(document: D, move: DbxEditorMove): Maybe<readonly E[] | DbxEditorRefused>;
   /**
+   * What moving a thing to a place is called, in Undo and in the lists. None, or nothing answered = "Move" and the label of the thing.
+   *
+   * It is needed for a thing from outside of the document, since dropping that adds something, such as "Place Panel 3 of source page 4".
+   */
+  labelForMove?(document: D, move: DbxEditorMove): Maybe<string>;
+  /**
    * Where a thing is: what holds it, and what comes right after it, also when that is not drawn. Nothing for a thing with no place of its own, such as a text in a section. It is the other half of `editsForMove`.
    *
    * With it, a proposal that moves or adds a thing is marked where the thing would land. None = it is marked at the thing itself, or at the page when the thing is new.

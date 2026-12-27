@@ -2,6 +2,11 @@ import { type Maybe, type Pixels } from '@dereekb/util';
 import { type DbxEditorAddress, type DbxEditorPlace } from './editor';
 
 /**
+ * How much room why a move did not work needs below its section: it is 48 high, and begins 6 below.
+ */
+export const DBX_EDITOR_REFUSAL_ROOM: Pixels = 54;
+
+/**
  * How much of a container's edge still belongs to what is around it. So a section can go beside a container that is as wide as the page.
  */
 const CONTAINER_RIM: Pixels = 10;

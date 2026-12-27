@@ -43,6 +43,7 @@ export interface TestSourceInput {
    * Which edits move a section. Defaults to {@link testEditsForMove}.
    */
   readonly editsForMove?: TestSource['editsForMove'];
+  readonly labelForMove?: TestSource['labelForMove'];
   /**
    * What an address names. Defaults to {@link testPageNodeOf}.
    */
@@ -123,6 +124,7 @@ export class TestServer {
       entries$: this.entries$,
       nodeOf: input?.nodeOf ?? testPageNodeOf,
       editsForMove: input?.editsForMove ?? testEditsForMove,
+      labelForMove: input?.labelForMove,
       ...(input?.hasNoPlaces ? undefined : { placeOf: testPlaceOf }),
       apply: async ({ document, change }) => {
         if (input?.applyMs) {
