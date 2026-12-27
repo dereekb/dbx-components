@@ -17,6 +17,9 @@
  * `justify-content`, `gap`, `grid-template-columns`) is weighted higher
  * because matching on those usually means the same layout intent;
  * matching on padding/margin alone is rarely interesting on its own.
+ *
+ * Intent search: `findByIntent` matches the words of the query against the
+ * class name and the intent of every entry, see {@link scoreIntentWords}.
  */
 
 import type { LoadCssUtilityManifestsResult } from '../manifest/css-utilities-loader.js';
@@ -83,8 +86,14 @@ export interface CssUtilityRegistry {
    */
   findChildrenOf(parent: string): readonly CssUtilityEntry[];
   /**
-   * Returns scored candidates whose `intent` field contains the supplied
-   * substring (case-insensitive). Children (entries with a `parent` slug)
+   * Returns the entries that come from the same SCSS rule as the supplied
+   * one, itself included, sorted by slug. A rule in an SCSS loop gives one
+   * entry per class (`.dbx-pt0` to `.dbx-pt5`); any other rule gives one.
+   */
+  findFamilyOf(entry: CssUtilityEntry): readonly CssUtilityEntry[];
+  /**
+   * Returns scored candidates whose class name or `intent` has more than
+   * half of the words of the query, best match first. Children (entries with a `parent` slug)
    * are excluded by default; pass `includeChildren: true` to include them,
    * or pass an explicit `parent` slug to scope to that parent's children.
    */
@@ -118,10 +127,17 @@ function buildEntryDeclarationIndex(entries: readonly CssUtilityEntry[]): readon
   });
 }
 
+/**
+ * Brings a declaration value to the form values are compared in. `!important` is dropped: it says how a class wins, not what it does.
+ *
+ * @param raw - The value as written.
+ * @returns The value to compare.
+ */
 function normalizeValue(raw: string): string {
   return raw
     .trim()
     .toLowerCase()
+    .replace(/\s*!\s*important$/, '')
     .replaceAll(/\s+/g, ' ')
     .replaceAll(/\s*,\s*/g, ',');
 }
@@ -250,11 +266,13 @@ export function createCssUtilityRegistryFromEntries(input: { readonly entries: r
   const bySource = new Map<string, CssUtilityEntry[]>();
   const byRole = new Map<string, CssUtilityEntry[]>();
   const byParent = new Map<string, CssUtilityEntry[]>();
+  const byFamily = new Map<string, CssUtilityEntry[]>();
   const byName = new Map<string, CssUtilityEntry>();
 
   for (const entry of all) {
     pushInto(bySource, entry.source, entry);
     pushInto(byRole, entry.role ?? 'misc', entry);
+    pushInto(byFamily, readFamilyKey(entry), entry);
     if (entry.parent !== undefined) {
       pushInto(byParent, entry.parent, entry);
     }
@@ -297,17 +315,13 @@ export function createCssUtilityRegistryFromEntries(input: { readonly entries: r
     findChildrenOf(parent) {
       return byParentImmutable.get(parent) ?? [];
     },
+    findFamilyOf(entry) {
+      return byFamily.get(readFamilyKey(entry)) ?? [entry];
+    },
     findByIntent(query, options) {
       const { role, parent, includeChildren = false } = options ?? {};
-      const trimmed = query.trim().toLowerCase();
-      let matches: ScoredCssUtilityMatch[];
-      if (trimmed.length === 0) {
-        matches = [];
-      } else {
-        const candidates = pickCandidatePool({ all, byRole: byRoleImmutable, byParent: byParentImmutable, role, parent });
-        matches = scoreCandidatesByIntent(candidates, { trimmed, parent, includeChildren });
-      }
-      return matches;
+      const candidates = pickCandidatePool({ all, byRole: byRoleImmutable, byParent: byParentImmutable, role, parent });
+      return scoreCandidatesByIntent(candidates, { query, parent, includeChildren });
     },
     searchByDeclarations(rawCss, options) {
       const { limit = 5, minScore = 0.05, role, parent, includeChildren = false } = options ?? {};
@@ -324,27 +338,120 @@ export function createCssUtilityRegistryFromEntries(input: { readonly entries: r
   return registry;
 }
 
-function scoreCandidatesByIntent(candidates: readonly CssUtilityEntry[], opts: { readonly trimmed: string; readonly parent: string | undefined; readonly includeChildren: boolean }): ScoredCssUtilityMatch[] {
-  const { trimmed, parent, includeChildren } = opts;
-  const matches: ScoredCssUtilityMatch[] = [];
-  for (const entry of candidates) {
-    if (!shouldIncludeEntry({ entry, parent, includeChildren })) continue;
-    if (entry.intent === undefined) continue;
-    const score = computeIntentScore(entry.intent.toLowerCase(), trimmed);
-    if (score > 0) {
-      matches.push({ entry, score, matchedProperties: [], extraEntryProperties: [], missingInputProperties: [] });
-    }
-  }
-  matches.sort((a, b) => b.score - a.score || a.entry.slug.localeCompare(b.entry.slug));
-  return matches;
+/**
+ * The key shared by all entries of one SCSS rule.
+ *
+ * @param entry - The entry to read.
+ * @returns The place of the rule.
+ */
+function readFamilyKey(entry: CssUtilityEntry): string {
+  return `${entry.source}\n${entry.file}\n${entry.line}`;
 }
 
-function computeIntentScore(lower: string, trimmed: string): number {
+/**
+ * Words that say nothing about a utility. `dbx` starts every class name.
+ */
+const INTENT_STOP_WORDS: ReadonlySet<string> = new Set(['a', 'an', 'and', 'as', 'at', 'be', 'by', 'class', 'css', 'dbx', 'for', 'from', 'i', 'in', 'into', 'is', 'it', 'its', 'my', 'of', 'on', 'or', 'so', 'that', 'the', 'this', 'to', 'utility', 'want', 'with']);
+
+const CLASS_NAME_WORD_SCORE = 3;
+const INTENT_WORD_SCORE = 2;
+const INTENT_PHRASE_SCORE = 5;
+const INTENT_START_SCORE = 7;
+const WHOLE_INTENT_SCORE = 10;
+
+/**
+ * Words shorter than this keep their ending: `edge` is not `edg`, but `truncate` finds `truncating`.
+ */
+const MIN_STEMMED_WORD_LENGTH = 5;
+
+function splitIntentWords(text: string): readonly string[] {
+  return text
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word.length > 0);
+}
+
+/**
+ * Reads the words to search for from a query: without stop words, each once, and without the ending of longer words.
+ *
+ * @param query - The plain-English query.
+ * @returns The starts of words to look for.
+ */
+function readIntentQueryWords(query: string): readonly string[] {
+  const words = splitIntentWords(query)
+    .filter((word) => !INTENT_STOP_WORDS.has(word))
+    .map((word) => (word.length < MIN_STEMMED_WORD_LENGTH ? word : word.replace(/(?:ed|es|s|e)$/, '')));
+  return Array.from(new Set(words));
+}
+
+interface ScoreIntentWordsInput {
+  readonly entry: CssUtilityEntry;
+  readonly queryWords: readonly string[];
+  /**
+   * The whole query, its words joined by one space.
+   */
+  readonly queryPhrase: string;
+}
+
+interface IntentWordsScore {
+  readonly wordsMatched: number;
+  readonly score: number;
+}
+
+/**
+ * Scores one entry against the words of a query. A query word matches the start of a word, so `center` finds `centered`. A word of the class name
+ * counts more than one of the intent. A query of several words counts extra when the intent has it as a phrase, more when the intent starts with it (the
+ * start says what the class is for), and most when it is the whole intent.
+ *
+ * @param input - The entry and the prepared query.
+ * @returns How many query words the entry has, and its score.
+ */
+function scoreIntentWords(input: ScoreIntentWordsInput): IntentWordsScore {
+  const { entry, queryWords, queryPhrase } = input;
+  const classWords = splitIntentWords(entry.selector);
+  const intentWords = splitIntentWords(entry.intent ?? '');
+  let wordsMatched = 0;
   let score = 0;
-  if (lower === trimmed) score = 10;
-  else if (lower.includes(trimmed)) score = 5;
-  else if (trimmed.includes(lower)) score = 3;
-  return score;
+  for (const queryWord of queryWords) {
+    const isQueryWord = (word: string) => word.startsWith(queryWord);
+    if (classWords.some(isQueryWord)) {
+      wordsMatched += 1;
+      score += CLASS_NAME_WORD_SCORE;
+    } else if (intentWords.some(isQueryWord)) {
+      wordsMatched += 1;
+      score += INTENT_WORD_SCORE;
+    }
+  }
+
+  if (queryWords.length > 1) {
+    const intentPhrase = intentWords.join(' ');
+    if (intentPhrase === queryPhrase) {
+      score += WHOLE_INTENT_SCORE;
+    } else if (intentPhrase.startsWith(`${queryPhrase} `)) {
+      score += INTENT_START_SCORE;
+    } else if (` ${intentPhrase} `.includes(` ${queryPhrase} `)) {
+      score += INTENT_PHRASE_SCORE;
+    }
+  }
+  return { wordsMatched, score };
+}
+
+interface ScoreCandidatesByIntentOptions {
+  readonly query: string;
+  readonly parent: string | undefined;
+  readonly includeChildren: boolean;
+}
+
+function scoreCandidatesByIntent(candidates: readonly CssUtilityEntry[], options: ScoreCandidatesByIntentOptions): readonly ScoredCssUtilityMatch[] {
+  const { query, parent, includeChildren } = options;
+  const queryWords = readIntentQueryWords(query);
+  const queryPhrase = splitIntentWords(query).join(' ');
+  return candidates
+    .filter((entry) => shouldIncludeEntry({ entry, parent, includeChildren }))
+    .map((entry) => ({ entry, ...scoreIntentWords({ entry, queryWords, queryPhrase }) }))
+    .filter(({ wordsMatched }) => wordsMatched > queryWords.length / 2)
+    .sort((a, b) => b.wordsMatched - a.wordsMatched || b.score - a.score || (a.entry.intent ?? '').length - (b.entry.intent ?? '').length || a.entry.slug.localeCompare(b.entry.slug))
+    .map(({ entry, score }) => ({ entry, score, matchedProperties: [], extraEntryProperties: [], missingInputProperties: [] }));
 }
 
 function scoreEntriesByDeclarations(declarationIndex: readonly EntryDeclarationIndex[], inputMap: ReadonlyMap<string, string>, opts: { readonly role: string | undefined; readonly parent: string | undefined; readonly includeChildren: boolean; readonly minScore: number }): ScoredCssUtilityMatch[] {

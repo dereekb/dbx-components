@@ -91,11 +91,15 @@ $dbx-flex-group-columns-count: 6;
     margin: 0 #{-$dbx-flex-group-padding} #{-$dbx-flex-group-padding} 0;
 
     @for $i from 1 through 6 {
+      /// @dbx-utility flex-#{$i}
+      /// @intent column width inside `.dbx-flex-group`, 1 to 6 sixths of the row
+      /// @role flex
+      /// @see-also flex-group, flex-fill
       .dbx-flex-#{$i} {
         box-sizing: border-box;
         padding: 0 $dbx-flex-group-padding $dbx-flex-group-padding 0;
-        flex: 1 1 calc((100% * (#{$i}/#{$dbx-flex-group-columns-count})));
-        max-width: calc((100% * (#{$i}/#{$dbx-flex-group-columns-count})));
+        flex: 1 1 calc((100% * (#{$i} / #{$dbx-flex-group-columns-count})));
+        max-width: calc((100% * (#{$i} / #{$dbx-flex-group-columns-count})));
       }
     }
   }

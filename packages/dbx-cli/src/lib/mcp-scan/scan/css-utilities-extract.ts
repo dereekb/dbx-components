@@ -1,7 +1,7 @@
 /**
  * SCSS extractor for the `scan-css-utilities` pipeline.
  *
- * Scans a flat `.scss` source string for top-level utility-class rules
+ * Scans a `.scss` source string for utility-class rules
  * annotated with `/// @dbx-utility …`. Returns one
  * {@link ExtractedCssUtilityEntry} per annotated selector plus
  * {@link ExtractWarning}s for malformed annotation blocks.
@@ -40,6 +40,9 @@
  *   The lookup tool renders a "use the component, not the class" hint in
  *   that case while still surfacing tokens.
  *
+ * `@dbx-utility` and `@see-also` may use the interpolations of the selector
+ * (`@dbx-utility pt#{$i}` above `.dbx-pt#{$i}`). See "Compiled rules" below.
+ *
  * Two arrays are derived automatically from the rule's body during
  * extraction (no annotation needed):
  *
@@ -56,9 +59,9 @@
  *
  * - **Flat single-class** (`.dbx-foo`) — the canonical case. Slug defaults
  *   to `dbx-foo`; `selectorContext` is omitted.
- * - **Flat comma-list** (`.text-center, .dbx-text-center`) — picks the
- *   `.dbx-*` variant as canonical; the chosen class is the host. Each
- *   comma-separated part must be a flat single-class selector.
+ * - **Comma-list** (`.text-center, .dbx-text-center`) — picks the
+ *   `.dbx-*` variant as canonical; the chosen class is the host. Parts
+ *   that have none of these shapes are skipped.
  * - **Compound descendant chain** (`.dbx-list-no-item-padding .dbx-list >
  *   .dbx-list-content …`) — the FIRST flat class in the chain becomes the
  *   host (canonical) selector; the full original text is preserved on the
@@ -69,15 +72,25 @@
  *   curator annotate a rule like `.dbx-list-no-item-padding .dbx-list …
  *   { padding: 0 }` directly without rewriting it as nested SCSS.
  *
- * Nested SCSS rules inside an annotated block (e.g. `.item-icon` inside a
- * `.dbx-list-two-line-item` rule) are NOT cataloged; lift them to flat
- * top-level classes if they should be discoverable as utilities, then
- * carry `@parent` to group them under their conceptual parent.
+ * - **Class on an element** (`mat-card.dbx-color:where(…)`) — only when no
+ *   part of the list starts with a class. The class is the host, and the
+ *   full selector is the `selectorContext`.
  *
- * Implementation: a lightweight line-based scanner. The SCSS family this
- * package targets uses flat top-level rules (or rules nested one level deep
- * inside a `@mixin core()` block); brace-counting is sufficient for both.
- * No PostCSS dependency.
+ * A rule nested inside another rule is cataloged when it has its own
+ * `/// @dbx-utility` block, like any other rule. Nested rules without one
+ * are not; their declarations are not those of the outer entry either.
+ *
+ * Compiled rules: a source line can hide what it emits. `.dbx-pt#{$i}` in an
+ * `@each` is six classes, and `padding: $x` names no value. A caller that can
+ * compile the SCSS passes the result as `compiledRules`. Declarations, the
+ * selector context and the class names of interpolated selectors then come
+ * from the compiled CSS, with one entry per class. Without it, declarations
+ * are the SCSS text and an interpolated selector is an
+ * `unresolved-selector` warning.
+ *
+ * Implementation: a lightweight line-based scanner. Brace-counting (with the
+ * braces of `#{…}` masked) is enough to find rules at any depth. No PostCSS
+ * or Sass dependency.
  */
 
 import type { Maybe } from '@dereekb/util';
@@ -90,6 +103,21 @@ import { type CssUtilityRoleValue, type CssUtilityScopeValue, CSS_UTILITY_ROLES,
 export interface ExtractedCssDeclaration {
   readonly property: string;
   readonly value: string;
+}
+
+/**
+ * One rule of the compiled CSS, traced back to the SCSS line it comes from.
+ */
+export interface CompiledCssRule {
+  /**
+   * 1-based line of the selector in the SCSS source.
+   */
+  readonly line: number;
+  /**
+   * The full compiled selector, a comma list included.
+   */
+  readonly selector: string;
+  readonly declarations: readonly ExtractedCssDeclaration[];
 }
 
 /**
@@ -124,6 +152,7 @@ export interface ExtractedCssUtilityEntry {
  */
 export type ExtractWarning =
   | { readonly kind: 'unsupported-selector'; readonly file: string; readonly line: number; readonly selector: string }
+  | { readonly kind: 'unresolved-selector'; readonly file: string; readonly line: number; readonly selector: string }
   | { readonly kind: 'unknown-role'; readonly file: string; readonly line: number; readonly slug: string; readonly role: string }
   | { readonly kind: 'unknown-scope'; readonly file: string; readonly line: number; readonly slug: string; readonly scope: string }
   | { readonly kind: 'orphan-annotation'; readonly file: string; readonly line: number };
@@ -134,6 +163,10 @@ export type ExtractWarning =
 export interface ExtractCssUtilityEntriesInput {
   readonly file: string;
   readonly source: string;
+  /**
+   * What the file compiles to. Optional: without it, declarations are the SCSS text and a selector with `#{…}` cannot be cataloged.
+   */
+  readonly compiledRules?: Maybe<readonly CompiledCssRule[]>;
 }
 
 /**
@@ -267,97 +300,142 @@ interface ExtractScanState {
   index: number;
 }
 
-interface SelectorHeader {
-  readonly selectorListText: string;
+/**
+ * The source, line by line. `structure` is the same text with the braces of every `#{…}` masked, so a brace in it always opens or closes a block and
+ * an index in one is the same index in the other.
+ */
+interface ScssLines {
+  readonly text: readonly string[];
+  readonly structure: readonly string[];
 }
 
-function readSelectorHeader(lines: readonly string[], startLine: number): SelectorHeader {
-  // Selector header may span multiple lines if commas split across newlines.
-  // Walk forward until we hit `{`.
-  let header = lines[startLine];
-  let headerEnd = startLine;
-  while (!header.includes('{') && headerEnd + 1 < lines.length) {
-    headerEnd += 1;
-    header += `\n${lines[headerEnd]}`;
-  }
-  return { selectorListText: header.slice(0, header.indexOf('{')).trim() };
+function readSelectorList(lines: ScssLines, ruleStart: RuleStart): string {
+  const openIndex = lines.structure[ruleStart.openLine].indexOf('{');
+  const header = [...lines.text.slice(ruleStart.line, ruleStart.openLine), lines.text[ruleStart.openLine].slice(0, openIndex)];
+  return header.join('\n').trim();
 }
 
-interface BuildEntryInput {
+interface BuildEntriesInput {
   readonly file: string;
-  readonly lines: readonly string[];
+  readonly lines: ScssLines;
   readonly annotation: ParsedAnnotation;
   readonly ruleStart: RuleStart;
+  readonly compiledRules: readonly CompiledCssRule[];
 }
 
-interface BuildEntryResult {
-  readonly entry?: ExtractedCssUtilityEntry;
+interface BuildEntriesResult {
+  readonly entries: readonly ExtractedCssUtilityEntry[];
   readonly warnings: readonly ExtractWarning[];
 }
 
-function buildEntryFromAnnotatedRule(input: BuildEntryInput): BuildEntryResult {
-  const { file, lines, annotation, ruleStart } = input;
+/**
+ * One class an annotated rule emits. A rule with an interpolated selector emits several.
+ */
+interface EmittedClass {
+  readonly selector: string;
+  readonly fullChain: string;
+  readonly declarations: readonly ExtractedCssDeclaration[];
+  /**
+   * What each `#{…}` of the source selector became, by its source text.
+   */
+  readonly interpolations: ReadonlyMap<string, string>;
+}
+
+function buildEntriesFromAnnotatedRule(input: BuildEntriesInput): BuildEntriesResult {
+  const { file, lines, annotation, ruleStart, compiledRules } = input;
+  const line = ruleStart.line + 1;
+  const selectorList = readSelectorList(lines, ruleStart);
+  const picked = pickCanonicalSelector(selectorList);
+  let result: BuildEntriesResult;
+
+  if (picked == null) {
+    result = { entries: [], warnings: [{ kind: 'unsupported-selector', file, line, selector: selectorList }] };
+  } else {
+    const ruleBody = readRuleBody(lines, ruleStart);
+    let emitted = findEmittedClasses({ picked, line, compiledRules });
+    if (emitted.length === 0 && !picked.host.includes('#{')) {
+      emitted = [{ selector: picked.host, fullChain: picked.fullChain, declarations: parseDeclarations(ruleBody), interpolations: new Map() }];
+    }
+
+    if (emitted.length === 0) {
+      result = { entries: [], warnings: [{ kind: 'unresolved-selector', file, line, selector: selectorList }] };
+    } else {
+      const rulesInside = compiledRules.filter((rule) => rule.line >= line && rule.line <= ruleStart.endLine + 1);
+      result = buildEntriesFromEmittedClasses({ file, line, annotation, emitted, ruleBody, rulesInside });
+    }
+  }
+  return result;
+}
+
+interface BuildEntriesFromEmittedClassesInput {
+  readonly file: string;
+  readonly line: number;
+  readonly annotation: ParsedAnnotation;
+  readonly emitted: readonly EmittedClass[];
+  readonly ruleBody: string;
+  readonly rulesInside: readonly CompiledCssRule[];
+}
+
+function buildEntriesFromEmittedClasses(input: BuildEntriesFromEmittedClassesInput): BuildEntriesResult {
+  const { file, line, annotation, emitted, ruleBody, rulesInside } = input;
+  const role = resolveRole(annotation.role);
+  const scope = resolveScope(annotation.scope);
+
+  const entries = emitted.map(({ selector, fullChain, declarations, interpolations }): ExtractedCssUtilityEntry => {
+    const fillInterpolations = (text: string) => text.replaceAll(INTERPOLATION_RE, (expression) => interpolations.get(expression) ?? expression);
+
+    // `annotation.utilitySlug` is non-null per the caller's guard, but may be
+    // empty when the curator wrote `/// @dbx-utility` without a slug — in that
+    // case default the slug to the host class minus the leading dot.
+    const annotationSlug = fillInterpolations(annotation.utilitySlug ?? '');
+    const slug = annotationSlug.length > 0 ? annotationSlug : selector.replace(/^\./, '');
+
+    // Token reads scan the full rule body — including nested rules — so
+    // that `var()` references inside descendants (e.g. the inner
+    // `.mat-icon` block of `.dbx-icon-tile`) still surface as tokens
+    // consumers can override on the outer entry. The compiled rules add the
+    // ones behind SCSS variables. Token writes only count direct outer-rule
+    // declarations.
+    const compiledValues = rulesInside.filter((rule) => findClassInSelector({ selectorList: rule.selector, host: selector, atEnd: false }) != null).flatMap((rule) => rule.declarations.map((declaration) => declaration.value));
+    const tokensRead = collectTokensRead([ruleBody, ...compiledValues]);
+    const tokensSet = collectTokensSet(declarations);
+
+    return {
+      slug,
+      selector,
+      file,
+      line,
+      declarations,
+      role,
+      intent: annotation.intent,
+      seeAlso: annotation.seeAlso?.map(fillInterpolations),
+      antiUse: annotation.antiUse,
+      since: annotation.since,
+      parent: annotation.parent,
+      selectorContext: fullChain === selector ? undefined : fullChain,
+      component: annotation.component,
+      scope,
+      tokensRead: tokensRead.length > 0 ? tokensRead : undefined,
+      tokensSet: tokensSet.length > 0 ? tokensSet : undefined
+    };
+  });
+
   const warnings: ExtractWarning[] = [];
-  const { selectorListText } = readSelectorHeader(lines, ruleStart.line);
-  const canonicalSelector = pickCanonicalSelector(selectorListText);
-  if (canonicalSelector == null) {
-    warnings.push({ kind: 'unsupported-selector', file, line: ruleStart.line + 1, selector: selectorListText });
-    return { warnings };
+  const { slug } = entries[0];
+  if (annotation.role !== undefined && role === undefined) {
+    warnings.push({ kind: 'unknown-role', file, line, slug, role: annotation.role });
   }
-
-  const selectorText = canonicalSelector.host;
-  const selectorContext = canonicalSelector.fullChain === canonicalSelector.host ? undefined : canonicalSelector.fullChain;
-
-  const ruleBody = readRuleBody(lines, ruleStart.line);
-  const declarations = parseDeclarations(ruleBody);
-
-  // `annotation.utilitySlug` is non-null per the caller's guard, but may be
-  // empty when the curator wrote `/// @dbx-utility` without a slug — in that
-  // case default the slug to the host class minus the leading dot.
-  const annotationSlug = annotation.utilitySlug ?? '';
-  const slug = annotationSlug.length > 0 ? annotationSlug : selectorText.replace(/^\./, '');
-
-  const roleValue = resolveRole(annotation.role);
-  if (annotation.role !== undefined && roleValue === undefined) {
-    warnings.push({ kind: 'unknown-role', file, line: ruleStart.line + 1, slug, role: annotation.role });
+  if (annotation.scope !== undefined && scope === undefined) {
+    warnings.push({ kind: 'unknown-scope', file, line, slug, scope: annotation.scope });
   }
-  const scopeValue = resolveScope(annotation.scope);
-  if (annotation.scope !== undefined && scopeValue === undefined) {
-    warnings.push({ kind: 'unknown-scope', file, line: ruleStart.line + 1, slug, scope: annotation.scope });
-  }
-  // Token reads scan the full rule body — including nested rules — so
-  // that `var()` references inside descendants (e.g. the inner
-  // `.mat-icon` block of `.dbx-icon-tile`) still surface as tokens
-  // consumers can override on the outer entry. Token writes only
-  // count direct outer-rule declarations.
-  const tokensRead = collectTokensReadFromBody(ruleBody);
-  const tokensSet = collectTokensSet(declarations);
-
-  const entry: ExtractedCssUtilityEntry = {
-    slug,
-    selector: selectorText,
-    file,
-    line: ruleStart.line + 1,
-    declarations,
-    role: roleValue,
-    intent: annotation.intent,
-    seeAlso: annotation.seeAlso,
-    antiUse: annotation.antiUse,
-    since: annotation.since,
-    parent: annotation.parent,
-    selectorContext,
-    component: annotation.component,
-    scope: scopeValue,
-    tokensRead: tokensRead.length > 0 ? tokensRead : undefined,
-    tokensSet: tokensSet.length > 0 ? tokensSet : undefined
-  };
-  return { entry, warnings };
+  return { entries, warnings };
 }
 
 interface StepInput {
   readonly file: string;
-  readonly lines: readonly string[];
+  readonly lines: ScssLines;
   readonly state: ExtractScanState;
+  readonly compiledRules: readonly CompiledCssRule[];
 }
 
 interface StepResult {
@@ -375,12 +453,12 @@ function appendAnnotationLine(state: ExtractScanState, trimmed: string): void {
 }
 
 function processAnnotatedSelector(input: StepInput): StepResult {
-  const { file, lines, state } = input;
+  const { file, lines, state, compiledRules } = input;
   const annotation = parseAnnotation(state.annotationBuffer);
   if (annotation.utilitySlug === null) {
     return { entries: [], warnings: [], nextIndex: state.index + 1, clearBuffer: true };
   }
-  const ruleStart = findNextRuleStart(lines, state.index);
+  const ruleStart = findNextRuleStart(lines.structure, state.index);
   if (ruleStart == null) {
     return {
       entries: [],
@@ -389,40 +467,42 @@ function processAnnotatedSelector(input: StepInput): StepResult {
       clearBuffer: true
     };
   }
-  const built = buildEntryFromAnnotatedRule({ file, lines, annotation, ruleStart });
+  const built = buildEntriesFromAnnotatedRule({ file, lines, annotation, ruleStart, compiledRules });
   return {
-    entries: built.entry === undefined ? [] : [built.entry],
+    entries: built.entries,
     warnings: built.warnings,
-    nextIndex: ruleStart.endLine + 1,
+    // go on inside the rule: a nested rule can have an annotation of its own
+    nextIndex: ruleStart.openLine + 1,
     clearBuffer: true
   };
 }
 
 /**
  * Walks the supplied SCSS source and extracts every `/// @dbx-utility`
- * annotated rule. Only flat single-class selectors are supported in v1 —
- * compound or descendant selectors are reported via the
- * `unsupported-selector` warning.
+ * annotated rule. A selector without a clear host class is reported via the
+ * `unsupported-selector` warning, and one with `#{…}` that no compiled rule
+ * explains via `unresolved-selector`.
  *
- * @param input - The file label (relative path) and the SCSS source string.
+ * @param input - The file label (relative path), the SCSS source string and, when the caller has them, the compiled rules of the file.
  * @returns The extracted entries plus deterministic warnings.
  */
 export function extractCssUtilityEntries(input: ExtractCssUtilityEntriesInput): ExtractCssUtilityEntriesResult {
   const { file, source } = input;
-  const lines = source.split(/\r?\n/);
+  const compiledRules = input.compiledRules ?? [];
+  const lines: ScssLines = { text: source.split(/\r?\n/), structure: maskInterpolationBraces(source).split(/\r?\n/) };
   const entries: ExtractedCssUtilityEntry[] = [];
   const warnings: ExtractWarning[] = [];
   const state: ExtractScanState = { annotationBuffer: [], annotationStartLine: 0, index: 0 };
 
-  while (state.index < lines.length) {
-    const trimmed = lines[state.index].trim();
+  while (state.index < lines.text.length) {
+    const trimmed = lines.text[state.index].trim();
     if (trimmed.startsWith('///')) {
       appendAnnotationLine(state, trimmed);
       state.index += 1;
       continue;
     }
     if (state.annotationBuffer.length > 0) {
-      const step = processAnnotatedSelector({ file, lines, state });
+      const step = processAnnotatedSelector({ file, lines, state, compiledRules });
       for (const entry of step.entries) entries.push(entry);
       for (const warning of step.warnings) warnings.push(warning);
       if (step.clearBuffer) state.annotationBuffer = [];
@@ -436,31 +516,54 @@ export function extractCssUtilityEntries(input: ExtractCssUtilityEntriesInput): 
 }
 
 // MARK: Internals
-const FLAT_CLASS_RE = /^\.[A-Za-z_][\w-]*$/;
-const COMPOUND_HOST_RE = /^(\.[A-Za-z_][\w-]*)(\s.*)$/;
+/**
+ * One `#{…}` in a selector or an annotation.
+ */
+const INTERPOLATION_RE = /#\{[^{}]*\}/g;
+
+const CLASS_PATTERN = String.raw`\.(?:[A-Za-z_]|#\{[^{}]*\})(?:[\w-]|#\{[^{}]*\})*`;
+const CLASS_HOST_RE = new RegExp(String.raw`^(${CLASS_PATTERN})(?:\s.*)?$`);
+const ELEMENT_CLASS_HOST_RE = new RegExp(String.raw`^[a-z][\w-]*(${CLASS_PATTERN})(?::where\(.*\))?(?:\s.*)?$`);
 
 /**
- * Splits a selector segment into a host class (the first flat class) and
- * the descendant chain that follows. Returns `null` when the segment does
- * not start with a flat single-class selector — compound hosts like
- * `.foo.bar`, pseudo-class hosts like `.foo:hover`, and attribute hosts are
- * intentionally rejected so the host stays unambiguous.
+ * Replaces the braces of every `#{…}` with `_`, so the braces that are left open and close blocks. The length and the line breaks stay the same.
  *
- * @param part - One comma-separated selector part (already whitespace-collapsed)
- * @returns `{ host, fullChain }` when accepted; `fullChain === host` for
- *          flat selectors. `null` for unsupported shapes.
+ * @param source - SCSS text.
+ * @returns The masked text.
  */
-function splitHostAndChain(part: string): Maybe<{ readonly host: string; readonly fullChain: string }> {
-  let result: Maybe<{ readonly host: string; readonly fullChain: string }> = null;
-  if (FLAT_CLASS_RE.test(part)) {
-    result = { host: part, fullChain: part };
-  } else {
-    const compound = COMPOUND_HOST_RE.exec(part);
-    if (compound !== null) {
-      result = { host: compound[1], fullChain: part };
+function maskInterpolationBraces(source: string): string {
+  let masked = '';
+  let depth = 0;
+  for (let index = 0; index < source.length; index += 1) {
+    const char = source[index];
+    const opens = char === '{' && (depth > 0 || source[index - 1] === '#');
+    const closes = char === '}' && depth > 0;
+    if (opens) depth += 1;
+    else if (closes) depth -= 1;
+    masked += opens || closes ? '_' : char;
+  }
+  return masked;
+}
+
+/**
+ * Splits a selector list at its top-level commas. The commas in `:where(a, b)` and `#{fn($a, $b)}` belong to their part.
+ *
+ * @param list - The selector list.
+ * @returns The parts, each with collapsed whitespace.
+ */
+function splitSelectorList(list: string): readonly string[] {
+  const parts: string[] = [''];
+  let depth = 0;
+  for (const char of list) {
+    if (char === '(' || char === '{') depth += 1;
+    else if (char === ')' || char === '}') depth -= 1;
+    if (char === ',' && depth === 0) {
+      parts.push('');
+    } else {
+      parts[parts.length - 1] += char;
     }
   }
-  return result;
+  return parts.map((part) => part.replaceAll(/\s+/g, ' ').trim()).filter((part) => part.length > 0);
 }
 
 interface PickedSelector {
@@ -470,47 +573,111 @@ interface PickedSelector {
 
 /**
  * Picks the canonical host selector + full chain from a (possibly
- * comma-separated) selector list. Each comma-delimited part must start
- * with a flat single class — that first class becomes the host. The rest
- * of the part (descendant combinator + whatever) is preserved verbatim as
- * the `fullChain` so callers can distinguish flat utilities (host equals
- * fullChain) from compound utilities (`fullChain` includes the descendant
- * context).
+ * comma-separated) selector list. A part is usable when it starts with a flat
+ * single class; that class becomes the host. The rest of the part (descendant
+ * combinator + whatever) is preserved as the `fullChain` so callers can
+ * distinguish flat utilities (host equals fullChain) from compound utilities
+ * (`fullChain` includes the descendant context).
  *
- * Prefers a `.dbx-*` host when present; falls back to the first part
- * otherwise. Returns `null` when any part fails the host shape — those
- * rules surface as `unsupported-selector` warnings upstream so a single
- * malformed annotation can't break a whole scan.
+ * Parts that start with anything else are skipped: compound hosts like
+ * `.foo.bar`, pseudo-class hosts like `.foo:hover` and attribute hosts have no
+ * clear host. When no part starts with a class, a class on an element
+ * (`mat-card.dbx-color`) is accepted.
+ *
+ * Prefers a `.dbx-*` host when present; falls back to the first usable part
+ * otherwise. Returns `null` when no part is usable — those rules surface as
+ * `unsupported-selector` warnings upstream so a single malformed annotation
+ * can't break a whole scan.
  *
  * @param raw - The trimmed selector text up to the opening `{`
  * @returns The chosen host + fullChain, or `null` when unsupported.
  */
 function pickCanonicalSelector(raw: string): Maybe<PickedSelector> {
-  const parts = raw
-    .split(',')
-    .map((s) => s.replaceAll(/\s+/g, ' ').trim())
-    .filter((s) => s.length > 0);
-  let picked: Maybe<PickedSelector> = null;
-  if (parts.length > 0) {
-    const split = parts.map(splitHostAndChain);
-    if (!split.includes(null)) {
-      const valid = split as readonly PickedSelector[];
-      // Prefer a `.dbx-*` host when available; otherwise the first part.
-      let chosen: PickedSelector = valid[0];
-      for (const candidate of valid) {
-        if (candidate.host.startsWith('.dbx-')) {
-          chosen = candidate;
-          break;
-        }
-      }
-      picked = chosen;
+  const parts = splitSelectorList(raw);
+  const pickHosts = (hostRe: RegExp): readonly PickedSelector[] =>
+    parts.flatMap((part) => {
+      const match = hostRe.exec(part);
+      return match == null ? [] : [{ host: match[1], fullChain: part }];
+    });
+
+  let usable = pickHosts(CLASS_HOST_RE);
+  if (usable.length === 0) {
+    usable = pickHosts(ELEMENT_CLASS_HOST_RE);
+  }
+  return usable.find((candidate) => candidate.host.startsWith('.dbx-')) ?? usable[0] ?? null;
+}
+
+interface FindClassInSelectorInput {
+  readonly selectorList: string;
+  /**
+   * The class, with its dot. It may have `#{…}`, which match any part of a class name.
+   */
+  readonly host: string;
+  /**
+   * Whether the class must be the end of its part. `.dbx-flex-#{$i}` then finds the last class of `.dbx-flex-group .dbx-flex-1`, not the first.
+   */
+  readonly atEnd: boolean;
+}
+
+/**
+ * Finds the part of a compiled selector list that has the class. Prefers the part that is nothing but the class.
+ *
+ * @param input - The compiled selector list, the class, and where in a part the class may be.
+ * @returns The match (group 0 is the class, the others what each `#{…}` became), or `null`.
+ */
+function findClassInSelector(input: FindClassInSelectorInput): Maybe<RegExpExecArray> {
+  const { selectorList, host, atEnd } = input;
+  const pattern = host
+    .split(INTERPOLATION_RE)
+    .map((text) => text.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`))
+    .join(String.raw`([\w-]+)`);
+  const classEnd = atEnd ? '$' : String.raw`(?![\w-])`;
+  const classRe = new RegExp(`${pattern}${classEnd}`);
+  const matches = splitSelectorList(selectorList)
+    .map((part) => classRe.exec(part))
+    .filter((match) => match != null);
+  return matches.find((match) => match[0] === match.input) ?? matches[0] ?? null;
+}
+
+interface FindEmittedClassesInput {
+  readonly picked: PickedSelector;
+  readonly line: number;
+  readonly compiledRules: readonly CompiledCssRule[];
+}
+
+/**
+ * Finds the classes that the rule on a source line compiles to.
+ *
+ * @param input - The selector as the source writes it, its line, and the compiled rules of the file.
+ * @returns One item per class, in the order of the compiled CSS. Empty when the line emits no rule with declarations of its own.
+ */
+function findEmittedClasses(input: FindEmittedClassesInput): readonly EmittedClass[] {
+  const { picked, line, compiledRules } = input;
+  const { host, fullChain } = picked;
+  const expressions = host.match(INTERPOLATION_RE) ?? [];
+  const emitted = new Map<string, EmittedClass>();
+  for (const rule of compiledRules) {
+    const match = rule.line === line ? findClassInSelector({ selectorList: rule.selector, host, atEnd: fullChain === host }) : null;
+    if (match != null && !emitted.has(match[0])) {
+      const interpolations = new Map(expressions.map((expression, index) => [expression, match[index + 1]]));
+      emitted.set(match[0], { selector: match[0], fullChain: match.input, declarations: rule.declarations, interpolations });
     }
   }
-  return picked;
+  return Array.from(emitted.values());
 }
 
 interface RuleStart {
+  /**
+   * Index of the line the selector starts on.
+   */
   readonly line: number;
+  /**
+   * Index of the line with the `{` of the rule.
+   */
+  readonly openLine: number;
+  /**
+   * Index of the line with the `}` of the rule.
+   */
   readonly endLine: number;
 }
 
@@ -528,8 +695,7 @@ function findNextRuleStart(lines: readonly string[], from: number): Maybe<RuleSt
         continue;
       }
       if (line.includes('{')) {
-        const endLine = findRuleEnd(lines, cursor);
-        result = { line: cursor, endLine };
+        result = { line: cursor, openLine: cursor, endLine: findRuleEnd(lines, cursor) };
       } else if (trimmed.endsWith(',')) {
         // Multi-line selector list — keep walking until we find `{`.
         selectorStart = cursor;
@@ -539,8 +705,7 @@ function findNextRuleStart(lines: readonly string[], from: number): Maybe<RuleSt
         bail = true;
       }
     } else if (line.includes('{')) {
-      const endLine = findRuleEnd(lines, cursor);
-      result = { line: selectorStart, endLine };
+      result = { line: selectorStart, openLine: cursor, endLine: findRuleEnd(lines, cursor) };
     } else if (trimmed.length === 0 || trimmed.startsWith('//') || trimmed.endsWith(',') || /^\.[A-Za-z_]/.test(trimmed)) {
       cursor += 1;
     } else {
@@ -574,20 +739,17 @@ function findRuleEnd(lines: readonly string[], startLine: number): number {
   return endLine;
 }
 
-function readRuleBody(lines: readonly string[], startLine: number): string {
-  const endLine = findRuleEnd(lines, startLine);
-  let openLine = startLine;
-  while (openLine <= endLine && !lines[openLine].includes('{')) {
-    openLine += 1;
+function readRuleBody(lines: ScssLines, ruleStart: RuleStart): string {
+  const { openLine, endLine } = ruleStart;
+  const openIndex = lines.structure[openLine].indexOf('{');
+  const closeIndex = lines.structure[endLine].lastIndexOf('}');
+  let parts: readonly string[];
+  if (endLine === openLine) {
+    parts = [lines.text[openLine].slice(openIndex + 1, closeIndex)];
+  } else {
+    parts = [lines.text[openLine].slice(openIndex + 1), ...lines.text.slice(openLine + 1, endLine), lines.text[endLine].slice(0, closeIndex)];
   }
-  if (openLine > endLine) return '';
-  const openIndex = lines[openLine].indexOf('{');
-  const head = lines[openLine].slice(openIndex + 1);
-  const middle = lines.slice(openLine + 1, endLine).join('\n');
-  const tail = endLine === openLine ? '' : lines[endLine].slice(0, lines[endLine].lastIndexOf('}'));
-  // When the opening and closing braces are on the same line, head includes `}` — strip it.
-  const cleanedHead = endLine === openLine ? head.slice(0, head.lastIndexOf('}')) : head;
-  return [cleanedHead, middle, tail].filter((s) => s.length > 0).join('\n');
+  return parts.join('\n');
 }
 
 interface DeclScanState {
@@ -640,13 +802,14 @@ function skipNestedBlock(body: string, fromIndex: number): number {
 
 function parseDeclarations(body: string): readonly ExtractedCssDeclaration[] {
   const declarations: ExtractedCssDeclaration[] = [];
+  const structure = maskInterpolationBraces(body);
   const state: DeclScanState = { parenDepth: 0, buffer: '', inLineComment: false, inBlockComment: false, index: 0 };
 
   while (state.index < body.length) {
     if (advanceCommentState(state, body)) {
       continue;
     }
-    if (consumeDeclarationChar(state, body, declarations)) {
+    if (consumeDeclarationChar(state, structure, declarations)) {
       continue;
     }
     state.buffer += body[state.index];
@@ -673,8 +836,8 @@ function advanceCommentState(state: DeclScanState, body: string): boolean {
   return tryEnterComment(state, char, next);
 }
 
-function consumeDeclarationChar(state: DeclScanState, body: string, declarations: ExtractedCssDeclaration[]): boolean {
-  const char = body[state.index];
+function consumeDeclarationChar(state: DeclScanState, structure: string, declarations: ExtractedCssDeclaration[]): boolean {
+  const char = structure[state.index];
   if (char === '(') state.parenDepth += 1;
   else if (char === ')' && state.parenDepth > 0) state.parenDepth -= 1;
 
@@ -682,7 +845,7 @@ function consumeDeclarationChar(state: DeclScanState, body: string, declarations
     return false;
   }
   if (char === '{') {
-    state.index = skipNestedBlock(body, state.index + 1);
+    state.index = skipNestedBlock(structure, state.index + 1);
     state.buffer = '';
     return true;
   }
@@ -707,6 +870,8 @@ function parseSingleDeclaration(raw: string): Maybe<ExtractedCssDeclaration> {
   if (property.length === 0 || value.length === 0) return null;
   // Skip `&.modifier`-style nested-pattern junk if it sneaks in.
   if (property.includes('&') || property.includes(' ')) return null;
+  // A property named by an SCSS expression has no name here.
+  if (property.includes('#{')) return null;
   // Skip CSS custom properties (we only catalog "real" declarations); we
   // intentionally still allow them in the parsed output because some utility
   // classes set `--mat-…-…` overrides as part of their effect.
@@ -723,28 +888,24 @@ function resolveScope(raw: string | undefined): CssUtilityScopeValue | undefined
   return (CSS_UTILITY_SCOPES as readonly string[]).includes(raw) ? (raw as CssUtilityScopeValue) : undefined;
 }
 
-const CSS_VAR_REFERENCE_RE = /var\(\s*(--[A-Za-z_][\w-]*)/g;
+const CSS_VAR_REFERENCE_RE = /var\(\s*(--[A-Za-z_][\w-]*)(?![\w-]|#\{)/g;
 
 /**
- * Scans the raw rule body (including nested-rule contents) for every
- * `var(--name, …)` reference. Walking the raw body — not the parsed flat
- * declarations — means var() references inside nested rules (e.g. the
+ * Scans the raw rule body (including nested-rule contents) and compiled values
+ * for every `var(--name, …)` reference. Walking the raw body — not the parsed
+ * flat declarations — means var() references inside nested rules (e.g. the
  * inner `.mat-icon` block of `.dbx-icon-tile`) still surface as tokens
  * consumers can override on the outer entry. Recurses into nested `var()`
  * calls in fallbacks naturally because the regex matches every
- * `var(--name` occurrence regardless of nesting depth.
+ * `var(--name` occurrence regardless of nesting depth. A name that goes on
+ * with `#{…}` is not a full name and is left out.
  *
- * @param body - The raw rule body extracted by `readRuleBody`
+ * @param texts - The raw rule body extracted by `readRuleBody`, plus the values of the compiled declarations.
  * @returns The sorted, deduped list of `--name` strings (leading `--` kept)
  */
-function collectTokensReadFromBody(body: string): readonly string[] {
-  const set = new Set<string>();
-  let match: Maybe<RegExpExecArray>;
-  CSS_VAR_REFERENCE_RE.lastIndex = 0;
-  while ((match = CSS_VAR_REFERENCE_RE.exec(body)) !== null) {
-    set.add(match[1]);
-  }
-  return Array.from(set).sort((a, b) => a.localeCompare(b));
+function collectTokensRead(texts: readonly string[]): readonly string[] {
+  const names = texts.flatMap((text) => Array.from(text.matchAll(CSS_VAR_REFERENCE_RE), (match) => match[1]));
+  return Array.from(new Set(names)).sort((a, b) => a.localeCompare(b));
 }
 
 /**

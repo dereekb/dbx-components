@@ -49,6 +49,8 @@ const DBX_CSS_CLASS_LOOKUP_TOOL: Tool = {
     '',
     'Token capture: every `var(--name, …)` reference in a rule\'s declarations is surfaced as `tokensRead` ("override these to customize"); every `--name: value` declaration the rule emits is surfaced as `tokensSet` ("this rule overrides these on descendants"). Useful for understanding how to customize a component via its CSS variables without re-reading the SCSS.',
     '',
+    'Families: one SCSS loop makes several classes (`.dbx-pt0` to `.dbx-pt5`, `.dbx-warn` and the other theme colors). Lists show them in one row, and each class can be looked up by `name`.',
+    '',
     'Returns the canonical host selector, file:line provenance, parsed declarations, intent, role, scope, owning component (when present), tokens read/set, see-also, parent slug, optional descendant-chain context, and any anti-use note. Reverse-search results include matched/extra/missing property breakdown. Rendered parent entries also list their registered children.'
   ].join('\n'),
   inputSchema: {
@@ -66,7 +68,7 @@ const DBX_CSS_CLASS_LOOKUP_TOOL: Tool = {
 };
 
 /**
- * Most candidates listed when an intent matches more than one utility.
+ * Most rows listed when an intent matches more than one utility. A family is one row.
  */
 const MAX_AMBIGUOUS_MATCHES = 5;
 
@@ -163,6 +165,65 @@ function cssUtilityEntryId(entry: CssUtilityEntry): CatalogEntryId {
   return catalogEntryId('css-utility', entry.selector.replace(/^\./, ''));
 }
 
+/**
+ * One line of a list: a utility, or all classes of one SCSS loop.
+ */
+interface CssUtilityRow {
+  /**
+   * The entry the row is about. For a family, the member that matched best.
+   */
+  readonly lead: CssUtilityEntry;
+  /**
+   * All entries of the row, the lead first.
+   */
+  readonly entries: readonly CssUtilityEntry[];
+}
+
+/**
+ * Puts the classes of one family in one row, at the place of its first member.
+ *
+ * @param registry - The registry that knows the families.
+ * @param entries - The entries to list, in order.
+ * @returns The rows, in the order of the entries.
+ */
+function groupIntoRows(registry: CssUtilityRegistry, entries: readonly CssUtilityEntry[]): readonly CssUtilityRow[] {
+  const listed = new Set<CssUtilityEntry>();
+  const rows: CssUtilityRow[] = [];
+  for (const lead of entries) {
+    if (!listed.has(lead)) {
+      const row = readFamilyRow(registry, lead);
+      row.entries.forEach((entry) => listed.add(entry));
+      rows.push(row);
+    }
+  }
+  return rows;
+}
+
+function readFamilyRow(registry: CssUtilityRegistry, lead: CssUtilityEntry): CssUtilityRow {
+  return { lead, entries: [lead, ...registry.findFamilyOf(lead).filter((entry) => entry !== lead)] };
+}
+
+function formatRow(row: CssUtilityRow): string {
+  const { lead, entries } = row;
+  const intent = lead.intent === undefined ? '' : ` — ${lead.intent}`;
+  return `- ${formatSelectors(entries)} (${lead.role ?? 'misc'})${intent}`;
+}
+
+function formatSelectors(entries: readonly CssUtilityEntry[]): string {
+  return entries.map((entry) => `\`${entry.selector}\``).join(', ');
+}
+
+/**
+ * Renders one utility in full.
+ *
+ * @param registry - The registry to read the family and the children from.
+ * @param entry - The utility to render.
+ * @returns The text, and the utility followed by its family and its children.
+ */
+function renderSingle(registry: CssUtilityRegistry, entry: CssUtilityEntry): RenderedCssUtilities {
+  return { text: renderEntry({ entry, registry }), entries: [...readFamilyRow(registry, entry).entries, ...registry.findChildrenOf(entry.slug)] };
+}
+
 function renderResponse(registry: CssUtilityRegistry, args: ParsedArgs): RenderedCssUtilities {
   let result: RenderedCssUtilities;
   if (args.name !== undefined) {
@@ -184,15 +245,13 @@ function renderResponse(registry: CssUtilityRegistry, args: ParsedArgs): Rendere
 function renderByName(registry: CssUtilityRegistry, args: ParsedArgs): RenderedCssUtilities {
   const name = args.name ?? '';
   const entry = registry.findByName(name);
-  let text: string;
-  let entries: readonly CssUtilityEntry[] = [];
+  let result: RenderedCssUtilities;
   if (entry === undefined) {
-    text = `# No match for \`${name}\`\n\nNo utility class registered under that selector or slug.`;
+    result = { text: `# No match for \`${name}\`\n\nNo utility class registered under that selector or slug. The catalog lists documented classes only, so a class can exist in the CSS without an entry here.`, entries: [] };
   } else {
-    text = renderEntry({ entry, registry });
-    entries = [entry, ...registry.findChildrenOf(entry.slug)];
+    result = renderSingle(registry, entry);
   }
-  return { text, entries };
+  return result;
 }
 
 function renderByDeclarations(registry: CssUtilityRegistry, args: ParsedArgs): RenderedCssUtilities {
@@ -209,7 +268,8 @@ function renderByDeclarations(registry: CssUtilityRegistry, args: ParsedArgs): R
     const top = matches[0];
     const others = matches.slice(1);
     text = renderEntry({ entry: top.entry, scored: top, otherMatches: others, registry });
-    entries = [...matches.map((match) => match.entry), ...registry.findChildrenOf(top.entry.slug)];
+    const [, ...family] = readFamilyRow(registry, top.entry).entries;
+    entries = [...matches.map((match) => match.entry), ...family, ...registry.findChildrenOf(top.entry.slug)];
   }
   return { text, entries };
 }
@@ -220,19 +280,20 @@ function renderByIntent(registry: CssUtilityRegistry, args: ParsedArgs): Rendere
     parent: args.parent,
     includeChildren: args.includeChildren
   });
-  let text: string;
-  let entries: readonly CssUtilityEntry[] = [];
-  if (matches.length === 0) {
-    text = `# No utility-class matches for intent "${args.intent ?? ''}"\n\nTry \`declarations\` with a CSS sketch instead, or \`category="list"\` to browse the catalog.`;
-  } else if (matches.length === 1) {
-    const entry = matches[0].entry;
-    text = renderEntry({ entry, registry });
-    entries = [entry, ...registry.findChildrenOf(entry.slug)];
+  const rows = groupIntoRows(
+    registry,
+    matches.map((match) => match.entry)
+  );
+  let result: RenderedCssUtilities;
+  if (rows.length === 0) {
+    result = { text: `# No utility-class matches for intent "${args.intent ?? ''}"\n\nTry \`declarations\` with a CSS sketch instead, or \`category="list"\` to browse the catalog.`, entries: [] };
+  } else if (rows.length === 1) {
+    result = renderSingle(registry, rows[0].lead);
   } else {
-    entries = matches.slice(0, MAX_AMBIGUOUS_MATCHES).map((match) => match.entry);
-    text = renderAmbiguous(entries);
+    const shown = rows.slice(0, MAX_AMBIGUOUS_MATCHES);
+    result = { text: ['# Multiple utility classes match', '', ...shown.map(formatRow)].join('\n'), entries: shown.flatMap((row) => row.entries) };
   }
-  return { text, entries };
+  return result;
 }
 
 function renderByParent(registry: CssUtilityRegistry, args: ParsedArgs): RenderedCssUtilities {
@@ -255,13 +316,11 @@ function renderByParent(registry: CssUtilityRegistry, args: ParsedArgs): Rendere
       const intent = parentEntry.intent === undefined ? '' : ` — ${parentEntry.intent}`;
       lines.push(`Parent: \`${parentEntry.selector}\`${intent}`, '');
     }
-    for (const child of children) {
-      const role = child.role ?? 'misc';
-      const intent = child.intent === undefined ? '' : ` — ${child.intent}`;
-      lines.push(`- \`${child.selector}\` (${role})${intent}`);
-    }
+    const rows = groupIntoRows(registry, children);
+    lines.push(...rows.map(formatRow));
     text = lines.join('\n');
-    entries = parentEntry === undefined ? children : [...children, parentEntry];
+    const listed = rows.flatMap((row) => row.entries);
+    entries = parentEntry === undefined ? listed : [...listed, parentEntry];
   }
   return { text, entries };
 }
@@ -271,13 +330,14 @@ function renderBrowse(registry: CssUtilityRegistry, args: ParsedArgs): RenderedC
   const includeChildren = args.includeChildren === true;
   const visible = includeChildren ? candidates : candidates.filter((entry) => entry.parent === undefined);
 
-  let text: string;
+  let result: RenderedCssUtilities;
   if (visible.length === 0) {
-    text = renderEmptyBrowse(registry, candidates, includeChildren);
+    result = { text: renderEmptyBrowse(registry, candidates, includeChildren), entries: [] };
   } else {
-    text = renderBrowseList(visible, includeChildren);
+    const rows = groupIntoRows(registry, visible);
+    result = { text: renderBrowseList({ rows, count: visible.length, includeChildren }), entries: rows.flatMap((row) => row.entries) };
   }
-  return { text, entries: visible };
+  return result;
 }
 
 function pickBrowseCandidates(registry: CssUtilityRegistry, args: ParsedArgs): readonly CssUtilityEntry[] {
@@ -302,20 +362,23 @@ function renderEmptyBrowse(registry: CssUtilityRegistry, candidates: readonly Cs
   return text;
 }
 
-function renderBrowseList(visible: readonly CssUtilityEntry[], includeChildren: boolean): string {
-  const heading = includeChildren ? `# CSS utilities (${visible.length})` : `# CSS utilities (${visible.length} top-level)`;
-  const lines: string[] = [heading, ''];
-  for (const entry of visible) {
-    lines.push(formatBrowseEntryLine(entry));
-  }
-  return lines.join('\n');
+interface RenderBrowseListInput {
+  readonly rows: readonly CssUtilityRow[];
+  /**
+   * Number of utilities in the rows.
+   */
+  readonly count: number;
+  readonly includeChildren: boolean;
 }
 
-function formatBrowseEntryLine(entry: CssUtilityEntry): string {
-  const role = entry.role ?? 'misc';
-  const intent = entry.intent === undefined ? '' : ` — ${entry.intent}`;
-  const parentTag = entry.parent === undefined ? '' : ` ↳ parent: \`${entry.parent}\``;
-  return `- \`${entry.selector}\` (${role})${intent}${parentTag}`;
+function renderBrowseList(input: RenderBrowseListInput): string {
+  const { rows, count, includeChildren } = input;
+  const heading = includeChildren ? `# CSS utilities (${count})` : `# CSS utilities (${count} top-level)`;
+  const lines = rows.map((row) => {
+    const parentTag = row.lead.parent === undefined ? '' : ` ↳ parent: \`${row.lead.parent}\``;
+    return `${formatRow(row)}${parentTag}`;
+  });
+  return [heading, '', ...lines].join('\n');
 }
 
 function renderNoQuery(): string {
@@ -346,6 +409,7 @@ function renderEntry(input: RenderEntryInput): string {
   const lines: string[] = [`# \`${entry.selector}\``];
   appendEntryHeader(lines, entry);
   appendEntryBasicMetadata(lines, entry);
+  appendEntryFamily(lines, entry, registry);
   appendEntryDeclarations(lines, entry);
   appendEntryTokensSection(lines, { tokens: entry.tokensRead, heading: '## Tokens read', intro: 'Override these CSS variables to customize the rule:' });
   appendEntryTokensSection(lines, { tokens: entry.tokensSet, heading: '## Tokens set', intro: 'These CSS variables are declared by this rule and cascade to descendants:' });
@@ -391,6 +455,13 @@ function appendEntryBasicMetadata(lines: string[], entry: CssUtilityEntry): void
   }
 }
 
+function appendEntryFamily(lines: string[], entry: CssUtilityEntry, registry: CssUtilityRegistry | undefined): void {
+  const family = registry?.findFamilyOf(entry) ?? [];
+  if (family.length > 1) {
+    lines.push(`**Family:** ${formatSelectors(family)}`);
+  }
+}
+
 function appendEntryDeclarations(lines: string[], entry: CssUtilityEntry): void {
   // Render the full compound chain when present so consumers can see the
   // exact rule head; flat utilities just show the host selector.
@@ -428,13 +499,8 @@ function appendEntryMatchDiff(lines: string[], scored: ScoredCssUtilityMatch | u
 
 function appendEntryChildren(lines: string[], entry: CssUtilityEntry, registry: CssUtilityRegistry | undefined): void {
   const children = registry === undefined ? [] : registry.findChildrenOf(entry.slug);
-  if (children.length > 0) {
-    lines.push('', `## Children (${children.length})`, '');
-    for (const child of children) {
-      const role = child.role ?? 'misc';
-      const intent = child.intent === undefined ? '' : ` — ${child.intent}`;
-      lines.push(`- \`${child.selector}\` (${role})${intent}`);
-    }
+  if (registry !== undefined && children.length > 0) {
+    lines.push('', `## Children (${children.length})`, '', ...groupIntoRows(registry, children).map(formatRow));
   }
 }
 
@@ -453,14 +519,4 @@ function formatPropList(props: readonly string[]): string {
     parts.push(`\`${p}\``);
   }
   return parts.join(', ');
-}
-
-function renderAmbiguous(entries: readonly CssUtilityEntry[]): string {
-  const lines: string[] = ['# Multiple utility classes match', ''];
-  for (const entry of entries) {
-    const role = entry.role ?? 'misc';
-    const intent = entry.intent === undefined ? '' : ` — ${entry.intent}`;
-    lines.push(`- \`${entry.selector}\` (${role})${intent}`);
-  }
-  return lines.join('\n');
 }

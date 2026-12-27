@@ -89,6 +89,11 @@ describe('parseDeclarations', () => {
     expect(map.get('display')).toBe('flex');
     expect(map.get('min-width')).toBe('0');
   });
+
+  it('should drop !important from values', () => {
+    expect(parseDeclarations('margin: 0 !important; padding: 0!important').get('margin')).toBe('0');
+    expect(parseDeclarations('margin: 0 !important; padding: 0!important').get('padding')).toBe('0');
+  });
 });
 
 describe('createCssUtilityRegistryFromEntries', () => {
@@ -223,5 +228,72 @@ describe('createCssUtilityRegistryFromEntries — parent grouping', () => {
   it('findByName resolves a child entry directly', () => {
     const registry = createCssUtilityRegistryFromEntries({ entries: PARENT_ENTRIES, loadedSources: ['@dereekb/dbx-web'] });
     expect(registry.findByName('dbx-list-two-line-item-icon')?.parent).toBe('list-two-line-item');
+  });
+});
+
+describe('createCssUtilityRegistryFromEntries — families', () => {
+  const PADDING_ENTRIES: readonly CssUtilityEntry[] = [0, 1, 2].map((step) => ({
+    slug: `pt${step}`,
+    selector: `.dbx-pt${step}`,
+    source: '@dereekb/dbx-web',
+    module: '@dereekb/dbx-web',
+    file: 'src/lib/layout/style/_style.scss',
+    line: 63,
+    declarations: [{ property: 'padding-top', value: `var(--dbx-padding-${step}) !important` }],
+    role: 'spacing',
+    intent: 'top padding from the spacing scale'
+  }));
+  const registry = createCssUtilityRegistryFromEntries({ entries: [...ENTRIES, ...PADDING_ENTRIES], loadedSources: ['@dereekb/dbx-web'] });
+
+  it('should find the classes of one SCSS rule', () => {
+    expect(registry.findFamilyOf(PADDING_ENTRIES[1]).map((entry) => entry.slug)).toEqual(['pt0', 'pt1', 'pt2']);
+  });
+
+  it('should have only itself in the family of a plain class', () => {
+    expect(registry.findFamilyOf(ENTRIES[0])).toEqual([ENTRIES[0]]);
+  });
+
+  it('should find the step by its declaration without !important', () => {
+    expect(registry.searchByDeclarations('padding-top: var(--dbx-padding-2)').map((match) => match.entry.slug)).toEqual(['pt2']);
+  });
+});
+
+describe('findByIntent', () => {
+  function entryOf(slug: string, intent: string): CssUtilityEntry {
+    return { slug, selector: `.dbx-${slug}`, source: 'x', module: 'x', file: 'x.scss', line: slug.length, declarations: [], intent };
+  }
+
+  function search(entries: readonly CssUtilityEntry[], query: string): readonly string[] {
+    return createCssUtilityRegistryFromEntries({ entries, loadedSources: ['x'] })
+      .findByIntent(query)
+      .map((match) => match.entry.slug);
+  }
+
+  it('should match words in any order, and drop stop words', () => {
+    expect(search(ENTRIES, 'a stack that is vertical')).toEqual(['flex-column']);
+  });
+
+  it('should match the start of a word without its ending', () => {
+    expect(search([entryOf('one', 'truncated text')], 'truncates text')).toEqual(['one']);
+  });
+
+  it('should keep only entries with more than half of the words', () => {
+    const entries = [entryOf('one', 'red box'), entryOf('two', 'red round box')];
+    expect(search(entries, 'red round')).toEqual(['two']);
+    expect(search(entries, 'red round box')).toEqual(['two', 'one']);
+    expect(search(entries, 'blue')).toEqual([]);
+  });
+
+  it('should put a word of the class name before a word of the intent', () => {
+    expect(search([entryOf('a', 'a bar'), entryOf('bar', 'something else')], 'bar')).toEqual(['bar', 'a']);
+  });
+
+  it('should put the whole intent first, then a phrase at its start, then a phrase inside it', () => {
+    const entries = [entryOf('a', 'text with top padding'), entryOf('bb', 'padding at the top'), entryOf('ccc', 'top padding of a box'), entryOf('dddd', 'top padding')];
+    expect(search(entries, 'top padding')).toEqual(['dddd', 'ccc', 'a', 'bb']);
+  });
+
+  it.each(['', '   ', 'the', 'class for the'])('should find nothing for "%s"', (query) => {
+    expect(search(ENTRIES, query)).toEqual([]);
   });
 });
