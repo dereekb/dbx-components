@@ -8,6 +8,7 @@ export * from './docs';
 export * from './docs-api';
 export * from './download';
 export * from './doctor';
+export * from './editor-tab';
 export * from './env';
 export * from './firestore';
 export * from './manifest';

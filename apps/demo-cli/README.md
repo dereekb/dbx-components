@@ -246,6 +246,19 @@ The file docs (`apps/demo-api/src/assets/docs/`) need a built `docs.manifest.jso
 `notification/types` doc is always served. See [App docs](../../packages/dbx-cli/README.md#app-docs-docs) for the
 flags, output modes and errors.
 
+## Open editor pages
+
+`editorTab: true` in `src/index.ts` adds the `editor-tab` group, which looks into the editor pages you have open:
+
+```bash
+demo-cli editor-tab read
+demo-cli editor-tab select <address>
+demo-cli editor-tab show <proposal>
+```
+
+It needs the scope `model.invoke`, so a login from before `DEFAULT_DEMO_CLI_SCOPES` had it has to `auth login` again. See
+[Open editor pages](../../packages/dbx-cli/README.md#open-editor-pages-editor-tab) for the flags and exit codes.
+
 ## Tests
 
 ```bash

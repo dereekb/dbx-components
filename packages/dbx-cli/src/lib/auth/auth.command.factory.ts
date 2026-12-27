@@ -382,7 +382,7 @@ export function createAuthCommand(input: CreateAuthCommandInput): CommandModule 
         .option('listen-for', { type: 'string', default: DEFAULT_AUTH_LOGIN_LISTEN_FOR, describe: `How long to wait for the browser redirect before falling back to the paste prompt (e.g. 5m, 90s). Defaults to ${DEFAULT_AUTH_LOGIN_LISTEN_FOR}.` })
         .option('redirect-port', { type: 'number', describe: 'Bind the loopback listener on this port instead of the one in the configured redirect URI. The resulting redirect URI must also be registered with the OAuth client.' })
         .option('code', { type: 'string', describe: 'Skip the prompt and pass the redirect URL or bare code directly' })
-        .option('read-only-scopes', { type: 'boolean', default: false, describe: 'Drop model.create/model.update/model.delete from the requested scopes (keeps model.read and model.query)' })
+        .option('read-only-scopes', { type: 'boolean', default: false, describe: 'Drop model.create/model.update/model.delete/model.invoke from the requested scopes (keeps model.read and model.query)' })
         .option('service-token', { type: 'boolean', default: false, alias: 'long-lived', describe: 'Request a long-lived, non-rotating admin service token (adds token.service + offline_access). Combine with --login-for.' })
         .option('login-for', { type: 'string', describe: 'Requested login duration with a unit (e.g. 30d, 12h, 3600s). Mixed units are allowed (e.g. "1h30m", "2d 12h"). Subject to server/client caps. Applied to Session, Grant, and RefreshToken.' }),
     handler: wrapCommandHandler(async (argv: any) => {

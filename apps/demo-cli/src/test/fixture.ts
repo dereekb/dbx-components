@@ -96,7 +96,7 @@ export function buildDemoCliTestEnv(input: { readonly apiBaseUrl: string; readon
     appClientUrl: input.apiBaseUrl.replace(/\/api$/, ''),
     clientId: 'demo-cli-test-client',
     redirectUri: 'http://127.0.0.1:0/callback',
-    scopes: `openid profile email demo offline_access model.read model.query model.create model.update model.delete ${FIRESTORE_SESSION_OIDC_SCOPE}`,
+    scopes: `openid profile email demo offline_access model.read model.query model.create model.update model.delete model.invoke ${FIRESTORE_SESSION_OIDC_SCOPE}`,
     ...(firebase ? { firebase } : undefined)
   };
 }
@@ -171,6 +171,7 @@ export function withDemoTestCli(params: WithDemoTestCliParams, buildTests: (ctx:
         firestore: demoCliFirestore.binding,
         firestoreQueryManifest: DEMO_CLI_FIRESTORE_QUERY_MANIFEST,
         notification: DEMO_CLI_NOTIFICATION_CONFIG,
+        editorTab: true,
         apiCommands: buildManifestCommands(DEMO_CLI_API_MANIFEST, { modelManifest: DEMO_CLI_MODEL_MANIFEST, modelCommands: buildNotificationModelCommands(DEMO_CLI_NOTIFICATION_CONFIG) }),
         actionCommands: DEMO_CLI_ACTION_COMMANDS,
         // the same list `src/index.ts` hands `runCli`. Without it the in-process CLI runs only the

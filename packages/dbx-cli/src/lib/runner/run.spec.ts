@@ -163,6 +163,16 @@ describe('createCli() external-token opt-in', () => {
   });
 });
 
+describe('createCli() editor-tab opt-in', () => {
+  it('registers the editor-tab group when editorTab is true', async () => {
+    expect(await getRootHelp({ cliName: 'demo-cli', editorTab: true })).toContain('editor-tab');
+  });
+
+  it('does NOT register editor-tab by default', async () => {
+    expect(await getRootHelp({ cliName: 'demo-cli' })).not.toContain('editor-tab');
+  });
+});
+
 describe('createCli() docs auto-wiring', () => {
   const BUILT_IN_DOCS_DESCRIBE = "Read the app's docs from its API";
   const PACKAGE_REFS_DESCRIBE = 'Print the agent docs shipped with @acme/pkg';

@@ -15,8 +15,10 @@ const DEMO_PROD_OIDC_ISSUER = `${DEMO_PROD_APP_CLIENT_URL}/oidc`;
 
 /**
  * Default OIDC scopes the demo-cli requests on `auth login` — every scope the demo OAuth
- * server exposes (identity + full callModel CRUD + the direct-Firestore session). Trim with
- * `auth login --read-only-scopes` to drop `model.create`, `model.update`, and `model.delete`.
+ * server exposes (identity + full callModel CRUD and invoke + the direct-Firestore session). Trim with
+ * `auth login --read-only-scopes` to drop `model.create`, `model.update`, `model.delete` and `model.invoke`.
+ *
+ * `model.invoke` is what `editor-tab` needs. A login from before it was requested has to log in again.
  *
  * `session.firestore` is admin-only. Requesting it as a non-admin is harmless rather than fatal: the
  * consent screen withholds admin-only scopes from a non-admin entirely, so the scope lands in the
@@ -26,7 +28,7 @@ const DEMO_PROD_OIDC_ISSUER = `${DEMO_PROD_APP_CLIENT_URL}/oidc`;
  * `token.external`: an everyday login must not be able to mint third-party tokens — that is the
  * {@link DEMO_CLI_EXTERNAL_TOKEN_SCOPES} env's job alone.
  */
-export const DEFAULT_DEMO_CLI_SCOPES = `openid profile email demo offline_access model.create model.read model.update model.delete model.query ${FIRESTORE_SESSION_OIDC_SCOPE}`;
+export const DEFAULT_DEMO_CLI_SCOPES = `openid profile email demo offline_access model.create model.read model.update model.delete model.query model.invoke ${FIRESTORE_SESSION_OIDC_SCOPE}`;
 
 /**
  * The ONLY scopes the dedicated `external-token` envs request: enough to sign in and mint external
