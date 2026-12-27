@@ -3,11 +3,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadServerContext, type DbxComponentsMcpServerContext } from '../server.js';
-import { catalogEntryId } from './_catalog/catalog-entry.js';
+import { CATALOG_META_KEY, catalogEntryId } from './_catalog/catalog-entry.js';
 import { callDbxTool, createDbxTools } from './index.js';
 import { toCallToolResult, type DbxTool, type ToolResult } from './types.js';
 
-const CATALOG_LINE = /^(served|missed): /;
+interface McpAnswer {
+  readonly text: string;
+  readonly blocks: number;
+  readonly served: readonly string[] | undefined;
+  readonly missed: string | undefined;
+}
 
 describe('dbx tool dispatch', () => {
   let cwd: string;
@@ -30,15 +35,16 @@ describe('dbx tool dispatch', () => {
   }
 
   /**
-   * Text blocks the MCP client receives.
+   * What an MCP client receives.
    *
    * @param name - The tool to call.
    * @param args - The tool arguments.
-   * @returns The text of every content block, in order.
+   * @returns The text for the model, and the catalog outcome from the metadata.
    */
-  async function callForTexts(name: string, args: unknown): Promise<readonly string[]> {
-    const { content } = toCallToolResult(await call(name, args));
-    return content.map((block) => (block.type === 'text' ? block.text : ''));
+  async function callOverMcp(name: string, args: unknown): Promise<McpAnswer> {
+    const { content, _meta } = toCallToolResult(await call(name, args));
+    const outcome = _meta?.[CATALOG_META_KEY] as { readonly served?: readonly string[]; readonly missed?: string } | undefined;
+    return { text: content.map((block) => (block.type === 'text' ? block.text : '')).join('\n'), blocks: content.length, served: outcome?.served, missed: outcome?.missed };
   }
 
   it('should list each tool once', () => {
@@ -48,76 +54,77 @@ describe('dbx tool dispatch', () => {
     expect(names).toContain('dbx_ui_smell_check');
   });
 
-  it('should answer an unknown tool with an error and no catalog line', async () => {
+  it('should answer an unknown tool with an error and no catalog outcome', async () => {
     const result = await call('dbx_not_a_tool', {});
     expect(result.isError).toBe(true);
-    expect(toCallToolResult(result).content).toHaveLength(1);
+    expect(toCallToolResult(result)).not.toHaveProperty('_meta');
   });
 
-  describe('served line', () => {
+  describe('served entries', () => {
     it.each([
-      ['dbx_pipe_lookup', { topic: 'cutText' }, 'served: pipe/cut-text'],
-      ['dbx_util_lookup', { topic: 'cutString' }, 'served: util/cut-string'],
-      ['dbx_ui_lookup', { topic: 'dbx-section' }, 'served: ui/section'],
-      ['dbx_form_lookup', { topic: 'text' }, 'served: form/text'],
-      ['dbx_action_lookup', { topic: 'ActionContextStore' }, 'served: action/action-context-store'],
-      ['dbx_model_lookup', { topic: 'sf', scope: 'upstream' }, 'served: model/StorageFile'],
-      ['dbx_semantic_type_lookup', { name: 'EmailAddress' }, 'served: semantic-type/EmailAddress'],
-      ['dbx_css_class_lookup', { name: '.dbx-flex-fill-0' }, 'served: css-utility/dbx-flex-fill-0'],
-      ['dbx_explain_rule', { code: 'model_collection_type_wrong_generic' }, 'served: rule/MODEL_COLLECTION_TYPE_WRONG_GENERIC']
-    ])('should be the last block of %s', async (name, args, expected) => {
-      const texts = await callForTexts(name, args);
-      expect(texts).toHaveLength(2);
-      expect(texts[0]).not.toMatch(CATALOG_LINE);
-      expect(texts[1]).toBe(expected);
+      ['dbx_pipe_lookup', { topic: 'cutText' }, 'pipe/cut-text'],
+      ['dbx_util_lookup', { topic: 'cutString' }, 'util/cut-string'],
+      ['dbx_ui_lookup', { topic: 'dbx-section' }, 'ui/section'],
+      ['dbx_form_lookup', { topic: 'text' }, 'form/text'],
+      ['dbx_action_lookup', { topic: 'ActionContextStore' }, 'action/action-context-store'],
+      ['dbx_model_lookup', { topic: 'sf', scope: 'upstream' }, 'model/StorageFile'],
+      ['dbx_semantic_type_lookup', { name: 'EmailAddress' }, 'semantic-type/EmailAddress'],
+      ['dbx_css_class_lookup', { name: '.dbx-flex-fill-0' }, 'css-utility/dbx-flex-fill-0'],
+      ['dbx_explain_rule', { code: 'model_collection_type_wrong_generic' }, 'rule/MODEL_COLLECTION_TYPE_WRONG_GENERIC']
+    ])('should be in the metadata of %s and not in its text', async (name, args, id) => {
+      const { text, blocks, served } = await callOverMcp(name, args);
+      expect(served).toEqual([id]);
+      expect(blocks).toBe(1);
+      expect(text).not.toContain('served:');
     });
 
     it.each([
-      ['dbx_ui_search', { query: 'section' }, 'served: ui/section, '],
-      ['dbx_form_search', { query: 'date' }, 'served: form/'],
-      ['dbx_model_search', { query: 'StorageFile', scope: 'upstream' }, 'served: model/StorageFile'],
-      ['dbx_semantic_type_search', { query: 'email' }, 'served: semantic-type/'],
-      ['dbx_css_token_lookup', { intent: 'card radius' }, 'served: css-token/--']
+      ['dbx_ui_search', { query: 'section' }, 'ui/section'],
+      ['dbx_form_search', { query: 'date' }, 'form/'],
+      ['dbx_model_search', { query: 'StorageFile', scope: 'upstream' }, 'model/StorageFile'],
+      ['dbx_semantic_type_search', { query: 'email' }, 'semantic-type/'],
+      ['dbx_css_token_lookup', { intent: 'card radius' }, 'css-token/--']
     ])('should start with the best hit of %s', async (name, args, expected) => {
-      const texts = await callForTexts(name, args);
-      expect(texts).toHaveLength(2);
-      expect(texts[1].startsWith(expected)).toBe(true);
+      const { served } = await callOverMcp(name, args);
+      expect(served?.[0].startsWith(expected)).toBe(true);
     });
 
-    it('should list the ids in the order of the hits', async () => {
-      const texts = await callForTexts('dbx_util_search', { query: 'expiration' });
-      const shown = Array.from(texts[0].matchAll(/^## `([^`]+)`/gm), (match) => `util/${match[1]}`);
+    it('should be in the order of the hits', async () => {
+      const { text, served } = await callOverMcp('dbx_util_search', { query: 'expiration' });
+      const shown = Array.from(text.matchAll(/^## `([^`]+)`/gm), (match) => `util/${match[1]}`);
       expect(shown.length).toBeGreaterThan(1);
-      expect(texts[1]).toBe(`served: ${Array.from(new Set(shown)).join(', ')}`);
+      expect(served).toEqual(Array.from(new Set(shown)));
     });
 
-    it('should count the entries of a long list', async () => {
-      const texts = await callForTexts('dbx_util_lookup', { topic: 'list' });
-      const parts = texts[1].split(', ');
-      expect(parts).toHaveLength(51);
-      expect(parts[50]).toMatch(/^\+\d+$/);
+    it('should name every entry of a long list', async () => {
+      const { served } = await callOverMcp('dbx_util_lookup', { topic: 'list' });
+      expect(served?.length).toBeGreaterThan(50);
     });
 
     it('should name the smells before what their fixes recommend', async () => {
-      const texts = await callForTexts('dbx_ui_smell_check', { scss: '.a { color: rgba(0, 0, 0, 0.6); }' });
-      expect(texts).toHaveLength(2);
-      expect(texts[1]).toMatch(/^served: rule\/[\w-]+(, rule\/[\w-]+)*, css-token\/--mat-sys-on-surface-variant/);
+      const { served = [] } = await callOverMcp('dbx_ui_smell_check', { scss: '.a { color: rgba(0, 0, 0, 0.6); }' });
+      const firstOther = served.findIndex((id) => !id.startsWith('rule/'));
+      expect(firstOther).toBeGreaterThan(0);
+      expect(served[firstOther]).toBe('css-token/--mat-sys-on-surface-variant');
+      expect(served.slice(firstOther).some((id) => id.startsWith('rule/'))).toBe(false);
     });
   });
 
-  describe('missed line', () => {
+  describe('missed query', () => {
     it.each([
-      ['dbx_pipe_lookup', { topic: 'zzz-nothing' }, 'missed: zzz-nothing'],
-      ['dbx_pipe_search', { query: 'zzz nothing' }, 'missed: zzz nothing'],
-      ['dbx_ui_lookup', { topic: 'zzz-nothing' }, 'missed: zzz-nothing'],
-      ['dbx_semantic_type_lookup', { name: 'ZzzNothing' }, 'missed: ZzzNothing'],
-      ['dbx_css_token_lookup', { intent: 'zzz\n nothing' }, 'missed: zzz nothing'],
-      ['dbx_css_class_lookup', { name: 'dbx-zzz' }, 'missed: dbx-zzz'],
-      ['dbx_explain_rule', { code: 'ZZZ_NOTHING' }, 'missed: ZZZ_NOTHING']
-    ])('should be the last block of %s', async (name, args, expected) => {
-      const texts = await callForTexts(name, args);
-      expect(texts).toHaveLength(2);
-      expect(texts[1]).toBe(expected);
+      ['dbx_pipe_lookup', { topic: 'zzz-nothing' }, 'zzz-nothing'],
+      ['dbx_pipe_search', { query: 'zzz nothing' }, 'zzz nothing'],
+      ['dbx_ui_lookup', { topic: 'zzz-nothing' }, 'zzz-nothing'],
+      ['dbx_semantic_type_lookup', { name: 'ZzzNothing' }, 'ZzzNothing'],
+      ['dbx_css_token_lookup', { intent: 'zzz\n nothing' }, 'zzz nothing'],
+      ['dbx_css_class_lookup', { name: 'dbx-zzz' }, 'dbx-zzz'],
+      ['dbx_explain_rule', { code: 'ZZZ_NOTHING' }, 'ZZZ_NOTHING']
+    ])('should be in the metadata of %s and not in its text', async (name, args, expected) => {
+      const { text, blocks, served, missed } = await callOverMcp(name, args);
+      expect(missed).toBe(expected);
+      expect(served).toBeUndefined();
+      expect(blocks).toBe(1);
+      expect(text).not.toContain('missed:');
     });
 
     it('should report a miss when a rule lookup only has candidates', async () => {
@@ -128,7 +135,7 @@ describe('dbx tool dispatch', () => {
     });
   });
 
-  describe('no line', () => {
+  describe('no outcome', () => {
     it.each([
       ['bad arguments', 'dbx_pipe_lookup', {}],
       ['a call that only gets the usage text', 'dbx_css_token_lookup', {}],
@@ -139,16 +146,14 @@ describe('dbx tool dispatch', () => {
       // The input can be a JWT, so it must never be repeated.
       ['the token decoder', 'dbx_auth_token_explain', { token: 'not-a-jwt' }]
     ])('should follow %s (%s)', async (_label, name, args) => {
-      const texts = await callForTexts(name, args);
-      expect(texts).toHaveLength(1);
-      expect(texts[0]).not.toMatch(CATALOG_LINE);
+      expect(toCallToolResult(await call(name, args))).not.toHaveProperty('_meta');
     });
   });
 
-  it('should keep the first block of a JSON answer parseable', async () => {
-    const [json, line] = await callForTexts('dbx_explain_rule', { code: 'MODEL_COLLECTION_TYPE_WRONG_GENERIC', format: 'json' });
-    expect(() => JSON.parse(json)).not.toThrow();
-    expect(line).toBe('served: rule/MODEL_COLLECTION_TYPE_WRONG_GENERIC');
+  it('should keep a JSON answer parseable', async () => {
+    const { text, served } = await callOverMcp('dbx_explain_rule', { code: 'MODEL_COLLECTION_TYPE_WRONG_GENERIC', format: 'json' });
+    expect(() => JSON.parse(text)).not.toThrow();
+    expect(served).toEqual(['rule/MODEL_COLLECTION_TYPE_WRONG_GENERIC']);
   });
 
   it('should have no space and no comma in any id of the bundled catalogs', async () => {

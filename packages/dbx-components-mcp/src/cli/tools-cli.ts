@@ -5,14 +5,12 @@
  * through `tools call`, and the styling tools have short forms. The commands
  * use the same tool table as the server, so the answers are the same.
  *
- * The answer goes to stdout and its `served:` / `missed:` line to stderr (see
- * `catalog-entry.ts`). That keeps a JSON answer parseable in a pipe, and a pipe
- * that stops early, like `| head`, cannot cut the line off.
+ * The answer goes to stdout and problems go to stderr, so a JSON answer stays
+ * parseable in a pipe.
  */
 import { cutString } from '@dereekb/util';
 import { readAllStdin } from '@dereekb/dbx-cli';
 import { loadServerContext } from '../server.js';
-import { formatCatalogOutcome } from '../tools/_catalog/catalog-entry.js';
 import { callDbxTool, createDbxTools } from '../tools/index.js';
 import type { DbxTool, ToolResult } from '../tools/types.js';
 import { formatToolHelp, parseToolArgs, ToolUsageError } from './tool-args.js';
@@ -155,7 +153,7 @@ export interface RunToolsCliInput {
    */
   readonly log?: (message: string) => void;
   /**
-   * Prints a problem or the `served:` line to stderr.
+   * Prints a problem to stderr.
    */
   readonly errorLog?: (message: string) => void;
   /**
@@ -211,9 +209,6 @@ export async function runToolsCli(input: RunToolsCliInput): Promise<RunToolsCliR
       } else {
         const result = await callDbxTool(tools, definition.name, parsed.input);
         log(result.content.map((block) => block.text).join('\n\n'));
-        if (result.catalog !== undefined) {
-          errorLog(formatCatalogOutcome(result.catalog));
-        }
         exitCode = toolResultExitCode(result);
       }
     }

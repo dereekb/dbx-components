@@ -7,7 +7,7 @@
  * exactly once, and routes calls by tool name.
  */
 import type { CallToolResult, Tool } from '@modelcontextprotocol/server';
-import { formatCatalogOutcome, type CatalogOutcome } from './_catalog/catalog-entry.js';
+import { CATALOG_META_KEY, type CatalogOutcome } from './_catalog/catalog-entry.js';
 
 /**
  * Shape of an MCP `tools/call` result. Mirrors the SDK's `CallToolResult` but
@@ -18,8 +18,8 @@ export interface ToolResult {
   readonly isError?: boolean;
   /**
    * Which catalog entries the result served, or the query that matched none.
-   * Set by the catalog tools only; it stays out of `content` so a JSON body
-   * remains parseable, and {@link toCallToolResult} renders it as its own block.
+   * Set by the catalog tools only. It is for session recorders and not for the
+   * model, so {@link toCallToolResult} puts it in `_meta` and never in `content`.
    */
   readonly catalog?: CatalogOutcome | undefined;
 }
@@ -52,16 +52,17 @@ export function toolError(message: string): ToolResult {
  * mutable, so the dispatcher copies our deeply-readonly result across that one
  * boundary rather than loosening {@link ToolResult} itself.
  *
- * A `catalog` outcome becomes the last text block, on its own.
+ * A `catalog` outcome goes into `_meta`, which clients do not show to the model.
  *
  * @param result - The tool handler's result.
  * @returns An equivalent `CallToolResult` the SDK will accept.
  */
 export function toCallToolResult(result: ToolResult): CallToolResult {
   const content = result.content.map(({ type, text }) => ({ type, text }));
-  if (result.catalog !== undefined) {
-    content.push({ type: 'text', text: formatCatalogOutcome(result.catalog) });
-  }
-  const callToolResult: CallToolResult = result.isError === undefined ? { content } : { content, isError: result.isError };
+  const callToolResult: CallToolResult = {
+    content,
+    ...(result.isError === undefined ? {} : { isError: result.isError }),
+    ...(result.catalog === undefined ? {} : { _meta: { [CATALOG_META_KEY]: result.catalog } })
+  };
   return callToolResult;
 }

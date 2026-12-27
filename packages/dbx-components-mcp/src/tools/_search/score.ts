@@ -219,7 +219,7 @@ export function searchEntries<TEntry>(config: { readonly entries: readonly TEntr
 export interface SearchToolConfig<TEntry> {
   readonly entries: readonly TEntry[];
   /**
-   * Catalog id of an entry, reported in the result's served line.
+   * Catalog id of an entry, reported in the result's `catalog` outcome.
    */
   readonly entryId: (entry: TEntry) => CatalogEntryId;
   readonly defaultLimit: number;

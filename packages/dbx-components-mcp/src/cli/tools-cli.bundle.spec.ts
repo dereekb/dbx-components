@@ -49,12 +49,12 @@ describe('dbx-components-mcp bundle', () => {
   }
 
   it(
-    'should print the answer on stdout and nothing but the served line on stderr',
+    'should print the answer on stdout and nothing on stderr',
     async () => {
       const { exitCode, stdout, stderr } = await runBundle(['css', 'class', 'dbx-flex-fill-0']);
       expect(exitCode).toBe(0);
       expect(stdout).toContain('.dbx-flex-fill-0');
-      expect(stderr).toBe('served: css-utility/dbx-flex-fill-0\n');
+      expect(stderr).toBe('');
     },
     BUNDLE_TEST_TIMEOUT_MS
   );
@@ -74,9 +74,10 @@ describe('dbx-components-mcp bundle', () => {
     'should check a file of the current folder',
     async () => {
       writeFileSync(join(cwd, 'a.component.scss'), '.a { color: rgba(0, 0, 0, 0.6); }\n');
-      const { exitCode, stderr } = await runBundle(['ui', 'smell-check', 'a.component.scss']);
+      const { exitCode, stdout, stderr } = await runBundle(['ui', 'smell-check', 'a.component.scss']);
       expect(exitCode).toBe(0);
-      expect(stderr).toMatch(/^served: rule\/[^\n]+\n$/);
+      expect(stdout).toContain('--mat-sys-on-surface-variant');
+      expect(stderr).toBe('');
     },
     BUNDLE_TEST_TIMEOUT_MS
   );

@@ -151,7 +151,7 @@ const DEFAULT_FUZZY_LIMIT = 5;
  *
  * - `definition`: MCP tool definition (name, description, inputSchema).
  * - `entries`: registry entries in the order the catalog should render them.
- * - `entryId`: catalog id of an entry, reported in the result's served line.
+ * - `entryId`: catalog id of an entry, reported in the result's `catalog` outcome.
  * - `resolvers`: tried in order after the catalog and exact-slug check.
  * - `fuzzyFields`: returns the weighted field set used to compute the fuzzy
  *   score for an entry.

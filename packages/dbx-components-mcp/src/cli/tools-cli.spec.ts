@@ -36,46 +36,48 @@ describe('runToolsCli()', () => {
   }
 
   it.each<[string, readonly string[], string]>([
-    ['a class by name', ['css', 'class', 'dbx-flex-fill-0'], 'served: css-utility/dbx-flex-fill-0'],
-    ['the short tool name', ['tools', 'call', 'pipe-lookup', 'cutText'], 'served: pipe/cut-text'],
-    ['the full tool name', ['tools', 'call', 'dbx_pipe_lookup', 'cutText'], 'served: pipe/cut-text'],
-    ['the name an MCP client shows', ['tools', 'call', 'mcp__dbx-components__dbx_pipe_lookup', '--topic', 'cutText'], 'served: pipe/cut-text']
-  ])('should answer %s on stdout and name the entries on stderr', async (_label, argv, line) => {
+    ['a class by name', ['css', 'class', 'dbx-flex-fill-0'], '`.dbx-flex-fill-0`'],
+    ['the short tool name', ['tools', 'call', 'pipe-lookup', 'cutText'], 'cutText'],
+    ['the full tool name', ['tools', 'call', 'dbx_pipe_lookup', 'cutText'], 'cutText'],
+    ['the name an MCP client shows', ['tools', 'call', 'mcp__dbx-components__dbx_pipe_lookup', '--topic', 'cutText'], 'cutText']
+  ])('should answer %s on stdout and print nothing else', async (_label, argv, expected) => {
     const { exitCode, stdout, stderr } = await run(argv);
     expect(exitCode).toBe(0);
+    expect(stdout).toContain(expected);
     expect(stdout).not.toContain('served:');
-    expect(stderr).toBe(line);
+    expect(stderr).toBe('');
   });
 
   it('should find a token by intent', async () => {
     const { exitCode, stdout, stderr } = await run(['css', 'token', 'muted', 'text']);
     expect(exitCode).toBe(0);
     expect(stdout).toContain('--mat-sys-on-surface-variant');
-    expect(stderr).toMatch(/^served: css-token\/--mat-sys-on-surface-variant(, css-token\/--[\w-]+)*$/);
+    expect(stderr).toBe('');
   });
 
   it('should keep a JSON answer parseable', async () => {
     const { exitCode, stdout, stderr } = await run(['tools', 'call', 'explain-rule', 'MODEL_COLLECTION_TYPE_WRONG_GENERIC', '--format', 'json']);
     expect(exitCode).toBe(0);
     expect(() => JSON.parse(stdout)).not.toThrow();
-    expect(stderr).toBe('served: rule/MODEL_COLLECTION_TYPE_WRONG_GENERIC');
+    expect(stderr).toBe('');
   });
 
   it('should pass on stdin', async () => {
-    expect((await run(['tools', 'call', 'pipe-lookup', '--input', '-'], { stdin: '{"topic":"cutText"}' })).stderr).toBe('served: pipe/cut-text');
+    expect(await run(['tools', 'call', 'pipe-lookup', '--input', '-'], { stdin: '{"topic":"cutText"}' })).toEqual(await run(['tools', 'call', 'pipe-lookup', 'cutText']));
   });
 
   describe('exit code', () => {
     // The lookup marks a miss as an error for MCP clients.
     it('should be 0 when nothing matched', async () => {
-      expect(await run(['tools', 'call', 'pipe-lookup', 'zzz-nothing'])).toMatchObject({ exitCode: 0, stderr: 'missed: zzz-nothing' });
-      expect(await run(['css', 'class', 'dbx-zzz'])).toMatchObject({ exitCode: 0, stderr: 'missed: dbx-zzz' });
+      expect(await run(['tools', 'call', 'pipe-lookup', 'zzz-nothing'])).toMatchObject({ exitCode: 0, stderr: '' });
+      expect(await run(['css', 'class', 'dbx-zzz'])).toMatchObject({ exitCode: 0, stderr: '' });
     });
 
     it('should be 0 for a smell check, with or without findings', async () => {
       const smell = await run(['tools', 'call', 'ui-smell-check', '--scss', '.a { color: rgba(0, 0, 0, 0.6); }']);
       expect(smell.exitCode).toBe(0);
-      expect(smell.stderr).toMatch(/^served: rule\//);
+      expect(smell.stdout).toContain('--mat-sys-on-surface-variant');
+      expect(smell.stderr).toBe('');
       expect(await run(['tools', 'call', 'ui-smell-check', '--scss', '.a { display: block; }'])).toMatchObject({ exitCode: 0, stderr: '' });
     });
 

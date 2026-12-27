@@ -94,14 +94,7 @@ Run them in a project that has the package installed. Anywhere else, use the ful
 
 - **Inputs.** The flags are the inputs of the tool: `--scss-path` or `--scssPath`. Repeat a flag for a list, and give objects as JSON. `--input '<json>'` takes all inputs at once, and `--input -` reads them from stdin.
 - **Words without a flag** fill the main input of the tool. For the smell checks they are file paths. `--help` after a tool names the input.
-- **Output.** The answer goes to stdout. The catalog tools also print one line to stderr that names the entries they served, or the query that found nothing:
-
-  ```text
-  served: css-token/--mat-sys-on-surface-variant, css-token/--mat-sys-outline
-  missed: brand purple gradient
-  ```
-
-  Over MCP the same line is the last text block of the result.
+- **Output.** The answer goes to stdout and problems go to stderr.
 - **Exit code.** `0` when the tool answered, also when a catalog lookup found nothing. `1` when it reports an error or violations. `2` when the command is wrong.
 
 ## Generated registry data
