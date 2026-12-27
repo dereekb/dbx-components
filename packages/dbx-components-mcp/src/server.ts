@@ -92,7 +92,7 @@ export const SERVER_INSTRUCTIONS = `dbx-components-mcp is the authoritative sour
 Start here when you do not know which tool to ask:
 - dbx_search — one query over every catalog: "encoded array field", "--dbx-primary-color", "confirm before delete". Returns ids. \`areas\` narrows it, e.g. ["css"] or ["model"].
 - dbx_get    — the full entry behind an id, e.g. \`form/text\` or \`css-utility/dbx-flex-fill-0\`.
-- The how-to guides of the installed packages are in both: \`areas: ["guide"]\`, \`guide/<name>\`.
+- The how-to guides of the installed packages (model design, new model, security rules, forms, styling, …) are in both: \`areas: ["guide"]\`, \`guide/<name>\`.
 
 UI styling reverse/forward lookup:
 - dbx_css_token_lookup — forward: intent/value/role/component → recommended \`var(--…)\` + utility class + dbx-web primitive.
@@ -123,7 +123,7 @@ Model-extension validators (walk a downstream app to verify wiring):
 - model_fixture — list/lookup/validate/scaffold/forward an app's \`src/test/fixture.ts\` (TestContextFixture/Instance triplets)
 - model_test — \`dbx_model_test_list_app\` lists an API's crud / scenario specs and the path for a new one ("where do I add this test?"); \`dbx_model_test_tree\` / \`dbx_model_test_search\` read one spec file
 
-Fall back to dbx-components prose skills only for what no guide here covers, e.g. the design of a model.
+Fall back to dbx-components prose skills only for what no guide here covers.
 
 The catalogs are also resources: list them for the URIs, e.g. \`dbx://form/fields/{slug}\` or \`dbx://token/css-var/{cssVariable}\`.`;
 

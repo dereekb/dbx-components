@@ -333,8 +333,8 @@ export const MODEL_ARCHETYPES: readonly ModelArchetypeInfo[] = [
     slug: 'external-id-keyed-entity-root',
     family: 'user-external-root',
     collectionKind: 'root',
-    description: "Root collection keyed by an external system's id, holding authoritative HelloSubs state about that record.",
-    whenToUse: 'Doc id IS the vendor id AND the doc carries authoritative HelloSubs state (not a vendor-shaped cached payload — that is `external-mirror`).',
+    description: "Root collection keyed by an external system's id, holding authoritative app state about that record.",
+    whenToUse: 'Doc id IS the vendor id AND the doc carries authoritative app state (not a vendor-shaped cached payload — that is `external-mirror`).',
     disambiguation: 'If this is a mirror of the external record, switch to `external-mirror`.',
     expected: {
       docIdSource: ['external-vendor-id'],
@@ -419,7 +419,11 @@ export const MODEL_ARCHETYPES: readonly ModelArchetypeInfo[] = [
       keying: ['parent-id', 'bucket-code', 'composite-flat-key', 'numeric-short-id'],
       syncMode: ['trigger-eventual', 'flag-eventual', 'scheduled-rebuild']
     },
-    implementationPointers: ['When `syncMode = flag-eventual`: source carries a `<targetShort>ss` boolean (`SyncedToTargetIfTrue`) annotated with `@dbxModelVariableSyncFlag <description>`.', 'Scheduled reconciler walks flagged docs and patches the target.', 'Read: `dbx__guide__scheduled-function`.']
+    implementationPointers: [
+      'When `syncMode = flag-eventual`: source carries a boolean flag (`NeedsSyncBoolean`, true while the target is out of date) annotated with `@dbxModelVariableSyncFlag <description>`.',
+      'Scheduled reconciler walks flagged docs and patches the target.',
+      'Read: `dbx__guide__scheduled-function`.'
+    ]
   },
   {
     slug: 'root-singleton-aggregate',
@@ -447,8 +451,8 @@ export const MODEL_ARCHETYPES: readonly ModelArchetypeInfo[] = [
     family: 'mirror-integration',
     collectionKind: 'sub-collection',
     description: 'Holds tokens / state / cached payloads for an external system (Zoho, CheckHQ, VAPI, Typeform).',
-    whenToUse: 'Vendor-shaped cached payload (not authoritative HelloSubs state).',
-    disambiguation: 'If this carries authoritative HelloSubs state keyed by vendor id, switch to `external-id-keyed-entity-root`.',
+    whenToUse: 'Vendor-shaped cached payload (not authoritative app state).',
+    disambiguation: 'If this carries authoritative app state keyed by vendor id, switch to `external-id-keyed-entity-root`.',
     expected: {
       docIdSource: ['parent-id', 'external-vendor-id'],
       isExternalMirror: true,

@@ -41,6 +41,24 @@
         ]
       },
       {
+        "name": "dbx-design-models",
+        "triggers": [
+          {
+            "words": [
+              "design model",
+              "model group spec",
+              "design firestore model",
+              "archetype recommender",
+              "model archetype",
+              "archetype recommend"
+            ],
+            "capabilities": [
+              "dbx-components"
+            ]
+          }
+        ]
+      },
+      {
         "name": "dbx-firestore-rules",
         "triggers": [
           {
