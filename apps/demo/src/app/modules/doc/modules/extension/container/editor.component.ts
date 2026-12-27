@@ -1,5 +1,6 @@
-import { Component, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { DbxFirebaseAuthService } from '@dereekb/dbx-firebase';
 import { DbxButtonComponent, DbxContentContainerDirective } from '@dereekb/dbx-web';
 import { DbxEditorBarComponent, DbxEditorChangeListComponent, DbxEditorDirective, DbxEditorEntryListComponent, DbxEditorFrameComponent, DbxEditorKeysDirective, DbxEditorMoveButtonsComponent, DbxEditorProblemListComponent, DbxEditorTabSwitchComponent, DbxEditorToolPanelComponent } from '@dereekb/dbx-web/editor';
 import { map } from 'rxjs';
@@ -51,9 +52,15 @@ export class DocExtensionEditorComponent {
   readonly savedPicture = toSignal(this.picture.server.snapshot$.pipe(map((x) => x.document)));
 
   /**
-   * What to type in a terminal, in the folder of the repository.
+   * Whether the page uses the way through the server. See `docExtensionEditorExampleTabLink()`.
    */
-  readonly tabCommands = ['node apps/demo/editor-tab.mjs serve', 'node apps/demo/editor-tab.mjs', 'node apps/demo/editor-tab.mjs select packing-text', 'node apps/demo/editor-tab.mjs --help'].join('\n');
+  readonly isSignedInSignal = toSignal(inject(DbxFirebaseAuthService).isLoggedIn$, { initialValue: false });
+
+  /**
+   * What to type in a terminal, in the folder of the repository, for each of the two ways in.
+   */
+  readonly serverTabCommands = ['auth setup --env local', 'auth login --env local', 'env use local', 'editor-tab read', 'editor-tab select packing-text', 'editor-tab --help'].map((x) => `node dist/apps/demo-cli/index.js ${x}`).join('\n');
+  readonly hostTabCommands = ['node apps/demo/editor-tab.mjs serve', 'node apps/demo/editor-tab.mjs', 'node apps/demo/editor-tab.mjs select packing-text', 'node apps/demo/editor-tab.mjs --help'].join('\n');
 
   readonly isEditingPage = signal(true);
   readonly isEditingPicture = signal(true);

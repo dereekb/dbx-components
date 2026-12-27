@@ -52,7 +52,7 @@ import {
   provideDbxWebFilePreviewServiceEntries,
   provideDbxWebPageTitleService
 } from '@dereekb/dbx-web';
-import { dbxEditorTabHostLink, provideDbxEditorTab } from '@dereekb/dbx-web/editor';
+import { provideDbxEditorTab } from '@dereekb/dbx-web/editor';
 import {
   DEMO_AUTH_CLAIMS_SERVICE,
   DEMO_API_AUTH_CLAIMS_ONBOARDED_TOKEN,
@@ -100,6 +100,7 @@ import { provideDbxStyleDemo, provideDbxWebStyleDemo } from '@dereekb/dbx-web/st
 import { provideDbxFormStyleDemo } from '@dereekb/dbx-form/style-demo';
 import { provideDbxFirebaseStyleDemo } from '@dereekb/dbx-firebase/style-demo';
 import { provideDemoStyleDemo } from './app/modules/doc/modules/examples/component/demo.style.demo.providers';
+import { docExtensionEditorExampleTabLink } from './app/modules/doc/modules/extension/component/editor.example.tab.link';
 import { provideDbxFirebaseOidc } from '@dereekb/dbx-firebase/oidc';
 import { provideEffects } from '@ngrx/effects';
 import { provideStore } from '@ngrx/store';
@@ -376,7 +377,7 @@ export const APP_CONFIG: ApplicationConfig = {
     provideDbxUIRouterService(),
     provideDbxStorage(),
     provideDbxFilterStorage(),
-    provideDbxEditorTab((tab) => dbxEditorTabHostLink({ tab })),
+    provideDbxEditorTab(docExtensionEditorExampleTabLink),
     provideDbxAssetLoader(),
     provideDbxAppAuth({
       dbxAppAuthRoutes: {
@@ -456,7 +457,8 @@ export const APP_CONFIG: ApplicationConfig = {
         provideStorageFileFirestoreCollections: true,
         provideCalendarFirestoreCollections: true,
         provideFormSpaceFirestoreCollections: true,
-        provideNoteTreeFirestoreCollections: true
+        provideNoteTreeFirestoreCollections: true,
+        provideEditorTabFirestoreCollections: true
       },
       modelContextService: {
         dbxFirebaseModelContextServiceClass: DemoFirebaseContextService

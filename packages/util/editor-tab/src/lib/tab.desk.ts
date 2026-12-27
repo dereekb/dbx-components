@@ -236,7 +236,7 @@ export class DbxEditorTabDesk {
    *
    * - `read` with no page named asks all of them.
    * - `select` and `show` go to one page: the one that is named, or else the one that was used last. With a document, it is the last used one that has it open. When only one page is open, it is asked at once.
-   * - When no page is open, and one left a moment ago, it waits for that to come back, since it may only be loading again.
+   * - When no page is open, and one left a moment ago, it waits for that to come back, since it may only be loading again. The same when all of them leave while they are asked.
    *
    * @param input - What the command sent, already parsed.
    * @returns The reports, or a refusal with a sentence. It never rejects because of a page.
@@ -247,24 +247,45 @@ export class DbxEditorTabDesk {
 
     if (request == null) {
       result = dbxEditorTabRefused({ code: DBX_EDITOR_TAB_BAD_REQUEST_CODE, message: 'That is no request that a page understands.' });
-    } else {
-      if (tab == null && this._titles.size === 0) {
-        await this._arrival();
-      }
+    } else if (tab == null) {
+      result = await this._askOpen(request);
 
-      if (tab != null && !this._titles.has(tab)) {
-        result = dbxEditorTabRefused({ code: DBX_EDITOR_TAB_GONE_CODE, message: `The page ${tab} was closed or loaded again, or it was switched off.${this._openText()}`, at: tab });
-      } else if (this._titles.size === 0) {
-        result = this._none();
-      } else if (tab != null) {
-        result = this._replyOf(await this._question(request, [tab]));
-      } else if (request.type === 'read') {
-        result = this._withDocument(this._replyOf(await this._question(request, this.tabs)), request.document);
-      } else if (this._titles.size === 1) {
-        result = this._replyOf(await this._question(request, this.tabs)); // it knows its last used document itself
-      } else {
-        result = await this._askLastUsed(request);
+      // all of them may have left while they were asked, such as to load again. A goodbye that crosses a network comes late
+      if (this._isNone(result)) {
+        result = await this._askOpen(request);
       }
+    } else {
+      result = this._titles.has(tab) ? this._replyOf(await this._question(request, [tab])) : this._none();
+
+      if (this._isNone(result)) {
+        result = dbxEditorTabRefused({ code: DBX_EDITOR_TAB_GONE_CODE, message: `The page ${tab} was closed or loaded again, or it was switched off.${this._openText()}`, at: tab });
+      }
+    }
+
+    return result;
+  }
+
+  /**
+   * Asks whatever is open. When nothing is, it waits for a page that left a moment ago.
+   *
+   * @param request - The request.
+   * @returns The answers. None was open = the refusal of {@link _none}.
+   */
+  private async _askOpen(request: DbxEditorTabRequest): Promise<DbxEditorTabReply> {
+    let result: DbxEditorTabReply;
+
+    if (this._titles.size === 0) {
+      await this._arrival();
+    }
+
+    if (this._titles.size === 0) {
+      result = this._none();
+    } else if (request.type === 'read') {
+      result = this._withDocument(this._replyOf(await this._question(request, this.tabs)), request.document);
+    } else if (this._titles.size === 1) {
+      result = this._replyOf(await this._question(request, this.tabs)); // it knows its last used document itself
+    } else {
+      result = await this._askLastUsed(request);
     }
 
     return result;
@@ -340,18 +361,20 @@ export class DbxEditorTabDesk {
    *
    * @returns When a page is there, or none is expected any more.
    */
-  private _arrival(): Promise<void> {
+  private async _arrival(): Promise<void> {
     const time = this._left == null ? 0 : this._left.at + (this._config.returnTime ?? DEFAULT_DBX_EDITOR_TAB_RETURN_TIME) - Date.now();
 
-    return new Promise((resolve) => {
-      const finish = () => {
-        clearTimeout(timer);
-        this._arrivals.delete(finish);
-        resolve();
-      };
-      const timer = setTimeout(finish, Math.max(0, time));
-      this._arrivals.add(finish);
-    });
+    if (time > 0) {
+      await new Promise<void>((resolve) => {
+        const finish = () => {
+          clearTimeout(timer);
+          this._arrivals.delete(finish);
+          resolve();
+        };
+        const timer = setTimeout(finish, time);
+        this._arrivals.add(finish);
+      });
+    }
   }
 
   // MARK: Replies
@@ -407,6 +430,10 @@ export class DbxEditorTabDesk {
 
   private _none(): DbxEditorTabRefused {
     return dbxEditorTabRefused({ code: DBX_EDITOR_TAB_NONE_CODE, message: 'No open page lets an agent look into it. Open the page in a browser, and turn on its switch for an agent.' });
+  }
+
+  private _isNone(reply: DbxEditorTabReply): boolean {
+    return !reply.ok && reply.refusal.code === DBX_EDITOR_TAB_NONE_CODE;
   }
 
   private _openText(): string {

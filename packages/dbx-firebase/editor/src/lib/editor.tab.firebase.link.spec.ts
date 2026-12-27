@@ -217,6 +217,17 @@ describe('dbxFirebaseEditorTabLink()', () => {
       expect(server.fetched.mock.calls[0][1].headers.Authorization).toBe('Bearer token-1');
     });
 
+    it('should say goodbye with the last token when somebody signs out in another tab', async () => {
+      await open();
+      server.token$.next(null); // Firebase takes the token away before it says that nobody is signed in
+      server.uid$.next(undefined);
+      await pass();
+
+      expect(server.goodbyes).toEqual([{ type: 'bye', tab: TAB, isOff: true }]);
+      expect(server.fetched.mock.calls[0][1].headers.Authorization).toBe('Bearer token-1');
+      expect(connections()).toEqual([true, false]);
+    });
+
     it('should say goodbye before somebody signs out, and not say hello meanwhile', async () => {
       await open();
       await pass(2 * DBX_FIREBASE_EDITOR_TAB_DROPPED_HELLO_TIME);
@@ -473,7 +484,8 @@ describe('dbxFirebaseEditorTabLink() with the page', () => {
     expect(service.isConnectedSignal()).toBe(true);
     expect(server.told).toEqual([{ type: 'hello', tab: service.tab, title: document.title }]);
 
-    server.ask({ i: 'a-1', at: new Date(server.now - 8001) }, { i: 'b-1', t: 'other1' }, { i: 'c-1', t: service.tab }, { i: 'd-1' }, { i: 'e-1', r: 'no JSON' });
+    // the page counts the way back of a reply in its favour, so a question that is over by a hair may still count
+    server.ask({ i: 'a-1', at: new Date(server.now - 9000) }, { i: 'b-1', t: 'other1' }, { i: 'c-1', t: service.tab }, { i: 'd-1' }, { i: 'e-1', r: 'no JSON' });
     await settle();
 
     expect(answers().map((x) => [x.question, x.answer.ok])).toEqual([

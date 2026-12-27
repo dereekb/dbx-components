@@ -335,6 +335,21 @@ demoApiFunctionContextFactory((f) => {
             expect(await isUserThere()).toBe(false); // the ask took its question out of an empty document
             await expectNothingLeft();
           });
+
+          it('is asked again under its new name when it loads again in the middle', async () => {
+            const page = await openPage({ tab: 'aaaaaa', answer: () => undefined });
+            const asking = ask({ type: 'read' });
+            await vi.waitFor(() => expect(page.asked).toHaveLength(1));
+
+            await page.close();
+            await waitForMs(300);
+            const next = await openPage({ tab: 'bbbbbb' });
+            const reply = await asking;
+
+            expect(reply.ok && reply.reports.map((x) => x.tab)).toEqual(['bbbbbb']);
+            expect(next.asked).toEqual([{ type: 'read' }]);
+            await expectNothingLeft();
+          });
         });
 
         describe('answers that do not count', () => {

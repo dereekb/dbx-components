@@ -327,11 +327,12 @@ export function askEditorTabUserFactory(context: EditorTabServerActionsContext) 
       }
 
       function followPages(): void {
-        const pages = liveEditorTabUser(user, new Date(), config).p;
+        const { p: pages, l: leftAt } = liveEditorTabUser(user, new Date(), config);
         const open = new Set(pages.map((x) => x.t));
+        const isOff = leftAt == null; // a page that may only be loading again leaves its time behind
 
         pages.forEach((x) => desk?.receive({ type: 'hello', tab: x.t, title: x.n }));
-        desk?.tabs.filter((x) => !open.has(x)).forEach((x) => desk?.receive({ type: 'bye', tab: x }));
+        desk?.tabs.filter((x) => !open.has(x)).forEach((x) => desk?.receive({ type: 'bye', tab: x, isOff }));
       }
 
       function followAnswers(ask: Maybe<EditorTabAsk>): void {

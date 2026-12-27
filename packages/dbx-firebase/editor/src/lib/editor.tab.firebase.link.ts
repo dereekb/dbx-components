@@ -239,7 +239,8 @@ export function dbxFirebaseEditorTabLink(config: DbxFirebaseEditorTabLinkConfig)
       const current: DbxFirebaseEditorTabLinkPage = { hello, goodbye };
       page = current;
 
-      const tokenSubscription = authService.currentIdTokenString$.subscribe({ next: (x) => (token = x), error: () => (token = undefined) });
+      // signing out takes the token away first, and the goodbye still needs it
+      const tokenSubscription = authService.currentIdTokenString$.subscribe({ next: (x) => (token = x ?? token), error: () => (token = undefined) });
       const removeLogOutHook = authService.registerBeforeLogOutHook(() => goodbye({ type: 'bye', tab, isOff: true }));
 
       // the accessor's own stream, since that of the document would hand what it reads to a cache

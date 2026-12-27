@@ -366,8 +366,43 @@ describe('DbxEditorTabDesk', () => {
       setTimeout(() => close('a'), 30);
       const { reply, time } = await read(undefined, 'a');
 
+      expect(refusalOf(reply).code).toBe('EDITOR_TAB_GONE');
+      expect(time).toBeLessThan(40);
+    });
+
+    it('should be waited for when all of them load again while they are asked', async () => {
+      const { asked, open, close, read, select } = makeTestWorld();
+      const loadAgain = (id: string, next: string) => {
+        setTimeout(() => close(id), 30);
+        setTimeout(() => open(next), 800);
+      };
+
+      open('a', { isAsleep: true });
+      open('b', { isAsleep: true });
+      setTimeout(() => close('b'), 20);
+      loadAgain('a', 'a2');
+      const first = await read();
+
+      expect(tabsOf(first.reply)).toEqual(['a2']);
+      expect(first.time).toBeLessThan(810);
+      expect(asked.map((x) => x.to)).toEqual([undefined, 'a2']);
+
+      close('a2');
+      open('a3', { isAsleep: true });
+      loadAgain('a3', 'a4');
+      expect(tabsOf((await select(['x'])).reply)).toEqual(['a4']);
+    });
+
+    it('should not be waited for when all of them are switched off while they are asked', async () => {
+      const { asked, open, close, read } = makeTestWorld();
+      open('a', { isAsleep: true });
+
+      setTimeout(() => close('a', true), 30);
+      const { reply, time } = await read();
+
       expect(refusalOf(reply).code).toBe('EDITOR_TAB_NONE');
       expect(time).toBeLessThan(40);
+      expect(asked).toHaveLength(1);
     });
 
     it('should be told by its name, with what is open now', async () => {

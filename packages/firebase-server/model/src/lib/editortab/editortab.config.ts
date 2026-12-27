@@ -9,7 +9,9 @@ export interface EditorTabServerActionsConfig {
    */
   readonly answerTime: Milliseconds;
   /**
-   * How long to wait for the rest once one page has answered. Defaults to 1 second.
+   * How long to wait for the rest once one page has answered. Defaults to 2 seconds.
+   *
+   * A browser runs the timers of a page in the background only once a second, so now and then such a page hears of a question that late.
    */
   readonly restTime: Milliseconds;
   /**
@@ -47,7 +49,7 @@ export interface EditorTabServerActionsConfig {
  */
 export const DEFAULT_EDITOR_TAB_SERVER_ACTIONS_CONFIG: EditorTabServerActionsConfig = {
   answerTime: 8 * MS_IN_SECOND,
-  restTime: MS_IN_SECOND,
+  restTime: 2 * MS_IN_SECOND,
   returnTime: 8 * MS_IN_SECOND,
   pageTime: 12 * MS_IN_MINUTE,
   askTime: 2 * MS_IN_MINUTE,
@@ -64,7 +66,7 @@ export const DEFAULT_EDITOR_TAB_SERVER_ACTIONS_CONFIG: EditorTabServerActionsCon
  *
  * @example
  * ```ts
- * const { answerTime, restTime } = editorTabServerActionsConfig({ answerTime: 12_000 }); // 12000, 1000
+ * const { answerTime, restTime } = editorTabServerActionsConfig({ answerTime: 12_000 }); // 12000, 2000
  * ```
  */
 export function editorTabServerActionsConfig(config?: Maybe<Partial<EditorTabServerActionsConfig>>): EditorTabServerActionsConfig {
