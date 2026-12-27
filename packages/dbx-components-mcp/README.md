@@ -21,7 +21,10 @@ Clusters with the `_m` suffix are **model extensions** — tools that walk a dow
 | route          | `dbx_route_tree`, `dbx_route_lookup`, `dbx_route_search`                                                                               |
 | filter         | `dbx_filter_lookup`, `dbx_filter_scaffold`                                                                                             |
 | pipe           | `dbx_pipe_lookup`                                                                                                                      |
+| css            | `dbx_css_token_lookup`, `dbx_css_class_lookup`, `dbx_ui_smell_check`                                                                   |
+| color          | `dbx_color_template_list_app`, `dbx_color_smell_check`                                                                                 |
 | artifact       | `dbx_artifact_scaffold`, `dbx_artifact_file_convention`                                                                                |
+| rule           | `dbx_explain_rule`                                                                                                                     |
 | log            | `dbx_log_search`                                                                                                                       |
 
 ## Resources
@@ -69,6 +72,37 @@ URIs are namespaced by domain (`dbx://<domain>/...`). Validators, scaffolders, a
   }
 }
 ```
+
+## From a shell
+
+Every tool also runs as a command, for scripts and for agents that do not have the MCP server:
+
+```sh
+npx dbx-components-mcp css token "muted text"
+npx dbx-components-mcp css token --value "0 1px 2px rgba(0,0,0,.06)"
+npx dbx-components-mcp css class dbx-flex-bar
+npx dbx-components-mcp ui smell-check job.component.scss job.component.html
+npx dbx-components-mcp color smell-check job.component.ts
+
+npx dbx-components-mcp tools list model
+npx dbx-components-mcp tools call pipe-lookup cutText
+npx dbx-components-mcp tools call explain-rule --format json | jq .
+npx dbx-components-mcp tools call model-decode --help
+```
+
+Run them in a project that has the package installed. Anywhere else, use the full name: `npx @dereekb/dbx-components-mcp`.
+
+- **Inputs.** The flags are the inputs of the tool: `--scss-path` or `--scssPath`. Repeat a flag for a list, and give objects as JSON. `--input '<json>'` takes all inputs at once, and `--input -` reads them from stdin.
+- **Words without a flag** fill the main input of the tool. For the smell checks they are file paths. `--help` after a tool names the input.
+- **Output.** The answer goes to stdout. The catalog tools also print one line to stderr that names the entries they served, or the query that found nothing:
+
+  ```text
+  served: css-token/--mat-sys-on-surface-variant, css-token/--mat-sys-outline
+  missed: brand purple gradient
+  ```
+
+  Over MCP the same line is the last text block of the result.
+- **Exit code.** `0` when the tool answered, also when a catalog lookup found nothing. `1` when it reports an error or violations. `2` when the command is wrong.
 
 ## Generated registry data
 

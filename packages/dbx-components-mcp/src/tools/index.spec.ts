@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadServerContext, type DbxComponentsMcpServerContext } from '../server.js';
 import { catalogEntryId } from './_catalog/catalog-entry.js';
 import { callDbxTool, createDbxTools } from './index.js';
@@ -17,9 +17,7 @@ describe('dbx tool dispatch', () => {
   beforeAll(async () => {
     // An empty folder: only the bundled registries load, with no app config.
     cwd = mkdtempSync(join(tmpdir(), 'dbx-components-mcp-tools-'));
-    const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-    context = await loadServerContext({ cwd });
-    stderr.mockRestore();
+    context = await loadServerContext({ cwd, quiet: true });
     tools = createDbxTools(context.tools);
   });
 

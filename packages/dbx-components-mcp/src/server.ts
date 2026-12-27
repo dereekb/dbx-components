@@ -66,15 +66,32 @@ export const SERVER_NAME = 'dbx-components-mcp';
 export const SERVER_VERSION = packageJson.version;
 
 /**
+ * Characters of the server instructions Claude Code passes on before it cuts
+ * them (https://code.claude.com/docs/en/mcp).
+ */
+export const MAX_CLIENT_INSTRUCTIONS_LENGTH = 4096;
+
+/**
  * Server-level instructions surfaced to MCP clients (e.g. Claude Code) on
  * connection. Tells the client what the server is authoritative for and
  * which tool/cluster maps to which task — so the client can route work to
  * MCP tools instead of grepping the codebase or relying on prose skills
  * for catalog content.
  *
+ * Claude Code shows the model the first {@link MAX_CLIENT_INSTRUCTIONS_LENGTH}
+ * characters only, so what an agent must act on comes first and the resource
+ * URIs, which clients can also list, come last.
+ *
  * Keep in sync with `dbx__ai__use-mcp` skill content.
  */
 export const SERVER_INSTRUCTIONS = `dbx-components-mcp is the authoritative source for dbx-components form, model, UI, action, route, filter, pipe, and semantic-type lookup, scaffolding, and end-to-end wiring validation. Prefer these tools over manual codebase searches when the task matches a cluster.
+
+UI styling reverse/forward lookup:
+- dbx_css_token_lookup — forward: intent/value/role/component → recommended \`var(--…)\` + utility class + dbx-web primitive.
+- dbx_css_class_lookup — forward + reverse: name/intent/declarations → canonical dbx-web utility class (e.g. \`.dbx-flex-fill-0\`) with file:line + match diff. **Run this before authoring new SCSS rules** so existing utilities are reused instead of re-implemented.
+- dbx_ui_smell_check   — reverse: paste component HTML/SCSS, get smells + canonical fix. **Run this after writing component SCSS** so hardcoded paddings/radii/shadows/colors get caught before they ship.
+
+From a shell (scripts, and sub-agents without these MCP tools): \`npx dbx-components-mcp css token "muted text"\`, \`css class dbx-flex-bar\`, \`ui smell-check <files>\`, \`color smell-check <files>\`. Every other tool: \`tools list\`, then \`tools call <tool> --help\`.
 
 Tool clusters (each exposes lookup, search, examples, and/or scaffold/validate):
 - form         — @dereekb/dbx-form field catalog (forge), examples, scaffold new fields
@@ -91,13 +108,15 @@ Tool clusters (each exposes lookup, search, examples, and/or scaffold/validate):
 - asset        — \`AssetPathRef\` constants in a \`-firebase\` component + \`provideDbxAssetLoader()\` wiring in the Angular app; list/scaffold/validate
 - color        — \`DbxColorConfigTemplate\` registry: list registered templates in an Angular app, smell-check duplicate inline \`DbxColorConfig\` literals that should be templates
 - auth         — Firebase Auth claims/roles/OIDC scopes catalog: claim_lookup (key or \`*ApiAuthClaims\` interface), scope_lookup (\`model.read\`, …), role_lookup (forward / by-tag / reverse), token_explain (decode JWT or claims object), list_app (per-app surface)
-- log          — \`dbx_log_search\` searches per-change markdown logs written by the change-log Stop-event hook. Resolves root via per-call \`basePath\` → \`$DBX_LOG_PATH\` → \`dbx-mcp.config.json\` \`logs.basePath\`; scopes to the current project by default (override with \`logs.defaultProject\`), last 3 days; modes: \`fuzzy\`, \`keyword\`, \`list\`.
+- log          — \`dbx_log_search\` searches the per-change markdown logs (by default this project, last 3 days)
 
 Model-extension validators (walk a downstream app to verify wiring):
 - storagefile_m, notification_m, system_m — *_validate_app, *_list_app, *_validate_folder
 - asset — *_validate_app, *_list_app, *_validate_folder, *_scaffold (component-side \`assets.ts\` + Angular front-end wiring)
 - model_fixture — list/lookup/validate/scaffold/forward an app's \`src/test/fixture.ts\` (TestContextFixture/Instance triplets)
-- model_test — \`dbx_model_test_list_app\` enumerates every \`<apiDir>/src/app/function/<group>/*.spec.ts\`, classifies them against the \`<group>.crud[.<sub>].spec.ts\` / \`<group>.scenario[.<sub>].spec.ts\` convention, and renders the canonical paths for new tests (answers "where do I add this test?"). \`dbx_model_test_tree\` / \`dbx_model_test_search\` operate on a single known spec file.
+- model_test — \`dbx_model_test_list_app\` lists an API's crud / scenario specs and the path for a new one ("where do I add this test?"); \`dbx_model_test_tree\` / \`dbx_model_test_search\` read one spec file
+
+Fall back to dbx-components prose skills only for content this server doesn't carry: Firestore security rules, multi-file orchestration walkthroughs, model design phase, naming/tier checklists, and decision/why content beyond catalog lookup.
 
 Resource URIs are namespaced by domain:
 - dbx://form/fields[/{slug}|/produces/{produces}|/tier/{tier}|/array-output/{arrayOutput}]
@@ -110,14 +129,7 @@ Resource URIs are namespaced by domain:
 - dbx://filter/entries[/{slug}|/kind/{kind}]
 - dbx://token/entries[/{cssVariable}|/source/{source}|/role/{role}]
 - dbx://css-utility/entries[/{slug}|/role/{role}|/source/{source}]
-- dbx://auth/{catalog | claim/{key} | role/{role} | role/tag/{tag} | scope/{scope} | app/{app}}
-
-UI styling reverse/forward lookup:
-- dbx_css_token_lookup — forward: intent/value/role/component → recommended \`var(--…)\` + utility class + dbx-web primitive.
-- dbx_css_class_lookup — forward + reverse: name/intent/declarations → canonical dbx-web utility class (e.g. \`.dbx-flex-fill-0\`) with file:line + match diff. **Run this before authoring new SCSS rules** so existing utilities are reused instead of re-implemented.
-- dbx_ui_smell_check   — reverse: paste component HTML/SCSS, get smells + canonical fix. **Run this after writing component SCSS** so hardcoded paddings/radii/shadows/colors get caught before they ship.
-
-Fall back to dbx-components prose skills only for content this server doesn't carry: Firestore security rules, multi-file orchestration walkthroughs, model design phase, naming/tier checklists, and decision/why content beyond catalog lookup.`;
+- dbx://auth/{catalog | claim/{key} | role/{role} | role/tag/{tag} | scope/{scope} | app/{app}}`;
 
 /**
  * Optional bootstrap inputs for {@link createServer}. The defaults match the
@@ -128,6 +140,14 @@ Fall back to dbx-components prose skills only for content this server doesn't ca
  */
 export interface CreateServerOptions {
   readonly cwd?: string;
+  /**
+   * Keeps stderr to what stops a registry from loading: the default reporters
+   * print config warnings, loader warnings and load failures, without their
+   * summaries and without notes on the app's own auth claims. No
+   * downstream-package hints are looked up. Observers passed below still get
+   * their full result.
+   */
+  readonly quiet?: boolean;
   readonly semanticTypeRegistry?: SemanticTypeRegistry;
   readonly uiComponentRegistry?: UiComponentRegistry;
   readonly dbxDocsUiExamplesRegistry?: DbxDocsUiExamplesRegistry;
@@ -215,6 +235,7 @@ export interface DbxComponentsMcpServerContext {
 export async function loadServerContext(options: CreateServerOptions = {}): Promise<DbxComponentsMcpServerContext> {
   const externalCounts: Partial<Record<DownstreamCluster, number>> = {};
   const cwd = options.cwd ?? process.cwd();
+  const quiet = options.quiet ?? false;
 
   const configResult = await findAndLoadConfig({ cwd });
   for (const warning of configResult.warnings) {
@@ -230,7 +251,7 @@ export async function loadServerContext(options: CreateServerOptions = {}): Prom
     load: loadSemanticTypeRegistry,
     extractRegistry: (r) => r.registry,
     observer: options.onLoaderResult,
-    defaultReport: (r) => reportRegistryLoaderResult('semantic-types', '', r),
+    defaultReport: (r) => reportRegistryLoaderResult({ label: 'semantic-types', warningPrefix: '', result: r, quiet }),
     failureLabel: 'semantic-types',
     catchErrors: false,
     onSuccess: (r) => {
@@ -244,7 +265,7 @@ export async function loadServerContext(options: CreateServerOptions = {}): Prom
     load: loadUiComponentRegistry,
     extractRegistry: (r) => r.registry,
     observer: options.onUiLoaderResult,
-    defaultReport: (r) => reportRegistryLoaderResult('ui-components', 'ui-', r),
+    defaultReport: (r) => reportRegistryLoaderResult({ label: 'ui-components', warningPrefix: 'ui-', result: r, quiet }),
     failureLabel: 'ui-components',
     catchErrors: true,
     onSuccess: (r) => {
@@ -258,7 +279,7 @@ export async function loadServerContext(options: CreateServerOptions = {}): Prom
     load: loadDbxDocsUiExamplesRegistry,
     extractRegistry: (r) => r.registry,
     observer: options.onDbxDocsUiExamplesLoaderResult,
-    defaultReport: (r) => reportRegistryLoaderResult('dbx-docs-ui-examples', 'dbx-docs-ui-examples-', r),
+    defaultReport: (r) => reportRegistryLoaderResult({ label: 'dbx-docs-ui-examples', warningPrefix: 'dbx-docs-ui-examples-', result: r, quiet }),
     failureLabel: 'dbx-docs-ui-examples',
     catchErrors: true
   });
@@ -269,7 +290,7 @@ export async function loadServerContext(options: CreateServerOptions = {}): Prom
     load: loadForgeFieldRegistry,
     extractRegistry: (r) => r.registry,
     observer: options.onForgeLoaderResult,
-    defaultReport: (r) => reportRegistryLoaderResult('forge-fields', 'forge-', r),
+    defaultReport: (r) => reportRegistryLoaderResult({ label: 'forge-fields', warningPrefix: 'forge-', result: r, quiet }),
     failureLabel: 'forge-fields',
     catchErrors: true,
     onSuccess: (r) => {
@@ -283,7 +304,7 @@ export async function loadServerContext(options: CreateServerOptions = {}): Prom
     load: loadPipeRegistry,
     extractRegistry: (r) => r.registry,
     observer: options.onPipeLoaderResult,
-    defaultReport: (r) => reportRegistryLoaderResult('pipes', 'pipes-', r),
+    defaultReport: (r) => reportRegistryLoaderResult({ label: 'pipes', warningPrefix: 'pipes-', result: r, quiet }),
     failureLabel: 'pipes',
     catchErrors: true,
     onSuccess: (r) => {
@@ -297,7 +318,7 @@ export async function loadServerContext(options: CreateServerOptions = {}): Prom
     load: loadUtilRegistry,
     extractRegistry: (r) => r.registry,
     observer: options.onUtilLoaderResult,
-    defaultReport: (r) => reportRegistryLoaderResult('utils', 'utils-', r),
+    defaultReport: (r) => reportRegistryLoaderResult({ label: 'utils', warningPrefix: 'utils-', result: r, quiet }),
     failureLabel: 'utils',
     catchErrors: true
   });
@@ -308,7 +329,7 @@ export async function loadServerContext(options: CreateServerOptions = {}): Prom
     load: loadModelSnapshotFieldRegistry,
     extractRegistry: (r) => r.registry,
     observer: options.onModelSnapshotFieldLoaderResult,
-    defaultReport: (r) => reportRegistryLoaderResult('model-snapshot-fields', 'model-snapshot-fields-', r),
+    defaultReport: (r) => reportRegistryLoaderResult({ label: 'model-snapshot-fields', warningPrefix: 'model-snapshot-fields-', result: r, quiet }),
     failureLabel: 'model-snapshot-fields',
     catchErrors: true
   });
@@ -319,7 +340,7 @@ export async function loadServerContext(options: CreateServerOptions = {}): Prom
     load: loadModelFirebaseIndexRegistry,
     extractRegistry: (r) => r.registry,
     observer: options.onModelFirebaseIndexLoaderResult,
-    defaultReport: (r) => reportRegistryLoaderResult('model-firebase-index', 'model-firebase-index-', r),
+    defaultReport: (r) => reportRegistryLoaderResult({ label: 'model-firebase-index', warningPrefix: 'model-firebase-index-', result: r, quiet }),
     failureLabel: 'model-firebase-index',
     catchErrors: true
   });
@@ -330,7 +351,7 @@ export async function loadServerContext(options: CreateServerOptions = {}): Prom
     load: loadActionRegistry,
     extractRegistry: (r) => r.registry,
     observer: options.onActionLoaderResult,
-    defaultReport: (r) => reportRegistryLoaderResult('actions', 'actions-', r),
+    defaultReport: (r) => reportRegistryLoaderResult({ label: 'actions', warningPrefix: 'actions-', result: r, quiet }),
     failureLabel: 'actions',
     catchErrors: true,
     onSuccess: (r) => {
@@ -344,7 +365,7 @@ export async function loadServerContext(options: CreateServerOptions = {}): Prom
     load: loadFilterRegistry,
     extractRegistry: (r) => r.registry,
     observer: options.onFilterLoaderResult,
-    defaultReport: (r) => reportRegistryLoaderResult('filters', 'filters-', r),
+    defaultReport: (r) => reportRegistryLoaderResult({ label: 'filters', warningPrefix: 'filters-', result: r, quiet }),
     failureLabel: 'filters',
     catchErrors: true,
     onSuccess: (r) => {
@@ -358,7 +379,7 @@ export async function loadServerContext(options: CreateServerOptions = {}): Prom
     load: loadTokenRegistry,
     extractRegistry: (r) => r.registry,
     observer: options.onTokenLoaderResult,
-    defaultReport: (r) => reportRegistryLoaderResult('tokens', 'tokens-', r),
+    defaultReport: (r) => reportRegistryLoaderResult({ label: 'tokens', warningPrefix: 'tokens-', result: r, quiet }),
     failureLabel: 'tokens',
     catchErrors: true
   });
@@ -369,7 +390,7 @@ export async function loadServerContext(options: CreateServerOptions = {}): Prom
     load: loadCssUtilityRegistry,
     extractRegistry: (r) => r.registry,
     observer: options.onCssUtilityLoaderResult,
-    defaultReport: (r) => reportRegistryLoaderResult('css-utilities', 'css-utilities-', r),
+    defaultReport: (r) => reportRegistryLoaderResult({ label: 'css-utilities', warningPrefix: 'css-utilities-', result: r, quiet }),
     failureLabel: 'css-utilities',
     catchErrors: true
   });
@@ -378,9 +399,11 @@ export async function loadServerContext(options: CreateServerOptions = {}): Prom
     entries: FIREBASE_MODELS.map((m) => ({ name: m.name, modelType: m.modelType, collectionPrefix: m.collectionPrefix }))
   };
 
-  const authRegistry = await resolveAuthRegistry({ injected: options.authRegistry, cwd, onAuthLoaderResult: options.onAuthLoaderResult });
+  const authRegistry = await resolveAuthRegistry({ injected: options.authRegistry, cwd, quiet, onAuthLoaderResult: options.onAuthLoaderResult });
 
-  await emitDownstreamHints({ cwd, externalCounts, onDownstreamHints: options.onDownstreamHints });
+  if (!quiet || options.onDownstreamHints !== undefined) {
+    await emitDownstreamHints({ cwd, externalCounts, onDownstreamHints: options.onDownstreamHints });
+  }
 
   const context: DbxComponentsMcpServerContext = {
     resources: { semanticTypeRegistry: registry, forgeFieldRegistry: forgeRegistry, pipeRegistry, utilRegistry, modelSnapshotFieldRegistry, modelFirebaseIndexRegistry, uiComponentRegistry: uiRegistry, actionRegistry, filterRegistry, tokenRegistry, cssUtilityRegistry, authRegistry, cwd },
@@ -585,23 +608,42 @@ interface RegistryLoaderResultLike {
   readonly externalSourceCount: number;
 }
 
+interface ReportRegistryLoaderResultInput {
+  /**
+   * Registry display label (e.g. `semantic-types`, `ui-components`).
+   */
+  readonly label: string;
+  /**
+   * Prefix prepended to `config-warning`/`loader-warning` tags so operators can
+   * tell which loader emitted each line. Empty for the semantic-types loader
+   * (historical baseline); short identifier (`ui-`, `forge-`, …) for the others.
+   */
+  readonly warningPrefix: string;
+  /**
+   * The loader output to summarise.
+   */
+  readonly result: RegistryLoaderResultLike;
+  /**
+   * Skips the summary, so only warnings are printed.
+   */
+  readonly quiet: boolean;
+}
+
 /**
  * Default observer used when a per-cluster `on*LoaderResult` option is not
  * supplied. Emits a single info line on stderr summarising which sources
  * loaded and how many warnings were collected, plus one line per warning so
  * operators can spot misconfiguration without paging through stdio frames.
  *
- * @param label - Registry display label (e.g. `semantic-types`, `ui-components`)
- * @param warningPrefix - Prefix prepended to `config-warning`/`loader-warning`
- *   tags so operators can tell which loader emitted each line. Empty for the
- *   semantic-types loader (historical baseline); short identifier (`ui-`,
- *   `forge-`, …) for the others.
- * @param result - The loader output to summarise.
+ * @param input - The loader output, its labels, and whether to skip the summary.
  */
-function reportRegistryLoaderResult(label: string, warningPrefix: string, result: RegistryLoaderResultLike): void {
+function reportRegistryLoaderResult(input: ReportRegistryLoaderResultInput): void {
+  const { label, warningPrefix, result, quiet } = input;
   const { registry, configPath, configWarnings, loaderWarnings, externalSourceCount } = result;
   const summary = [`[dbx-components-mcp] ${label} registry loaded`, `  sources: ${registry.loadedSources.join(', ') || '(none)'}`, `  external: ${externalSourceCount}`, `  config: ${configPath ?? '(none)'}`, `  entries: ${registry.all.length}`, `  warnings: ${configWarnings.length + loaderWarnings.length}`].join('\n');
-  process.stderr.write(`${summary}\n`);
+  if (!quiet) {
+    process.stderr.write(`${summary}\n`);
+  }
   for (const warning of configWarnings) {
     process.stderr.write(`[dbx-components-mcp] ${warningPrefix}config-warning: ${warning.kind} ${warning.path}\n`);
   }
@@ -613,6 +655,7 @@ function reportRegistryLoaderResult(label: string, warningPrefix: string, result
 interface ResolveAuthRegistryInput {
   readonly injected: AuthRegistry | undefined;
   readonly cwd: string;
+  readonly quiet: boolean;
   readonly onAuthLoaderResult?: ((result: LoadAuthRegistryResult) => void) | undefined;
 }
 
@@ -623,15 +666,15 @@ interface ResolveAuthRegistryInput {
  * forwards the result to the supplied observer (or the default stderr
  * reporter when none is provided).
  *
- * @param input - Injected registry plus loader cwd / observer.
+ * @param input - Injected registry plus loader cwd / quiet flag / observer.
  * @returns The resolved auth registry.
  */
 async function resolveAuthRegistry(input: ResolveAuthRegistryInput): Promise<AuthRegistry> {
-  const { injected, cwd, onAuthLoaderResult } = input;
+  const { injected, cwd, quiet, onAuthLoaderResult } = input;
   if (injected !== undefined) return injected;
   const authLoaderResult = await loadAuthRegistry({ cwd });
   if (onAuthLoaderResult === undefined) {
-    reportAuthLoaderResult(authLoaderResult);
+    reportAuthLoaderResult(authLoaderResult, quiet);
   } else {
     onAuthLoaderResult(authLoaderResult);
   }
@@ -646,8 +689,10 @@ async function resolveAuthRegistry(input: ResolveAuthRegistryInput): Promise<Aut
  * `claims.ts` files.
  *
  * @param result - The auth loader result to summarise.
+ * @param quiet - Prints only the files that could not be read, without the
+ *   summary and the notes on single claims.
  */
-function reportAuthLoaderResult(result: LoadAuthRegistryResult): void {
+function reportAuthLoaderResult(result: LoadAuthRegistryResult, quiet: boolean): void {
   const { registry, scannedFiles, fileWarnings, extractWarnings, extractedAppCount, extractedClaimCount } = result;
   const summary = [
     `[dbx-components-mcp] auth registry loaded`,
@@ -657,11 +702,13 @@ function reportAuthLoaderResult(result: LoadAuthRegistryResult): void {
     `  claims: ${registry.claims.length} (extracted: ${extractedClaimCount})`,
     `  warnings: ${fileWarnings.length + extractWarnings.length}`
   ].join('\n');
-  process.stderr.write(`${summary}\n`);
+  if (!quiet) {
+    process.stderr.write(`${summary}\n`);
+  }
   for (const warning of fileWarnings) {
     process.stderr.write(`[dbx-components-mcp] auth-file-warning: ${warning.kind} ${warning.relPath} ${warning.error}\n`);
   }
-  for (const warning of extractWarnings) {
+  for (const warning of quiet ? [] : extractWarnings) {
     process.stderr.write(`[dbx-components-mcp] auth-extract-warning: ${warning.kind} ${formatAuthExtractWarning(warning)}\n`);
   }
 }
