@@ -110,6 +110,7 @@
       "@dereekb/openrouter/template": ["./packages/openrouter/src/template.ts"],
       "@dereekb/rxjs": ["./packages/rxjs/src/index.ts"],
       "@dereekb/util": ["./packages/util/src/index.ts"],
+      "@dereekb/util/editor-tab": ["./packages/util/editor-tab/src/index.ts"],
       "@dereekb/util/eslint": ["./packages/util/eslint/src/index.ts"],
       "@dereekb/util/fetch": ["./packages/util/fetch/src/index.ts"],
       "@dereekb/util/oidc": ["./packages/util/oidc/src/index.ts"],

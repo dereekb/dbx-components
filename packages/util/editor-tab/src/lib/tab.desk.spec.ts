@@ -52,8 +52,19 @@ class TestTab {
       const { documents = ['d1'], usedAt, isVisible = true, refuse, refuseRead } = this._input;
       const refusal = request.type === 'read' ? refuseRead : refuse;
       const editors = documents.map((document, i) => ({ document, isActive: i === 0 }));
+      const isMissing = request.type !== 'read' && (request.document == null ? documents.length === 0 : !documents.includes(request.document));
+      let answer: unknown;
+
+      if (refusal != null) {
+        answer = { ok: false, refusal: { code: 'X', message: refusal } };
+      } else if (isMissing) {
+        answer = { ok: false, refusal: { code: 'EDITOR_TAB_NO_DOCUMENT', message: 'It is not open on this page.' } };
+      } else {
+        answer = { ok: true, report: { tab: this.id, title: `T${this.id}`, at: new Date().toISOString(), usedAt, isVisible, editors } };
+      }
+
       this.did.push(request);
-      this._desk.receive({ type: 'answer', tab: this.id, question: id, answer: refusal == null ? { ok: true, report: { tab: this.id, title: `T${this.id}`, at: new Date().toISOString(), usedAt, isVisible, editors } } : { ok: false, refusal: { code: 'X', message: refusal } } });
+      this._desk.receive({ type: 'answer', tab: this.id, question: id, answer });
     }
   }
 }
@@ -212,6 +223,20 @@ describe('DbxEditorTabDesk', () => {
       open('a', { refuse: 'Somebody is typing.' });
 
       expect(refusalOf((await select(['x'])).reply)).toEqual({ code: 'X', message: 'Somebody is typing.' });
+    });
+
+    it('should ask the only page at once, and leave its last used document to it', async () => {
+      const { asked, open, select } = makeTestWorld();
+      const a = open('a', { documents: ['d1', 'd2'] });
+
+      expect(tabsOf((await select(['x'])).reply)).toEqual(['a']);
+      expect(a.did).toEqual([{ type: 'select', addresses: ['x'] }]);
+      expect(asked.map((x) => x.to)).toEqual(['a']);
+
+      await select(['x'], 'd2');
+      expect(a.did.at(-1)).toEqual({ type: 'select', addresses: ['x'], document: 'd2' });
+      expect(asked).toHaveLength(2);
+      expect(refusalOf((await select(['x'], 'nope')).reply).code).toBe('EDITOR_TAB_NO_DOCUMENT');
     });
 
     it('should ask only the page that was named', async () => {
@@ -382,6 +407,57 @@ describe('DbxEditorTabDesk', () => {
 
       second();
       expect(desk.tabs).toEqual([]);
+    });
+  });
+
+  describe('a desk for one question', () => {
+    it('should put its name in front of the id of each question', async () => {
+      const { asked, open, read } = makeTestWorld({ name: 'ask1' });
+      open('a');
+
+      await read();
+      await read();
+
+      expect(asked.map((x) => x.id)).toEqual(['ask1-1', 'ask1-2']);
+    });
+
+    it('should refuse at once when no page is expected', async () => {
+      const { asked, read } = makeTestWorld({ leftAt: 0 });
+
+      const { reply, time } = await read();
+
+      expect(refusalOf(reply).code).toBe('EDITOR_TAB_NONE');
+      expect(time).toBeLessThan(5);
+      expect(asked).toEqual([]);
+    });
+
+    it('should wait for the rest of the time only, when a page left a while ago', async () => {
+      const { read } = makeTestWorld({ leftAt: Date.now() - 2000 });
+
+      const { reply, time } = await read();
+
+      expect(refusalOf(reply).code).toBe('EDITOR_TAB_NONE');
+      expect(time).toBe(DEFAULT_DBX_EDITOR_TAB_RETURN_TIME - 2000);
+    });
+
+    it('should take a page that comes back in that time', async () => {
+      const { open, read } = makeTestWorld({ leftAt: Date.now() - 2000 });
+
+      setTimeout(() => open('a2'), 500);
+      const { reply, time } = await read();
+
+      expect(tabsOf(reply)).toEqual(['a2']);
+      expect(time).toBeLessThan(510);
+    });
+
+    it('should say that a silent page may be closed when the host cannot know', async () => {
+      const { open, read } = makeTestWorld({ isSureOpen: false });
+      open('a', { isAsleep: true });
+
+      expect(refusalOf((await read()).reply).message).toBe('“Ta” did not answer. It may be closed, or the browser put it to sleep. Bring it to the front, and ask again.');
+
+      open('b');
+      expect(((await read()).reply as DbxEditorTabReplied).silent).toEqual([{ tab: 'a', title: 'Ta', reason: 'it may be closed, or the browser put it to sleep.' }]);
     });
   });
 

@@ -1,3 +1,1 @@
-export * from './tab';
-export * from './tab.desk';
-export * from './tab.text';
+export * from '@dereekb/util/editor-tab';

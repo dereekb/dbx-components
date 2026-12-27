@@ -22,6 +22,11 @@
       "import": "./oidc/index.esm.js",
       "default": "./oidc/index.esm.js"
     },
+    "./editor-tab": {
+      "types": "./editor-tab/index.d.ts",
+      "import": "./editor-tab/index.esm.js",
+      "default": "./editor-tab/index.esm.js"
+    },
     "./eslint": {
       "types": "./eslint/index.d.ts",
       "import": "./eslint/index.esm.js",

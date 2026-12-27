@@ -1,0 +1,9 @@
+{
+  "name": "@dereekb/util/editor-tab",
+  "version": "14.36.0",
+  "type": "module",
+  "sideEffects": false,
+  "peerDependencies": {
+    "@dereekb/util": "14.36.0"
+  }
+}

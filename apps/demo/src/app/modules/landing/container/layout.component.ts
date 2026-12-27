@@ -103,7 +103,7 @@ export class LandingLayoutComponent {
         },
         {
           name: '@dereekb/dbx-web/editor-tab',
-          description: 'What an agent may ask an open editor page, for a host and a command'
+          description: 'The same as @dereekb/util/editor-tab, under its first name'
         },
         {
           name: '@dereekb/dbx-web/layout-boxes',
@@ -378,6 +378,10 @@ export class LandingLayoutComponent {
         {
           name: '@dereekb/util/fetch',
           description: 'HTTP fetch utilities with error handling and pagination'
+        },
+        {
+          name: '@dereekb/util/editor-tab',
+          description: 'What an agent may ask an open editor page, for a server, a host and a command'
         },
         {
           name: '@dereekb/util/test',

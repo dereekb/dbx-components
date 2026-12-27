@@ -37,12 +37,12 @@ const ASK_TIMEOUT = 20000; // longer than the host waits for its pages
 const EXIT_CODES = { EDITOR_TAB_BAD_REQUEST: 2, EDITOR_TAB_NONE: 4, EDITOR_TAB_GONE: 4, EDITOR_TAB_OFF: 4, EDITOR_TAB_SILENT: 5 };
 
 /**
- * Loads `@dereekb/dbx-web/editor-tab` from its source, so that nothing has to be built first. An app imports it by its name.
+ * Loads `@dereekb/util/editor-tab` from its source, so that nothing has to be built first. An app imports it by its name.
  *
  * @returns Its exports.
  */
 async function loadEditorTab() {
-  const entry = fileURLToPath(new URL('../../packages/dbx-web/editor-tab/src/index.ts', import.meta.url));
+  const entry = fileURLToPath(new URL('../../packages/util/editor-tab/src/index.ts', import.meta.url));
   const { outputFiles } = await build({ entryPoints: [entry], bundle: true, platform: 'node', format: 'esm', write: false });
   return import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`);
 }

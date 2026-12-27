@@ -62,6 +62,22 @@ export interface DbxEditorTabDeskConfig {
    * Defaults to {@link DEFAULT_DBX_EDITOR_TAB_RETURN_TIME}.
    */
   readonly returnTime?: Maybe<Milliseconds>;
+  /**
+   * The front part of each question's id, so that whoever gets an answer can tell which desk it is for. Defaults to a name that is made anew for each desk.
+   *
+   * It has to differ for each desk, since a page leaves alone a question whose id it has seen.
+   */
+  readonly name?: Maybe<string>;
+  /**
+   * When a page was last seen that may come back. Defaults to now, since the pages of a host that starts again are on their way.
+   *
+   * A desk that lives for one question only has to be told, or it waits each time that nobody is there. 0 = none is expected.
+   */
+  readonly leftAt?: Maybe<UnixDateTimeMillisecondsNumber>;
+  /**
+   * Whether a page that did not answer is open for sure. Defaults to true. False = the host cannot see a page close, so a silent one may be gone, and the sentence says so.
+   */
+  readonly isSureOpen?: Maybe<boolean>;
 }
 
 /**
@@ -103,6 +119,15 @@ interface DbxEditorTabLeft {
  * app.post('/editor-tab/message', (request) => desk.receive(request.body)); // from a page
  * app.post('/editor-tab/ask', (request) => desk.ask(request.body)); // from a command
  * ```
+ *
+ * @example
+ * ```ts
+ * // a server that keeps nothing in memory between two requests makes a desk for each ask
+ * const desk = new DbxEditorTabDesk({ name: askId, leftAt: lastLeftAt ?? 0, isSureOpen: false, send: (question) => leaveForPages(question) });
+ *
+ * openPages.forEach(({ tab, title }) => desk.receive({ type: 'hello', tab, title }));
+ * const reply = await desk.ask({ request: { type: 'read' } });
+ * ```
  */
 export class DbxEditorTabDesk {
   /**
@@ -118,14 +143,17 @@ export class DbxEditorTabDesk {
   /**
    * Part of every question's id. A page keeps the ids it has seen, also when the host starts again.
    */
-  private readonly _run = makeDbxEditorTabId();
+  private readonly _name: string;
   private _count = 0;
   /**
-   * None = no page is expected back. The pages of a host that starts again are on their way.
+   * None = no page is expected back.
    */
-  private _left: Maybe<DbxEditorTabLeft> = { at: Date.now() };
+  private _left: Maybe<DbxEditorTabLeft>;
 
-  constructor(private readonly _config: DbxEditorTabDeskConfig) {}
+  constructor(private readonly _config: DbxEditorTabDeskConfig) {
+    this._name = _config.name ?? makeDbxEditorTabId();
+    this._left = { at: _config.leftAt ?? Date.now() };
+  }
 
   /**
    * The pages that can be asked right now.
@@ -207,7 +235,7 @@ export class DbxEditorTabDesk {
    * Asks the open pages, and answers when they did.
    *
    * - `read` with no page named asks all of them.
-   * - `select` and `show` go to one page: the one that is named, or else the one that was used last. With a document, it is the last used one that has it open.
+   * - `select` and `show` go to one page: the one that is named, or else the one that was used last. With a document, it is the last used one that has it open. When only one page is open, it is asked at once.
    * - When no page is open, and one left a moment ago, it waits for that to come back, since it may only be loading again.
    *
    * @param input - What the command sent, already parsed.
@@ -232,6 +260,8 @@ export class DbxEditorTabDesk {
         result = this._replyOf(await this._question(request, [tab]));
       } else if (request.type === 'read') {
         result = this._withDocument(this._replyOf(await this._question(request, this.tabs)), request.document);
+      } else if (this._titles.size === 1) {
+        result = this._replyOf(await this._question(request, this.tabs)); // it knows its last used document itself
       } else {
         result = await this._askLastUsed(request);
       }
@@ -260,9 +290,10 @@ export class DbxEditorTabDesk {
   }
 
   private _question(request: DbxEditorTabRequest, tabs: readonly DbxEditorTabId[]): Promise<DbxEditorTabRound> {
-    const { send, answerTime: inputAnswerTime, restTime } = this._config;
+    const { send, answerTime: inputAnswerTime, restTime, isSureOpen } = this._config;
+    const reason = isSureOpen === false ? 'it may be closed, or the browser put it to sleep.' : undefined;
     const answerTime = inputAnswerTime ?? DEFAULT_DBX_EDITOR_TAB_ANSWER_TIME;
-    const id: DbxEditorTabQuestionId = `${this._run}-${(this._count += 1)}`;
+    const id: DbxEditorTabQuestionId = `${this._name}-${(this._count += 1)}`;
     const open = new Set(tabs);
     const answers = new Map<DbxEditorTabId, DbxEditorTabAnswer>();
 
@@ -272,7 +303,7 @@ export class DbxEditorTabDesk {
       const finish = () => {
         clearTimeout(timer);
         this._waits.delete(id);
-        resolve({ answers, silent: Array.from(open).map((tab) => ({ tab, title: this._titles.get(tab) ?? '' })) });
+        resolve({ answers, silent: Array.from(open).map((tab) => ({ tab, title: this._titles.get(tab) ?? '', reason })) });
       };
       const next = () => {
         if (open.size === 0) {
@@ -347,7 +378,8 @@ export class DbxEditorTabDesk {
       result = refused[0];
     } else if (silent.length > 0) {
       const { tab, title } = silent[silent.length - 1];
-      result = dbxEditorTabRefused({ code: DBX_EDITOR_TAB_SILENT_CODE, message: `“${title}” is open and did not answer. The browser may have put it to sleep. Bring it to the front, and ask again.`, at: tab });
+      const stateText = this._config.isSureOpen === false ? 'did not answer. It may be closed, or the browser put it to sleep.' : 'is open and did not answer. The browser may have put it to sleep.';
+      result = dbxEditorTabRefused({ code: DBX_EDITOR_TAB_SILENT_CODE, message: `“${title}” ${stateText} Bring it to the front, and ask again.`, at: tab });
     } else {
       result = this._none();
     }

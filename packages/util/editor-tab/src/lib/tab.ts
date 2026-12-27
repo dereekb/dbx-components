@@ -411,7 +411,7 @@ export interface DbxEditorTabSilent {
   readonly tab: DbxEditorTabId;
   readonly title: string;
   /**
-   * Why, if the page said so. None = it did not answer in time.
+   * Why, if the page said so or the host knows more. None = it is open, and did not answer in time.
    */
   readonly reason?: Maybe<string>;
 }
