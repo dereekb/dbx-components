@@ -148,8 +148,39 @@ export function labelOfDocExtensionEditorExampleSection({ kind, text, photo, tal
   return label.length > 40 ? `${label.slice(0, 39)}…` : label;
 }
 
+// MARK: New Section
 /**
- * `text-1` names a section, `text-1/text` the text in it, and `footer` the footer.
+ * What the address of a new section begins with, while it is on no page yet.
+ */
+const DOC_EXTENSION_EDITOR_EXAMPLE_NEW = 'new';
+
+/**
+ * The address of a new section, for dragging one into the page from outside of the document.
+ *
+ * It names the id that the section will have. So once the page has it, the same address names the section itself, and the editor selects it after the drop.
+ *
+ * @param kind - The kind of the section.
+ * @returns The address, such as `new/text/text-mf3k2`. Each call makes another one.
+ */
+export function docExtensionEditorExampleNewSectionAddress(kind: DocExtensionEditorExampleSectionKind): DbxEditorAddress {
+  return `${DOC_EXTENSION_EDITOR_EXAMPLE_NEW}/${kind}/${kind}-${Date.now().toString(36)}`;
+}
+
+/**
+ * Reads an address of {@link docExtensionEditorExampleNewSectionAddress}.
+ *
+ * @param address - The address.
+ * @returns The id and the kind of the section. None = the address names something else.
+ */
+function docExtensionEditorExampleNewSectionOf(address: DbxEditorAddress): Maybe<Pick<DocExtensionEditorExampleSection, 'id' | 'kind'>> {
+  const [start, name, id] = address.split('/');
+  const kind = start === DOC_EXTENSION_EDITOR_EXAMPLE_NEW ? DOC_EXTENSION_EDITOR_EXAMPLE_SECTION_KINDS.find((x) => x === name) : undefined;
+  return kind == null || !id ? undefined : { id, kind };
+}
+
+// MARK: Nodes
+/**
+ * `text-1` names a section, `text-1/text` the text in it, `footer` the footer, and `new/text/text-2` a new section that is dragged into the page.
  *
  * @param page - The page.
  * @param address - The address.
@@ -158,10 +189,13 @@ export function labelOfDocExtensionEditorExampleSection({ kind, text, photo, tal
 function docExtensionEditorExamplePageNodeOf(page: DocExtensionEditorExamplePage, address: DbxEditorAddress): Maybe<DbxEditorNode> {
   const [, slot] = address.split('/');
   const section = docExtensionEditorExampleSectionOf(page, address);
+  const added = docExtensionEditorExampleNewSectionOf(address);
   let result: Maybe<DbxEditorNode>;
 
   if (address === DOC_EXTENSION_EDITOR_EXAMPLE_FOOTER) {
     result = { address, kind: 'footer', label: 'Footer' };
+  } else if (added != null) {
+    result = docExtensionEditorExamplePageNodeOf(page, added.id) ?? { address, kind: added.kind, label: `New ${added.kind}` };
   } else if (section != null && slot == null) {
     result = { address, kind: section.kind, label: labelOfDocExtensionEditorExampleSection(section), parent: section.container };
   } else if (section != null && slot === 'text' && section.text != null) {
@@ -295,15 +329,39 @@ function docExtensionEditorExamplePageOf(cells: DocExtensionEditorExampleCells):
 }
 
 /**
- * The edits of a move, or why the section cannot go there. A drop there shows that sentence.
+ * The edits of a move, or why the section cannot go there. That sentence shows at the pointer before the drop, and below the section after it.
+ *
+ * A new section is added there. The same rule says where it can go.
  *
  * @param page - The page.
  * @param move - The section and its new place.
  * @returns The edits, or why not. None = it is no section.
  */
 function docExtensionEditorExampleEditsForMove(page: DocExtensionEditorExamplePage, { address, container, before }: DbxEditorMove): Maybe<readonly DocExtensionEditorExamplePageEdit[] | DbxEditorRefused> {
-  const section = page.sections.find((x) => x.id === address);
-  return section == null ? undefined : (refusalForDocExtensionEditorExamplePlace(page, section, { container, before }) ?? [{ op: 'section.move', section: address, container, before }]);
+  const added = docExtensionEditorExampleNewSectionOf(address);
+  const found = page.sections.find((x) => x.id === (added?.id ?? address));
+  const section = found ?? added;
+  let result: Maybe<readonly DocExtensionEditorExamplePageEdit[] | DbxEditorRefused>;
+
+  if (section != null) {
+    const { id, kind } = section;
+    const place = { container, before };
+    result = refusalForDocExtensionEditorExamplePlace(page, section, place) ?? [found == null ? { op: 'section.add', section: id, kind, ...place } : { op: 'section.move', section: id, ...place }];
+  }
+
+  return result;
+}
+
+/**
+ * What a drop is called in Undo and in the lists. A new section is added, and not moved.
+ *
+ * @param _page - The page.
+ * @param move - The section and its new place.
+ * @returns The label. None = "Move" and the label of the section.
+ */
+function labelForDocExtensionEditorExampleMove(_page: DocExtensionEditorExamplePage, move: DbxEditorMove): Maybe<string> {
+  const added = docExtensionEditorExampleNewSectionOf(move.address);
+  return added == null ? undefined : `Add a ${added.kind}`;
 }
 
 /**
@@ -349,6 +407,7 @@ export const DOC_EXTENSION_EDITOR_EXAMPLE_PAGE_MODEL: DocExtensionEditorExampleM
   documentOf: docExtensionEditorExamplePageOf,
   nodeOf: docExtensionEditorExamplePageNodeOf,
   editsForMove: docExtensionEditorExampleEditsForMove,
+  labelForMove: labelForDocExtensionEditorExampleMove,
   placeOf: docExtensionEditorExamplePlaceOf
 };
 

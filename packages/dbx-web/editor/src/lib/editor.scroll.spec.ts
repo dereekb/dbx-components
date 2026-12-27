@@ -22,7 +22,13 @@ describe('dbxEditorScrollSpeed()', () => {
     expect([0, 20, 36, 84].map((x) => speedBelowBar(x, 0))).toEqual([-900, -900, -900, -900]);
     expect([speedBelowBar(108, 0), speedBelowBar(132, 0), speedBelowBar(600, 0)]).toEqual([-225, 0, 900]);
     expect([speedBelowBar(-48, 0), speedBelowBar(-49, 0)]).toEqual([-900, 0]);
-    expect([speedBelowBar(30, 30), speedBelowBar(-18, 30), speedBelowBar(-19, 30)]).toEqual([-900, -900, 0]); // with a line of the app above it
+    expect([speedBelowBar(30, 30), speedBelowBar(-18, 30)]).toEqual([-900, -900]); // with a line of the app above it
+  });
+
+  it('should go on up to the edge of the window over the bars of an app, and not over more than those', () => {
+    const speedBelowTop = (at: number, outerStart: number) => Math.round(dbxEditorScrollSpeed({ at, start: outerStart + 45, end: 900, outerStart }));
+    expect([54, 6, 5, 0, -48, -49].map((x) => speedBelowTop(x, 54))).toEqual([-900, -900, -900, -900, -900, 0]);
+    expect([speedBelowTop(0, 128), speedBelowTop(0, 129), speedBelowTop(81, 129), speedBelowTop(80, 129)]).toEqual([-900, 0, -900, 0]);
   });
 
   it('should leave half of a small list calm', () => {

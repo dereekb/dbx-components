@@ -156,10 +156,15 @@ export class DocExtensionEditorExampleIntoToolComponent {
   readonly handleMove = dbxEditorWork((container: string) => this._session.commit({ label: 'Move into columns', edits: [{ op: 'section.move', section: this._section, container }] }));
 }
 
+/**
+ * It shows nothing while nothing is hidden. The panel leaves no gap for it then, so the tool needs no `show`.
+ */
 @Component({
   selector: 'doc-extension-editor-example-hidden-tool',
   template: `
-    <p class="dbx-hint">Hidden sections</p>
+    @if (hiddenSignal().length > 0) {
+      <p class="dbx-hint">Hidden sections</p>
+    }
     @for (section of hiddenSignal(); track section.address) {
       <div class="dbx-pb2" dbxAction [dbxActionValue]="section.address" [dbxActionHandler]="handleShow">
         <dbx-button dbxActionButton stroked icon="visibility" [text]="'Show ' + section.label"></dbx-button>
@@ -195,7 +200,7 @@ export const DOC_EXTENSION_EDITOR_EXAMPLE_PAGE_TOOLS: readonly DocExtensionEdito
     component: { componentClass: DocExtensionEditorExampleIntoToolComponent }
   },
   { name: 'section.add', label: 'Add a section', kinds: DOC_EXTENSION_EDITOR_EXAMPLE_SECTION_KINDS, min: 0, component: { componentClass: DocExtensionEditorExampleAddToolComponent } },
-  { name: 'section.show', label: 'Hidden sections', kinds: DOC_EXTENSION_EDITOR_EXAMPLE_SECTION_KINDS, min: 0, show: ({ document }) => document.sections.some((x) => x.hidden), component: { componentClass: DocExtensionEditorExampleHiddenToolComponent } }
+  { name: 'section.show', label: 'Hidden sections', kinds: DOC_EXTENSION_EDITOR_EXAMPLE_SECTION_KINDS, min: 0, component: { componentClass: DocExtensionEditorExampleHiddenToolComponent } }
 ];
 
 // MARK: Picture Tools

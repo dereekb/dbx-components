@@ -53,6 +53,10 @@ export interface DocExtensionEditorExampleModel<D, E> {
    */
   readonly editsForMove?: Maybe<(document: D, move: DbxEditorMove) => Maybe<readonly E[] | DbxEditorRefused>>;
   /**
+   * What moving a thing is called, when it is not "Move" and its label.
+   */
+  readonly labelForMove?: Maybe<(document: D, move: DbxEditorMove) => Maybe<string>>;
+  /**
    * Where a thing is. With it, a proposal is marked where it would put something.
    */
   readonly placeOf?: Maybe<(document: D, address: DbxEditorAddress) => Maybe<DbxEditorPlace>>;
@@ -317,6 +321,7 @@ export class DocExtensionEditorExampleServer<D, E> {
         return { ok: true };
       },
       ...(model.editsForMove == null ? undefined : { editsForMove: model.editsForMove }),
+      ...(model.labelForMove == null ? undefined : { labelForMove: model.labelForMove }),
       ...(model.placeOf == null ? undefined : { placeOf: model.placeOf }),
       ...(model.namesNewThings ? { changeForRedo: ({ entry, undo }) => ({ type: 'revert', by: DEFAULT_DBX_EDITOR_AUTHOR, entry: { ...entry, undo } }) } : undefined)
     };

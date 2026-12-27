@@ -1,14 +1,18 @@
+import { CdkDrag, CdkDragPreview, CdkDropList } from '@angular/cdk/drag-drop';
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, input } from '@angular/core';
-import { DbxEditorContainerDirective, DbxEditorSectionDirective, DbxEditorSelectableDirective, DbxEditorTextDirective } from '@dereekb/dbx-web/editor';
+import { Component, computed, inject, input } from '@angular/core';
+import { MatIcon } from '@angular/material/icon';
+import { DbxEditorArranger, DbxEditorContainerDirective, DbxEditorSectionDirective, DbxEditorSelectableDirective, DbxEditorTextDirective } from '@dereekb/dbx-web/editor';
 import { type Maybe } from '@dereekb/util';
 import {
   DOC_EXTENSION_EDITOR_EXAMPLE_FOOTER,
   DOC_EXTENSION_EDITOR_EXAMPLE_HEADING_TEXT,
   DOC_EXTENSION_EDITOR_EXAMPLE_TEXT,
   type DocExtensionEditorExamplePage,
+  docExtensionEditorExampleNewSectionAddress,
   docExtensionEditorExamplePhotoOf,
   type DocExtensionEditorExampleSection,
+  type DocExtensionEditorExampleSectionKind,
   docExtensionEditorExampleSectionsIn,
   labelOfDocExtensionEditorExampleSection
 } from './editor.example.page';
@@ -209,4 +213,57 @@ export class DocExtensionEditorExampleSectionListComponent {
       return { id: section.id, isColumns, label: isColumns ? `${label} (${count === 1 ? '1 section' : `${count} sections`})` : label };
     });
   });
+}
+
+/**
+ * The kinds that a person drags into the page most. The tool "Add a section" has all of them.
+ */
+const DOC_EXTENSION_EDITOR_EXAMPLE_NEW_KINDS: readonly DocExtensionEditorExampleSectionKind[] = ['heading', 'text', 'photo'];
+
+/**
+ * A row of new sections that are dragged into the page. It shows how an app takes something from outside of the document, such as from another editor beside this one.
+ *
+ * The editor does the drag, with the same places, line, scrolling and shelf as for a section of the page. The app answers for the address in `nodeOf`, `editsForMove` and `labelForMove`, and draws the grip.
+ *
+ * Only a pointer can use it, so it is hidden from screen readers and from Tab. The tool "Add a section" does the same with a button.
+ */
+@Component({
+  selector: 'doc-extension-editor-example-new-sections',
+  template: `
+    <p class="dbx-hint">Something new. Drag it into the page, or use “Add a section” below.</p>
+    <div class="doc-editor-new-sections" aria-hidden="true" cdkDropList cdkDropListSortingDisabled cdkDropListAutoScrollDisabled>
+      <!-- the @if takes the grips out for one render, which ends their drag -->
+      @if (!arranger.isGripOutSignal()) {
+        @for (kind of kinds; track kind) {
+          <div class="dbx-editor-grip" [attr.data-new]="kind" cdkDrag (cdkDragStarted)="startDrag(kind)" (cdkDragMoved)="arranger.dragTo($event.pointerPosition)" (cdkDragEnded)="arranger.drop($event.dropPoint)">
+            <mat-icon class="dbx-editor-grip-icon">drag_indicator</mat-icon>
+            <span class="dbx-editor-grip-label">New {{ kind }}</span>
+            <ng-template cdkDragPreview>
+              <div class="dbx-editor-grip dbx-editor-grip-preview">
+                <span class="dbx-editor-grip-label">New {{ kind }}</span>
+              </div>
+            </ng-template>
+          </div>
+        }
+      }
+    </div>
+  `,
+  styles: `
+    .doc-editor-new-sections {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      min-height: 28px;
+      margin-bottom: 1rem;
+    }
+  `,
+  imports: [CdkDrag, CdkDragPreview, CdkDropList, MatIcon]
+})
+export class DocExtensionEditorExampleNewSectionsComponent {
+  readonly arranger = inject(DbxEditorArranger);
+  readonly kinds = DOC_EXTENSION_EDITOR_EXAMPLE_NEW_KINDS;
+
+  startDrag(kind: DocExtensionEditorExampleSectionKind): void {
+    this.arranger.startHeld(docExtensionEditorExampleNewSectionAddress(kind));
+  }
 }

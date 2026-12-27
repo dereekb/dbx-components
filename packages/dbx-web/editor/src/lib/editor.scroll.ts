@@ -8,6 +8,10 @@ import { type DbxEditorCanvas, type DbxEditorCanvasScroller } from './editor.can
  */
 const SCROLL_RIM: Pixels = 48;
 /**
+ * How far below the edge of the window something begins at most, for what is above it to be only the bars of the app. Up there a pointer still means it.
+ */
+const SCROLL_APP_BARS: Pixels = 128;
+/**
  * The largest part of a small list that is rim, at each end. The rest stays calm.
  */
 const SCROLL_RIM_PART = 1 / 4;
@@ -39,7 +43,7 @@ export interface DbxEditorScrollSpeedInput {
    */
   readonly end: Pixels;
   /**
-   * Where the scroller itself begins, when something lies over its start, such as a bar. In between it scrolls at full speed. None = at `start`.
+   * Where the scroller itself begins in the window, when something may lie over its start, such as a bar. In between it scrolls at full speed, and so it does on the bars of the app above it, up to the edge of the window. None = at `start`.
    */
   readonly outerStart?: Maybe<Pixels>;
 }
@@ -56,7 +60,9 @@ export function dbxEditorScrollSpeed(input: DbxEditorScrollSpeedInput): Pixels {
   const depthAtStart = start + rim - at;
   const depthAtEnd = at - (end - rim);
   const depth = Math.max(depthAtStart, depthAtEnd);
-  const isNear = at >= Math.min(start, outerStart ?? start) - SCROLL_RIM && at <= end + SCROLL_RIM;
+  const isBelowAppBars = outerStart != null && outerStart <= SCROLL_APP_BARS;
+  const nearFrom = Math.min(start, outerStart ?? start, isBelowAppBars ? 0 : Infinity);
+  const isNear = at >= nearFrom - SCROLL_RIM && at <= end + SCROLL_RIM;
   const speed = rim > 0 && depth > 0 && isNear ? SCROLL_SPEED * Math.min(1, depth / rim) ** 2 : 0;
   return speed > 0 && depthAtStart > depthAtEnd ? -speed : speed;
 }
