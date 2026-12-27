@@ -16,6 +16,7 @@ import type { Tool } from '@modelcontextprotocol/server';
 import { type Maybe } from '@dereekb/util';
 import type { UtilEntryInfo, UtilRegistry } from '@dereekb/dbx-cli';
 import { createLookupTool, type FuzzyField, type LookupDepth } from './_lookup.factory.js';
+import { createCatalogEntry, type DbxCatalog } from './_catalog/catalog.js';
 import { catalogEntryId } from './_catalog/catalog-entry.js';
 import { type DbxTool } from './types.js';
 
@@ -150,6 +151,24 @@ function formatNotFound(normalized: string, candidates: readonly UtilEntryInfo[]
 
 function code(value: string): string {
   return '`' + value + '`';
+}
+
+// MARK: Catalog
+/**
+ * Lists the utilities for `dbx_search` and `dbx_get`.
+ *
+ * @param registry - The registry to read.
+ * @returns The `util` catalog.
+ *
+ * @__NO_SIDE_EFFECTS__
+ */
+export function createUtilCatalog(registry: UtilRegistry): DbxCatalog {
+  return {
+    name: 'util',
+    title: 'Utilities',
+    tool: 'dbx_util_search',
+    load: async () => registry.all.map((entry) => createCatalogEntry({ catalog: 'util', key: entry.slug, name: entry.name, description: entry.description, tags: [entry.category, ...entry.tags], origin: entry.module, render: () => formatEntry(entry, 'full') }))
+  };
 }
 
 // MARK: Tool factory

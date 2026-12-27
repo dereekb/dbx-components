@@ -24,9 +24,32 @@ import { type Maybe } from '@dereekb/util';
  * - `css-token` / `css-utility`: the CSS variable / the class without its dot.
  * - `rule`: the rule code or smell id.
  * - `model` / `semantic-type`: the type name.
+ * - `auth-claim` / `auth-role` / `auth-scope`: the claim key / the role / the scope.
+ * - `artifact`: the artifact kind.
  * - all others: the entry's slug.
  */
-export type CatalogName = 'css-token' | 'css-utility' | 'rule' | 'ui' | 'form' | 'action' | 'pipe' | 'filter' | 'util' | 'model-snapshot-field' | 'model-firebase-index' | 'model' | 'semantic-type';
+export type CatalogName =
+  | 'css-token'
+  | 'css-utility'
+  | 'rule'
+  | 'ui'
+  | 'ui-example'
+  | 'form'
+  | 'form-example'
+  | 'action'
+  | 'action-example'
+  | 'pipe'
+  | 'filter'
+  | 'util'
+  | 'model'
+  | 'model-snapshot-field'
+  | 'model-firebase-index'
+  | 'model-archetype'
+  | 'semantic-type'
+  | 'auth-claim'
+  | 'auth-role'
+  | 'auth-scope'
+  | 'artifact';
 
 /**
  * Id of one catalog entry, `<catalog>/<name>`. The name has no whitespace and

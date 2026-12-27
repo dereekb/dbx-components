@@ -2,7 +2,7 @@
  * The MCP tools as shell commands.
  *
  * For agents and scripts that do not have the MCP server: every tool works
- * through `tools call`, and the styling tools have short forms. The commands
+ * through `tools call`, and the ones needed most have short forms. The commands
  * use the same tool table as the server, so the answers are the same.
  *
  * The answer goes to stdout and problems go to stderr, so a JSON answer stays
@@ -21,13 +21,15 @@ const BIN_NAME = 'dbx-components-mcp';
 /**
  * First words of the commands in this file.
  */
-const COMMAND_GROUPS: ReadonlySet<string> = new Set(['css', 'ui', 'color', 'tools']);
+const COMMAND_GROUPS: ReadonlySet<string> = new Set(['search', 'get', 'css', 'ui', 'color', 'tools']);
 
 /**
- * Commands of their own for the tools an agent needs most while it styles a
- * component, and the tool each one calls.
+ * Commands of their own for the tools an agent needs first, or most while it
+ * styles a component, and the tool each one calls.
  */
 const SHORT_FORMS: ReadonlyMap<string, string> = new Map([
+  ['search', 'dbx_search'],
+  ['get', 'dbx_get'],
   ['css token', 'dbx_css_token_lookup'],
   ['css class', 'dbx_css_class_lookup'],
   ['ui smell-check', 'dbx_ui_smell_check'],
@@ -38,6 +40,8 @@ const SHORT_FORMS: ReadonlyMap<string, string> = new Map([
  * Usage of the commands in this file, for the top-level usage of the bin.
  */
 export const TOOLS_CLI_USAGE = [
+  `  ${BIN_NAME} search encoded array field [--areas css,form]  Search every catalog, or only some areas`,
+  `  ${BIN_NAME} get css-token/--dbx-primary-color          Print the entry with an id from the search`,
   `  ${BIN_NAME} css token "muted text"                     Find a design token by intent, value or name`,
   `  ${BIN_NAME} css class dbx-flex-bar                     Find a CSS utility class by name or intent`,
   `  ${BIN_NAME} ui smell-check <file>...                   Check component HTML / SCSS for hand-rolled styles`,
@@ -65,9 +69,12 @@ function isHelpFlag(arg: string | undefined): boolean {
 
 function readCommand(argv: readonly string[]): ToolsCliCommand {
   const [group, name, ...rest] = argv;
+  const oneWordTool = SHORT_FORMS.get(group);
   const shortFormTool = SHORT_FORMS.get(`${group} ${name}`);
   let result: ToolsCliCommand;
-  if (isHelpFlag(name) || (group === 'tools' && isHelpFlag(rest[0]))) {
+  if (oneWordTool !== undefined) {
+    result = { kind: 'call', tool: oneWordTool, argv: argv.slice(1) };
+  } else if (isHelpFlag(name) || (group === 'tools' && isHelpFlag(rest[0]))) {
     result = { kind: 'usage' };
   } else if (shortFormTool !== undefined) {
     result = { kind: 'call', tool: shortFormTool, argv: rest };

@@ -5,10 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import { loadServerContext, MAX_CLIENT_INSTRUCTIONS_LENGTH, SERVER_INSTRUCTIONS } from './server.js';
 
 describe('SERVER_INSTRUCTIONS', () => {
-  it('should fit everything but the resource URIs in what the client passes on', () => {
-    const urisStart = SERVER_INSTRUCTIONS.indexOf('Resource URIs are namespaced');
-    expect(urisStart).toBeGreaterThan(0);
-    expect(urisStart).toBeLessThanOrEqual(MAX_CLIENT_INSTRUCTIONS_LENGTH);
+  it('should fit in what the client passes on', () => {
+    expect(SERVER_INSTRUCTIONS.length).toBeLessThanOrEqual(MAX_CLIENT_INSTRUCTIONS_LENGTH);
+  });
+
+  it('should start with the search over all catalogs', () => {
+    expect(SERVER_INSTRUCTIONS.indexOf('dbx_search')).toBeLessThan(SERVER_INSTRUCTIONS.indexOf('dbx_css_token_lookup'));
   });
 });
 

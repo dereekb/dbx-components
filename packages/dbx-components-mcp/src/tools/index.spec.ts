@@ -50,6 +50,7 @@ describe('dbx tool dispatch', () => {
   it('should list each tool once', () => {
     const names = tools.map((tool) => tool.definition.name);
     expect(new Set(names).size).toBe(names.length);
+    expect(names.slice(0, 2)).toEqual(['dbx_search', 'dbx_get']);
     expect(names).toContain('dbx_css_token_lookup');
     expect(names).toContain('dbx_ui_smell_check');
   });

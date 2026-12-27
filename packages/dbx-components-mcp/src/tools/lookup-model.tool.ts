@@ -17,6 +17,7 @@ import { type } from 'arktype';
 import { FIREBASE_MODELS, getDownstreamCatalog, getFirebaseModel, getFirebaseModelByPrefix, type DownstreamCatalog, type FirebaseModel } from '@dereekb/dbx-cli';
 import { formatFirebaseModelCatalog, formatFirebaseModelEntry, formatFirebaseStoreShapeTaxonomy } from './firebase-lookup.formatter.js';
 import { ensurePathInsideCwd } from '@dereekb/dbx-cli/validate';
+import { createCatalogEntry, type DbxCatalog } from './_catalog/catalog.js';
 import { catalogEntryId } from './_catalog/catalog-entry.js';
 import { lookupCatalogOutcome, type LookupMatch } from './_lookup.factory.js';
 import { toolError, type DbxTool, type ToolResult } from './types.js';
@@ -295,3 +296,27 @@ export const LOOKUP_MODEL_TOOL: DbxTool = {
   definition: DBX_MODEL_LOOKUP_TOOL,
   run: runLookupModel
 };
+
+// MARK: Catalog
+/**
+ * Lists the Firebase models for `dbx_search` and `dbx_get`: the models of the
+ * `@dereekb` packages, and those of the app in the working directory.
+ *
+ * @param cwd - The root of the workspace whose `*-firebase` components are read.
+ * @returns The `model` catalog.
+ *
+ * @__NO_SIDE_EFFECTS__
+ */
+export function createModelCatalog(cwd: string): DbxCatalog {
+  return {
+    name: 'model',
+    title: 'Models',
+    tool: 'dbx_model_search',
+    load: async () => {
+      const { models } = await getDownstreamCatalog({ workspaceRoot: cwd });
+      return [...FIREBASE_MODELS, ...models].map((model) =>
+        createCatalogEntry({ catalog: 'model', key: model.name, description: model.description ?? '', aliases: [model.modelType, model.identityConst, model.collectionPrefix], tags: [model.modelGroup, ...(model.archetypes ?? [])], origin: model.sourcePackage, render: () => formatFirebaseModelEntry(model, 'full') })
+      );
+    }
+  };
+}

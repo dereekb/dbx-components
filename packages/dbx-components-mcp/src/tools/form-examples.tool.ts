@@ -8,6 +8,7 @@
 import type { Tool } from '@modelcontextprotocol/server';
 import { type } from 'arktype';
 import { EXAMPLE_PATTERNS, getExamplePattern, type ExampleDepth, type ExamplePattern } from './data/patterns/form-patterns.js';
+import { createCatalogEntry, type DbxCatalog } from './_catalog/catalog.js';
 import { toolError, type DbxTool, type ToolResult } from './types.js';
 
 const DEPTH_VALUES = ['minimal', 'brief', 'full'] as const;
@@ -93,6 +94,23 @@ function formatNotFound(slug: string): string {
 
 function code(value: string): string {
   return '`' + value + '`';
+}
+
+// MARK: Catalog
+/**
+ * Lists the form examples for `dbx_search` and `dbx_get`.
+ *
+ * @returns The `form-example` catalog.
+ *
+ * @__NO_SIDE_EFFECTS__
+ */
+export function createFormExampleCatalog(): DbxCatalog {
+  return {
+    name: 'form-example',
+    title: 'Form examples',
+    tool: 'dbx_form_examples',
+    load: async () => EXAMPLE_PATTERNS.map((pattern) => createCatalogEntry({ catalog: 'form-example', key: pattern.slug, name: pattern.name, description: pattern.summary, tags: pattern.usesFormSlugs, render: () => formatPattern(pattern, 'full') }))
+  };
 }
 
 // MARK: Handler

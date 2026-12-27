@@ -79,57 +79,49 @@ export const MAX_CLIENT_INSTRUCTIONS_LENGTH = 4096;
  * for catalog content.
  *
  * Claude Code shows the model the first {@link MAX_CLIENT_INSTRUCTIONS_LENGTH}
- * characters only, so what an agent must act on comes first and the resource
- * URIs, which clients can also list, come last.
+ * characters only, so the text must fit in them, and what an agent must act on
+ * comes first. Clients can list the resources, so their URIs are not here.
  *
  * Keep in sync with `dbx__ai__use-mcp` skill content.
  */
 export const SERVER_INSTRUCTIONS = `dbx-components-mcp is the authoritative source for dbx-components form, model, UI, action, route, filter, pipe, and semantic-type lookup, scaffolding, and end-to-end wiring validation. Prefer these tools over manual codebase searches when the task matches a cluster.
+
+Start here when you do not know which tool to ask:
+- dbx_search — one query over every catalog: "encoded array field", "--dbx-primary-color", "confirm before delete". Returns ids. \`areas\` narrows it, e.g. ["css"] or ["model"].
+- dbx_get    — the full entry behind an id, e.g. \`form/text\` or \`css-utility/dbx-flex-fill-0\`.
 
 UI styling reverse/forward lookup:
 - dbx_css_token_lookup — forward: intent/value/role/component → recommended \`var(--…)\` + utility class + dbx-web primitive.
 - dbx_css_class_lookup — forward + reverse: name/intent/declarations → canonical dbx-web utility class (e.g. \`.dbx-flex-fill-0\`) with file:line + match diff. **Run this before authoring new SCSS rules** so existing utilities are reused instead of re-implemented.
 - dbx_ui_smell_check   — reverse: paste component HTML/SCSS, get smells + canonical fix. **Run this after writing component SCSS** so hardcoded paddings/radii/shadows/colors get caught before they ship.
 
-From a shell (scripts, and sub-agents without these MCP tools): \`npx dbx-components-mcp css token "muted text"\`, \`css class dbx-flex-bar\`, \`ui smell-check <files>\`, \`color smell-check <files>\`. Every other tool: \`tools list\`, then \`tools call <tool> --help\`.
+From a shell (scripts, and sub-agents without these MCP tools): \`npx dbx-components-mcp search encoded array field\`, \`get form/text\`, \`css token "muted text"\`, \`css class dbx-flex-bar\`, \`ui smell-check <files>\`, \`color smell-check <files>\`. Every other tool: \`tools list\`, then \`tools call <tool> --help\`.
 
 Tool clusters (each exposes lookup, search, examples, and/or scaffold/validate):
 - form         — @dereekb/dbx-form field catalog (forge), examples, scaffold new fields
 - ui           — @dereekb/dbx-web building blocks: layouts, sections, buttons, cards, examples
-- model        — Firestore model catalog (identity, converters, collection, subcollections), wiring validation, Angular store scaffold
+- model        — Firestore model catalog, wiring validation, Angular store scaffold
 - action       — dbx-action directives, store, states; lookup/search/examples/scaffold
 - route        — UIRouter state-tree extraction and lookup for an app
 - filter       — filter directive/preset catalog and scaffold
 - pipe         — Angular value-pipe catalog; lookup/search
-- util         — utility functions/classes/factories/constants opted in via @dbxUtil JSDoc tags (search by intent: "expiration", "throttle", "memoize")
-- model_snapshot_field — Firestore snapshot-field factories + reusable consts (firestoreString, firestoreDate, firestoreObjectArray, …) tagged with @dbxModelSnapshotField; lookup/search by intent ("date", "encoded array"), plus list_app to see which fields a downstream component+app actually uses
+- util         — utility functions, classes and constants (search by intent: "expiration", "throttle", "memoize")
+- model_snapshot_field — Firestore snapshot-field factories (firestoreString, firestoreObjectArray, …); list_app shows which fields a component+app uses
 - semantic_type — semantic type aliases (string/number aliases) lookup and search
 - artifact     — body templates for storagefile-purpose, notification-template, notification-task, notification-task-bot-script; file-convention reporting
-- asset        — \`AssetPathRef\` constants in a \`-firebase\` component + \`provideDbxAssetLoader()\` wiring in the Angular app; list/scaffold/validate
-- color        — \`DbxColorConfigTemplate\` registry: list registered templates in an Angular app, smell-check duplicate inline \`DbxColorConfig\` literals that should be templates
-- auth         — Firebase Auth claims/roles/OIDC scopes catalog: claim_lookup (key or \`*ApiAuthClaims\` interface), scope_lookup (\`model.read\`, …), role_lookup (forward / by-tag / reverse), token_explain (decode JWT or claims object), list_app (per-app surface)
+- asset        — \`AssetPathRef\` constants + \`provideDbxAssetLoader()\` wiring; list/scaffold/validate
+- color        — \`DbxColorConfigTemplate\` registry: list an app's templates, find inline \`DbxColorConfig\` literals that should be templates
+- auth         — Firebase Auth claims, roles and OIDC scopes: lookups, token_explain (decode a JWT or claims object), list_app
 - log          — \`dbx_log_search\` searches the per-change markdown logs (by default this project, last 3 days)
 
 Model-extension validators (walk a downstream app to verify wiring):
 - storagefile_m, notification_m, system_m — *_validate_app, *_list_app, *_validate_folder
-- asset — *_validate_app, *_list_app, *_validate_folder, *_scaffold (component-side \`assets.ts\` + Angular front-end wiring)
 - model_fixture — list/lookup/validate/scaffold/forward an app's \`src/test/fixture.ts\` (TestContextFixture/Instance triplets)
 - model_test — \`dbx_model_test_list_app\` lists an API's crud / scenario specs and the path for a new one ("where do I add this test?"); \`dbx_model_test_tree\` / \`dbx_model_test_search\` read one spec file
 
 Fall back to dbx-components prose skills only for content this server doesn't carry: Firestore security rules, multi-file orchestration walkthroughs, model design phase, naming/tier checklists, and decision/why content beyond catalog lookup.
 
-Resource URIs are namespaced by domain:
-- dbx://form/fields[/{slug}|/produces/{produces}|/tier/{tier}|/array-output/{arrayOutput}]
-- dbx://model/firebase[/{name}|/prefix/{prefix}|/subcollections/{parent}|/user-keyed-by-id|/user-related]
-- dbx://action/entries[/{slug}|/role/{role}]
-- dbx://ui/components[/{slug}|/category/{category}|/kind/{kind}]
-- dbx://pipe/entries[/{slug}|/category/{category}]
-- dbx://util/entries[/{slug}|/category/{category}|/module/{module}|/tag/{tag}]
-- dbx://model-snapshot-field/entries[/{slug}|/category/{category}|/module/{module}|/tag/{tag}]
-- dbx://filter/entries[/{slug}|/kind/{kind}]
-- dbx://token/entries[/{cssVariable}|/source/{source}|/role/{role}]
-- dbx://css-utility/entries[/{slug}|/role/{role}|/source/{source}]
-- dbx://auth/{catalog | claim/{key} | role/{role} | role/tag/{tag} | scope/{scope} | app/{app}}`;
+The catalogs are also resources: list them for the URIs, e.g. \`dbx://form/fields/{slug}\` or \`dbx://token/css-var/{cssVariable}\`.`;
 
 /**
  * Optional bootstrap inputs for {@link createServer}. The defaults match the

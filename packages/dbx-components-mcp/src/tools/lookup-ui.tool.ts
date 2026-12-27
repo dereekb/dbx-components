@@ -14,6 +14,7 @@ import type { Tool } from '@modelcontextprotocol/server';
 import { type } from 'arktype';
 import { type Maybe } from '@dereekb/util';
 import { UI_COMPONENT_CATEGORIES, UI_COMPONENT_KINDS, type UiComponentCategoryValue, type UiComponentEntry, type UiComponentRegistry } from '@dereekb/dbx-cli';
+import { createCatalogEntry, type DbxCatalog } from './_catalog/catalog.js';
 import { catalogEntryId } from './_catalog/catalog-entry.js';
 import { lookupCatalogOutcome, type GroupedLookupMatch } from './_lookup.factory.js';
 import { toolError, type DbxTool, type ToolResult } from './types.js';
@@ -337,6 +338,24 @@ function formatNotFound(normalized: string, candidates: readonly UiComponentEntr
     lines.push('Try `dbx_ui_lookup topic="list"` to browse the catalog.');
   }
   return lines.join('\n');
+}
+
+// MARK: Catalog
+/**
+ * Lists the UI components for `dbx_search` and `dbx_get`.
+ *
+ * @param registry - The registry to read.
+ * @returns The `ui` catalog.
+ *
+ * @__NO_SIDE_EFFECTS__
+ */
+export function createUiCatalog(registry: UiComponentRegistry): DbxCatalog {
+  return {
+    name: 'ui',
+    title: 'UI components',
+    tool: 'dbx_ui_search',
+    load: async () => registry.all.map((entry) => createCatalogEntry({ catalog: 'ui', key: entry.slug, name: entry.className, description: entry.description, aliases: [entry.selector], tags: [entry.category, entry.kind], origin: entry.module, render: () => formatEntry(entry, 'full') }))
+  };
 }
 
 // MARK: Tool factory

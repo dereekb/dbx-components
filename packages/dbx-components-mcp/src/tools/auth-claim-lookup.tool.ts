@@ -14,6 +14,7 @@
 import type { Tool } from '@modelcontextprotocol/server';
 import { type } from 'arktype';
 import type { AuthClaimInfo, AuthRegistry } from '@dereekb/dbx-cli';
+import { createCatalogEntry, type DbxCatalog } from './_catalog/catalog.js';
 import { toolError, type DbxTool, type ToolResult } from './types.js';
 
 const DBX_AUTH_CLAIM_LOOKUP_TOOL: Tool = {
@@ -167,4 +168,22 @@ function sourceLink(path: string, line: number | undefined): string {
 
 function code(value: string): string {
   return '`' + value + '`';
+}
+
+// MARK: Catalog
+/**
+ * Lists the auth claims for `dbx_search` and `dbx_get`.
+ *
+ * @param registry - The registry to read.
+ * @returns The `auth-claim` catalog.
+ *
+ * @__NO_SIDE_EFFECTS__
+ */
+export function createAuthClaimCatalog(registry: AuthRegistry): DbxCatalog {
+  return {
+    name: 'auth-claim',
+    title: 'Auth claims',
+    tool: 'dbx_auth_claim_lookup',
+    load: async () => registry.claims.map((entry) => createCatalogEntry({ catalog: 'auth-claim', key: entry.key, description: entry.description, tags: [entry.app, entry.interfaceName, ...entry.tags], origin: entry.interfaceName ?? entry.app, render: () => formatClaim(entry, 'full') }))
+  };
 }

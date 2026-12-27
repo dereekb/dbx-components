@@ -10,8 +10,9 @@
  */
 import type { Tool } from '@modelcontextprotocol/server';
 import { type } from 'arktype';
+import { createCatalogEntry, type DbxCatalog } from './_catalog/catalog.js';
 import { toolError, type DbxTool, type ToolResult } from './types.js';
-import { formatSpec, getFileConventionSpec, listArtifactKinds, type ArtifactKind } from './artifact-file-convention/index.js';
+import { FILE_CONVENTIONS, formatSpec, getFileConventionSpec, listArtifactKinds, type ArtifactKind } from './artifact-file-convention/index.js';
 
 const ARTIFACT_KINDS = listArtifactKinds();
 const ARTIFACT_KIND_LITERAL_UNION = ARTIFACT_KINDS.map((k) => `'${k}'`).join(' | ');
@@ -109,3 +110,21 @@ export const ARTIFACT_FILE_CONVENTION_TOOL: DbxTool = {
   definition: DBX_ARTIFACT_FILE_CONVENTION_TOOL,
   run: runArtifactFileConvention
 };
+
+// MARK: Catalog
+/**
+ * Lists the kinds of artifacts for `dbx_search` and `dbx_get`: which files a new
+ * one needs. The paths keep their placeholders.
+ *
+ * @returns The `artifact` catalog.
+ *
+ * @__NO_SIDE_EFFECTS__
+ */
+export function createArtifactCatalog(): DbxCatalog {
+  return {
+    name: 'artifact',
+    title: 'Artifacts',
+    tool: 'dbx_artifact_file_convention',
+    load: async () => FILE_CONVENTIONS.map((spec) => createCatalogEntry({ catalog: 'artifact', key: spec.artifact, name: spec.title, description: spec.summary, render: () => formatSpec(spec, { componentDir: undefined, apiDir: undefined, name: undefined }) }))
+  };
+}

@@ -36,6 +36,9 @@ describe('runToolsCli()', () => {
   }
 
   it.each<[string, readonly string[], string]>([
+    ['a search over every catalog', ['search', 'encoded', 'array', 'field'], '`model-snapshot-field/firestore-encoded-array`'],
+    ['an entry by its id', ['get', 'form/text'], 'dbxForgeTextField'],
+    ['a CSS variable by its id', ['get', 'css-token/--dbx-primary-color'], '`var(--dbx-primary-color)`'],
     ['a class by name', ['css', 'class', 'dbx-flex-fill-0'], '`.dbx-flex-fill-0`'],
     ['the short tool name', ['tools', 'call', 'pipe-lookup', 'cutText'], 'cutText'],
     ['the full tool name', ['tools', 'call', 'dbx_pipe_lookup', 'cutText'], 'cutText'],
@@ -46,6 +49,14 @@ describe('runToolsCli()', () => {
     expect(stdout).toContain(expected);
     expect(stdout).not.toContain('served:');
     expect(stderr).toBe('');
+  });
+
+  it('should search only the areas of a list', async () => {
+    const { exitCode, stdout } = await run(['search', 'date', '--areas', 'pipe,form']);
+    expect(exitCode).toBe(0);
+    expect(stdout).toContain('`form/date`');
+    expect(stdout).toContain('`pipe/date-');
+    expect(stdout).not.toContain('`util/');
   });
 
   it('should find a token by intent', async () => {
@@ -152,7 +163,7 @@ describe('runToolsCli()', () => {
 
 describe('isToolsCliCommand()', () => {
   it('should know its own commands only', () => {
-    expect(['tools', 'css', 'ui', 'color'].every(isToolsCliCommand)).toBe(true);
+    expect(['search', 'get', 'tools', 'css', 'ui', 'color'].every(isToolsCliCommand)).toBe(true);
     expect(isToolsCliCommand('scan-utils')).toBe(false);
   });
 });

@@ -9,6 +9,7 @@ import type { Tool } from '@modelcontextprotocol/server';
 import { type } from 'arktype';
 import { MODEL_ARCHETYPES, resolveModelArchetype, type ModelArchetypeInfo } from '@dereekb/dbx-cli';
 import { formatArchetypeCatalog, formatArchetypeEntry } from './archetype/format.js';
+import { createCatalogEntry, type DbxCatalog } from './_catalog/catalog.js';
 import { toolError, type DbxTool, type ToolResult } from './types.js';
 
 const DBX_MODEL_ARCHETYPE_LOOKUP_TOOL: Tool = {
@@ -107,3 +108,20 @@ export const ARCHETYPE_LOOKUP_TOOL: DbxTool = {
   definition: DBX_MODEL_ARCHETYPE_LOOKUP_TOOL,
   run: runArchetypeLookup
 };
+
+// MARK: Catalog
+/**
+ * Lists the model archetypes for `dbx_search` and `dbx_get`.
+ *
+ * @returns The `model-archetype` catalog.
+ *
+ * @__NO_SIDE_EFFECTS__
+ */
+export function createModelArchetypeCatalog(): DbxCatalog {
+  return {
+    name: 'model-archetype',
+    title: 'Model archetypes',
+    tool: 'dbx_model_archetype_lookup',
+    load: async () => MODEL_ARCHETYPES.map((archetype) => createCatalogEntry({ catalog: 'model-archetype', key: archetype.slug, description: archetype.description, tags: [archetype.family, archetype.collectionKind], text: archetype.whenToUse, render: () => formatLookup(archetype, undefined) }))
+  };
+}

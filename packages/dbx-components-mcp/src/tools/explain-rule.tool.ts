@@ -19,6 +19,7 @@
 import type { Tool } from '@modelcontextprotocol/server';
 import { type } from 'arktype';
 import { findRule, formatRuleAsJson, formatRuleAsMarkdown, RULE_CATALOG, searchRules, type RuleEntry, type RuleSeverity, type RuleSource } from '@dereekb/dbx-cli/validate';
+import { createCatalogEntry, type DbxCatalog } from './_catalog/catalog.js';
 import { catalogEntryId, catalogOutcome, type CatalogOutcome } from './_catalog/catalog-entry.js';
 import { toolError, type DbxTool, type ToolResult } from './types.js';
 
@@ -183,3 +184,20 @@ function groupBySource(entries: readonly RuleEntry[]): readonly (readonly [RuleS
 }
 
 export const EXPLAIN_RULE_TOOL: DbxTool = { definition: TOOL, run };
+
+// MARK: Catalog
+/**
+ * Lists the validation rules and the smells for `dbx_search` and `dbx_get`.
+ *
+ * @returns The `rule` catalog.
+ *
+ * @__NO_SIDE_EFFECTS__
+ */
+export function createRuleCatalog(): DbxCatalog {
+  return {
+    name: 'rule',
+    title: 'Rules',
+    tool: 'dbx_explain_rule',
+    load: async () => RULE_CATALOG.map((rule) => createCatalogEntry({ catalog: 'rule', key: rule.code, description: rule.title, text: rule.whatItFlags, render: () => formatRuleAsMarkdown(rule) }))
+  };
+}

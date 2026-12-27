@@ -23,6 +23,7 @@
 import type { Tool } from '@modelcontextprotocol/server';
 import { type } from 'arktype';
 import { CSS_UTILITY_ROLES, type CssUtilityEntry, type CssUtilityRegistry, type ScoredCssUtilityMatch } from '@dereekb/dbx-cli';
+import { createCatalogEntry, type DbxCatalog } from './_catalog/catalog.js';
 import { catalogEntryId, catalogOutcome, type CatalogEntryId } from './_catalog/catalog-entry.js';
 import { toolError, type DbxTool, type ToolResult } from './types.js';
 
@@ -155,6 +156,10 @@ interface RenderedCssUtilities {
   readonly entries: readonly CssUtilityEntry[];
 }
 
+function cssUtilityClassName(entry: CssUtilityEntry): string {
+  return entry.selector.replace(/^\./, '');
+}
+
 /**
  * Catalog id of a utility: the class the consumer writes, not the slug.
  *
@@ -162,7 +167,7 @@ interface RenderedCssUtilities {
  * @returns The `css-utility/<class>` id.
  */
 function cssUtilityEntryId(entry: CssUtilityEntry): CatalogEntryId {
-  return catalogEntryId('css-utility', entry.selector.replace(/^\./, ''));
+  return catalogEntryId('css-utility', cssUtilityClassName(entry));
 }
 
 /**
@@ -519,4 +524,22 @@ function formatPropList(props: readonly string[]): string {
     parts.push(`\`${p}\``);
   }
   return parts.join(', ');
+}
+
+// MARK: Catalog
+/**
+ * Lists the utility classes. The key is the class, so entries that share one have the same id for `dbx_search` and `dbx_get`.
+ *
+ * @param registry - The registry to read.
+ * @returns The `css-utility` catalog.
+ *
+ * @__NO_SIDE_EFFECTS__
+ */
+export function createCssUtilityCatalog(registry: CssUtilityRegistry): DbxCatalog {
+  return {
+    name: 'css-utility',
+    title: 'CSS classes',
+    tool: 'dbx_css_class_lookup',
+    load: async () => registry.all.map((entry) => createCatalogEntry({ catalog: 'css-utility', key: cssUtilityClassName(entry), name: entry.selector, description: entry.intent ?? '', aliases: [entry.slug], tags: [entry.role], origin: entry.file, render: () => renderEntry({ entry, registry }) }))
+  };
 }

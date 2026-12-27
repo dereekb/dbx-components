@@ -21,6 +21,7 @@
 import type { Tool } from '@modelcontextprotocol/server';
 import { type } from 'arktype';
 import { DBX_ACTION_STATE_VALUES, type DbxActionStateValue, ACTION_ROLE_ORDER, type ActionDirectiveInfo, type ActionEntryInfo, type ActionEntryRole, type ActionRegistry, type ActionStateInfo, type ActionStoreInfo } from '@dereekb/dbx-cli';
+import { createCatalogEntry, type DbxCatalog } from './_catalog/catalog.js';
 import { catalogEntryId } from './_catalog/catalog-entry.js';
 import { lookupCatalogOutcome, type GroupedLookupMatch } from './_lookup.factory.js';
 import { toolError, type DbxTool, type ToolResult } from './types.js';
@@ -368,6 +369,29 @@ function formatNotFound(normalized: string, candidates: readonly ActionEntryInfo
 
 function code(value: string): string {
   return '`' + value + '`';
+}
+
+// MARK: Catalog
+function actionEntryName(entry: ActionEntryInfo): string {
+  return entry.role === 'state' ? `${entry.enumName}.${entry.stateValue}` : entry.className;
+}
+
+/**
+ * Lists the action directives, stores and states for `dbx_search` and `dbx_get`.
+ *
+ * @param registry - The registry to read.
+ * @returns The `action` catalog.
+ *
+ * @__NO_SIDE_EFFECTS__
+ */
+export function createActionCatalog(registry: ActionRegistry): DbxCatalog {
+  return {
+    name: 'action',
+    title: 'Actions',
+    tool: 'dbx_action_search',
+    load: async () =>
+      registry.all.map((entry) => createCatalogEntry({ catalog: 'action', key: entry.slug, name: actionEntryName(entry), description: entry.description, aliases: entry.role === 'directive' ? [entry.selector] : [], tags: [entry.role], origin: entry.module, render: () => formatActionEntry(entry, 'full') }))
+  };
 }
 
 // MARK: Tool factory

@@ -25,6 +25,7 @@
 import type { Tool } from '@modelcontextprotocol/server';
 import { type } from 'arktype';
 import type { AuthClaimInfo, AuthRegistry, AuthRoleInfo, AuthScopeInfo } from '@dereekb/dbx-cli';
+import { createCatalogEntry, type DbxCatalog } from './_catalog/catalog.js';
 import { toolError, type DbxTool, type ToolResult } from './types.js';
 
 const DBX_AUTH_ROLE_LOOKUP_TOOL: Tool = {
@@ -251,4 +252,22 @@ function bullet(label: string, value: string): string {
 
 function sourceLink(path: string, line: number | undefined): string {
   return line === undefined ? `\`${path}\`` : `\`${path}:${line}\``;
+}
+
+// MARK: Catalog
+/**
+ * Lists the auth roles for `dbx_search` and `dbx_get`.
+ *
+ * @param registry - The registry to read.
+ * @returns The `auth-role` catalog.
+ *
+ * @__NO_SIDE_EFFECTS__
+ */
+export function createAuthRoleCatalog(registry: AuthRegistry): DbxCatalog {
+  return {
+    name: 'auth-role',
+    title: 'Auth roles',
+    tool: 'dbx_auth_role_lookup',
+    load: async () => registry.roles.map((entry) => createCatalogEntry({ catalog: 'auth-role', key: entry.role, description: entry.description, aliases: [entry.constName], tags: entry.tags, render: () => formatRole(entry, registry.findClaimsForRole(entry.role), 'full') }))
+  };
 }

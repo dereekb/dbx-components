@@ -548,6 +548,77 @@
       ]
     },
     {
+      "slug": "firestore-unix-date-time-seconds-number",
+      "name": "firestoreUnixDateTimeSecondsNumber",
+      "kind": "factory",
+      "category": "date",
+      "module": "@dereekb/firebase",
+      "subpath": "common/firestore/snapshot/snapshot.field",
+      "signature": "firestoreUnixDateTimeSecondsNumber(config: FirestoreUnixDateTimeSecondsNumberFieldConfig): ModelFieldMapFunctionsWithDefaultsConfig<V, Maybe<D>>",
+      "description": "Creates a field mapping configuration for Firestore Date fields that are stored as a UnixDateTimeSecondsNumber.",
+      "optional": false,
+      "params": [
+        {
+          "name": "config",
+          "type": "FirestoreUnixDateTimeSecondsNumberFieldConfig",
+          "description": "- Configuration for the date field.",
+          "optional": false
+        }
+      ],
+      "returns": "A field mapping configuration for Date values.",
+      "tags": [
+        "date",
+        "time",
+        "unix",
+        "seconds",
+        "number",
+        "timestamp",
+        "factory",
+        "firestore",
+        "firestoreunixdatetimesecondsnumber"
+      ],
+      "relatedSlugs": [
+        "optional-firestore-unix-date-time-seconds-number",
+        "firestore-date-number"
+      ]
+    },
+    {
+      "slug": "optional-firestore-unix-date-time-seconds-number",
+      "name": "optionalFirestoreUnixDateTimeSecondsNumber",
+      "kind": "factory",
+      "category": "date",
+      "module": "@dereekb/firebase",
+      "subpath": "common/firestore/snapshot/snapshot.field",
+      "signature": "optionalFirestoreUnixDateTimeSecondsNumber(config?: OptionalFirestoreUnixDateTimeSecondsNumberFieldConfig): ModelFieldMapFunctionsWithDefaultsConfig<V, Maybe<D>>",
+      "description": "Creates a field mapping configuration for optional Firestore Date fields that are stored as a UnixDateTimeSecondsNumber.",
+      "optional": true,
+      "params": [
+        {
+          "name": "config",
+          "type": "OptionalFirestoreUnixDateTimeSecondsNumberFieldConfig",
+          "description": "- Configuration for the optional date field.",
+          "optional": true
+        }
+      ],
+      "returns": "A field mapping configuration for optional Date values.",
+      "tags": [
+        "date",
+        "time",
+        "unix",
+        "seconds",
+        "number",
+        "timestamp",
+        "optional",
+        "factory",
+        "firestore",
+        "optionalfirestoreunixdatetimesecondsnumber"
+      ],
+      "relatedSlugs": [
+        "firestore-unix-date-time-seconds-number",
+        "optional-firestore-date-number"
+      ]
+    },
+    {
       "slug": "firestore-boolean",
       "name": "firestoreBoolean",
       "kind": "factory",
@@ -747,6 +818,75 @@
       ]
     },
     {
+      "slug": "firestore-unique-array",
+      "name": "firestoreUniqueArray",
+      "kind": "factory",
+      "category": "array",
+      "module": "@dereekb/firebase",
+      "subpath": "common/firestore/snapshot/snapshot.field",
+      "signature": "firestoreUniqueArray(config: FirestoreUniqueArrayFieldConfig<T, K>): ModelFieldMapFunctionsWithDefaultsConfig<V, Maybe<D>>",
+      "description": "Creates a field mapping configuration for Firestore array fields with unique filtering.",
+      "optional": false,
+      "params": [
+        {
+          "name": "config",
+          "type": "FirestoreUniqueArrayFieldConfig<T, K>",
+          "description": "- Configuration for the unique array field.",
+          "optional": false
+        }
+      ],
+      "returns": "A field mapping configuration for unique array values.",
+      "tags": [
+        "array",
+        "list",
+        "unique",
+        "dedupe",
+        "factory",
+        "firestore",
+        "firestoreuniquearray"
+      ],
+      "relatedSlugs": [
+        "firestore-unique-keyed-array",
+        "firestore-unique-string-array",
+        "firestore-unique-number-array",
+        "firestore-array"
+      ]
+    },
+    {
+      "slug": "firestore-unique-keyed-array",
+      "name": "firestoreUniqueKeyedArray",
+      "kind": "factory",
+      "category": "array",
+      "module": "@dereekb/firebase",
+      "subpath": "common/firestore/snapshot/snapshot.field",
+      "signature": "firestoreUniqueKeyedArray(config: FirestoreUniqueKeyedArrayFieldConfig<T, K>): ModelFieldMapFunctionsWithDefaultsConfig<V, Maybe<D>>",
+      "description": "Creates a field mapping configuration for Firestore array fields with unique filtering based on a key function.",
+      "optional": false,
+      "params": [
+        {
+          "name": "config",
+          "type": "FirestoreUniqueKeyedArrayFieldConfig<T, K>",
+          "description": "- Configuration for the keyed unique array field.",
+          "optional": false
+        }
+      ],
+      "returns": "A field mapping configuration for keyed unique array values.",
+      "tags": [
+        "array",
+        "list",
+        "unique",
+        "dedupe",
+        "key",
+        "factory",
+        "firestore",
+        "keyed",
+        "firestoreuniquekeyedarray"
+      ],
+      "relatedSlugs": [
+        "firestore-unique-array"
+      ]
+    },
+    {
       "slug": "firestore-enum-array",
       "name": "firestoreEnumArray",
       "kind": "factory",
@@ -774,6 +914,42 @@
         "factory",
         "firestore",
         "firestoreenumarray"
+      ]
+    },
+    {
+      "slug": "firestore-unique-string-array",
+      "name": "firestoreUniqueStringArray",
+      "kind": "factory",
+      "category": "array",
+      "module": "@dereekb/firebase",
+      "subpath": "common/firestore/snapshot/snapshot.field",
+      "signature": "firestoreUniqueStringArray(config?: FirestoreUniqueStringArrayFieldConfig<S>): ModelFieldMapFunctionsWithDefaultsConfig<V, Maybe<D>>",
+      "description": "Creates a field mapping configuration for Firestore array fields of unique string values.",
+      "optional": false,
+      "params": [
+        {
+          "name": "config",
+          "type": "FirestoreUniqueStringArrayFieldConfig<S>",
+          "description": "- Configuration for the unique string array field.",
+          "optional": true
+        }
+      ],
+      "returns": "A field mapping configuration for unique string array values.",
+      "tags": [
+        "array",
+        "list",
+        "unique",
+        "dedupe",
+        "string",
+        "text",
+        "factory",
+        "firestore",
+        "firestoreuniquestringarray"
+      ],
+      "relatedSlugs": [
+        "firestore-unique-array",
+        "firestore-unique-number-array",
+        "firestore-enum-array"
       ]
     },
     {
@@ -831,6 +1007,151 @@
       ]
     },
     {
+      "slug": "firestore-unique-number-array",
+      "name": "firestoreUniqueNumberArray",
+      "kind": "factory",
+      "category": "array",
+      "module": "@dereekb/firebase",
+      "subpath": "common/firestore/snapshot/snapshot.field",
+      "signature": "firestoreUniqueNumberArray(config?: FirestoreUniqueNumberArrayFieldConfig<S>): ModelFieldMapFunctionsWithDefaultsConfig<V, Maybe<D>>",
+      "description": "Creates a field mapping configuration for Firestore array fields of unique number values.",
+      "optional": false,
+      "params": [
+        {
+          "name": "config",
+          "type": "FirestoreUniqueNumberArrayFieldConfig<S>",
+          "description": "- Configuration for the unique number array field.",
+          "optional": true
+        }
+      ],
+      "returns": "A field mapping configuration for unique number array values.",
+      "tags": [
+        "array",
+        "list",
+        "unique",
+        "dedupe",
+        "number",
+        "factory",
+        "firestore",
+        "firestoreuniquenumberarray"
+      ],
+      "relatedSlugs": [
+        "firestore-unique-array",
+        "firestore-unique-string-array"
+      ]
+    },
+    {
+      "slug": "firestore-encoded-array",
+      "name": "firestoreEncodedArray",
+      "kind": "factory",
+      "category": "array",
+      "module": "@dereekb/firebase",
+      "subpath": "common/firestore/snapshot/snapshot.field",
+      "signature": "firestoreEncodedArray(config: FirestoreEncodedArrayFieldConfig<T, E>): ModelFieldMapFunctionsWithDefaultsConfig<V, Maybe<D>>",
+      "description": "Creates a field mapping configuration for Firestore array fields with custom encoding.\n\nEncodes model values to string or number representations for storage, and decodes them on read.\nUseful when the model type is richer than what should be stored directly in Firestore.",
+      "optional": false,
+      "params": [
+        {
+          "name": "config",
+          "type": "FirestoreEncodedArrayFieldConfig<T, E>",
+          "description": "- Configuration for the encoded array field.",
+          "optional": false
+        }
+      ],
+      "returns": "A field mapping configuration for encoded array values.",
+      "tags": [
+        "array",
+        "list",
+        "encoded",
+        "encode",
+        "decode",
+        "compact",
+        "transform",
+        "factory",
+        "firestore",
+        "firestoreencodedarray"
+      ],
+      "relatedSlugs": [
+        "firestore-dencoder-array",
+        "firestore-object-array",
+        "firestore-encoded-object-map"
+      ]
+    },
+    {
+      "slug": "firestore-dencoder-array",
+      "name": "firestoreDencoderArray",
+      "kind": "factory",
+      "category": "array",
+      "module": "@dereekb/firebase",
+      "subpath": "common/firestore/snapshot/snapshot.field",
+      "signature": "firestoreDencoderArray(config: FirestoreDencoderArrayFieldConfig<D, E>): ModelFieldMapFunctionsWithDefaultsConfig<V, Maybe<D>>",
+      "description": "Creates a field mapping configuration for Firestore array fields using a dencoder (encode/decode) function.\n\nThe dencoder is a single function that handles both encoding (model → Firestore) and decoding\n(Firestore → model) directions, leveraging {@link PrimativeKeyDencoderFunction}.",
+      "optional": false,
+      "params": [
+        {
+          "name": "config",
+          "type": "FirestoreDencoderArrayFieldConfig<D, E>",
+          "description": "- Configuration for the decoder array field.",
+          "optional": false
+        }
+      ],
+      "returns": "A field mapping configuration for encoded primative key array values.",
+      "tags": [
+        "array",
+        "list",
+        "encoded",
+        "encode",
+        "decode",
+        "dencoder",
+        "compact",
+        "factory",
+        "firestore",
+        "firestoredencoderarray"
+      ],
+      "relatedSlugs": [
+        "firestore-encoded-array",
+        "firestore-dencoder-string-array",
+        "firestore-dencoder-map"
+      ]
+    },
+    {
+      "slug": "firestore-dencoder-string-array",
+      "name": "firestoreDencoderStringArray",
+      "kind": "factory",
+      "category": "array",
+      "module": "@dereekb/firebase",
+      "subpath": "common/firestore/snapshot/snapshot.field",
+      "signature": "firestoreDencoderStringArray(config: FirestoreDencoderStringArrayFieldConfig<D, E, S>): ModelFieldMapFunctionsWithDefaultsConfig<V, Maybe<D>>",
+      "description": "Creates a field mapping configuration for Firestore array fields that encode primative keys to a string representation.\n\nAn array that is stored as an encoded string using a PrimativeKeyDencoderString configuration.",
+      "optional": false,
+      "params": [
+        {
+          "name": "config",
+          "type": "FirestoreDencoderStringArrayFieldConfig<D, E, S>",
+          "description": "- Configuration for the string decoder array field.",
+          "optional": false
+        }
+      ],
+      "returns": "A field mapping configuration for string-encoded primative key array values.",
+      "tags": [
+        "array",
+        "list",
+        "encoded",
+        "encode",
+        "decode",
+        "dencoder",
+        "string",
+        "compact",
+        "factory",
+        "firestore",
+        "firestoredencoderstringarray"
+      ],
+      "relatedSlugs": [
+        "firestore-dencoder-array",
+        "firestore-encoded-array"
+      ]
+    },
+    {
       "slug": "firestore-map",
       "name": "firestoreMap",
       "kind": "factory",
@@ -861,6 +1182,178 @@
       "example": "// Map of user preferences\nconst prefsField = firestoreMap<string>({\n  mapFilter: KeyValueTypleValueFilter.EMPTY\n});"
     },
     {
+      "slug": "firestore-model-key-granted-role-map",
+      "name": "firestoreModelKeyGrantedRoleMap",
+      "kind": "factory",
+      "category": "map",
+      "module": "@dereekb/firebase",
+      "subpath": "common/firestore/snapshot/snapshot.field",
+      "signature": "firestoreModelKeyGrantedRoleMap(): ModelFieldMapFunctionsWithDefaultsConfig<V, Maybe<D>>",
+      "description": "FirestoreField configuration for a map of granted roles, keyed by model keys.\n\nFilters out models with no/null roles by default.",
+      "optional": false,
+      "params": [],
+      "returns": "A field mapping configuration for a map of granted roles keyed by FirestoreModelKey.",
+      "tags": [
+        "map",
+        "roles",
+        "granted",
+        "permissions",
+        "model",
+        "key",
+        "factory",
+        "firestore",
+        "role",
+        "firestoremodelkeygrantedrolemap"
+      ],
+      "relatedSlugs": [
+        "firestore-model-id-granted-role-map",
+        "firestore-model-key-granted-role-array-map",
+        "firestore-model-key-encoded-granted-role-map"
+      ]
+    },
+    {
+      "slug": "firestore-model-id-granted-role-map",
+      "name": "firestoreModelIdGrantedRoleMap",
+      "kind": "const",
+      "category": "map",
+      "module": "@dereekb/firebase",
+      "subpath": "common/firestore/snapshot/snapshot.field",
+      "signature": "const firestoreModelIdGrantedRoleMap: () => FirestoreModelFieldMapFunctionsConfig<FirestoreMapFieldType<ModelKey, string>, FirestoreMapFieldType<ModelKey, string>>",
+      "description": "FirestoreField configuration for a map of granted roles, keyed by model ids.\n\nFilters out models with no/null roles by default.",
+      "optional": false,
+      "params": [],
+      "returns": "() => FirestoreModelFieldMapFunctionsConfig<FirestoreMapFieldType<ModelKey, string>, FirestoreMapFieldType<ModelKey, string>>",
+      "tags": [
+        "map",
+        "roles",
+        "granted",
+        "permissions",
+        "model",
+        "id",
+        "factory",
+        "firestore",
+        "role",
+        "firestoremodelidgrantedrolemap"
+      ],
+      "relatedSlugs": [
+        "firestore-model-key-granted-role-map",
+        "firestore-model-id-granted-role-array-map"
+      ]
+    },
+    {
+      "slug": "firestore-encoded-object-map",
+      "name": "firestoreEncodedObjectMap",
+      "kind": "factory",
+      "category": "map",
+      "module": "@dereekb/firebase",
+      "subpath": "common/firestore/snapshot/snapshot.field",
+      "signature": "firestoreEncodedObjectMap(config: FirestoreEncodedObjectMapFieldConfig<T, E, S>): ModelFieldMapFunctionsWithDefaultsConfig<V, Maybe<D>>",
+      "description": "Creates a field mapping configuration for Firestore map fields with encoded values.\n\nEach value in the map is encoded/decoded using the provided `encoder`/`decoder` functions.\nBy default, removes all empty/null keys from the map before saving.",
+      "optional": false,
+      "params": [
+        {
+          "name": "config",
+          "type": "FirestoreEncodedObjectMapFieldConfig<T, E, S>",
+          "description": "- Configuration including encoder/decoder functions.",
+          "optional": false
+        }
+      ],
+      "returns": "A field mapping configuration for encoded map values.",
+      "tags": [
+        "map",
+        "record",
+        "dictionary",
+        "encoded",
+        "encode",
+        "decode",
+        "compact",
+        "factory",
+        "firestore",
+        "object",
+        "firestoreencodedobjectmap"
+      ],
+      "relatedSlugs": [
+        "firestore-dencoder-map",
+        "firestore-object-map",
+        "firestore-encoded-array"
+      ]
+    },
+    {
+      "slug": "firestore-dencoder-map",
+      "name": "firestoreDencoderMap",
+      "kind": "factory",
+      "category": "map",
+      "module": "@dereekb/firebase",
+      "subpath": "common/firestore/snapshot/snapshot.field",
+      "signature": "firestoreDencoderMap(config: FirestoreDencoderMapFieldConfig<D, E, S>): ModelFieldMapFunctionsWithDefaultsConfig<V, Maybe<D>>",
+      "description": "Creates a field mapping configuration for Firestore map fields using a dencoder function.\n\nSimilar to {@link firestoreEncodedObjectMap} but uses a single dencoder function for both\nencoding and decoding directions. By default, removes all empty/null keys from the map before saving.",
+      "optional": false,
+      "params": [
+        {
+          "name": "config",
+          "type": "FirestoreDencoderMapFieldConfig<D, E, S>",
+          "description": "- Configuration including the dencoder function.",
+          "optional": false
+        }
+      ],
+      "returns": "A field mapping configuration for dencoder-mapped values.",
+      "tags": [
+        "map",
+        "record",
+        "dictionary",
+        "encoded",
+        "encode",
+        "decode",
+        "dencoder",
+        "compact",
+        "factory",
+        "firestore",
+        "firestoredencodermap"
+      ],
+      "relatedSlugs": [
+        "firestore-encoded-object-map",
+        "firestore-dencoder-array"
+      ]
+    },
+    {
+      "slug": "firestore-model-key-encoded-granted-role-map",
+      "name": "firestoreModelKeyEncodedGrantedRoleMap",
+      "kind": "factory",
+      "category": "map",
+      "module": "@dereekb/firebase",
+      "subpath": "common/firestore/snapshot/snapshot.field",
+      "signature": "firestoreModelKeyEncodedGrantedRoleMap(dencoder: PrimativeKeyStringDencoderFunction<D, E>): ModelFieldMapFunctionsWithDefaultsConfig<V, Maybe<D>>",
+      "description": "FirestoreField configuration for a map of encoded granted roles, keyed by model keys.\n\nFilters out models with empty/no roles by default.",
+      "optional": false,
+      "params": [
+        {
+          "name": "dencoder",
+          "type": "PrimativeKeyStringDencoderFunction<D, E>",
+          "description": "- The dencoder function used to encode and decode the role values.",
+          "optional": false
+        }
+      ],
+      "returns": "A field mapping configuration for an encoded granted role map keyed by FirestoreModelKey.",
+      "tags": [
+        "map",
+        "roles",
+        "granted",
+        "permissions",
+        "encoded",
+        "dencoder",
+        "model",
+        "key",
+        "factory",
+        "firestore",
+        "role",
+        "firestoremodelkeyencodedgrantedrolemap"
+      ],
+      "relatedSlugs": [
+        "firestore-model-key-granted-role-map",
+        "firestore-dencoder-map"
+      ]
+    },
+    {
       "slug": "firestore-array-map",
       "name": "firestoreArrayMap",
       "kind": "factory",
@@ -887,6 +1380,67 @@
         "factory",
         "firestore",
         "firestorearraymap"
+      ]
+    },
+    {
+      "slug": "firestore-model-key-granted-role-array-map",
+      "name": "firestoreModelKeyGrantedRoleArrayMap",
+      "kind": "factory",
+      "category": "map",
+      "module": "@dereekb/firebase",
+      "subpath": "common/firestore/snapshot/snapshot.field",
+      "signature": "firestoreModelKeyGrantedRoleArrayMap(): ModelFieldMapFunctionsWithDefaultsConfig<V, Maybe<D>>",
+      "description": "FirestoreField configuration for a map of granted roles, keyed by models keys.\n\nFilters empty roles/arrays by default.",
+      "optional": false,
+      "params": [],
+      "returns": "A field mapping configuration for a map of granted role arrays keyed by FirestoreModelKey.",
+      "tags": [
+        "map",
+        "array",
+        "roles",
+        "granted",
+        "permissions",
+        "model",
+        "key",
+        "factory",
+        "firestore",
+        "role",
+        "firestoremodelkeygrantedrolearraymap"
+      ],
+      "relatedSlugs": [
+        "firestore-model-id-granted-role-array-map",
+        "firestore-model-key-granted-role-map",
+        "firestore-array-map"
+      ]
+    },
+    {
+      "slug": "firestore-model-id-granted-role-array-map",
+      "name": "firestoreModelIdGrantedRoleArrayMap",
+      "kind": "const",
+      "category": "map",
+      "module": "@dereekb/firebase",
+      "subpath": "common/firestore/snapshot/snapshot.field",
+      "signature": "const firestoreModelIdGrantedRoleArrayMap: () => FirestoreModelFieldMapFunctionsConfig<FirestoreMapFieldType<ModelKey[], string>, FirestoreMapFieldType<ModelKey[], string>>",
+      "description": "FirestoreField configuration for a map of granted roles, keyed by models ids.\n\nFilters empty roles/arrays by default.",
+      "optional": false,
+      "params": [],
+      "returns": "() => FirestoreModelFieldMapFunctionsConfig<FirestoreMapFieldType<ModelKey[], string>, FirestoreMapFieldType<ModelKey[], string>>",
+      "tags": [
+        "map",
+        "array",
+        "roles",
+        "granted",
+        "permissions",
+        "model",
+        "id",
+        "factory",
+        "firestore",
+        "role",
+        "firestoremodelidgrantedrolearraymap"
+      ],
+      "relatedSlugs": [
+        "firestore-model-key-granted-role-array-map",
+        "firestore-model-id-granted-role-map"
       ]
     },
     {
@@ -1028,6 +1582,468 @@
         "firestorelatlngstring"
       ],
       "example": "fields: {\n  loc: firestoreLatLngString()\n}"
+    },
+    {
+      "slug": "firestore-timezone-string",
+      "name": "firestoreTimezoneString",
+      "kind": "factory",
+      "category": "date",
+      "module": "@dereekb/firebase",
+      "subpath": "common/firestore/snapshot/snapshot.field",
+      "signature": "firestoreTimezoneString(config?: FirestoreTimezoneStringConfig): ModelFieldMapFunctionsWithDefaultsConfig<V, Maybe<D>>",
+      "description": "Default configuration for a TimezoneString.\n\nThe value defaults to UTC.",
+      "optional": false,
+      "params": [
+        {
+          "name": "config",
+          "type": "FirestoreTimezoneStringConfig",
+          "description": "- Optional configuration for the timezone string field, including default value and pre-save default.",
+          "optional": true
+        }
+      ],
+      "returns": "A configured Firestore field that stores a TimezoneString value.",
+      "tags": [
+        "timezone",
+        "tz",
+        "time",
+        "date",
+        "string",
+        "utc",
+        "factory",
+        "firestore",
+        "firestoretimezonestring"
+      ],
+      "relatedSlugs": [
+        "firestore-date",
+        "firestore-date-cell-range"
+      ]
+    },
+    {
+      "slug": "firestore-website-link",
+      "name": "firestoreWebsiteLink",
+      "kind": "factory",
+      "category": "object",
+      "module": "@dereekb/firebase",
+      "subpath": "common/firestore/snapshot/snapshot.field",
+      "signature": "firestoreWebsiteLink(): ModelFieldMapFunctionsWithDefaultsConfig<V, Maybe<D>>",
+      "description": "Creates a field mapping configuration for Firestore website link fields.",
+      "optional": false,
+      "params": [],
+      "returns": "A field mapping configuration for website link values.",
+      "tags": [
+        "website",
+        "link",
+        "url",
+        "object",
+        "factory",
+        "firestore",
+        "firestorewebsitelink"
+      ],
+      "relatedSlugs": [
+        "firestore-website-link-array",
+        "firestore-website-file-link"
+      ]
+    },
+    {
+      "slug": "firestore-website-link-array",
+      "name": "firestoreWebsiteLinkArray",
+      "kind": "factory",
+      "category": "array",
+      "module": "@dereekb/firebase",
+      "subpath": "common/firestore/snapshot/snapshot.field",
+      "signature": "firestoreWebsiteLinkArray(): ModelFieldMapFunctionsWithDefaultsConfig<V, Maybe<D>>",
+      "description": "Creates a field mapping configuration for Firestore arrays of WebsiteLink values.",
+      "optional": false,
+      "params": [],
+      "returns": "A field mapping configuration for WebsiteLink array values.",
+      "tags": [
+        "website",
+        "link",
+        "url",
+        "array",
+        "object",
+        "factory",
+        "firestore",
+        "firestorewebsitelinkarray"
+      ],
+      "relatedSlugs": [
+        "firestore-website-link",
+        "firestore-object-array"
+      ]
+    },
+    {
+      "slug": "firestore-website-file-link",
+      "name": "firestoreWebsiteFileLink",
+      "kind": "factory",
+      "category": "object",
+      "module": "@dereekb/firebase",
+      "subpath": "common/firestore/snapshot/snapshot.field",
+      "signature": "firestoreWebsiteFileLink(): ModelFieldMapFunctionsWithDefaultsConfig<V, Maybe<D>>",
+      "description": "Creates a field mapping configuration for Firestore website file link fields.",
+      "optional": false,
+      "params": [],
+      "returns": "A field mapping configuration for website file link values.",
+      "tags": [
+        "website",
+        "file",
+        "link",
+        "url",
+        "object",
+        "factory",
+        "firestore",
+        "firestorewebsitefilelink"
+      ],
+      "relatedSlugs": [
+        "firestore-website-file-link-object-array",
+        "firestore-website-file-link-encoded-array",
+        "firestore-website-link"
+      ]
+    },
+    {
+      "slug": "firestore-website-file-link-object-array",
+      "name": "firestoreWebsiteFileLinkObjectArray",
+      "kind": "factory",
+      "category": "array",
+      "module": "@dereekb/firebase",
+      "subpath": "common/firestore/snapshot/snapshot.field",
+      "signature": "firestoreWebsiteFileLinkObjectArray(): ModelFieldMapFunctionsWithDefaultsConfig<V, Maybe<D>>",
+      "description": "Stores the array of WebsiteFileLink values as an array of objects.",
+      "optional": false,
+      "params": [],
+      "returns": "A field mapping configuration for WebsiteFileLink array values stored as objects.",
+      "tags": [
+        "website",
+        "file",
+        "link",
+        "url",
+        "array",
+        "object",
+        "factory",
+        "firestore",
+        "firestorewebsitefilelinkobjectarray"
+      ],
+      "relatedSlugs": [
+        "firestore-website-file-link",
+        "firestore-website-file-link-encoded-array"
+      ]
+    },
+    {
+      "slug": "firestore-website-file-link-encoded-array",
+      "name": "firestoreWebsiteFileLinkEncodedArray",
+      "kind": "factory",
+      "category": "array",
+      "module": "@dereekb/firebase",
+      "subpath": "common/firestore/snapshot/snapshot.field",
+      "signature": "firestoreWebsiteFileLinkEncodedArray(): ModelFieldMapFunctionsWithDefaultsConfig<V, Maybe<D>>",
+      "description": "Stores the array of WebsiteFileLink values as an array of EncodedWebsiteFileLink values.",
+      "optional": false,
+      "params": [],
+      "returns": "A field mapping configuration for WebsiteFileLink array values stored in encoded form.",
+      "tags": [
+        "website",
+        "file",
+        "link",
+        "url",
+        "array",
+        "encoded",
+        "compact",
+        "factory",
+        "firestore",
+        "firestorewebsitefilelinkencodedarray"
+      ],
+      "relatedSlugs": [
+        "firestore-website-file-link",
+        "firestore-website-file-link-object-array",
+        "firestore-encoded-array"
+      ]
+    },
+    {
+      "slug": "firestore-date-cell-range",
+      "name": "firestoreDateCellRange",
+      "kind": "factory",
+      "category": "date",
+      "module": "@dereekb/firebase",
+      "subpath": "common/firestore/snapshot/snapshot.field",
+      "signature": "firestoreDateCellRange(): ModelFieldMapFunctionsWithDefaultsConfig<V, Maybe<D>>",
+      "description": "Creates a field mapping configuration for Firestore date cell range fields.",
+      "optional": false,
+      "params": [],
+      "returns": "A field mapping configuration for date cell range values.",
+      "tags": [
+        "date",
+        "cell",
+        "range",
+        "calendar",
+        "object",
+        "factory",
+        "firestore",
+        "firestoredatecellrange"
+      ],
+      "relatedSlugs": [
+        "firestore-date-cell-range-array",
+        "firestore-date-cell-schedule"
+      ]
+    },
+    {
+      "slug": "firestore-date-cell-range-array",
+      "name": "firestoreDateCellRangeArray",
+      "kind": "factory",
+      "category": "date",
+      "module": "@dereekb/firebase",
+      "subpath": "common/firestore/snapshot/snapshot.field",
+      "signature": "firestoreDateCellRangeArray(sort?: boolean): ModelFieldMapFunctionsWithDefaultsConfig<V, Maybe<D>>",
+      "description": "Creates a field mapping configuration for Firestore arrays of DateCellRange values.",
+      "optional": false,
+      "params": [
+        {
+          "name": "sort",
+          "type": "boolean",
+          "description": "- Whether to sort the array by index number; defaults to true.",
+          "optional": true
+        }
+      ],
+      "returns": "A field mapping configuration for DateCellRange array values.",
+      "tags": [
+        "date",
+        "cell",
+        "range",
+        "calendar",
+        "array",
+        "sort",
+        "factory",
+        "firestore",
+        "firestoredatecellrangearray"
+      ],
+      "relatedSlugs": [
+        "firestore-date-cell-range",
+        "firestore-date-cell-schedule"
+      ]
+    },
+    {
+      "slug": "firestore-date-cell-schedule",
+      "name": "firestoreDateCellSchedule",
+      "kind": "factory",
+      "category": "date",
+      "module": "@dereekb/firebase",
+      "subpath": "common/firestore/snapshot/snapshot.field",
+      "signature": "firestoreDateCellSchedule(): ModelFieldMapFunctionsWithDefaultsConfig<V, Maybe<D>>",
+      "description": "Creates a field mapping configuration for Firestore date cell schedule fields.",
+      "optional": false,
+      "params": [],
+      "returns": "A field mapping configuration for date cell schedule values.",
+      "tags": [
+        "date",
+        "cell",
+        "schedule",
+        "week",
+        "calendar",
+        "recurring",
+        "object",
+        "factory",
+        "firestore",
+        "firestoredatecellschedule"
+      ],
+      "relatedSlugs": [
+        "firestore-date-cell-range",
+        "firestore-date-cell-range-array"
+      ]
+    },
+    {
+      "slug": "firestore-united-states-address",
+      "name": "firestoreUnitedStatesAddress",
+      "kind": "factory",
+      "category": "object",
+      "module": "@dereekb/firebase",
+      "subpath": "common/firestore/snapshot/snapshot.field",
+      "signature": "firestoreUnitedStatesAddress(): ModelFieldMapFunctionsWithDefaultsConfig<V, Maybe<D>>",
+      "description": "Creates a field mapping configuration for Firestore United States address fields.",
+      "optional": false,
+      "params": [],
+      "returns": "A field mapping configuration for United States address values.",
+      "tags": [
+        "address",
+        "united-states",
+        "street",
+        "city",
+        "zip",
+        "object",
+        "factory",
+        "firestore",
+        "united",
+        "states",
+        "firestoreunitedstatesaddress"
+      ],
+      "relatedSlugs": [
+        "optional-firestore-united-states-address",
+        "firestore-lat-lng-string"
+      ]
+    },
+    {
+      "slug": "optional-firestore-united-states-address",
+      "name": "optionalFirestoreUnitedStatesAddress",
+      "kind": "factory",
+      "category": "object",
+      "module": "@dereekb/firebase",
+      "subpath": "common/firestore/snapshot/snapshot.field",
+      "signature": "optionalFirestoreUnitedStatesAddress(): ModelFieldMapFunctionsWithDefaultsConfig<V, Maybe<D>>",
+      "description": "Creates a field mapping configuration for optional Firestore United States address fields.",
+      "optional": true,
+      "params": [],
+      "returns": "A field mapping configuration for optional United States address values.",
+      "tags": [
+        "address",
+        "united-states",
+        "street",
+        "city",
+        "zip",
+        "optional",
+        "object",
+        "factory",
+        "firestore",
+        "united",
+        "states",
+        "optionalfirestoreunitedstatesaddress"
+      ],
+      "relatedSlugs": [
+        "firestore-united-states-address"
+      ]
+    },
+    {
+      "slug": "firestore-map-zoom-level",
+      "name": "firestoreMapZoomLevel",
+      "kind": "const",
+      "category": "geo",
+      "module": "@dereekb/firebase",
+      "subpath": "common/firestore/snapshot/snapshot.field",
+      "signature": "const firestoreMapZoomLevel: ModelFieldMapFunctionsWithDefaultsConfig<V, Maybe<D>>",
+      "description": "Field mapping configuration for Firestore map zoom level fields.\n\nConvenience function for firestoreNumber() for storing an integer ZoomLevel value.",
+      "optional": false,
+      "params": [],
+      "returns": "ModelFieldMapFunctionsWithDefaultsConfig<V, Maybe<D>>",
+      "tags": [
+        "geo",
+        "zoom",
+        "map",
+        "location",
+        "number",
+        "builtin",
+        "firestore",
+        "level",
+        "firestoremapzoomlevel"
+      ],
+      "relatedSlugs": [
+        "firestore-lat-lng-string",
+        "firestore-number"
+      ]
+    },
+    {
+      "slug": "firestore-bitwise-set",
+      "name": "firestoreBitwiseSet",
+      "kind": "factory",
+      "category": "primitive",
+      "module": "@dereekb/firebase",
+      "subpath": "common/firestore/snapshot/snapshot.field",
+      "signature": "firestoreBitwiseSet(config: FirestoreBitwiseSetConfig<D>): ModelFieldMapFunctionsWithDefaultsConfig<V, Maybe<D>>",
+      "description": "Creates a field mapping configuration for Firestore fields that store sets of numbers as bitwise-encoded values.",
+      "optional": false,
+      "params": [
+        {
+          "name": "config",
+          "type": "FirestoreBitwiseSetConfig<D>",
+          "description": "- Configuration for the bitwise set field.",
+          "optional": false
+        }
+      ],
+      "returns": "A field mapping configuration for bitwise-encoded set values.",
+      "tags": [
+        "bitwise",
+        "set",
+        "flags",
+        "bitmask",
+        "encoded",
+        "compact",
+        "number",
+        "factory",
+        "primitive",
+        "firestore",
+        "firestorebitwiseset"
+      ],
+      "relatedSlugs": [
+        "firestore-bitwise-set-map",
+        "firestore-enum-array"
+      ]
+    },
+    {
+      "slug": "firestore-bitwise-set-map",
+      "name": "firestoreBitwiseSetMap",
+      "kind": "factory",
+      "category": "map",
+      "module": "@dereekb/firebase",
+      "subpath": "common/firestore/snapshot/snapshot.field",
+      "signature": "firestoreBitwiseSetMap(config: FirestoreBitwiseSetMapConfig<D, K>): ModelFieldMapFunctionsWithDefaultsConfig<V, Maybe<D>>",
+      "description": "Creates a field mapping configuration for Firestore fields that map objects with bitwise-encoded set values.",
+      "optional": false,
+      "params": [
+        {
+          "name": "config",
+          "type": "FirestoreBitwiseSetMapConfig<D, K>",
+          "description": "- Configuration for the bitwise set map field.",
+          "optional": false
+        }
+      ],
+      "returns": "A field mapping configuration for object maps with bitwise-encoded set values.",
+      "tags": [
+        "bitwise",
+        "set",
+        "map",
+        "flags",
+        "bitmask",
+        "encoded",
+        "compact",
+        "factory",
+        "firestore",
+        "firestorebitwisesetmap"
+      ],
+      "relatedSlugs": [
+        "firestore-bitwise-set",
+        "firestore-bitwise-object-map"
+      ]
+    },
+    {
+      "slug": "firestore-bitwise-object-map",
+      "name": "firestoreBitwiseObjectMap",
+      "kind": "factory",
+      "category": "map",
+      "module": "@dereekb/firebase",
+      "subpath": "common/firestore/snapshot/snapshot.field",
+      "signature": "firestoreBitwiseObjectMap(config: FirestoreBitwiseObjectMapConfig<T, K>): ModelFieldMapFunctionsWithDefaultsConfig<V, Maybe<D>>",
+      "description": "Creates a field mapping configuration for Firestore fields that map objects with bitwise-encoded object values.",
+      "optional": false,
+      "params": [
+        {
+          "name": "config",
+          "type": "FirestoreBitwiseObjectMapConfig<T, K>",
+          "description": "- Configuration for the bitwise object map field.",
+          "optional": false
+        }
+      ],
+      "returns": "A field mapping configuration for object maps with bitwise-encoded object values.",
+      "tags": [
+        "bitwise",
+        "object",
+        "map",
+        "flags",
+        "bitmask",
+        "encoded",
+        "compact",
+        "factory",
+        "firestore",
+        "firestorebitwiseobjectmap"
+      ],
+      "relatedSlugs": [
+        "firestore-bitwise-set-map",
+        "firestore-bitwise-set"
+      ]
     }
   ]
 }

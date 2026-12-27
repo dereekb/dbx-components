@@ -8,6 +8,7 @@
  *   • no match — a "no confident match" notice, or the filter value that does not exist.
  */
 
+import { createCatalogEntry, type DbxCatalog } from '../_catalog/catalog.js';
 import { type TokenEntry, type ScoredTokenMatch, type TokenRegistry } from '@dereekb/dbx-cli';
 import { isTokenNamed, parseTokenName, type ResolveTokenInput, type ResolveTokenResult } from './resolve.js';
 
@@ -227,4 +228,22 @@ function describeQuery(input: ResolveTokenInput): string {
   if (input.component !== undefined) parts.push(`component="${input.component}"`);
   if (input.category !== undefined) parts.push(`category="${input.category}"`);
   return parts.join(', ') || '(none)';
+}
+
+// MARK: Catalog
+/**
+ * Lists the CSS tokens for `dbx_search` and `dbx_get`.
+ *
+ * @param registry - The registry to read.
+ * @returns The `css-token` catalog.
+ *
+ * @__NO_SIDE_EFFECTS__
+ */
+export function createCssTokenCatalog(registry: TokenRegistry): DbxCatalog {
+  return {
+    name: 'css-token',
+    title: 'CSS tokens',
+    tool: 'dbx_css_token_lookup',
+    load: async () => registry.all.map((entry) => createCatalogEntry({ catalog: 'css-token', key: entry.cssVariable, description: entry.description, aliases: [entry.scssVariable], tags: [entry.role, ...entry.intents], origin: entry.source, render: () => formatSingle({ entry, score: 0 }, {}, []) }))
+  };
 }

@@ -441,7 +441,8 @@ function resolveLongName({ fieldName, propLongName, modelName, relativePath }) {
 
 function findIdentities(content) {
   const out = [];
-  const re = /export const (\w+Identity)\s*=\s*firestoreModelIdentity\(/g;
+  // The call can have a `/* @__PURE__ */` marker before it.
+  const re = /export const (\w+Identity)\s*=\s*(?:\/\*[^*]*\*\/\s*)?firestoreModelIdentity\(/g;
   let m;
   while ((m = re.exec(content)) !== null) {
     const openParen = m.index + m[0].length - 1;

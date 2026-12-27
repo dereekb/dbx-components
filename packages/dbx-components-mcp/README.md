@@ -10,6 +10,7 @@ Clusters with the `_m` suffix are **model extensions** — tools that walk a dow
 
 | Cluster        | Tools                                                                                                                                  |
 |----------------|----------------------------------------------------------------------------------------------------------------------------------------|
+| **Start here** | `dbx_search` (every catalog at once), `dbx_get` (one entry by its id, e.g. `form/text`)                                                |
 | form           | `dbx_form_lookup`, `dbx_form_search`, `dbx_form_examples`, `dbx_form_scaffold`                                                         |
 | ui             | `dbx_ui_lookup`, `dbx_ui_search`, `dbx_ui_examples`                                                                                    |
 | model          | `dbx_model_lookup`, `dbx_model_search`, `dbx_model_hierarchy`, `dbx_model_decode`, `dbx_model_validate`, `dbx_model_validate_api`, `dbx_model_validate_folder`, `dbx_model_store_scaffold` |
@@ -78,6 +79,10 @@ URIs are namespaced by domain (`dbx://<domain>/...`). Validators, scaffolders, a
 Every tool also runs as a command, for scripts and for agents that do not have the MCP server:
 
 ```sh
+npx dbx-components-mcp search encoded array field
+npx dbx-components-mcp search flex row --areas css,ui
+npx dbx-components-mcp get model-snapshot-field/firestore-encoded-array
+
 npx dbx-components-mcp css token "muted text"
 npx dbx-components-mcp css token --value "0 1px 2px rgba(0,0,0,.06)"
 npx dbx-components-mcp css class dbx-flex-bar

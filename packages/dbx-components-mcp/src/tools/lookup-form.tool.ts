@@ -18,6 +18,7 @@ import { type } from 'arktype';
 import { FORM_TIER_ORDER, type FormFieldInfo, type FormTier, type ForgeFieldRegistry } from '@dereekb/dbx-cli';
 import { resolveTopicAlias } from './form-alias-resolver.js';
 import { formatFormFieldEntry, formatFormFieldGroup } from './form-lookup.formatter.js';
+import { createCatalogEntry, type DbxCatalog } from './_catalog/catalog.js';
 import { catalogEntryId } from './_catalog/catalog-entry.js';
 import { lookupCatalogOutcome, type GroupedLookupMatch } from './_lookup.factory.js';
 import { toolError, type DbxTool, type ToolResult } from './types.js';
@@ -262,4 +263,23 @@ export function createLookupFormTool(config: CreateLookupFormToolConfig): DbxToo
     run
   };
   return tool;
+}
+
+// MARK: Catalog
+/**
+ * Lists the form fields for `dbx_search` and `dbx_get`.
+ *
+ * @param registry - The registry to read.
+ * @returns The `form` catalog.
+ *
+ * @__NO_SIDE_EFFECTS__
+ */
+export function createFormCatalog(registry: ForgeFieldRegistry): DbxCatalog {
+  return {
+    name: 'form',
+    title: 'Form fields',
+    tool: 'dbx_form_search',
+    aliasOf: resolveTopicAlias,
+    load: async () => registry.all.map((entry) => createCatalogEntry({ catalog: 'form', key: entry.slug, name: entry.factoryName, description: entry.description, tags: [entry.tier, entry.produces], render: () => formatFormFieldEntry(entry, 'full') }))
+  };
 }

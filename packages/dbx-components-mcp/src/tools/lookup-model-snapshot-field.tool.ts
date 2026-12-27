@@ -16,7 +16,9 @@ import type { Tool } from '@modelcontextprotocol/server';
 import { type Maybe } from '@dereekb/util';
 import type { ModelSnapshotFieldEntryInfo, ModelSnapshotFieldRegistry } from '@dereekb/dbx-cli';
 import { createLookupTool, type FuzzyField, type LookupDepth } from './_lookup.factory.js';
+import { createCatalogEntry, type DbxCatalog } from './_catalog/catalog.js';
 import { catalogEntryId } from './_catalog/catalog-entry.js';
+import { resolveSnapshotFieldTopicAlias } from './snapshot-field-alias-resolver.js';
 import { type DbxTool } from './types.js';
 
 // MARK: Tool definition
@@ -168,6 +170,25 @@ function formatNotFound(normalized: string, candidates: readonly ModelSnapshotFi
 
 function code(value: string): string {
   return '`' + value + '`';
+}
+
+// MARK: Catalog
+/**
+ * Lists the snapshot fields for `dbx_search` and `dbx_get`.
+ *
+ * @param registry - The registry to read.
+ * @returns The `model-snapshot-field` catalog.
+ *
+ * @__NO_SIDE_EFFECTS__
+ */
+export function createModelSnapshotFieldCatalog(registry: ModelSnapshotFieldRegistry): DbxCatalog {
+  return {
+    name: 'model-snapshot-field',
+    title: 'Snapshot fields',
+    tool: 'dbx_model_snapshot_field_search',
+    aliasOf: resolveSnapshotFieldTopicAlias,
+    load: async () => registry.all.map((entry) => createCatalogEntry({ catalog: 'model-snapshot-field', key: entry.slug, name: entry.name, description: entry.description, tags: [entry.category, ...entry.tags], origin: entry.module, render: () => formatEntry(entry, 'full') }))
+  };
 }
 
 // MARK: Tool factory

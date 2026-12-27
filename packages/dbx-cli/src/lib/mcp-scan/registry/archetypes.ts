@@ -473,7 +473,7 @@ export const MODEL_ARCHETYPES: readonly ModelArchetypeInfo[] = [
       isExternalMirror: false
     },
     axes: {},
-    implementationPointers: ['New rows supersede old; existing rows are not mutated after their terminal state.', 'Read: `hellosubs__ref__job-instructions` for the canonical instruction-runner pattern.']
+    implementationPointers: ['New rows supersede old; existing rows are not mutated after their terminal state.']
   },
   {
     slug: 'lifecycle-item',
@@ -492,7 +492,7 @@ export const MODEL_ARCHETYPES: readonly ModelArchetypeInfo[] = [
       isEventLog: false
     },
     axes: {},
-    implementationPointers: ['Declare the state enum and reference it from the converter.', 'Each transition updates the row in place.', 'Read: `hellosubs__guide__job-requirement-processor`.']
+    implementationPointers: ['Declare the state enum and reference it from the converter.', 'Each transition updates the row in place.']
   },
 
   // === Registry / Reference family ===
@@ -527,7 +527,7 @@ export const MODEL_ARCHETYPES: readonly ModelArchetypeInfo[] = [
       isTreeNode: true
     },
     axes: { treeRole: ['root', 'intermediate', 'leaf'] },
-    implementationPointers: ['Each level declares its own `firestoreModelIdentity`, chained via parent identity.', '`treeRole` is auto-derived from the parent-child scan; never declared manually.', 'Read: `hellosubs__ref__region-models`.']
+    implementationPointers: ['Each level declares its own `firestoreModelIdentity`, chained via parent identity.', '`treeRole` is auto-derived from the parent-child scan; never declared manually.']
   },
   {
     slug: 'system-state-singleton',

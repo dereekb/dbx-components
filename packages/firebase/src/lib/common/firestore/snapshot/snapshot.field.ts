@@ -1147,6 +1147,11 @@ export type FirestoreUnixDateTimeSecondsNumberFieldConfig = Omit<FirestoreDateNu
  * @param config - Configuration for the date field.
  * @returns A field mapping configuration for Date values.
  *
+ * @dbxModelSnapshotField
+ * @dbxModelSnapshotFieldCategory date
+ * @dbxModelSnapshotFieldTags date, time, unix, seconds, number, timestamp, factory
+ * @dbxModelSnapshotFieldRelated optional-firestore-unix-date-time-seconds-number, firestore-date-number
+ *
  * @__NO_SIDE_EFFECTS__
  */
 export function firestoreUnixDateTimeSecondsNumber(config: FirestoreUnixDateTimeSecondsNumberFieldConfig) {
@@ -1164,6 +1169,12 @@ export type OptionalFirestoreUnixDateTimeSecondsNumberFieldConfig = Omit<Optiona
  *
  * @param config - Configuration for the optional date field.
  * @returns A field mapping configuration for optional Date values.
+ *
+ * @dbxModelSnapshotField
+ * @dbxModelSnapshotFieldCategory date
+ * @dbxModelSnapshotFieldOptional true
+ * @dbxModelSnapshotFieldTags date, time, unix, seconds, number, timestamp, optional, factory
+ * @dbxModelSnapshotFieldRelated firestore-unix-date-time-seconds-number, optional-firestore-date-number
  *
  * @__NO_SIDE_EFFECTS__
  */
@@ -1465,6 +1476,10 @@ export type FirestoreUniqueArrayFieldConfig<T, K extends PrimativeKey = T extend
  * @param config - Configuration for the unique array field.
  * @returns A field mapping configuration for unique array values.
  *
+ * @dbxModelSnapshotField
+ * @dbxModelSnapshotFieldCategory array
+ * @dbxModelSnapshotFieldTags array, list, unique, dedupe, factory
+ * @dbxModelSnapshotFieldRelated firestore-unique-keyed-array, firestore-unique-string-array, firestore-unique-number-array, firestore-array
  * @template T - Type of elements in the array
  * @template K - Key type for filtering uniqueness
  *
@@ -1502,6 +1517,10 @@ export type FirestoreUniqueKeyedArrayFieldConfig<T, K extends PrimativeKey = Pri
  * @param config - Configuration for the keyed unique array field.
  * @returns A field mapping configuration for keyed unique array values.
  *
+ * @dbxModelSnapshotField
+ * @dbxModelSnapshotFieldCategory array
+ * @dbxModelSnapshotFieldTags array, list, unique, dedupe, key, factory
+ * @dbxModelSnapshotFieldRelated firestore-unique-array
  * @template T - Type of elements in the array
  * @template K - Type of the key used for uniqueness
  *
@@ -1554,6 +1573,10 @@ export type FirestoreUniqueStringArrayFieldConfig<S extends string = string> = O
  * @param config - Configuration for the unique string array field.
  * @returns A field mapping configuration for unique string array values.
  *
+ * @dbxModelSnapshotField
+ * @dbxModelSnapshotFieldCategory array
+ * @dbxModelSnapshotFieldTags array, list, unique, dedupe, string, text, factory
+ * @dbxModelSnapshotFieldRelated firestore-unique-array, firestore-unique-number-array, firestore-enum-array
  * @template S - String type (defaults to string)
  *
  * @__NO_SIDE_EFFECTS__
@@ -1604,6 +1627,10 @@ export type FirestoreUniqueNumberArrayFieldConfig<S extends number = number> = O
  * @param config - Configuration for the unique number array field.
  * @returns A field mapping configuration for unique number array values.
  *
+ * @dbxModelSnapshotField
+ * @dbxModelSnapshotFieldCategory array
+ * @dbxModelSnapshotFieldTags array, list, unique, dedupe, number, factory
+ * @dbxModelSnapshotFieldRelated firestore-unique-array, firestore-unique-string-array
  * @template S - Number type (defaults to number)
  *
  * @__NO_SIDE_EFFECTS__
@@ -1648,6 +1675,10 @@ export type FirestoreEncodedArrayFieldConfig<T, E extends string | number> = Def
  * @param config - Configuration for the encoded array field.
  * @returns A field mapping configuration for encoded array values.
  *
+ * @dbxModelSnapshotField
+ * @dbxModelSnapshotFieldCategory array
+ * @dbxModelSnapshotFieldTags array, list, encoded, encode, decode, compact, transform, factory
+ * @dbxModelSnapshotFieldRelated firestore-dencoder-array, firestore-object-array, firestore-encoded-object-map
  * @template T - Type of elements in the model array
  * @template E - Type of encoded elements in Firestore (string or number)
  *
@@ -1687,6 +1718,10 @@ export type FirestoreDencoderArrayFieldConfig<D extends PrimativeKey, E extends 
  * @param config - Configuration for the decoder array field.
  * @returns A field mapping configuration for encoded primative key array values.
  *
+ * @dbxModelSnapshotField
+ * @dbxModelSnapshotFieldCategory array
+ * @dbxModelSnapshotFieldTags array, list, encoded, encode, decode, dencoder, compact, factory
+ * @dbxModelSnapshotFieldRelated firestore-encoded-array, firestore-dencoder-string-array, firestore-dencoder-map
  * @template D - Type of decoded elements in the model array
  * @template E - Type of encoded elements in Firestore
  *
@@ -1724,6 +1759,10 @@ export type FirestoreDencoderStringArrayFieldConfig<D extends PrimativeKey, E ex
  * @param config - Configuration for the string decoder array field.
  * @returns A field mapping configuration for string-encoded primative key array values.
  *
+ * @dbxModelSnapshotField
+ * @dbxModelSnapshotFieldCategory array
+ * @dbxModelSnapshotFieldTags array, list, encoded, encode, decode, dencoder, string, compact, factory
+ * @dbxModelSnapshotFieldRelated firestore-dencoder-array, firestore-encoded-array
  * @template D - Type of decoded elements in the model array
  * @template E - Type of encoded elements (intermediate representation)
  * @template S - String type for storage in Firestore
@@ -1815,6 +1854,11 @@ export function firestoreMap<T, K extends string = string>(config: FirestoreMapF
  *
  * @returns A field mapping configuration for a map of granted roles keyed by FirestoreModelKey.
  *
+ * @dbxModelSnapshotField
+ * @dbxModelSnapshotFieldCategory map
+ * @dbxModelSnapshotFieldTags map, roles, granted, permissions, model, key, factory
+ * @dbxModelSnapshotFieldRelated firestore-model-id-granted-role-map, firestore-model-key-granted-role-array-map, firestore-model-key-encoded-granted-role-map
+ *
  * @__NO_SIDE_EFFECTS__
  */
 export function firestoreModelKeyGrantedRoleMap<R extends GrantedRole>() {
@@ -1827,6 +1871,11 @@ export function firestoreModelKeyGrantedRoleMap<R extends GrantedRole>() {
  * FirestoreField configuration for a map of granted roles, keyed by model ids.
  *
  * Filters out models with no/null roles by default.
+ *
+ * @dbxModelSnapshotField
+ * @dbxModelSnapshotFieldCategory map
+ * @dbxModelSnapshotFieldTags map, roles, granted, permissions, model, id, factory
+ * @dbxModelSnapshotFieldRelated firestore-model-key-granted-role-map, firestore-model-id-granted-role-array-map
  */
 export const firestoreModelIdGrantedRoleMap: () => FirestoreModelFieldMapFunctionsConfig<FirestoreMapFieldType<ModelKey, string>, FirestoreMapFieldType<ModelKey, string>> = firestoreModelKeyGrantedRoleMap;
 
@@ -1861,6 +1910,10 @@ export type FirestoreEncodedObjectMapFieldConfig<T, E, S extends string = string
  * @param config - Configuration including encoder/decoder functions.
  * @returns A field mapping configuration for encoded map values.
  *
+ * @dbxModelSnapshotField
+ * @dbxModelSnapshotFieldCategory map
+ * @dbxModelSnapshotFieldTags map, record, dictionary, encoded, encode, decode, compact, factory
+ * @dbxModelSnapshotFieldRelated firestore-dencoder-map, firestore-object-map, firestore-encoded-array
  * @template T - Decoded value type in the model
  * @template E - Encoded value type in Firestore
  * @template S - Key type (string, defaults to string)
@@ -1904,6 +1957,10 @@ export type FirestoreDencoderMapFieldConfig<D extends PrimativeKey, E extends Pr
  * @param config - Configuration including the dencoder function.
  * @returns A field mapping configuration for dencoder-mapped values.
  *
+ * @dbxModelSnapshotField
+ * @dbxModelSnapshotFieldCategory map
+ * @dbxModelSnapshotFieldTags map, record, dictionary, encoded, encode, decode, dencoder, compact, factory
+ * @dbxModelSnapshotFieldRelated firestore-encoded-object-map, firestore-dencoder-array
  * @template D - Decoded primative key type
  * @template E - Encoded primative key type
  * @template S - Key type for the map (string, defaults to string)
@@ -1926,6 +1983,11 @@ export function firestoreDencoderMap<D extends PrimativeKey, E extends Primative
  *
  * @param dencoder - The dencoder function used to encode and decode the role values.
  * @returns A field mapping configuration for an encoded granted role map keyed by FirestoreModelKey.
+ *
+ * @dbxModelSnapshotField
+ * @dbxModelSnapshotFieldCategory map
+ * @dbxModelSnapshotFieldTags map, roles, granted, permissions, encoded, dencoder, model, key, factory
+ * @dbxModelSnapshotFieldRelated firestore-model-key-granted-role-map, firestore-dencoder-map
  *
  * @__NO_SIDE_EFFECTS__
  */
@@ -1972,6 +2034,11 @@ export function firestoreArrayMap<T, K extends string = string>(config: Firestor
  *
  * @returns A field mapping configuration for a map of granted role arrays keyed by FirestoreModelKey.
  *
+ * @dbxModelSnapshotField
+ * @dbxModelSnapshotFieldCategory map
+ * @dbxModelSnapshotFieldTags map, array, roles, granted, permissions, model, key, factory
+ * @dbxModelSnapshotFieldRelated firestore-model-id-granted-role-array-map, firestore-model-key-granted-role-map, firestore-array-map
+ *
  * @__NO_SIDE_EFFECTS__
  */
 export function firestoreModelKeyGrantedRoleArrayMap<R extends GrantedRole>() {
@@ -1984,6 +2051,11 @@ export function firestoreModelKeyGrantedRoleArrayMap<R extends GrantedRole>() {
  * FirestoreField configuration for a map of granted roles, keyed by models ids.
  *
  * Filters empty roles/arrays by default.
+ *
+ * @dbxModelSnapshotField
+ * @dbxModelSnapshotFieldCategory map
+ * @dbxModelSnapshotFieldTags map, array, roles, granted, permissions, model, id, factory
+ * @dbxModelSnapshotFieldRelated firestore-model-key-granted-role-array-map, firestore-model-id-granted-role-map
  */
 export const firestoreModelIdGrantedRoleArrayMap: () => FirestoreModelFieldMapFunctionsConfig<FirestoreMapFieldType<ModelKey[], string>, FirestoreMapFieldType<ModelKey[], string>> = firestoreModelKeyGrantedRoleArrayMap;
 
@@ -2304,6 +2376,12 @@ export const DEFAULT_FIRESTORE_TIMEZONE_STRING_VALUE: TimezoneString = UTC_TIMEZ
  *
  * @param config - Optional configuration for the timezone string field, including default value and pre-save default.
  * @returns A configured Firestore field that stores a TimezoneString value.
+ *
+ * @dbxModelSnapshotField
+ * @dbxModelSnapshotFieldCategory date
+ * @dbxModelSnapshotFieldTags timezone, tz, time, date, string, utc, factory
+ * @dbxModelSnapshotFieldRelated firestore-date, firestore-date-cell-range
+ *
  * @__NO_SIDE_EFFECTS__
  */
 export function firestoreTimezoneString(config?: FirestoreTimezoneStringConfig) {
@@ -2331,6 +2409,11 @@ export const firestoreWebsiteLinkAssignFn: MapFunction<WebsiteLink, WebsiteLink>
  *
  * @returns A field mapping configuration for website link values.
  *
+ * @dbxModelSnapshotField
+ * @dbxModelSnapshotFieldCategory object
+ * @dbxModelSnapshotFieldTags website, link, url, object, factory
+ * @dbxModelSnapshotFieldRelated firestore-website-link-array, firestore-website-file-link
+ *
  * @__NO_SIDE_EFFECTS__
  */
 export function firestoreWebsiteLink() {
@@ -2346,6 +2429,11 @@ export function firestoreWebsiteLink() {
  * Creates a field mapping configuration for Firestore arrays of WebsiteLink values.
  *
  * @returns A field mapping configuration for WebsiteLink array values.
+ *
+ * @dbxModelSnapshotField
+ * @dbxModelSnapshotFieldCategory array
+ * @dbxModelSnapshotFieldTags website, link, url, array, object, factory
+ * @dbxModelSnapshotFieldRelated firestore-website-link, firestore-object-array
  *
  * @__NO_SIDE_EFFECTS__
  */
@@ -2370,6 +2458,11 @@ export const firestoreWebsiteFileLinkAssignFn: MapFunction<WebsiteFileLink, Webs
  *
  * @returns A field mapping configuration for website file link values.
  *
+ * @dbxModelSnapshotField
+ * @dbxModelSnapshotFieldCategory object
+ * @dbxModelSnapshotFieldTags website, file, link, url, object, factory
+ * @dbxModelSnapshotFieldRelated firestore-website-file-link-object-array, firestore-website-file-link-encoded-array, firestore-website-link
+ *
  * @__NO_SIDE_EFFECTS__
  */
 export function firestoreWebsiteFileLink() {
@@ -2386,6 +2479,11 @@ export function firestoreWebsiteFileLink() {
  *
  * @returns A field mapping configuration for WebsiteFileLink array values stored as objects.
  *
+ * @dbxModelSnapshotField
+ * @dbxModelSnapshotFieldCategory array
+ * @dbxModelSnapshotFieldTags website, file, link, url, array, object, factory
+ * @dbxModelSnapshotFieldRelated firestore-website-file-link, firestore-website-file-link-encoded-array
+ *
  * @__NO_SIDE_EFFECTS__
  */
 export function firestoreWebsiteFileLinkObjectArray() {
@@ -2398,6 +2496,11 @@ export function firestoreWebsiteFileLinkObjectArray() {
  * Stores the array of WebsiteFileLink values as an array of EncodedWebsiteFileLink values.
  *
  * @returns A field mapping configuration for WebsiteFileLink array values stored in encoded form.
+ *
+ * @dbxModelSnapshotField
+ * @dbxModelSnapshotFieldCategory array
+ * @dbxModelSnapshotFieldTags website, file, link, url, array, encoded, compact, factory
+ * @dbxModelSnapshotFieldRelated firestore-website-file-link, firestore-website-file-link-object-array, firestore-encoded-array
  *
  * @__NO_SIDE_EFFECTS__
  */
@@ -2429,6 +2532,11 @@ export const firestoreDateCellRangeAssignFn: MapFunction<DateCellRange, DateCell
  *
  * @returns A field mapping configuration for date cell range values.
  *
+ * @dbxModelSnapshotField
+ * @dbxModelSnapshotFieldCategory date
+ * @dbxModelSnapshotFieldTags date, cell, range, calendar, object, factory
+ * @dbxModelSnapshotFieldRelated firestore-date-cell-range-array, firestore-date-cell-schedule
+ *
  * @__NO_SIDE_EFFECTS__
  */
 export function firestoreDateCellRange() {
@@ -2445,6 +2553,11 @@ export function firestoreDateCellRange() {
  *
  * @param sort - Whether to sort the array by index number; defaults to true.
  * @returns A field mapping configuration for DateCellRange array values.
+ *
+ * @dbxModelSnapshotField
+ * @dbxModelSnapshotFieldCategory date
+ * @dbxModelSnapshotFieldTags date, cell, range, calendar, array, sort, factory
+ * @dbxModelSnapshotFieldRelated firestore-date-cell-range, firestore-date-cell-schedule
  *
  * @__NO_SIDE_EFFECTS__
  */
@@ -2469,6 +2582,11 @@ export const firestoreDateCellScheduleAssignFn: MapFunction<DateCellSchedule, Da
  * Creates a field mapping configuration for Firestore date cell schedule fields.
  *
  * @returns A field mapping configuration for date cell schedule values.
+ *
+ * @dbxModelSnapshotField
+ * @dbxModelSnapshotFieldCategory date
+ * @dbxModelSnapshotFieldTags date, cell, schedule, week, calendar, recurring, object, factory
+ * @dbxModelSnapshotFieldRelated firestore-date-cell-range, firestore-date-cell-range-array
  *
  * @__NO_SIDE_EFFECTS__
  */
@@ -2506,6 +2624,11 @@ export const firestoreUnitedStatesAddressAssignFn: MapFunction<UnitedStatesAddre
  *
  * @returns A field mapping configuration for United States address values.
  *
+ * @dbxModelSnapshotField
+ * @dbxModelSnapshotFieldCategory object
+ * @dbxModelSnapshotFieldTags address, united-states, street, city, zip, object, factory
+ * @dbxModelSnapshotFieldRelated optional-firestore-united-states-address, firestore-lat-lng-string
+ *
  * @__NO_SIDE_EFFECTS__
  */
 export function firestoreUnitedStatesAddress() {
@@ -2520,6 +2643,12 @@ export function firestoreUnitedStatesAddress() {
  * Creates a field mapping configuration for optional Firestore United States address fields.
  *
  * @returns A field mapping configuration for optional United States address values.
+ *
+ * @dbxModelSnapshotField
+ * @dbxModelSnapshotFieldCategory object
+ * @dbxModelSnapshotFieldOptional true
+ * @dbxModelSnapshotFieldTags address, united-states, street, city, zip, optional, object, factory
+ * @dbxModelSnapshotFieldRelated firestore-united-states-address
  *
  * @__NO_SIDE_EFFECTS__
  */
@@ -2541,6 +2670,11 @@ export const MAX_FIRESTORE_MAP_ZOOM_LEVEL_VALUE: ZoomLevel = 22;
  * Field mapping configuration for Firestore map zoom level fields.
  *
  * Convenience function for firestoreNumber() for storing an integer ZoomLevel value.
+ *
+ * @dbxModelSnapshotField
+ * @dbxModelSnapshotFieldCategory geo
+ * @dbxModelSnapshotFieldTags geo, zoom, map, location, number, builtin
+ * @dbxModelSnapshotFieldRelated firestore-lat-lng-string, firestore-number
  */
 export const firestoreMapZoomLevel = firestoreNumber<ZoomLevel>({ default: 5, transform: { precision: 1, bounds: { min: MIN_FIRESTORE_MAP_ZOOM_LEVEL_VALUE, max: MAX_FIRESTORE_MAP_ZOOM_LEVEL_VALUE } } });
 
@@ -2563,6 +2697,10 @@ export interface FirestoreBitwiseSetConfig<D extends number = number> extends De
  * @param config - Configuration for the bitwise set field.
  * @returns A field mapping configuration for bitwise-encoded set values.
  *
+ * @dbxModelSnapshotField
+ * @dbxModelSnapshotFieldCategory primitive
+ * @dbxModelSnapshotFieldTags bitwise, set, flags, bitmask, encoded, compact, number, factory
+ * @dbxModelSnapshotFieldRelated firestore-bitwise-set-map, firestore-enum-array
  * @template D - Type of number elements in the set (defaults to number)
  *
  * @__NO_SIDE_EFFECTS__
@@ -2596,6 +2734,10 @@ export interface FirestoreBitwiseSetMapConfig<D extends number = number, K exten
  * @param config - Configuration for the bitwise set map field.
  * @returns A field mapping configuration for object maps with bitwise-encoded set values.
  *
+ * @dbxModelSnapshotField
+ * @dbxModelSnapshotFieldCategory map
+ * @dbxModelSnapshotFieldTags bitwise, set, map, flags, bitmask, encoded, compact, factory
+ * @dbxModelSnapshotFieldRelated firestore-bitwise-set, firestore-bitwise-object-map
  * @template D - Type of number elements in the sets (defaults to number)
  * @template K - Type of keys in the object (string)
  *
@@ -2630,6 +2772,10 @@ export interface FirestoreBitwiseObjectMapConfig<T extends object, K extends str
  * @param config - Configuration for the bitwise object map field.
  * @returns A field mapping configuration for object maps with bitwise-encoded object values.
  *
+ * @dbxModelSnapshotField
+ * @dbxModelSnapshotFieldCategory map
+ * @dbxModelSnapshotFieldTags bitwise, object, map, flags, bitmask, encoded, compact, factory
+ * @dbxModelSnapshotFieldRelated firestore-bitwise-set-map, firestore-bitwise-set
  * @template T - Type of object values in the map
  * @template K - Type of keys in the object (string)
  *
