@@ -3305,7 +3305,7 @@
       },
       "antiUseNotes": "Don't write `color: rgba(0,0,0,0.6)` for hint text — use this var.",
       "utilityClasses": [
-        ".dbx-text-hint"
+        ".dbx-hint"
       ],
       "seeAlso": [
         "--mat-sys-on-surface-variant"
@@ -3433,8 +3433,7 @@
       "antiUseNotes": "Don't hardcode `padding: 12px` — reach for this var or a `.dbx-p3` utility.",
       "utilityClasses": [
         ".dbx-p3",
-        ".dbx-mb3",
-        ".dbx-mt3"
+        ".dbx-mb3"
       ]
     },
     {

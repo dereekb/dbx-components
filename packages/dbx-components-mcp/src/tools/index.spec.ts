@@ -101,6 +101,21 @@ describe('dbx tool dispatch', () => {
       expect(served?.length).toBeGreaterThan(50);
     });
 
+    it.each([
+      ['every token of the catalog', { category: 'list' }, 400],
+      ['every token of a role', { role: 'radius' }, 20],
+      ['every token of a component', { component: 'list' }, 50]
+    ])('should name %s that a browse lists', async (_label, args, atLeast) => {
+      const { text, served = [] } = await callOverMcp('dbx_css_token_lookup', args);
+      expect(served.length).toBeGreaterThan(atLeast);
+      expect(served.filter((id) => !text.includes(id.slice('css-token/'.length)))).toEqual([]);
+    });
+
+    it('should start with the token that a lookup names', async () => {
+      const { served } = await callOverMcp('dbx_css_token_lookup', { value: '--dbx-padding-3' });
+      expect(served?.[0]).toBe('css-token/--dbx-padding-3');
+    });
+
     it('should name the smells before what their fixes recommend', async () => {
       const { served = [] } = await callOverMcp('dbx_ui_smell_check', { scss: '.a { color: rgba(0, 0, 0, 0.6); }' });
       const firstOther = served.findIndex((id) => !id.startsWith('rule/'));
@@ -117,6 +132,9 @@ describe('dbx tool dispatch', () => {
       ['dbx_ui_lookup', { topic: 'zzz-nothing' }, 'zzz-nothing'],
       ['dbx_semantic_type_lookup', { name: 'ZzzNothing' }, 'ZzzNothing'],
       ['dbx_css_token_lookup', { intent: 'zzz\n nothing' }, 'zzz nothing'],
+      ['dbx_css_token_lookup', { value: '--dbx-zzz' }, '--dbx-zzz'],
+      ['dbx_css_token_lookup', { component: 'zzz' }, 'zzz'],
+      ['dbx_css_token_lookup', { category: 'zzz' }, 'zzz'],
       ['dbx_css_class_lookup', { name: 'dbx-zzz' }, 'dbx-zzz'],
       ['dbx_explain_rule', { code: 'ZZZ_NOTHING' }, 'ZZZ_NOTHING']
     ])('should be in the metadata of %s and not in its text', async (name, args, expected) => {

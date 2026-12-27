@@ -12,7 +12,7 @@ feeds `dbx_css_token_lookup` (forward) and `dbx_ui_smell_check` (reverse).
 /// @intent hint text color, secondary text, subtitle text
 /// @role text-color
 /// @anti-use Don't use --mat-sys-on-surface for hint — use this instead.
-/// @utility .dbx-text-hint
+/// @utility .dbx-hint
 /// @see --mat-sys-on-surface
 /// @primitive content-box
 $dbx-on-surface-variant-color-var: --dbx-on-surface-variant-color;
@@ -27,7 +27,7 @@ $dbx-on-surface-variant-color: var($dbx-on-surface-variant-color-var);
 | `@intent`     | Comma-separated intent strings. Power the intent matcher.                                |
 | `@role`       | One of `color, text-color, surface, spacing, radius, elevation, shadow, typography, motion, state-layer, size, breakpoint, misc`. |
 | `@anti-use`   | One-liner that surfaces under "Don't use this when".                                     |
-| `@utility`    | Comma-separated dbx utility class selectors (`.dbx-mb3`, `.dbx-text-hint`).              |
+| `@utility`    | Comma-separated dbx utility class selectors (`.dbx-mb3`, `.dbx-hint`).                   |
 | `@see`        | Whitespace-separated css-variable names this token relates to.                           |
 | `@primitive`  | dbx-web slug (`content-box`, `section`, `button`) that already wraps this value.         |
 | `@light`      | Override for the light-mode default value (otherwise inferred from `_root-variables.scss` / `_config.scss`). |

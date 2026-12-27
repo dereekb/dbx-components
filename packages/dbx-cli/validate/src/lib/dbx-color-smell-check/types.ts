@@ -7,6 +7,8 @@
  * suggestion for a new template.
  */
 
+import type { ColorSmellCode } from './codes.js';
+
 /**
  * Normalised `DbxColorConfig` shape used for signature grouping.
  * Mirrors the four fields the smell check reads from each candidate
@@ -60,6 +62,10 @@ export interface ColorSmellSuggestion {
  * recommendation for collapsing them onto a template.
  */
 export interface ColorSmellFinding {
+  /**
+   * Rule id, which `dbx_explain_rule` explains.
+   */
+  readonly code: ColorSmellCode;
   readonly signature: string;
   readonly equivalent: readonly ColorSmellLiteralLocation[];
   readonly suggestion: ColorSmellSuggestion;

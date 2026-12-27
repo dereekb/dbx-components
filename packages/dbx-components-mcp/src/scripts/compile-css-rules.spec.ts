@@ -52,8 +52,7 @@ describe('compileCssRules', () => {
     expect(values.filter((text) => text.includes('#{') || text.includes('$'))).toEqual([]);
   });
 
-  // `.dbx-mt3` and `.dbx-text-hint` do not exist. Change this to `it` when the tokens stop recommending them.
-  it.fails('should have every class that a token recommends', () => {
+  it('should have every class that a token recommends', () => {
     const selectors = Array.from(rulesByFile.values()).flatMap((rules) => rules.map(({ selector }) => selector));
     const classes = new Set(selectors.flatMap((selector) => selector.match(/\.[\w-]+/g) ?? []));
     const recommended = TOKEN_MANIFESTS.flatMap((name) => readManifestEntries<{ readonly utilityClasses?: readonly string[] }>(`${name}.tokens.mcp.generated.json`)).flatMap(({ utilityClasses }) => utilityClasses ?? []);

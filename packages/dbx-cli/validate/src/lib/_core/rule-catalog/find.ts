@@ -12,16 +12,20 @@ import { RULE_CATALOG } from '../../../generated/rule-catalog.generated.js';
 import type { RuleEntry } from './types.js';
 
 /**
- * Returns the catalog entry whose `code` exactly equals `code`. Comparison is
- * case-insensitive — the catalog stores SCREAMING_SNAKE strings, so callers
- * passing a lowercased copy still resolve.
+ * Returns the catalog entry with the given code. Comparison ignores case, and
+ * `-` and `_` count as the same character: most codes are SCREAMING_SNAKE, but
+ * smell ids and fixture codes are kebab-case.
  *
  * @param code - The rule code to look up.
  * @returns The matching entry, or `undefined` when no rule has that code.
  */
 export function findRule(code: string): RuleEntry | undefined {
-  const target = code.trim().toUpperCase();
-  return RULE_CATALOG.find((entry) => entry.code.toUpperCase() === target);
+  const target = normalizeRuleCode(code);
+  return RULE_CATALOG.find((entry) => normalizeRuleCode(entry.code) === target);
+}
+
+function normalizeRuleCode(code: string): string {
+  return code.trim().toUpperCase().replaceAll('-', '_');
 }
 
 interface SearchHit {
@@ -36,7 +40,7 @@ interface SearchHit {
  * data set is ~200 entries so a linear scan is plenty.
  *
  * Token rules:
- *  - Each whitespace-separated token must contribute at least once
+ *  - Each token (split at whitespace, `_` and `-`) must contribute at least once
  *    (AND semantics) — otherwise the candidate is dropped.
  *  - Code matches outscore title matches outscore source matches.
  *
@@ -45,11 +49,11 @@ interface SearchHit {
  * @returns The highest-scoring catalog entries, descending.
  */
 export function searchRules(query: string, limit = 5): readonly RuleEntry[] {
-  // Split on whitespace AND underscore — codes are SCREAMING_SNAKE, so a
-  // typo'd word in a misremembered code still surfaces nearby matches.
+  // Split on whitespace, underscore AND dash — codes are SCREAMING_SNAKE or
+  // kebab-case, so a typo'd word in a misremembered code still surfaces nearby matches.
   const tokens = query
     .toLowerCase()
-    .split(/[\s_]+/)
+    .split(/[\s_-]+/)
     .map((t) => t.trim())
     .filter((t) => t.length > 0);
   if (tokens.length === 0) return [];
@@ -84,7 +88,7 @@ export function searchRules(query: string, limit = 5): readonly RuleEntry[] {
  * token contributions and a zero return drops the entry.
  *
  * @param entry - The catalog entry to score.
- * @param tokens - Whitespace/underscore-separated query tokens, lowercased.
+ * @param tokens - Whitespace/underscore/dash-separated query tokens, lowercased.
  * @param requireAll - Whether every token must contribute.
  * @returns The additive score, or `undefined` to drop the entry.
  */

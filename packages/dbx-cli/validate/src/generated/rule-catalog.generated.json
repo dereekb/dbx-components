@@ -184,6 +184,22 @@
     ]
   },
   {
+    "code": "duplicate-inline-color-config",
+    "source": "dbx_color_smell_check",
+    "severity": "warning",
+    "title": "The same inline `DbxColorConfig` in more than one place",
+    "whatItFlags": "The same inline `DbxColorConfig` in more than one place.\n\nTwo or more object literals in TypeScript or in template bindings (`[dbxColor]`, `[dbxTextColor]`, `[color]`)\ndescribe the same color. A change of that color then has to find every copy.",
+    "whenItApplies": "Groups of at least `minDuplicates` literals (2 by default) with the same `color`, `contrast`, `tone` and `tonal`. In the default `normalized` mode, `#FFF` and `#ffffff` are the same color, and a missing `tone` or `tonal` counts as its default.",
+    "whenItDoesNotApply": "Literals that set `template`, literals with a computed value, and colors that are equal by chance and should change separately.",
+    "canonicalFix": "Register the color once as a template in `provideDbxStyleService({ dbxColorServiceConfig: { templates: [{ key: '…', config: { … } }] } })`, and use `{ template: '…' }` in each place. When the report names a template that exists already, use that one.",
+    "seeAlso": [
+      {
+        "kind": "tool",
+        "target": "dbx_color_template_list_app"
+      }
+    ]
+  },
+  {
     "code": "HANDLER_MCP_READ_ONLY_UNSET",
     "source": "dbx_model_api_validate_app",
     "severity": "warning",
@@ -3264,6 +3280,255 @@
     "whenItApplies": "When a key on `<app>SystemStateStoredDataConverterMap` is neither a local `<NAME>_SYSTEM_STATE_TYPE` constant nor an imported identifier.",
     "whenItDoesNotApply": "Keys imported from upstream packages — those are detected via `importedIdentifiers` and skipped.",
     "canonicalFix": "Either declare the missing constant locally or import it from the upstream package that owns it."
+  },
+  {
+    "code": "card-surface-handrolled",
+    "source": "dbx_ui_smell_check",
+    "severity": "warning",
+    "title": "Hand-rolled card surface",
+    "whatItFlags": "Hand-rolled card surface.\n\nOne SCSS rule has a numeric `padding`, a white `background` and a numeric `border-radius`. Together they\nre-implement `<dbx-content-box>`. The report leaves out the padding, radius, shadow and color smells inside the same\nrule, because the replacement resolves them too.",
+    "whenItApplies": "A rule that draws a box around projected content: a card, a panel, a tile.",
+    "whenItDoesNotApply": "Elements that are not a content surface, such as a white chip or a swatch, and surfaces that must stay white in dark mode (a QR code, a signature field).",
+    "canonicalFix": "Replace the wrapper element with `<dbx-content-box>`, which brings the padding, surface color and corner radius. Put the title and subtitle in a `<dbx-section header=\"…\" hint=\"…\">` inside it, then delete the rule.",
+    "canonicalFixTemplate": "```html\n<dbx-content-box>\n<dbx-section header=\"…\" hint=\"…\">\n<!-- projected content -->\n</dbx-section>\n</dbx-content-box>\n```",
+    "seeAlso": [
+      {
+        "kind": "tool",
+        "target": "dbx_ui_lookup"
+      }
+    ]
+  },
+  {
+    "code": "custom-grid-layout",
+    "source": "dbx_ui_smell_check",
+    "severity": "info",
+    "title": "Custom two-column grid",
+    "whatItFlags": "Custom two-column grid.\n\nA `grid-template-columns` starts with `1fr 1fr` or is `repeat(2, …)`.",
+    "whenItApplies": "Two columns that should become one on a narrow screen.",
+    "whenItDoesNotApply": "Grids of three or more equal columns, which the pattern `1fr 1fr` matches too, and grids that need rows to line up across the columns.",
+    "canonicalFix": "Put `dbxFlexGroup` with `[breakToColumn]=\"true\"` on the parent and `[dbxFlexSize]` on each child, and delete the rule.",
+    "seeAlso": [
+      {
+        "kind": "tool",
+        "target": "dbx_ui_lookup"
+      }
+    ]
+  },
+  {
+    "code": "custom-section-header",
+    "source": "dbx_ui_smell_check",
+    "severity": "info",
+    "title": "Custom header + sibling hint text",
+    "whatItFlags": "Custom header + sibling hint text.\n\nA template has an `<h1>`, `<h2>` or `<h3>` with a short `<p>` or `<span>` right after it. `<dbx-section>` has both as\ninputs.",
+    "whenItApplies": "A title with a subtitle or an explanation under it.",
+    "whenItDoesNotApply": "Running text, where the paragraph after the heading is the content itself.",
+    "canonicalFix": "Replace both elements with `<dbx-section header=\"…\" hint=\"…\">` and put the content inside. For an `<h1>`, use `<dbx-section-page>`.",
+    "seeAlso": [
+      {
+        "kind": "tool",
+        "target": "dbx_ui_lookup"
+      }
+    ]
+  },
+  {
+    "code": "empty-ruleset",
+    "source": "dbx_ui_smell_check",
+    "severity": "info",
+    "title": "Empty rule block",
+    "whatItFlags": "Empty rule block.\n\nAn SCSS rule has no declarations and no nested rules. It is usually left over from scaffolding.",
+    "whenItApplies": "Any selector with nothing between its braces.",
+    "whenItDoesNotApply": "Blocks that hold a comment. They are not reported.",
+    "canonicalFix": "Delete the block or add the styles it was made for. To mark a place for later, leave a `// TODO:` comment."
+  },
+  {
+    "code": "eyebrow-text",
+    "source": "dbx_ui_smell_check",
+    "severity": "info",
+    "title": "Eyebrow text (uppercase span above a heading)",
+    "whatItFlags": "Eyebrow text (uppercase span above a heading).\n\nA template has a `<span>` whose class or style makes it uppercase. This is usually a small label above a heading.\ndbx-web has no component for it.",
+    "whenItApplies": "A small uppercase label above a heading.",
+    "whenItDoesNotApply": "Other uppercase text, such as a status or an abbreviation.",
+    "canonicalFix": "Nothing has to change. `<dbx-label-block>` is the nearest component. If the app repeats the pattern, propose a component for it in dbx-web.",
+    "seeAlso": [
+      {
+        "kind": "tool",
+        "target": "dbx_ui_lookup"
+      }
+    ]
+  },
+  {
+    "code": "flex-column-with-gap-as-card-stack",
+    "source": "dbx_ui_smell_check",
+    "severity": "info",
+    "title": "Flex column + gap on a card stack",
+    "whatItFlags": "Flex column + gap on a card stack.\n\nA rule stacks its children with `display: flex; flex-direction: column; gap: <N>px`, and its body also has a\nselector for a card (`mat-card`, `dbx-content-box`, a class with `card` in its name).",
+    "whenItApplies": "Containers whose children are cards or content boxes.",
+    "whenItDoesNotApply": "A column that lays out a page or a form. It is reported only when the rule also has a card selector.",
+    "canonicalFix": "Delete the rule. `<dbx-content-box>` siblings have a margin between them already. For columns that must wrap on a narrow screen, use `dbxFlexGroup` with `[breakToColumn]=\"true\"`.",
+    "seeAlso": [
+      {
+        "kind": "tool",
+        "target": "dbx_ui_lookup"
+      }
+    ]
+  },
+  {
+    "code": "hardcoded-hex-brand-color",
+    "source": "dbx_ui_smell_check",
+    "severity": "info",
+    "title": "Hardcoded hex with no matching token",
+    "whatItFlags": "Hardcoded hex with no matching token.\n\nA declaration has a hex color, and no design token has a value close to it.",
+    "whenItApplies": "Brand colors that are written straight into a component rule. Each color is reported once.",
+    "whenItDoesNotApply": "The declaration of a project SCSS variable (`$app-onboarding-bg: #26353f`), which is where such a color belongs.",
+    "canonicalFix": "Keep the color in one place. Define a project SCSS variable for it in the `styles.scss` of the app and use that here. If the color stands for a role such as primary or warn, use the theme token instead.",
+    "seeAlso": [
+      {
+        "kind": "tool",
+        "target": "dbx_css_token_lookup"
+      }
+    ]
+  },
+  {
+    "code": "hardcoded-hint-color",
+    "source": "dbx_ui_smell_check",
+    "severity": "warning",
+    "title": "Hardcoded hint text color",
+    "whatItFlags": "Hardcoded hint text color.\n\nA color is black or white at 50 to 89 percent opacity, for example `rgba(0, 0, 0, 0.6)`. This is how low-emphasis\ntext was written before the theme had a token for it. It does not change in dark mode.",
+    "whenItApplies": "The `color` of hints, captions, subtitles and other supporting text.",
+    "whenItDoesNotApply": "A `background-color` or `border-color` with such a value. The pattern matches those too, but the text token is wrong for them.",
+    "canonicalFix": "Write `color: var(--mat-sys-on-surface-variant)`, or put the `.dbx-hint` class on the element. For the text under a title, use the `hint` input of `<dbx-section>`, which has the right color already.",
+    "seeAlso": [
+      {
+        "kind": "tool",
+        "target": "dbx_css_token_lookup"
+      }
+    ]
+  },
+  {
+    "code": "hardcoded-padding",
+    "source": "dbx_ui_smell_check",
+    "severity": "warning",
+    "title": "Hardcoded padding/margin",
+    "whatItFlags": "Hardcoded padding/margin.\n\nA `padding` or `margin` is a pixel value that a step of the spacing scale already has.",
+    "whenItApplies": "Declarations whose first value is exactly the default of one of `--dbx-padding-0` to `--dbx-padding-5`.",
+    "whenItDoesNotApply": "Pixel values that are not on the scale. Those are never reported.",
+    "canonicalFix": "Replace the value with `var(--dbx-padding-N)` for the step with that value, or drop the declaration and put the utility class on the element: `.dbx-pN` for padding, `.dbx-mN` for margin, `.dbx-ptN` or `.dbx-mbN` for one side.",
+    "seeAlso": [
+      {
+        "kind": "tool",
+        "target": "dbx_css_token_lookup"
+      },
+      {
+        "kind": "tool",
+        "target": "dbx_css_class_lookup"
+      }
+    ]
+  },
+  {
+    "code": "hardcoded-radius",
+    "source": "dbx_ui_smell_check",
+    "severity": "warning",
+    "title": "Hardcoded border-radius",
+    "whatItFlags": "Hardcoded border-radius.\n\nA `border-radius` is a number in `px`, `rem`, `em` or `%` instead of a corner token.",
+    "whenItApplies": "Every `border-radius` declaration with a literal value, also when no corner token has that exact value.",
+    "whenItDoesNotApply": "`border-radius: 0`, values inside `var(…)`, and the declaration of a project SCSS variable (`$app-border-radius: 6px`).",
+    "canonicalFix": "Use the corner token with the same value: `--mat-sys-corner-extra-small` (4px), `-small` (8px), `-medium` (12px), `-large` (16px), `-extra-large` (28px), or `-full` for a pill or a circle (`999px`, `50%`). When none fits, move to the nearest one, or keep the value in one project SCSS variable.",
+    "seeAlso": [
+      {
+        "kind": "tool",
+        "target": "dbx_css_token_lookup"
+      }
+    ]
+  },
+  {
+    "code": "hardcoded-shadow",
+    "source": "dbx_ui_smell_check",
+    "severity": "warning",
+    "title": "Hardcoded box-shadow",
+    "whatItFlags": "Hardcoded box-shadow.\n\nA `box-shadow` is written out as offsets and colors instead of an elevation token.",
+    "whenItApplies": "Every `box-shadow` declaration that is not `none` and does not start with `var(`.",
+    "whenItDoesNotApply": "Shadows that show no elevation, such as a focus ring or an inset divider line.",
+    "canonicalFix": "Use one of the elevation tokens, `box-shadow: var(--mat-sys-level1)` with `level0` to `level5`, or delete the shadow and put the content in `<dbx-content-box>`, which looks raised by its surface color.",
+    "seeAlso": [
+      {
+        "kind": "tool",
+        "target": "dbx_css_token_lookup"
+      }
+    ]
+  },
+  {
+    "code": "hardcoded-typography",
+    "source": "dbx_ui_smell_check",
+    "severity": "info",
+    "title": "Hardcoded large font-size",
+    "whatItFlags": "Hardcoded large font-size.\n\nA `font-size` is over `1rem`, or `18px` and larger. Text of that size is almost always a heading.",
+    "whenItApplies": "Headings of a page, a section or a card.",
+    "whenItDoesNotApply": "Text that is large but is no heading: a big number in a statistic, an icon font, a logo.",
+    "canonicalFix": "Use `<dbx-section header=\"…\">`, or `<dbx-section-page>` for the header of a page. Both have Material headline typography. If the rule must stay, use `font: var(--mat-sys-headline-medium)` (also `-small` and `-large`) or `var(--mat-sys-title-large)`.",
+    "seeAlso": [
+      {
+        "kind": "tool",
+        "target": "dbx_ui_lookup"
+      }
+    ]
+  },
+  {
+    "code": "mdc-token-override-instead-of-wrapper",
+    "source": "dbx_ui_smell_check",
+    "severity": "warning",
+    "title": "Direct MDC token override",
+    "whatItFlags": "Direct MDC token override.\n\nThe SCSS sets a `--mdc-*` variable. These belong to Angular Material. A direct override breaks dark mode and\ntheme switching, and the names change between Material versions.",
+    "whenItApplies": "Every `--mdc-*` variable that is set in component or app styles. Each name is reported once.",
+    "whenItDoesNotApply": "Reading a `--mdc-*` variable with `var(…)`, and the theme file of a library that wraps the Material component.",
+    "canonicalFix": "Set `color=\"primary\"`, `\"accent\"` or `\"warn\"` on the Material component, or use the dbx-web component that wraps it, so that the value comes from the theme.",
+    "seeAlso": [
+      {
+        "kind": "tool",
+        "target": "dbx_css_token_lookup"
+      }
+    ]
+  },
+  {
+    "code": "pit-instead-of-tinted-bg",
+    "source": "dbx_ui_smell_check",
+    "severity": "warning",
+    "title": "Hand-rolled tinted \"pit\" background",
+    "whatItFlags": "Hand-rolled tinted \"pit\" background.\n\nA `background` is black at 2 to 8 percent opacity, which makes an area look sunken. It does not change in dark mode.",
+    "whenItApplies": "The background of an area that holds content, such as a code block, a summary or a nested list.",
+    "whenItDoesNotApply": "The tint of a hover, focus or pressed state.",
+    "canonicalFix": "Put `dbxContentPit` on the element and delete the rule. A pit has rounded corners. Add `[square]=\"true\"` for square ones.",
+    "seeAlso": [
+      {
+        "kind": "tool",
+        "target": "dbx_ui_lookup"
+      }
+    ]
+  },
+  {
+    "code": "raw-mat-button",
+    "source": "dbx_ui_smell_check",
+    "severity": "warning",
+    "title": "Raw Material button",
+    "whatItFlags": "Raw Material button.\n\nA template has a `<button>` with `mat-button`, `mat-flat-button`, `mat-raised-button` or `mat-stroked-button`.",
+    "whenItApplies": "Buttons with a text or an icon, above all those that run an action.",
+    "whenItDoesNotApply": "Buttons whose element another directive needs, such as a trigger that must be the native `<button>`.",
+    "canonicalFix": "Use `<dbx-button>` with `[flat]`, `[raised]` or `[stroked]` for the variant, and `text` and `icon` for the content. It works with the `dbxAction` stack and has the dbx-web theme.",
+    "seeAlso": [
+      {
+        "kind": "tool",
+        "target": "dbx_ui_lookup"
+      }
+    ]
+  },
+  {
+    "code": "unused-scss-use",
+    "source": "dbx_ui_smell_check",
+    "severity": "info",
+    "title": "Unused `@use` namespace",
+    "whatItFlags": "Unused `@use` namespace.\n\nThe SCSS file imports a module under a namespace (`as <name>`) and never refers to `<name>.` after that.",
+    "whenItApplies": "Imports with an explicit `as <name>`.",
+    "whenItDoesNotApply": "Imports with `as *` or without `as`, which are not reported, and a module that is imported only because it emits CSS.",
+    "canonicalFix": "Delete the import, or use the namespace."
   },
   {
     "code": "WORKSPACE_DEPLOY_ENVIRONMENT_FILE_MISSING",

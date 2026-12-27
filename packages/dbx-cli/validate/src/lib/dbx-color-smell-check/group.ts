@@ -8,6 +8,7 @@
  */
 
 import type { ColorTemplateEntry } from '../dbx-color-template-list-app/index.js';
+import { ColorSmellCode } from './codes.js';
 import type { ExtractedLiteral } from './extract.js';
 import { normalizeColorConfig, signatureFor, type ColorSmellEquivalenceMode } from './normalize.js';
 import type { ColorSmellCheckResult, ColorSmellFinding, ColorSmellLiteralLocation, ColorSmellSuggestion, NormalizedColorConfig } from './types.js';
@@ -65,7 +66,7 @@ export function groupColorSmells(input: GroupColorSmellsInput): ColorSmellCheckR
   for (const [signature, locations] of groups) {
     if (locations.length < input.minDuplicates) continue;
     const suggestion = buildSuggestion({ signature, locations, templateBySignature });
-    findings.push({ signature, equivalent: locations, suggestion });
+    findings.push({ code: ColorSmellCode.DUPLICATE_INLINE_COLOR_CONFIG, signature, equivalent: locations, suggestion });
   }
 
   const result: ColorSmellCheckResult = {

@@ -469,8 +469,8 @@ const hardcodedShadow: SmellDetector = (input) => {
     const exact = findExactRoleToken({ registry: input.tokenRegistry, raw, role: 'elevation' });
     const fix =
       exact === undefined
-        ? 'Hardcoded `box-shadow:` declarations should map to one of the `--mat-sys-level0..5` elevation tokens, or wrap the surface in `<dbx-content-box [elevate]="true">` so the shadow comes from the design system.'
-        : `Replace this hardcoded shadow with \`box-shadow: var(${exact.cssVariable})\` or use \`<dbx-content-box [elevate]="true">\` to apply the elevation through the wrapper component.`;
+        ? 'Hardcoded `box-shadow:` declarations should map to one of the `--mat-sys-level0..5` elevation tokens, or drop the shadow and wrap the surface in `<dbx-content-box>`, which looks raised by its surface color.'
+        : `Replace this hardcoded shadow with \`box-shadow: var(${exact.cssVariable})\` or drop the shadow and use \`<dbx-content-box>\`, which looks raised by its surface color.`;
     matches.push({
       id: 'hardcoded-shadow',
       severity: 'warn',
@@ -631,7 +631,7 @@ const pitInsteadOfTintedBg: SmellDetector = (input) => {
       severity: 'warn',
       title: 'Hand-rolled tinted "pit" background',
       snippet: captureSnippet(input.scss, match.index, match[0].length),
-      fix: 'Apply `[dbxContentPit]` to the host element. The directive paints the right tinted surface color and supports the rounded variant via `[dbxContentPitRounded]`.',
+      fix: 'Apply `[dbxContentPit]` to the host element. The directive paints the right tinted surface color and rounds the corners. Add `[square]="true"` for square ones.',
       seeAlsoSlugs: ['content-pit'],
       seeAlsoTokens: ['--mat-sys-surface-container-low'],
       source: 'scss',

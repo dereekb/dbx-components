@@ -25,14 +25,14 @@ import { toolError, type DbxTool, type ToolResult } from './types.js';
 const ExplainRuleArgsType = type({
   'code?': 'string',
   'source?': 'string',
-  'severity?': "'error' | 'warning'",
+  'severity?': "'error' | 'warning' | 'info'",
   'format?': "'markdown' | 'json'"
 });
 
 const TOOL: Tool = {
   name: 'dbx_explain_rule',
   description: [
-    'Explain a validation rule by code, or list the rule catalog.',
+    'Explain a validation rule or a UI / color smell by code, or list the rule catalog.',
     '',
     '**Lookup mode** (default — when `code` is supplied): returns the title, severity, source tool, what it flags, when it applies, when it does NOT apply, canonical fix, optional fix template, and any see-also references.',
     '',
@@ -40,6 +40,7 @@ const TOOL: Tool = {
     '',
     'Use lookup when:',
     '- A validator emitted a code (e.g. `MODEL_COLLECTION_TYPE_WRONG_GENERIC` or `STORAGEFILE_GROUP_IDS_FUNCTION_MISSING`) and you want to know whether the diagnostic actually applies to your case.',
+    '- `dbx_ui_smell_check` or `dbx_color_smell_check` reported a smell (e.g. `hardcoded-radius`) and you want to know when it does not apply.',
     '- You need the canonical helper-function template for the fix without round-tripping through `dbx_artifact_file_convention`.',
     '- You misremember a code — pass your best guess; an unknown code returns the top 5 catalog candidates.',
     '',
@@ -49,17 +50,17 @@ const TOOL: Tool = {
     '- You want a one-line overview of every rule for documentation.',
     '',
     'Inputs:',
-    '- `code` (optional): the rule code (case-insensitive). Triggers lookup mode.',
+    '- `code` (optional): the rule code or smell id (case-insensitive, `-` and `_` are the same). Triggers lookup mode.',
     '- `source` (optional): list-mode filter — restricts results to one validator (e.g. `dbx_model_validate`, `dbx_storagefile_m_validate_app`).',
-    '- `severity` (optional): list-mode filter — `error` or `warning`.',
+    '- `severity` (optional): list-mode filter — `error`, `warning` or `info`.',
     '- `format` (optional): `markdown` (default) or `json`.'
   ].join('\n'),
   inputSchema: {
     type: 'object',
     properties: {
-      code: { type: 'string', description: 'The rule code, e.g. `MODEL_COLLECTION_TYPE_WRONG_GENERIC`. Case-insensitive. Omit for list mode.' },
+      code: { type: 'string', description: 'The rule code or smell id, e.g. `MODEL_COLLECTION_TYPE_WRONG_GENERIC` or `hardcoded-radius`. Case-insensitive. Omit for list mode.' },
       source: { type: 'string', description: 'List-mode filter — restrict results to one validator (e.g. `dbx_model_validate`).' },
-      severity: { type: 'string', enum: ['error', 'warning'], description: 'List-mode filter — narrow to one severity tier.' },
+      severity: { type: 'string', enum: ['error', 'warning', 'info'], description: 'List-mode filter — narrow to one severity tier.' },
       format: { type: 'string', enum: ['markdown', 'json'], description: 'Output format. Defaults to markdown.' }
     }
   }

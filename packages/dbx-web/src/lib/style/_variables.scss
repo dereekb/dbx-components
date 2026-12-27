@@ -30,7 +30,7 @@ $padding-2-var: --dbx-padding-2;
 /// @intent section gap, default padding, card padding, 12px spacing, padding 3
 /// @role spacing
 /// @anti-use Don't hardcode `padding: 12px` — reach for this var or a `.dbx-p3` utility.
-/// @utility .dbx-p3, .dbx-mb3, .dbx-mt3
+/// @utility .dbx-p3, .dbx-mb3
 $padding-3-var: --dbx-padding-3;
 /// Padding step 4 — emphasised spacing. Use between top-level sections.
 /// @intent emphasised spacing, padding 4, 18px spacing
@@ -148,7 +148,7 @@ $dbx-on-surface-color-var: --dbx-on-surface-color;
 /// @intent hint text color, secondary text, subtitle text, muted text, caption text
 /// @role text-color
 /// @anti-use Don't write `color: rgba(0,0,0,0.6)` for hint text — use this var.
-/// @utility .dbx-text-hint
+/// @utility .dbx-hint
 /// @see --mat-sys-on-surface-variant
 $dbx-on-surface-variant-color-var: --dbx-on-surface-variant-color;
 /// Border / divider color. Aliased from `--mat-sys-outline`.

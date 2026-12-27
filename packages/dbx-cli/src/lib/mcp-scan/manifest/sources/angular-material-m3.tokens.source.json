@@ -235,7 +235,7 @@
       "description": "Lower-emphasis foreground used for hints, captions, and supporting text. Replaces hardcoded `rgba(0,0,0,0.6)` / `rgba(255,255,255,0.7)` patterns.",
       "antiUseNotes": "Don't write `color: rgba(0,0,0,0.6)` for subtitles — use `var(--mat-sys-on-surface-variant)` so dark mode flips automatically.",
       "defaults": { "light": "rgb(73 69 79)", "dark": "rgb(202 196 208)" },
-      "utilityClasses": [".dbx-text-hint"],
+      "utilityClasses": [".dbx-hint"],
       "seeAlso": ["--mat-sys-on-surface", "--mat-sys-outline"]
     },
     {

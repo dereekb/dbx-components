@@ -4,8 +4,10 @@
  * Given an intent string, a raw CSS value, a role filter, a component scope,
  * or any combination, resolve to the registry's best-matching token(s) plus
  * confidence scores. Scoring is non-normalised — higher means more confident
- * — and the calling tool truncates to the top three when the input was
- * ambiguous.
+ * — and only the top three are kept.
+ *
+ * A query with only filters (category, role, component) browses instead: it
+ * returns every token that passes them, in name order.
  *
  * Color matching uses a small CIEDE2000-ish OKLab distance, computed without
  * external dependencies — we parse the input value into linear RGB, convert
@@ -33,45 +35,66 @@ export interface ResolveTokenInput {
 }
 
 /**
- * Outcome from {@link resolveToken}. `matches` is sorted by descending
- * `score`; `confident` is true when the top match's score exceeds the
- * `CONFIDENT_THRESHOLD`.
+ * Outcome from {@link resolveToken}. For a scored query, `matches` is sorted by
+ * descending `score`, and `confident` is true when the top match's score
+ * reaches the `CONFIDENT_THRESHOLD`.
  */
 export interface ResolveTokenResult {
   readonly matches: readonly ScoredTokenMatch[];
   readonly confident: boolean;
-  readonly category?: string | undefined;
+  /**
+   * True when the query only had filters. `matches` then has every token that
+   * passes them, in name order and with score 0.
+   */
+  readonly browse: boolean;
 }
 
 const CONFIDENT_THRESHOLD = 7;
+/**
+ * Most matches of a scored query. A browse has no limit.
+ */
 const MAX_MATCHES = 3;
+/**
+ * Score of the token a query names. Higher than any other score, so it is the first match.
+ */
+const NAME_MATCH_SCORE = 20;
+/**
+ * Score of a token whose default value refers to the token a query names.
+ */
+const NAME_REFERENCE_SCORE = 4;
 const SOURCE_RANK: Record<string, number> = { 'mat-sys': 4, mdc: 3, 'dbx-web': 2, app: 1 };
 
 // MARK: Entry point
 /**
- * Resolve a css-token-lookup query against the supplied registry. Combines the
- * intent / value / component matchers and applies any role / category
- * filters supplied by the caller.
+ * Resolve a css-token-lookup query against the supplied registry. Applies the
+ * role / category / component filters, then either browses the tokens that are
+ * left or scores them against the intent and the value.
  *
  * @param registry - The token registry to search.
- * @param input - The query inputs (at least one of intent/value/component/category)
- * @returns The top scored matches plus a confidence flag.
+ * @param input - The query inputs (at least one of intent/value/role/component/category)
+ * @returns Every filtered token for a browse, else the top scored matches plus a confidence flag.
  */
 export function resolveToken(registry: TokenRegistry, input: ResolveTokenInput): ResolveTokenResult {
   const candidates = filterCandidates(registry.all, input);
-  const scored = new Map<string, number>();
+  let result: ResolveTokenResult;
+  if (isBrowseQuery(input)) {
+    // The registry is sorted by name, so the candidates are too.
+    result = { matches: candidates.map((entry) => ({ entry, score: 0 })), confident: false, browse: true };
+  } else {
+    const scored = new Map<string, number>();
+    scoreByIntent(scored, candidates, input);
+    scoreByValue(scored, candidates, input);
 
-  scoreByIntent(scored, candidates, input);
-  scoreByValue(scored, candidates, input);
-  scoreByComponentOnly(scored, candidates, input);
-  scoreByCategoryOnly(scored, candidates, input);
+    const matches = collectScoredMatches(registry, scored).sort(compareScoredMatches).slice(0, MAX_MATCHES);
+    const confident = matches.length > 0 && matches[0].score >= CONFIDENT_THRESHOLD;
+    result = { matches, confident, browse: false };
+  }
+  return result;
+}
 
-  const matches = collectScoredMatches(registry, scored);
-  matches.sort(compareScoredMatches);
-
-  const truncated = matches.slice(0, MAX_MATCHES);
-  const confident = truncated.length > 0 && truncated[0].score >= CONFIDENT_THRESHOLD;
-  return { matches: truncated, confident, category: input.category };
+function isBrowseQuery(input: ResolveTokenInput): boolean {
+  const { intent, value, role, component, category } = input;
+  return intent === undefined && value === undefined && (role !== undefined || component !== undefined || category !== undefined);
 }
 
 function filterCandidates(all: readonly TokenEntry[], input: ResolveTokenInput): readonly TokenEntry[] {
@@ -99,23 +122,58 @@ function addScore(scored: Map<string, number>, entry: TokenEntry, score: number)
 
 function scoreByIntent(scored: Map<string, number>, candidates: readonly TokenEntry[], input: ResolveTokenInput): void {
   if (input.intent === undefined || input.intent.trim().length === 0) return;
-  const expanded = expandIntentQuery(input.intent);
-  for (const entry of candidates) {
-    const score = scoreIntent(entry, expanded);
-    if (score > 0) addScore(scored, entry, score);
+  const name = parseTokenName(input.intent);
+  if (name === undefined) {
+    const expanded = expandIntentQuery(input.intent);
+    for (const entry of candidates) {
+      addScore(scored, entry, scoreIntent(entry, expanded));
+    }
+  } else {
+    scoreByName(scored, candidates, name);
   }
 }
 
 function scoreByValue(scored: Map<string, number>, candidates: readonly TokenEntry[], input: ResolveTokenInput): void {
   if (input.value === undefined || input.value.trim().length === 0) return;
-  const trimmed = input.value.trim();
+  const name = parseTokenName(input.value);
+  if (name === undefined) {
+    scoreByRawValue(scored, candidates, input.value.trim());
+  } else {
+    scoreByName(scored, candidates, name);
+  }
+}
+
+/**
+ * Scores the token with the given name first, then the tokens whose default value refers to it.
+ *
+ * @param scored - The scores to add to.
+ * @param candidates - The tokens that pass the filters of the query.
+ * @param name - The CSS or SCSS variable the query names.
+ */
+function scoreByName(scored: Map<string, number>, candidates: readonly TokenEntry[], name: string): void {
+  const named = candidates.filter((entry) => isTokenNamed(entry, name));
+  const cssVariables = named.length > 0 ? new Set(named.map((entry) => entry.cssVariable)) : new Set([name]);
+  for (const entry of candidates) {
+    if (cssVariables.has(entry.cssVariable)) {
+      addScore(scored, entry, NAME_MATCH_SCORE);
+    } else if (refersToAny(entry, cssVariables)) {
+      addScore(scored, entry, NAME_REFERENCE_SCORE);
+    }
+  }
+}
+
+function refersToAny(entry: TokenEntry, cssVariables: ReadonlySet<string>): boolean {
+  const defaults = [entry.defaults.light, entry.defaults.dark].filter((v): v is string => v !== undefined);
+  return defaults.some((value) => Array.from(value.matchAll(VAR_REFERENCE_RE)).some((match) => cssVariables.has(match[1])));
+}
+
+function scoreByRawValue(scored: Map<string, number>, candidates: readonly TokenEntry[], trimmed: string): void {
   const parsedColor = parseColor(trimmed);
   const parsedLength = parseLength(trimmed);
   const parsedShadow = parseShadow(trimmed);
   const legacyHint = isLegacyHintColor(parsedColor);
   for (const entry of candidates) {
-    const score = computeValueScoreForEntry({ entry, trimmed, parsedColor, parsedLength, parsedShadow, legacyHint });
-    if (score > 0) addScore(scored, entry, score);
+    addScore(scored, entry, computeValueScoreForEntry({ entry, trimmed, parsedColor, parsedLength, parsedShadow, legacyHint }));
   }
 }
 
@@ -140,20 +198,6 @@ function computeValueScoreForEntry(input: { entry: TokenEntry; trimmed: string; 
   return score;
 }
 
-function scoreByComponentOnly(scored: Map<string, number>, candidates: readonly TokenEntry[], input: ResolveTokenInput): void {
-  if (input.component === undefined || input.intent !== undefined || input.value !== undefined) return;
-  for (const entry of candidates) {
-    addScore(scored, entry, 5);
-  }
-}
-
-function scoreByCategoryOnly(scored: Map<string, number>, candidates: readonly TokenEntry[], input: ResolveTokenInput): void {
-  if (input.category === undefined || scored.size > 0 || input.intent !== undefined || input.value !== undefined) return;
-  for (const entry of candidates) {
-    addScore(scored, entry, 1);
-  }
-}
-
 function collectScoredMatches(registry: TokenRegistry, scored: Map<string, number>): ScoredTokenMatch[] {
   const matches: ScoredTokenMatch[] = [];
   for (const [key, score] of scored) {
@@ -171,6 +215,38 @@ function compareScoredMatches(a: ScoredTokenMatch, b: ScoredTokenMatch): number 
   const rankDiff = (SOURCE_RANK[b.entry.source] ?? 0) - (SOURCE_RANK[a.entry.source] ?? 0);
   if (rankDiff !== 0) return rankDiff;
   return a.entry.cssVariable.localeCompare(b.entry.cssVariable);
+}
+
+// MARK: Name queries
+const CSS_VARIABLE_RE = /^--[\w-]+$/;
+const SCSS_VARIABLE_RE = /^(?:[\w-]+\.)?(\$[\w-]+)$/;
+const VAR_CALL_RE = /^var\(\s*(--[\w-]+)\s*(?:,.*)?\)$/s;
+const VAR_REFERENCE_RE = /var\(\s*(--[\w-]+)/g;
+
+/**
+ * Reads the token name from a query that names a token instead of describing
+ * one: `--name`, `var(--name)`, `var(--name, fallback)`, `$scss-name` or
+ * `namespace.$scss-name`.
+ *
+ * @param raw - The intent or value of the query.
+ * @returns The CSS or SCSS variable, or undefined when the query is not a token name.
+ */
+export function parseTokenName(raw: string): string | undefined {
+  const trimmed = raw.trim();
+  return CSS_VARIABLE_RE.test(trimmed) ? trimmed : (VAR_CALL_RE.exec(trimmed) ?? SCSS_VARIABLE_RE.exec(trimmed))?.[1];
+}
+
+/**
+ * Whether an entry has the given name. dbx SCSS declares the CSS name in
+ * `$name-var` and the ready-to-use `var(--…)` in `$name`, so both SCSS names
+ * stand for the entry.
+ *
+ * @param entry - The token to check.
+ * @param name - The CSS or SCSS variable.
+ * @returns True when the name is one of the entry's names.
+ */
+export function isTokenNamed(entry: TokenEntry, name: string): boolean {
+  return entry.cssVariable === name || entry.scssVariable === name || entry.scssVariable === `${name}-var`;
 }
 
 // MARK: Intent scoring

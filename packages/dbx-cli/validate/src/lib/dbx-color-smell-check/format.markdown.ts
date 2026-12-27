@@ -24,7 +24,7 @@ export function formatResultAsMarkdown(result: ColorSmellCheckResult): string {
 }
 
 function formatFindingBlock(finding: ColorSmellFinding, index: number): string {
-  const rows: string[] = [`### ${index}. \`${finding.signature || '(empty)'}\``];
+  const rows: string[] = [`### ${index}. \`${finding.signature || '(empty)'}\``, `- Rule: \`${finding.code}\``];
   if (finding.suggestion.existingTemplateKey !== undefined) {
     rows.push(`- Existing template: \`${finding.suggestion.existingTemplateKey}\``);
   } else if (finding.suggestion.proposedTemplateKey !== undefined) {

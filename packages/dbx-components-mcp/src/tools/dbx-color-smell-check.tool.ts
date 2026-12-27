@@ -23,11 +23,6 @@ type ColorSmellEquivalenceMode = colorSmellCheck.ColorSmellEquivalenceMode;
 const { extractColorTemplates, inspectColorTemplates } = colorTemplateListApp;
 type ColorTemplateEntry = colorTemplateListApp.ColorTemplateEntry;
 
-/**
- * Rule id of the only finding this check produces.
- */
-const DUPLICATE_INLINE_COLOR_CONFIG_RULE = 'duplicate-inline-color-config';
-
 const DBX_COLOR_SMELL_CHECK_TOOL_DEFINITION: Tool = {
   name: 'dbx_color_smell_check',
   description: [
@@ -108,7 +103,10 @@ async function run(rawArgs: unknown): Promise<ToolResult> {
   const result = groupColorSmells({ literals, equivalenceMode, minDuplicates, filesScanned: sources.length, templates: templates.value });
   const text = parsed.format === 'json' ? formatResultAsJson(result) : formatResultAsMarkdown(result);
   // A clean scan missed nothing, so it reports no outcome.
-  const catalog = result.findings.length > 0 ? catalogOutcome([catalogEntryId('rule', DUPLICATE_INLINE_COLOR_CONFIG_RULE)], undefined) : undefined;
+  const catalog = catalogOutcome(
+    result.findings.map((finding) => catalogEntryId('rule', finding.code)),
+    undefined
+  );
   return { content: [{ type: 'text', text }], catalog };
 }
 
