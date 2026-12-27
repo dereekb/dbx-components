@@ -1,6 +1,6 @@
 ---
 name: package-refs
-description: "How a package ships its own agent docs (dbx-claude refs) inside its npm package, so the doc an agent reads matches the installed version. Covers the layout (`refs/<name>/REF.md` plus flat `references/<doc>.md` sub-docs), the `package.json` `dbxClaude.refs` declaration (only `name` + `triggers`; packages can only suggest), the rollup / `ng-package.json` asset line, writing text that is public and names docs instead of tool calls, embedding the same files in a CLI bundle with `?raw` imports and an esbuild `.md` text loader, the shared `<cli> docs [topic]` command (`createPackageRefsDocsCommand`, renamable with `commandName` because `runCli` app CLIs reserve `docs` for the app API's docs), the `validatePackageRefs` spec, how dbx-claude discovers and resolves package refs (`references.packages`, precedence, ids, shadowing), and moving a bundled dbx-claude ref into its package. Also package services: the names-only service definitions (`services/<id>.json` + `dbxClaude.services`) of the external services and config a package's code reads, their field reference, the rollup / `ng-package.json` asset lines, and verifying them with `dbx-claude services check`. Also the release migration notes `@dereekb/util` ships (`migration-notes/<version>.json` + `dbxClaude.migrationNotes`): editing a record, writing a `detect` check, and dropping a note. Ships with `@dereekb/dbx-cli`."
+description: "How a package ships its own agent docs (dbx-claude refs) inside its npm package, so the doc an agent reads matches the installed version. Covers the layout (`refs/<name>/REF.md` plus flat `references/<doc>.md` sub-docs), the `package.json` `dbxClaude.refs` declaration (only `name` + `triggers`; packages can only suggest), the rollup / `ng-package.json` asset line, writing text that is public and names docs instead of tool calls, embedding the same files in a CLI bundle with `?raw` imports and an esbuild `.md` text loader, the shared `<cli> docs [topic]` command (`createPackageRefsDocsCommand`, renamable with `commandName` because `runCli` app CLIs reserve `docs` for the app API's docs), the `validatePackageRefs` spec, how dbx-claude discovers and resolves package refs (`references.packages`, precedence, ids, shadowing), how the dbx-components MCP server serves them as guides (`dbx_search`, `dbx_get`, the `guides` config), and moving a bundled dbx-claude ref into its package. Also package services: the names-only service definitions (`services/<id>.json` + `dbxClaude.services`) of the external services and config a package's code reads, their field reference, the rollup / `ng-package.json` asset lines, and verifying them with `dbx-claude services check`. Also the release migration notes `@dereekb/util` ships (`migration-notes/<version>.json` + `dbxClaude.migrationNotes`): editing a record, writing a `detect` check, and dropping a note. Ships with `@dereekb/dbx-cli`."
 ---
 
 # Package-shipped refs
@@ -15,8 +15,8 @@ migration notes").
 This is for authors of `@dereekb/*` packages, and of any package a dbx-claude project consumes. The
 first adopters are `@dereekb/microsoft` (`msgraph-cli`) and `@dereekb/dbx-cli` (this doc).
 
-There is exactly one copy of each doc: the files under `refs/`. The published package, the CLI bundle
-and dbx-claude all read them. Never hand-maintain a second copy.
+There is exactly one copy of each doc: the files under `refs/`. The published package, the CLI bundle,
+dbx-claude and the dbx-components MCP server all read them. Never hand-maintain a second copy.
 
 ## Layout
 
@@ -197,6 +197,29 @@ package with the same problem to the list there.
   in that project.
 - **Config.** `references.packages` takes `enabled`, `allow`, `exclude` and `workspace`; see the
   `dbx-claude-config` ref (id 17). `dbx-claude doctor` lists the discovered refs as `name ← pkg@version`.
+
+## How the MCP server serves them
+
+`@dereekb/dbx-components-mcp` serves the same files as its `guide` catalog, so an app without dbx-claude can
+read them too. The files are read once, when the server starts.
+
+- **Discovery.** Every `@dereekb/*` package in the first `node_modules/@dereekb` above the working
+  directory, also one that is only installed because another package needs it. Other scopes are not read.
+- **Workspace sources.** `"guides": { "workspace": ["packages/*"] }` in `dbx-mcp.config.json`, relative to that
+  file. A workspace package wins over the installed one. Two packages with one ref name: the first package
+  name wins, with a warning on stderr.
+- **Ids.** `guide/<name>`, `guide/<name>/<sub-doc>`, and either with `#<section>`. A section id is the slug of
+  its H2 or H3 heading; a repeated heading gets `-2`, `-3`.
+- **Search.** `dbx_search` ranks the sections and shows the best one of each doc. The headings weigh most, so
+  write the heading a reader would search for. Next come the frontmatter `search` words, which count for
+  the doc that has them (`search: [npm, release]`), and then the `description`. A word of the
+  text itself counts least.
+- **Reading.** `dbx_get` returns a doc of up to 8,000 characters whole. A longer one returns the text above its
+  first section and a list of the sections, so say there what the guide is for.
+- **Check.** `packages/dbx-components-mcp/src/tools/guides.workspace.spec.ts` reads every ref of this repo and
+  fails on a `dbx_…` tool or argument that does not exist.
+
+The code is `loadPackageRefs` in `@dereekb/dbx-cli`.
 
 ## Package services
 

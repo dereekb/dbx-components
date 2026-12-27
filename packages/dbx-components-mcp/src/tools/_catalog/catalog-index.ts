@@ -20,14 +20,21 @@ import {
   scoreRankedSearchFieldToken
 } from '@dereekb/util';
 import { type QueryToken, searchEntries, type SearchHit, tokenize } from '../_search/score.js';
+import { type CatalogEntryId } from './catalog-entry.js';
 import { type DbxCatalog, type DbxCatalogEntry } from './catalog.js';
 
 // MARK: Ranking
+/**
+ * Weights of the long text of an entry. A word counts once, however it matches.
+ */
+const BODY_WEIGHTS: RankedSearchFieldWeights = { exact: 1, prefix: 1, substring: 1 };
+
 const SEARCH_FIELDS: readonly RankedSearchFieldConfig<DbxCatalogEntry>[] = [
   { read: (entry) => entry.name, weights: RANKED_SEARCH_NAME_WEIGHTS },
   { read: (entry) => entry.aliases, weights: RANKED_SEARCH_SLUG_WEIGHTS },
   { read: (entry) => entry.tags, weights: RANKED_SEARCH_TAG_WEIGHTS },
-  { read: (entry) => entry.text, weights: RANKED_SEARCH_TEXT_WEIGHTS }
+  { read: (entry) => entry.text, weights: RANKED_SEARCH_TEXT_WEIGHTS },
+  { read: (entry) => entry.body, weights: BODY_WEIGHTS }
 ];
 
 type IndexedEntry = RankedSearchEntry<DbxCatalogEntry>;
@@ -84,6 +91,23 @@ function compareHits(a: SearchHit<unknown>, b: SearchHit<unknown>): number {
   return b.matchedTokens.length - a.matchedTokens.length || b.score - a.score;
 }
 
+/**
+ * Keeps the best hit of each document, for entries that are parts of one.
+ *
+ * @param hits - The hits, best first.
+ * @returns The hits that are not a part, and the first part of each document.
+ */
+function bestParts(hits: readonly SearchHit<DbxCatalogEntry>[]): readonly SearchHit<DbxCatalogEntry>[] {
+  const seen = new Set<CatalogEntryId>();
+  return hits.filter(({ entry: { partOf } }) => {
+    const keep = partOf == null || !seen.has(partOf);
+    if (partOf != null) {
+      seen.add(partOf);
+    }
+    return keep;
+  });
+}
+
 // MARK: Similar names
 /**
  * Lowest similarity of a name to suggest for a typo.
@@ -120,7 +144,8 @@ export interface CatalogSearchGroup {
    */
   readonly hits: readonly SearchHit<DbxCatalogEntry>[];
   /**
-   * Number of entries that matched, also the ones that are not in `hits`.
+   * Number of entries that matched, also the ones that are not in `hits`. The
+   * parts of one document count once.
    */
   readonly total: number;
 }
@@ -205,7 +230,8 @@ export function createCatalogIndex(catalogs: readonly DbxCatalog[]): CatalogInde
     const scoreFn = (entry: IndexedEntry, word: string) => scoreEntry(entry, word) * (typed.has(word) ? 1 : RANKED_SEARCH_SYNONYM_FACTOR);
     const hits = searchEntries({ entries: await read(catalog), tokens, scoreFn, tieBreaker: (entry) => entry.value.id, mode: 'any' });
     const minMatches = Math.ceil(tokens.length / 2);
-    return hits.filter((hit) => hit.matchedTokens.length >= minMatches).map((hit) => ({ ...hit, entry: hit.entry.value }));
+    const matches = hits.filter((hit) => hit.matchedTokens.length >= minMatches).map((hit) => ({ ...hit, entry: hit.entry.value }));
+    return bestParts(matches);
   }
 
   return {

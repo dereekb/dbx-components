@@ -20,7 +20,9 @@ function getToolDefinition(catalogNames: readonly string[]): Tool {
     description: [
       'Get the full entry behind an id from `dbx_search`: signature, inputs, description and example.',
       '',
-      `An id is \`<catalog>/<name>\`, e.g. \`form/text\`, \`css-token/--dbx-primary-color\` or \`model/StorageFile\`. The name can also be the export, class or selector. Catalogs: ${catalogNames.join(', ')}.`
+      `An id is \`<catalog>/<name>\`, e.g. \`form/text\`, \`css-token/--dbx-primary-color\` or \`model/StorageFile\`. The name can also be the export, class or selector. Catalogs: ${catalogNames.join(', ')}.`,
+      '',
+      'A guide is `guide/<name>`, `guide/<name>/<sub-doc>`, or one of these with `#<section>`. A long guide returns its intro and the list of its sections. Guides name each other without the `guide/`.'
     ].join('\n'),
     inputSchema: {
       type: 'object',

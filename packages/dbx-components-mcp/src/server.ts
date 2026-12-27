@@ -5,7 +5,7 @@
  * wires registered resources and tools to a stdio transport.
  */
 
-import type { Maybe } from '@dereekb/util';
+import { unique, type Maybe } from '@dereekb/util';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { McpServer } from '@modelcontextprotocol/server';
 import { dirname, isAbsolute, resolve as resolvePath } from 'node:path';
@@ -53,7 +53,10 @@ import {
   discoverDownstreamPackages,
   DOWNSTREAM_CLUSTERS,
   type DownstreamCluster,
-  type DownstreamPackage
+  type DownstreamPackage,
+  type LoadedPackageRef,
+  loadPackageRefs,
+  type LoadPackageRefsResult
 } from '@dereekb/dbx-cli';
 import type { ModelFirebaseIndexRegistry } from '@dereekb/dbx-cli/firestore-indexes';
 import type { fixtureValidate, modelValidate } from '@dereekb/dbx-cli/validate';
@@ -89,6 +92,7 @@ export const SERVER_INSTRUCTIONS = `dbx-components-mcp is the authoritative sour
 Start here when you do not know which tool to ask:
 - dbx_search — one query over every catalog: "encoded array field", "--dbx-primary-color", "confirm before delete". Returns ids. \`areas\` narrows it, e.g. ["css"] or ["model"].
 - dbx_get    — the full entry behind an id, e.g. \`form/text\` or \`css-utility/dbx-flex-fill-0\`.
+- The how-to guides of the installed packages are in both: \`areas: ["guide"]\`, \`guide/<name>\`.
 
 UI styling reverse/forward lookup:
 - dbx_css_token_lookup — forward: intent/value/role/component → recommended \`var(--…)\` + utility class + dbx-web primitive.
@@ -119,7 +123,7 @@ Model-extension validators (walk a downstream app to verify wiring):
 - model_fixture — list/lookup/validate/scaffold/forward an app's \`src/test/fixture.ts\` (TestContextFixture/Instance triplets)
 - model_test — \`dbx_model_test_list_app\` lists an API's crud / scenario specs and the path for a new one ("where do I add this test?"); \`dbx_model_test_tree\` / \`dbx_model_test_search\` read one spec file
 
-Fall back to dbx-components prose skills only for content this server doesn't carry: Firestore security rules, multi-file orchestration walkthroughs, model design phase, naming/tier checklists, and decision/why content beyond catalog lookup.
+Fall back to dbx-components prose skills only for what no guide here covers, e.g. Firestore security rules and the design of a model.
 
 The catalogs are also resources: list them for the URIs, e.g. \`dbx://form/fields/{slug}\` or \`dbx://token/css-var/{cssVariable}\`.`;
 
@@ -178,6 +182,13 @@ export interface CreateServerOptions {
   readonly onTokenLoaderResult?: (result: LoadTokenRegistryResult) => void;
   readonly onCssUtilityLoaderResult?: (result: LoadCssUtilityRegistryResult) => void;
   readonly onDownstreamHints?: (hints: readonly DownstreamHint[]) => void;
+  /**
+   * Optional pre-read docs of packages. When omitted the server reads those of
+   * the installed `@dereekb/*` packages, and of the workspace packages named in
+   * the `guides` block of `dbx-mcp.config.json`.
+   */
+  readonly packageRefs?: readonly LoadedPackageRef[];
+  readonly onPackageRefsLoaderResult?: (result: LoadPackageRefsResult) => void;
 }
 
 /**
@@ -391,6 +402,17 @@ export async function loadServerContext(options: CreateServerOptions = {}): Prom
     entries: FIREBASE_MODELS.map((m) => ({ name: m.name, modelType: m.modelType, collectionPrefix: m.collectionPrefix }))
   };
 
+  const packageRefs = await resolveOptionalRegistry({
+    injected: options.packageRefs,
+    cwd,
+    load: () => loadPackageRefs({ cwd, workspaceRoot: configBaseDir, workspace: configResult.config?.guides?.workspace }),
+    extractRegistry: (r) => r.refs,
+    observer: options.onPackageRefsLoaderResult,
+    defaultReport: (r) => reportPackageRefsLoaderResult(r, quiet),
+    failureLabel: 'guides',
+    catchErrors: true
+  });
+
   const authRegistry = await resolveAuthRegistry({ injected: options.authRegistry, cwd, quiet, onAuthLoaderResult: options.onAuthLoaderResult });
 
   if (!quiet || options.onDownstreamHints !== undefined) {
@@ -415,6 +437,7 @@ export async function loadServerContext(options: CreateServerOptions = {}): Prom
       fixtureModelRegistry,
       modelValidateRuleOptions,
       authRegistry,
+      packageRefs,
       cwd,
       logSearchConfig
     }
@@ -641,6 +664,23 @@ function reportRegistryLoaderResult(input: ReportRegistryLoaderResultInput): voi
   }
   for (const warning of loaderWarnings) {
     process.stderr.write(`[dbx-components-mcp] ${warningPrefix}loader-warning: ${warning.kind}\n`);
+  }
+}
+
+/**
+ * Default observer for the docs of packages. Emits a summary, and a line per
+ * doc that could not be read.
+ *
+ * @param result - The loader result to summarise.
+ * @param quiet - Prints only the warnings, without the summary.
+ */
+function reportPackageRefsLoaderResult(result: LoadPackageRefsResult, quiet: boolean): void {
+  const { refs, warnings } = result;
+  if (!quiet) {
+    process.stderr.write(`[dbx-components-mcp] guides loaded\n  packages: ${unique(refs.map((ref) => ref.packageName)).join(', ') || '(none)'}\n  entries: ${refs.length}\n  warnings: ${warnings.length}\n`);
+  }
+  for (const { code, packageName, message } of warnings) {
+    process.stderr.write(`[dbx-components-mcp] guides-warning: ${code} ${packageName}: ${message}\n`);
   }
 }
 

@@ -218,7 +218,8 @@ import {
   type TokenRegistry,
   type CssUtilityRegistry,
   type UiComponentRegistry,
-  type DbxDocsUiExamplesRegistry
+  type DbxDocsUiExamplesRegistry,
+  type LoadedPackageRef
 } from '@dereekb/dbx-cli';
 import type { ModelFirebaseIndexRegistry } from '@dereekb/dbx-cli/firestore-indexes';
 import { toCallToolResult, toolError, type DbxTool, type ToolResult } from './types.js';
@@ -387,6 +388,11 @@ export interface RegisterToolsOptions {
    * omitted those tools are skipped.
    */
   readonly authRegistry?: AuthRegistry | undefined;
+  /**
+   * Docs that packages ship, served as the `guide` catalog of `dbx_search` and
+   * `dbx_get`. When omitted there is no such catalog.
+   */
+  readonly packageRefs?: readonly LoadedPackageRef[] | undefined;
   /**
    * Optional `logs` block resolved from `dbx-mcp.config.json`. Provides a
    * workspace-level fallback for `dbx_log_search` when neither a per-call

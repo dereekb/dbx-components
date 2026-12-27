@@ -11,6 +11,7 @@ import {
   type DbxDocsUiExamplesRegistry,
   type FilterRegistry,
   type ForgeFieldRegistry,
+  type LoadedPackageRef,
   type ModelSnapshotFieldRegistry,
   type PipeRegistry,
   type SemanticTypeRegistry,
@@ -42,6 +43,7 @@ import { createUtilCatalog } from '../lookup-util.tool.js';
 import { createSemanticTypeCatalog } from '../semantic-type-lookup.formatter.js';
 import { createUiExampleCatalog } from '../ui-examples.tool.js';
 import { type DbxCatalog } from './catalog.js';
+import { createGuideCatalog } from './guide-catalog.js';
 
 /**
  * Input to {@link createDbxCatalogs}. The catalog of a missing registry is left out.
@@ -60,6 +62,7 @@ export interface CreateDbxCatalogsInput {
   readonly tokenRegistry?: Maybe<TokenRegistry>;
   readonly cssUtilityRegistry?: Maybe<CssUtilityRegistry>;
   readonly authRegistry?: Maybe<AuthRegistry>;
+  readonly packageRefs?: Maybe<readonly LoadedPackageRef[]>;
   /**
    * Root of the workspace whose own models are listed. Defaults to the working directory.
    */
@@ -98,6 +101,7 @@ export function createDbxCatalogs(input: CreateDbxCatalogsInput): readonly DbxCa
     ...forRegistry(input.cssUtilityRegistry, createCssUtilityCatalog),
     ...forRegistry(input.authRegistry, createAuthClaimCatalog, createAuthRoleCatalog, createAuthScopeCatalog),
     createArtifactCatalog(),
-    createRuleCatalog()
+    createRuleCatalog(),
+    ...forRegistry(input.packageRefs, createGuideCatalog)
   ];
 }

@@ -96,6 +96,35 @@ describe('createCatalogIndex()', () => {
       ]);
     });
 
+    it('should give the least weight to the body of an entry', async () => {
+      const index = createCatalogIndex([
+        testCatalog('guide', [
+          { key: 'a', description: '', body: 'date date date' },
+          { key: 'b', description: 'A date.' }
+        ])
+      ]);
+      const [{ hits }] = await searchAll(index, 'date');
+      expect(hits.map((hit) => [hit.entry.id, hit.score])).toEqual([
+        ['guide/b', 3],
+        ['guide/a', 1]
+      ]);
+    });
+
+    it('should show and count only the best part of a document', async () => {
+      const index = createCatalogIndex([
+        testCatalog('guide', [
+          { key: 'a', description: 'About dates.', partOf: 'guide/a' },
+          { key: 'a#date', description: 'About dates.', partOf: 'guide/a' },
+          { key: 'b#x', description: 'Date.', partOf: 'guide/b' },
+          { key: 'c', description: 'Date.' },
+          { key: 'd', description: 'Date.' }
+        ])
+      ]);
+      const [{ hits, total }] = await searchAll(index, 'date', { limitPerCatalog: 10 });
+      expect(hits.map((hit) => hit.entry.id)).toEqual(['guide/a#date', 'guide/b#x', 'guide/c', 'guide/d']);
+      expect(total).toBe(4);
+    });
+
     it('should read a catalog once, and again after it failed', async () => {
       const load = vi.fn<DbxCatalog['load']>().mockRejectedValueOnce(new Error('no disk')).mockResolvedValue([]);
       const index = createCatalogIndex([testCatalog('model', [], { load })]);

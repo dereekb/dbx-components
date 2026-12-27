@@ -572,7 +572,7 @@ function readFieldEntries(fields: ObjectLiteralExpression): readonly ModelExtrac
       }
     }
   }
-  return [...out.values()];
+  return Array.from(out.values());
 }
 
 /**

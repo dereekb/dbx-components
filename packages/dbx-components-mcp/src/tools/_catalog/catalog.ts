@@ -35,6 +35,15 @@ export interface DbxCatalogEntry {
    */
   readonly text: string;
   /**
+   * A long text to search, with the least weight: the words of a guide say
+   * little about what it is for.
+   */
+  readonly body?: Maybe<string>;
+  /**
+   * What the entry is a part of. A search shows only the best part.
+   */
+  readonly partOf?: Maybe<CatalogEntryId>;
+  /**
    * Package or app the entry comes from. Tells apart entries with the same id.
    */
   readonly origin?: Maybe<string>;
@@ -88,6 +97,8 @@ export interface CreateCatalogEntryInput {
    * Text to search besides the description.
    */
   readonly text?: Maybe<string>;
+  readonly body?: Maybe<string>;
+  readonly partOf?: Maybe<CatalogEntryId>;
   readonly origin?: Maybe<string>;
   readonly render: () => string;
 }
@@ -99,7 +110,7 @@ export interface CreateCatalogEntryInput {
  * @returns The entry.
  */
 export function createCatalogEntry(input: CreateCatalogEntryInput): DbxCatalogEntry {
-  const { catalog, key, description, aliases = [], tags = [], text, origin, render } = input;
+  const { catalog, key, description, aliases = [], tags = [], text, body, partOf, origin, render } = input;
   return {
     id: catalogEntryId(catalog, key),
     name: input.name ?? key,
@@ -110,6 +121,8 @@ export function createCatalogEntry(input: CreateCatalogEntryInput): DbxCatalogEn
     aliases: [key, ...presentValues(aliases)],
     tags: presentValues(tags),
     text: presentValues([description, text]).join('\n'),
+    body,
+    partOf,
     origin,
     render
   };

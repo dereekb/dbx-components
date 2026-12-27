@@ -1,5 +1,8 @@
 {
   "version": 1,
+  "guides": {
+    "workspace": ["packages/*"]
+  },
   "semanticTypes": {
     "scan": [
       {

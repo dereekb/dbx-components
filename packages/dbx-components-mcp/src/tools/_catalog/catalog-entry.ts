@@ -26,6 +26,7 @@ import { type Maybe } from '@dereekb/util';
  * - `model` / `semantic-type`: the type name.
  * - `auth-claim` / `auth-role` / `auth-scope`: the claim key / the role / the scope.
  * - `artifact`: the artifact kind.
+ * - `guide`: the doc, `<ref>` or `<ref>/<sub-doc>`, with `#<section>` for one section of it.
  * - all others: the entry's slug.
  */
 export type CatalogName =
@@ -49,7 +50,8 @@ export type CatalogName =
   | 'auth-claim'
   | 'auth-role'
   | 'auth-scope'
-  | 'artifact';
+  | 'artifact'
+  | 'guide';
 
 /**
  * Id of one catalog entry, `<catalog>/<name>`. The name has no whitespace and

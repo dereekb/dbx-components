@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
@@ -36,11 +36,26 @@ describe('loadServerContext()', () => {
     await loadServerContext({ cwd });
     expect(printed()).toContain('css-utilities registry loaded');
     expect(printed()).toContain('auth registry loaded');
+    expect(printed()).toContain('guides loaded');
   });
 
   it('should print nothing when it is quiet and all is well', async () => {
     await loadServerContext({ cwd, quiet: true });
     expect(printed()).toBe('');
+  });
+
+  it('should read the guides of the installed packages, and of the workspace packages the config names', async () => {
+    const writeGuide = (folder: string, name: string) => {
+      mkdirSync(join(cwd, folder, 'refs', name), { recursive: true });
+      writeFileSync(join(cwd, folder, 'package.json'), JSON.stringify({ name: `@dereekb/${name}`, dbxClaude: { refs: [{ name }, { name: `${name}-lost` }] } }));
+      writeFileSync(join(cwd, folder, 'refs', name, 'REF.md'), `# ${name}`);
+    };
+    writeGuide('node_modules/@dereekb/alpha', 'alpha');
+    writeGuide('packages/beta', 'beta');
+    writeFileSync(join(cwd, 'dbx-mcp.config.json'), JSON.stringify({ version: 1, guides: { workspace: ['packages/*'] } }));
+    const { tools } = await loadServerContext({ cwd, quiet: true });
+    expect(tools.packageRefs?.map((ref) => ref.name)).toEqual(['alpha', 'beta']);
+    expect(printed()).toContain('guides-warning: REF_DOC_MISSING @dereekb/alpha: Declared ref "alpha-lost" has no refs/alpha-lost/REF.md.');
   });
 
   it('should still print the warnings when it is quiet', async () => {

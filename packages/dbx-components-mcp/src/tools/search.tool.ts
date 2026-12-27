@@ -34,7 +34,7 @@ function searchToolDefinition(areas: readonly string[]): Tool {
   return {
     name: 'dbx_search',
     description: [
-      'Search everything dbx-components has to offer in one call: form fields, UI components, Firestore models and snapshot fields, actions, pipes, filters, utilities, semantic types, CSS tokens and classes, auth claims, examples, file conventions and validation rules. Start here when you do not know which `dbx_*` tool to ask.',
+      'Search everything dbx-components has to offer in one call: form fields, UI components, Firestore models and snapshot fields, actions, pipes, filters, utilities, semantic types, CSS tokens and classes, auth claims, examples, file conventions, validation rules, and the guides the installed `@dereekb/*` packages ship. Start here when you do not know which `dbx_*` tool to ask.',
       '',
       'Returns the best entries of each catalog with their ids. Pass an id to `dbx_get` for the full entry.',
       '',
