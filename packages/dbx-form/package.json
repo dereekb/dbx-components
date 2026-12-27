@@ -46,6 +46,45 @@
     "./mapbox": {},
     "./style-demo": {}
   },
+  "dbxClaude": {
+    "refs": [
+      {
+        "name": "dbx-form-component",
+        "triggers": [
+          {
+            "words": [
+              "form component",
+              "forge form",
+              "formly",
+              "form field factory"
+            ],
+            "capabilities": [
+              "dbx-components"
+            ]
+          },
+          {
+            "suffixes": [
+              ".form.component.ts",
+              ".forms.ts",
+              ".form.ts"
+            ],
+            "onCreate": true,
+            "capabilities": [
+              "dbx-components-angular"
+            ]
+          },
+          {
+            "toolNames": [
+              "mcp__dbx-components__dbx_form_*"
+            ],
+            "capabilities": [
+              "dbx-components-angular"
+            ]
+          }
+        ]
+      }
+    ]
+  },
   "devDependencies": {
     "@angular/platform-browser": "22.3.3"
   }

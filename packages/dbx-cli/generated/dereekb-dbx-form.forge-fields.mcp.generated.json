@@ -2576,7 +2576,7 @@
       "produces": "WrapperConfig",
       "arrayOutput": "no",
       "description": "Section wrapper config — attach via a field's `wrappers: []` array for a semantic section with header and optional card elevation.",
-      "example": "dbxForgeSectionWrapper({ headerConfig: { text: 'Contact Details' } })",
+      "example": "dbxForgeSectionWrapper({ headerConfig: { header: 'Contact Details' } })",
       "properties": [
         {
           "name": "type",
@@ -2613,7 +2613,7 @@
       "produces": "WrapperConfig",
       "arrayOutput": "no",
       "description": "Subsection variant of `section-wrapper` — defaults to heading level 4 and `subsection: true`.",
-      "example": "dbxForgeSubsectionWrapper({ headerConfig: { text: 'Options' } })",
+      "example": "dbxForgeSubsectionWrapper({ headerConfig: { header: 'Options' } })",
       "properties": [
         {
           "name": "type",

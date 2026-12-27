@@ -8,7 +8,7 @@ export const FORM_PATTERN_TAG_PICKER: ExamplePattern = {
   snippets: {
     minimal: `dbxForgeSearchableStringChipField({
   key: 'tags',
-  props: { search: (text) => searchTags(text), displayForValue: (values) => of(values.map(valueAsDisplay)) }
+  props: { search: (text) => searchTags(text), displayForValue: (values) => of(values.map((x) => ({ ...x, label: x.value }))) }
 })`,
     brief: `const tagField = dbxForgeSearchableStringChipField({
   key: 'tags',
@@ -16,30 +16,29 @@ export const FORM_PATTERN_TAG_PICKER: ExamplePattern = {
   hint: 'Type to search or add a new tag',
   props: {
     search: (text) => searchTags(text),
-    displayForValue: (values) => of(values.map(valueAsDisplay))
+    displayForValue: (values) => of(values.map((x) => ({ ...x, label: x.value })))
   }
 });`,
-    full: `import { dbxForgeSearchableStringChipField } from '@dereekb/dbx-form';
-import { of } from 'rxjs';
+    full: `import { dbxForgeSearchableStringChipField, dbxForgeTextField } from '@dereekb/dbx-form';
+import { type FormConfig } from '@ng-forge/dynamic-forms';
+import { type Observable, map, of } from 'rxjs';
 
-const searchTags = (text: string) => inject(TagService).search(text);
-const valueAsDisplay = (v: string) => ({ value: v, label: v });
-
-export const articleFormConfig: FormConfig<ArticleValue> = {
-  fields: [
-    dbxForgeTextField({ key: 'title', required: true }),
-    dbxForgeSearchableStringChipField({
-      key: 'tags',
-      label: 'Tags',
-      hint: 'Type to search or add a new tag',
-      props: {
-        search: searchTags,
-        displayForValue: (values) => of(values.map(valueAsDisplay)),
-        allowStringValues: true
-      }
-    })
-  ]
-};
+export function articleFormConfig(searchTags: (text: string) => Observable<string[]>): FormConfig {
+  return {
+    fields: [
+      dbxForgeTextField({ key: 'title', required: true }),
+      dbxForgeSearchableStringChipField({
+        key: 'tags',
+        label: 'Tags',
+        hint: 'Type to search or add a new tag',
+        props: {
+          search: (text) => searchTags(text).pipe(map((tags) => tags.map((value) => ({ value })))),
+          displayForValue: (values) => of(values.map((x) => ({ ...x, label: x.value })))
+        }
+      })
+    ]
+  };
+}
 
 export interface ArticleValue {
   readonly title: string;

@@ -13,8 +13,9 @@ export const FORM_PATTERN_DATE_RANGE_FILTER: ExamplePattern = {
   end: { key: 'to', label: 'To' }
 });`,
     full: `import { dbxForgeDateRangeRow, dbxForgeTextField } from '@dereekb/dbx-form';
+import { type FormConfig } from '@ng-forge/dynamic-forms';
 
-export const filterFormConfig: FormConfig<FilterValue> = {
+export const filterFormConfig: FormConfig = {
   fields: [
     dbxForgeTextField({ key: 'q', label: 'Search' }),
     dbxForgeDateRangeRow({

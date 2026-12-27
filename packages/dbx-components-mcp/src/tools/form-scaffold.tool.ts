@@ -49,7 +49,7 @@ const DBX_FORM_SCAFFOLD_TOOL: Tool = {
       },
       wrapInSection: {
         type: 'boolean',
-        description: "When true, wraps all fields in a `dbxForgeSectionWrapper` via the first field's `wrappers: []`. Defaults to false.",
+        description: 'When true, puts all fields in one `dbxForgeContainer` with a `dbxForgeSectionWrapper`. Defaults to false.',
         default: false
       }
     },
@@ -167,13 +167,13 @@ function renderFieldCall(spec: FieldSpec): string {
   return `${spec.field.factoryName}(${base})`;
 }
 
-function groupImportsBySource(specs: readonly FieldSpec[]): readonly string[] {
-  const names = new Set<string>();
+function groupImportsBySource(specs: readonly FieldSpec[], wrapInSection: boolean): readonly string[] {
+  const names = new Set<string>(wrapInSection ? ['dbxForgeContainer', 'dbxForgeSectionWrapper'] : []);
   for (const spec of specs) {
     names.add(spec.field.factoryName);
   }
   const sorted = Array.from(names).sort((a, b) => a.localeCompare(b));
-  return [`import { ${sorted.join(', ')} } from '@dereekb/dbx-form';`];
+  return [`import { ${sorted.join(', ')} } from '@dereekb/dbx-form';`, `import { type FormConfig } from '@ng-forge/dynamic-forms';`];
 }
 
 function renderValueInterface(valueTypeName: string, properties: readonly ValuePropertyInfo[]): string {
@@ -195,25 +195,18 @@ function renderFieldsArray(specs: readonly FieldSpec[], wrapInSection: boolean):
     if (calls.length === 0) {
       return `[]`;
     }
-    const first = calls[0];
-    const rest = calls.slice(1);
-    const wrappedFirst = `{ ...${first}, wrappers: [dbxForgeSectionWrapper({ headerConfig: { text: 'Section' } })] }`;
-    const all = [wrappedFirst, ...rest];
-    return `[\n    ${all.join(',\n    ')}\n  ]`;
+    return `[\n    dbxForgeContainer({\n      fields: [\n        ${calls.join(',\n        ')}\n      ],\n      wrappers: [dbxForgeSectionWrapper({ headerConfig: { header: 'Section' } })]\n    })\n  ]`;
   }
   return `[\n    ${calls.join(',\n    ')}\n  ]`;
 }
 
 function renderScaffold(specs: readonly FieldSpec[], valueTypeName: string, wrapInSection: boolean): string {
-  const importLines = [...groupImportsBySource(specs)];
-  if (wrapInSection) {
-    importLines[0] = importLines[0].replace("} from '@dereekb/dbx-form';", ", dbxForgeSectionWrapper } from '@dereekb/dbx-form';");
-  }
+  const importLines = groupImportsBySource(specs, wrapInSection);
   const properties = specs.map((s) => inferValueProperty(s)).filter((p): p is ValuePropertyInfo => p !== undefined);
   const fieldsLiteral = renderFieldsArray(specs, wrapInSection);
   const valueInterface = renderValueInterface(valueTypeName, properties);
 
-  const lines: string[] = [...importLines, '', `export const formConfig: FormConfig<${valueTypeName}> = {`, `  fields: ${fieldsLiteral}`, `};`, '', valueInterface];
+  const lines: string[] = [...importLines, '', `export const formConfig: FormConfig = {`, `  fields: ${fieldsLiteral}`, `};`, '', valueInterface];
   return lines.join('\n');
 }
 

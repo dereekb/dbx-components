@@ -1060,8 +1060,8 @@ export const FORM_FIELDS: readonly FormFieldInfo[] = [
       headerConfig: { name: 'headerConfig', type: 'DbxSectionHeaderConfig', description: 'Header text and heading level.', required: true },
       elevate: { name: 'elevate', type: 'boolean', description: 'Apply elevated card styling.', required: false }
     },
-    example: `dbxForgeSectionWrapper({ headerConfig: { text: 'Contact Details' } })`,
-    minimalExample: `dbxForgeSectionWrapper({ headerConfig: { text: 'X' } })`
+    example: `dbxForgeSectionWrapper({ headerConfig: { header: 'Contact Details' } })`,
+    minimalExample: `dbxForgeSectionWrapper({ headerConfig: { header: 'X' } })`
   },
   {
     slug: 'subsection-wrapper',
@@ -1075,8 +1075,8 @@ export const FORM_FIELDS: readonly FormFieldInfo[] = [
     config: {
       headerConfig: { name: 'headerConfig', type: 'DbxSectionHeaderConfig', description: 'Subsection header configuration.', required: true }
     },
-    example: `dbxForgeSubsectionWrapper({ headerConfig: { text: 'Options' } })`,
-    minimalExample: `dbxForgeSubsectionWrapper({ headerConfig: { text: 'X' } })`
+    example: `dbxForgeSubsectionWrapper({ headerConfig: { header: 'Options' } })`,
+    minimalExample: `dbxForgeSubsectionWrapper({ headerConfig: { header: 'X' } })`
   },
   {
     slug: 'style-wrapper',
