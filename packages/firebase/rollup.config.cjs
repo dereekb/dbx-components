@@ -21,7 +21,8 @@ const options = {
   extractLicenses: true,
   assets: [
     { glob: 'packages/firebase/README.md', input: '.', output: '.' },
-    { glob: 'LICENSE', input: '.', output: '.' }
+    { glob: 'LICENSE', input: '.', output: '.' },
+    { glob: '**/*.md', input: 'packages/firebase/refs', output: 'refs' }
   ]
 };
 

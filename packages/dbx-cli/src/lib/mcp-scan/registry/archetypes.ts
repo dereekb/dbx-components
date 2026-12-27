@@ -256,7 +256,7 @@ export const MODEL_ARCHETYPES: readonly ModelArchetypeInfo[] = [
       isEventLog: false
     },
     axes: {},
-    implementationPointers: ['Read: `dbx__guide__new-model`', 'Use the `root` collection-factory shape (`firestoreContext.firestoreCollection`).']
+    implementationPointers: ['Read: the `dbx-new-model` guide', 'Use the `root` collection-factory shape (`firestoreContext.firestoreCollection`).']
   },
   {
     slug: 'sub-collection-entity',
@@ -274,7 +274,7 @@ export const MODEL_ARCHETYPES: readonly ModelArchetypeInfo[] = [
       isEventLog: false
     },
     axes: {},
-    implementationPointers: ['Use the `sub-collection` collection-factory shape (`firestoreContext.firestoreCollectionWithParent`).', 'Read: `dbx__guide__new-model`']
+    implementationPointers: ['Use the `sub-collection` collection-factory shape (`firestoreContext.firestoreCollectionWithParent`).', 'Read: the `dbx-new-model` guide']
   },
   {
     slug: 'single-item-sub',
@@ -544,7 +544,7 @@ export const MODEL_ARCHETYPES: readonly ModelArchetypeInfo[] = [
       syncMode: ['pull-on-demand']
     },
     axes: {},
-    implementationPointers: ['Use the `system_m` cluster to register the converter + `*SystemData` interface.', 'Read: `dbx__guide__new-model-checklist`.']
+    implementationPointers: ['Use the `system_m` cluster to register the converter + `*SystemData` interface.', 'Read: the `dbx-new-model` guide']
   },
 
   // === Framework family — dbx-lib reference patterns ===

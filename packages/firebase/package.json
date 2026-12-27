@@ -20,6 +20,43 @@
       "default": "./manifest/index.esm.js"
     }
   },
+  "dbxClaude": {
+    "refs": [
+      {
+        "name": "dbx-new-model",
+        "triggers": [
+          {
+            "words": [
+              "new model",
+              "new firestore model",
+              "add model",
+              "new model checklist",
+              "model group checklist",
+              "crud functions checklist"
+            ],
+            "capabilities": [
+              "dbx-components"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "dbx-firestore-rules",
+        "triggers": [
+          {
+            "words": [
+              "firestore rules",
+              "security rules",
+              "firestore permission"
+            ],
+            "capabilities": [
+              "dbx-components"
+            ]
+          }
+        ]
+      }
+    ]
+  },
   "peerDependencies": {
     "@dereekb/date": "14.36.0",
     "@dereekb/model": "14.36.0",

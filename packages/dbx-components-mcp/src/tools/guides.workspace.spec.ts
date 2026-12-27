@@ -18,7 +18,7 @@ const WORKSPACE_ROOT = resolve(fileURLToPath(import.meta.url), '../../../../..')
  * `dbx_css_token_lookup value="#fff" role="surface"`. The names of dbx-claude
  * skills start with `dbx__` and are not tools.
  */
-const TOOL_CALL_PATTERN = /\b(dbx_(?!_)[a-z0-9_]+)(\*?)((?:\s+[a-zA-Z]+=(?:"[^"]*"|\[[^\]]*\]|[^\s`]+))*)/g;
+const TOOL_CALL_PATTERN = /\b(dbx_(?!_)[a-z0-9_]+)(\*?)((?:\s+[a-zA-Z_]+=(?:"[^"]*"|\[[^\]]*\]|[^\s`]+))*)/g;
 
 /**
  * Lists the tools and arguments a text names that do not exist.
@@ -31,7 +31,7 @@ function findUnknownToolCalls(text: string, tools: readonly DbxTool[]): readonly
   return Array.from(text.matchAll(TOOL_CALL_PATTERN)).flatMap(([, name, wildcard, args]) => {
     const matches = tools.map((tool) => tool.definition).filter((x) => (wildcard ? x.name.startsWith(name) : x.name === name));
     const known = new Set(matches.flatMap((x) => Object.keys(x.inputSchema.properties ?? {})));
-    const unknownArgs = Array.from(args.matchAll(/\s([a-zA-Z]+)=/g), ([, arg]) => arg).filter((arg) => !known.has(arg));
+    const unknownArgs = Array.from(args.matchAll(/\s([a-zA-Z_]+)=/g), ([, arg]) => arg).filter((arg) => !known.has(arg));
     return matches.length === 0 ? [`${name}${wildcard}`] : unknownArgs.map((arg) => `${name} ${arg}=`);
   });
 }
@@ -66,11 +66,17 @@ describe('guides of this repository', () => {
     expect(problems).toEqual([]);
   });
 
+  it('should answer one search for an encoded array field with the factories and the model guide', async () => {
+    const { catalog } = await callDbxTool(tools, 'dbx_search', { query: 'encoded array field' });
+    expect(catalog?.served).toEqual(expect.arrayContaining(['model-snapshot-field/firestore-encoded-array', 'model-snapshot-field/firestore-object-array', 'guide/dbx-new-model/model-definition#choosing-a-field-factory-for-an-array']));
+  });
+
   it.each([
     ['`dbx_css_token_lookup value="#fff" role="surface"`', []],
     ['Any `dbx_route_*` tool, and the skill dbx__guide__x.', []],
     ['`dbx_search query="a" areas=["css", "model"]`', []],
     ['`dbx_css_token_lookup value="#fff" colour=red`', ['dbx_css_token_lookup colour=']],
+    ['`dbx_model_store_scaffold model_name="Thing" model_kind="x"`', ['dbx_model_store_scaffold model_kind=']],
     ['Use dbx_css_lookup and `dbx_paint_*`.', ['dbx_css_lookup', 'dbx_paint_*']]
   ])('should notice what does not exist in %s', (text, problems) => {
     expect(findUnknownToolCalls(text, tools)).toEqual(problems);

@@ -547,11 +547,11 @@
     "whatItFlags": "`@dbxModelFirebaseIndexModel` references a type the identity resolver does not know about.",
     "whenItApplies": "When the model name on the tag does not resolve to a `firestoreModelIdentity(...)` declaration in the scanned project.",
     "whenItDoesNotApply": "Models whose identity lives in an upstream package not included in the scan globs — extend the scan config instead.",
-    "canonicalFix": "Either fix the typo or add a `firestoreModelIdentity('<short>', '<plural>')` declaration in the component.",
+    "canonicalFix": "Either fix the typo or add a `firestoreModelIdentity('<modelType>', '<collectionName>')` declaration in the component.",
     "seeAlso": [
       {
         "kind": "doc",
-        "target": "dbx__guide__new-model"
+        "target": "dbx-new-model"
       }
     ]
   },

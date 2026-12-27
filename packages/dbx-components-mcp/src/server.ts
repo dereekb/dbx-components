@@ -123,7 +123,7 @@ Model-extension validators (walk a downstream app to verify wiring):
 - model_fixture — list/lookup/validate/scaffold/forward an app's \`src/test/fixture.ts\` (TestContextFixture/Instance triplets)
 - model_test — \`dbx_model_test_list_app\` lists an API's crud / scenario specs and the path for a new one ("where do I add this test?"); \`dbx_model_test_tree\` / \`dbx_model_test_search\` read one spec file
 
-Fall back to dbx-components prose skills only for what no guide here covers, e.g. Firestore security rules and the design of a model.
+Fall back to dbx-components prose skills only for what no guide here covers, e.g. the design of a model.
 
 The catalogs are also resources: list them for the URIs, e.g. \`dbx://form/fields/{slug}\` or \`dbx://token/css-var/{cssVariable}\`.`;
 
