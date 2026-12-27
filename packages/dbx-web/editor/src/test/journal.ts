@@ -5,7 +5,7 @@ import { BehaviorSubject, map } from 'rxjs';
 import { type DbxEditorApplied, type DbxEditorApplyResult, type DbxEditorChange, type DbxEditorChangeset, type DbxEditorChangesetId, type DbxEditorDocumentSource, type DbxEditorEntry, type DbxEditorRefused, dbxEditorRefused, type DbxEditorSaveResult, type DbxEditorSnapshot } from '../lib/editor';
 import { type DbxEditorSaveMode, type DbxEditorStatus } from '../lib/editor.session';
 import { DbxEditorStore } from '../lib/editor.store';
-import { waitMs } from './server';
+import { type TestBackupKeeper, waitMs } from './server';
 
 // MARK: Document
 /**
@@ -83,8 +83,15 @@ function runTestListChange(list: TestList, change: TestListChange): DbxEditorApp
  *
  * - `before`: it never arrives.
  * - `after`: it is stored, and the answer is lost.
+ * - `closed-before`: it never arrives, and the tab is closed before it can tell. So the editor hears nothing at all.
+ * - `closed-after`: it is stored, and the tab is closed before the answer.
  */
-export type TestJournalTrouble = 'before' | 'after';
+export type TestJournalTrouble = 'before' | 'after' | 'closed-before' | 'closed-after';
+
+/**
+ * What a save comes to whose tab is closed.
+ */
+const NEVER_ANSWERED = new Promise<never>(() => undefined);
 
 export interface TestJournalServerConfig {
   /**
@@ -158,6 +165,8 @@ export class TestJournalServer {
 
     if (trouble === 'before') {
       throw new Error('offline');
+    } else if (trouble === 'closed-before') {
+      await NEVER_ANSWERED;
     }
 
     const refused = this._stored.has(changeset.id) ? undefined : this._run(changeset);
@@ -165,6 +174,8 @@ export class TestJournalServer {
 
     if (trouble === 'after') {
       throw new Error('offline');
+    } else if (trouble === 'closed-after') {
+      await NEVER_ANSWERED;
     }
 
     return refused ?? { ok: true, snapshot: this.snapshot$.value, entries: this._stored.get(changeset.id) };
@@ -302,17 +313,32 @@ export class TestListEditor {
 }
 
 /**
+ * What {@link openTestListEditor} opens, and what its server can do.
+ */
+export interface OpenTestListEditorConfig extends TestJournalServerConfig {
+  /**
+   * The server of another editor. None = it gets its own.
+   */
+  readonly server?: Maybe<TestJournalServer>;
+  /**
+   * None = nothing is kept.
+   */
+  readonly backupKeeper?: Maybe<TestBackupKeeper<TestListEdit, TestListUndo>>;
+}
+
+/**
  * Opens an editor and waits until the list is on show.
  *
  * @param saveMode - When it saves.
- * @param config - What its server can do.
+ * @param config - What its server can do, and what it shares with another editor.
  * @returns The editor.
  */
-export async function openTestListEditor(saveMode: DbxEditorSaveMode, config?: TestJournalServerConfig): Promise<TestListEditor> {
-  const server = new TestJournalServer(config ?? {});
+export async function openTestListEditor(saveMode: DbxEditorSaveMode, config?: OpenTestListEditorConfig): Promise<TestListEditor> {
+  const server = config?.server ?? new TestJournalServer(config ?? {});
   const store = TestBed.runInInjectionContext(() => new DbxEditorStore<TestList, TestListEdit, TestListUndo>());
 
   store.setSaveMode(saveMode);
+  store.setBackupKeeper(config?.backupKeeper);
   store.setSource(server.source());
   await waitMs(1);
 

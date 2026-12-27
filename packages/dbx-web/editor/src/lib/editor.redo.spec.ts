@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { filter } from 'rxjs';
 import { type ArrayOrValue, asArray } from '@dereekb/util';
-import { openTestListEditor, TEST_LIST, type TestJournalServerConfig, type TestListEditor } from '../test/journal';
-import { waitMs } from '../test/server';
+import { openTestListEditor, type OpenTestListEditorConfig, TEST_LIST, type TestJournalServerConfig, type TestJournalTrouble, type TestListEdit, type TestListEditor, type TestListUndo } from '../test/journal';
+import { TestBackupKeeper, waitMs } from '../test/server';
 import { type DbxEditorReplaced } from './editor';
-import { type DbxEditorSaveMode } from './editor.session';
+import { type DbxEditorBackup, type DbxEditorSaveMode } from './editor.session';
 
 /**
  * How many random orders of events each case runs.
@@ -18,7 +18,7 @@ function contentOf(rows: Readonly<Record<string, string>>): string {
 describe.each<DbxEditorSaveMode>(['manual', 'each'])('redo and news in %s mode', (mode) => {
   const opened: TestListEditor[] = [];
 
-  async function open(config?: TestJournalServerConfig): Promise<TestListEditor> {
+  async function open(config?: OpenTestListEditorConfig): Promise<TestListEditor> {
     const editor = await openTestListEditor(mode, config);
     opened.push(editor);
     return editor;
@@ -304,6 +304,141 @@ describe.each<DbxEditorSaveMode>(['manual', 'each'])('redo and news in %s mode',
     expect(x.server.rows).toEqual({ 'r-0': 'zero', 'r-2': 'same' });
     expect([x.status.problems, x.status.unsaved, x.status.undo]).toEqual([[], [], undefined]);
     expect(x.server.entries$.value).toHaveLength(1);
+  });
+
+  // MARK: A tab that closed during a save
+  interface ClosedTabInput {
+    readonly trouble: TestJournalTrouble;
+    readonly config?: TestJournalServerConfig;
+    /**
+     * What is saved before that.
+     */
+    readonly before?: (x: TestListEditor) => Promise<unknown>;
+    /**
+     * Begins the save that gets no answer, and what is done while it is out.
+     */
+    readonly during: (x: TestListEditor) => Promise<unknown>;
+    /**
+     * Changes what the first tab kept.
+     */
+    readonly change?: (backup: DbxEditorBackup<TestListEdit, TestListUndo>) => DbxEditorBackup<TestListEdit, TestListUndo>;
+  }
+
+  /**
+   * Closes a tab during a save, and opens the list in another one.
+   *
+   * @param input - What was done in the first tab.
+   * @returns The editor in the second tab, which offers what the first one left.
+   */
+  async function openAfterClosedTab(input: ClosedTabInput): Promise<TestListEditor> {
+    const { trouble, config, before, during, change } = input;
+    const backupKeeper = new TestBackupKeeper<TestListEdit, TestListUndo>();
+    const closed = await open({ ...config, backupKeeper });
+    await before?.(closed);
+    await closed.settle();
+
+    closed.server.troubles.push(trouble);
+    await during(closed);
+    closed.store.ngOnDestroy();
+    await waitMs(5);
+
+    if (change != null) {
+      backupKeeper.texts = backupKeeper.backups.map((x) => JSON.stringify(change(x)));
+    }
+
+    const x = await open({ ...config, backupKeeper, server: closed.server });
+    expect(x.status.backup?.visits).toBe(1);
+    return x;
+  }
+
+  describe.each<TestJournalTrouble>(['closed-after', 'closed-before'])('restoring what a closed tab left during a save (%s)', (trouble) => {
+    const isStored = trouble === 'closed-after';
+
+    async function restore(x: TestListEditor): Promise<void> {
+      expect((await x.store.restoreBackup()).ok).toBe(true);
+      await x.settle();
+      expect([x.server.wrong, x.status.problems, x.status.unsaved]).toEqual([[], [], []]);
+      expect(x.rows).toEqual(x.server.rows);
+    }
+
+    async function undoSent(x: TestListEditor): Promise<void> {
+      await setAndSend(x, 'r-1', 'mine');
+      await waitMs(5);
+      expect((await x.store.undo()).ok).toBe(true);
+    }
+
+    it.each([false, true])('should take back the change that was sent (somebody else saved since: %s)', async (isChangedSince) => {
+      const x = await openAfterClosedTab({ trouble, during: undoSent });
+
+      if (isChangedSince) {
+        x.server.editByOther([{ op: 'set', id: 'r-2', text: 'theirs' }]);
+        await waitMs(1);
+      }
+
+      await restore(x);
+      expect(x.server.rows).toEqual(isChangedSince ? { ...TEST_LIST.rows, 'r-2': 'theirs' } : TEST_LIST.rows);
+      expect(x.server.entries$.value.filter((y) => y.by === 'person').map((y) => y.state)).toEqual(isStored ? ['undone'] : []);
+    });
+
+    it('should keep what was made after the change that was taken back', async () => {
+      const x = await openAfterClosedTab({
+        trouble,
+        during: async (y) => {
+          await undoSent(y);
+          void y.store.commit({ edits: [{ op: 'set', id: 'r-2', text: 'later' }] });
+          await waitMs(1);
+        }
+      });
+      await restore(x);
+      expect(x.server.rows).toEqual({ ...TEST_LIST.rows, 'r-2': 'later' });
+    });
+
+    it.each([false, true])('should make again what the sent change took back (the app answers redo: %s)', async (canRedo) => {
+      const x = await openAfterClosedTab({
+        trouble,
+        config: { canRedo },
+        before: (y) => y.store.commit({ edits: [{ op: 'set', id: 'r-1', text: 'mine' }] }),
+        during: async (y) => {
+          void y.store.undo().then(() => (mode === 'manual' ? y.store.save() : undefined));
+          await waitMs(5);
+          expect((await y.store.redo()).ok).toBe(true);
+        }
+      });
+      await restore(x);
+      expect(x.server.rows).toEqual({ ...TEST_LIST.rows, 'r-1': 'mine' });
+    });
+
+    it('should restore a backup that does not say what was taken back as before', async () => {
+      const x = await openAfterClosedTab({
+        trouble,
+        during: undoSent,
+        change: ({ sent, ...backup }) => ({ ...backup, sent: sent == null ? undefined : { id: sent.id, baseRevision: sent.baseRevision, count: sent.count } })
+      });
+      expect((await x.store.restoreBackup()).ok).toBe(true);
+      await x.settle();
+      expect(x.status.problems.map((y) => y.refusal.message)).toEqual(['There is no entry step-1.']);
+      expect(x.rows).toEqual({ ...TEST_LIST.rows, 'r-1': 'mine' });
+    });
+
+    if (mode === 'manual') {
+      it('should take back only what was taken back of several changes in one save', async () => {
+        const x = await openAfterClosedTab({
+          trouble,
+          during: async (y) => {
+            await y.store.commit({ edits: [{ op: 'set', id: 'r-0', text: 'kept' }] });
+            await y.store.commit({ edits: [{ op: 'set', id: 'r-1', text: 'mine' }] });
+            await y.store.commit({ edits: [{ op: 'add', text: 'new' }] });
+            void y.store.save();
+            await waitMs(5);
+            expect(await y.press('undo', 2)).toEqual({ count: 2, refused: [] });
+          }
+        });
+        expect(x.status.backup?.changes).toHaveLength(5);
+        await restore(x);
+        expect(x.server.rows).toEqual({ ...TEST_LIST.rows, 'r-0': 'kept' });
+        expect(x.server.entries$.value.map((y) => y.state)).toEqual(isStored ? ['applied', 'undone', 'undone'] : ['applied']);
+      });
+    }
   });
 
   // MARK: At random

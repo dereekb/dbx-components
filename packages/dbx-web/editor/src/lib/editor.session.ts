@@ -142,6 +142,24 @@ export interface DbxEditorProblem<E, U = unknown> {
 export type DbxEditorVisitId = string;
 
 /**
+ * A change of a {@link DbxEditorBackup} that takes back one of those that were sent. That one had no entry yet, since only the answer of its save tells it.
+ */
+export interface DbxEditorBackupTakenBack {
+  /**
+   * The index of the change that takes it back, in the backup's changes.
+   */
+  readonly index: number;
+  /**
+   * The index of the sent change that is taken back.
+   */
+  readonly sentIndex: number;
+  /**
+   * Whether it makes something again that the sent change took out of the document.
+   */
+  readonly isRemake?: Maybe<boolean>;
+}
+
+/**
  * A changeset that was sent and had no answer when its visit ended, so it may have been stored.
  */
 export interface DbxEditorBackupSent {
@@ -151,6 +169,10 @@ export interface DbxEditorBackupSent {
    * How many of the backup's changes it holds. They are the first ones.
    */
   readonly count: number;
+  /**
+   * Those of its changes that were taken back while it was out. None = nothing was, or an older version of the editor kept the backup.
+   */
+  readonly takenBack?: Maybe<readonly DbxEditorBackupTakenBack[]>;
 }
 
 /**

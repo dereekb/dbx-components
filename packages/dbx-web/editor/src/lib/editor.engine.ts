@@ -28,7 +28,20 @@ import {
   type DbxEditorUndone,
   dbxEditorRefused
 } from './editor';
-import { type DbxEditorAnswerWhen, type DbxEditorBackup, type DbxEditorBackupKeeper, type DbxEditorCommitInput, type DbxEditorCommitResult, type DbxEditorDraft, type DbxEditorDraftInput, type DbxEditorProblem, type DbxEditorProblemId, type DbxEditorSaveMode, type DbxEditorVisitId } from './editor.session';
+import {
+  type DbxEditorAnswerWhen,
+  type DbxEditorBackup,
+  type DbxEditorBackupKeeper,
+  type DbxEditorBackupSent,
+  type DbxEditorCommitInput,
+  type DbxEditorCommitResult,
+  type DbxEditorDraft,
+  type DbxEditorDraftInput,
+  type DbxEditorProblem,
+  type DbxEditorProblemId,
+  type DbxEditorSaveMode,
+  type DbxEditorVisitId
+} from './editor.session';
 import {
   type DbxEditorEngineDocumentState,
   type DbxEditorEngineDraft,
@@ -92,6 +105,42 @@ function dbxEditorChangedSince(): DbxEditorRefused {
  */
 function dbxEditorTakenBackAlready(): DbxEditorRefused {
   return dbxEditorRefused({ code: 'EDITOR_TAKEN_BACK_ALREADY', message: 'It was taken back already.' });
+}
+
+/**
+ * What is left of a backup when nothing of what was sent is stored. A sent change and the one that takes it back cancel out then, as in an open editor.
+ *
+ * @param backup - The backup.
+ * @returns The changes to run again, in order.
+ */
+function dbxEditorBackupChangesNotStored<E, U>(backup: DbxEditorBackup<E, U>): readonly DbxEditorChange<E, U>[] {
+  const cancelled = new Set(backup.sent?.takenBack?.flatMap((x) => [x.index, x.sentIndex]));
+  return backup.changes.filter((_, i) => !cancelled.has(i));
+}
+
+/**
+ * What is left of a backup when everything that was sent is stored. A change that takes a stored one back named a step of the closed editor, and now names the entry that the step became.
+ *
+ * @param backup - The backup.
+ * @param sent - What was sent.
+ * @param answer - What the save of it came to.
+ * @returns The changes to run again, in order.
+ */
+function dbxEditorBackupChangesAfterSave<D, E, U>(backup: DbxEditorBackup<E, U>, sent: DbxEditorBackupSent, answer: DbxEditorSaved<D, E, U>): readonly DbxEditorChange<E, U>[] {
+  // what makes something again took back an entry that was known before, so it names the right one already
+  const sentIndexes = new Map(sent.takenBack?.flatMap((x) => (x.isRemake ? [] : [[x.index, x.sentIndex] as const])));
+
+  return backup.changes.slice(sent.count).map((change, i) => {
+    const sentIndex = sentIndexes.get(sent.count + i);
+    let result = change;
+
+    if (sentIndex != null && change.type === 'revert') {
+      const entry = answer.entries?.[sentIndex] ?? { ...change.entry, id: `${sent.id}/${sentIndex}`, at: answer.snapshot.savedAt };
+      result = { ...change, entry: { ...entry, undo: entry.undo ?? change.entry.undo } };
+    }
+
+    return result;
+  });
 }
 
 /**
@@ -1632,8 +1681,9 @@ export class DbxEditorEngine<D, E, U> {
 
     if (backupKeeper != null && saved != null) {
       if (changes.length > 0) {
-        const count = outbox?.stepIds.length ?? 0;
-        const sent = outbox != null && count > 0 ? { id: outbox.changeset.id, baseRevision: outbox.changeset.baseRevision, count } : undefined;
+        const sentIds = outbox?.stepIds ?? [];
+        const takenBack = steps.flatMap(({ takesBack, isRemake }, index) => (takesBack != null && sentIds.includes(takesBack) ? [{ index, sentIndex: sentIds.indexOf(takesBack), isRemake }] : []));
+        const sent: Maybe<DbxEditorBackupSent> = outbox != null && sentIds.length > 0 ? { id: outbox.changeset.id, baseRevision: outbox.changeset.baseRevision, count: sentIds.length, takenBack } : undefined;
 
         this._hasBackup = true;
         backupKeeper.write(this.source.id, { visit: this.visit, baseRevision: saved.revision, at: new Date(), changes, sent });
@@ -1686,14 +1736,14 @@ export class DbxEditorEngine<D, E, U> {
   }
 
   /**
-   * The changes of a backup without those that were stored after all. What was sent when its visit ended is asked for with the same id.
+   * The changes of a backup without those that were stored after all, and with nothing that names a step of its visit. What was sent when the visit ended is asked for with the same id.
    *
    * @param backup - The backup.
    * @returns The changes, or why it could not be found out.
    */
   private async _unstoredChangesOf(backup: DbxEditorBackup<E, U>): Promise<readonly DbxEditorChange<E, U>[] | DbxEditorRefused> {
     const { sent, changes } = backup;
-    let result: readonly DbxEditorChange<E, U>[] | DbxEditorRefused = changes;
+    let result: readonly DbxEditorChange<E, U>[] | DbxEditorRefused = dbxEditorBackupChangesNotStored(backup);
 
     if (sent != null && this._state.saved?.revision !== sent.baseRevision) {
       try {
@@ -1701,7 +1751,7 @@ export class DbxEditorEngine<D, E, U> {
 
         if (answer.ok) {
           await this._receive(answer.snapshot);
-          result = changes.slice(sent.count);
+          result = dbxEditorBackupChangesAfterSave(backup, sent, answer);
         }
       } catch (e) {
         result = dbxEditorRefused({ code: 'EDITOR_BACKUP_NOT_CHECKED', message: readErrorMessage(e) });

@@ -124,7 +124,7 @@ export class TestServer {
       entries$: this.entries$,
       nodeOf: input?.nodeOf ?? testPageNodeOf,
       editsForMove: input?.editsForMove ?? testEditsForMove,
-      labelForMove: input?.labelForMove,
+      ...(input?.labelForMove == null ? undefined : { labelForMove: input.labelForMove }),
       ...(input?.hasNoPlaces ? undefined : { placeOf: testPlaceOf }),
       apply: async ({ document, change }) => {
         if (input?.applyMs) {
@@ -233,14 +233,14 @@ export class TestServer {
 /**
  * Keeps backups as text, as a browser does.
  */
-export class TestBackupKeeper implements DbxEditorBackupKeeper<TestEdit, TestUndo> {
+export class TestBackupKeeper<E = TestEdit, U = TestUndo> implements DbxEditorBackupKeeper<E, U> {
   texts: readonly string[] = [];
 
-  async read(): Promise<readonly DbxEditorBackup<TestEdit, TestUndo>[]> {
+  async read(): Promise<readonly DbxEditorBackup<E, U>[]> {
     return this.backups;
   }
 
-  write(_documentId: DbxEditorDocumentId, backup: DbxEditorBackup<TestEdit, TestUndo>): void {
+  write(_documentId: DbxEditorDocumentId, backup: DbxEditorBackup<E, U>): void {
     this.texts = [...this._textsWithout(backup.visit), JSON.stringify(backup)];
   }
 
@@ -248,14 +248,14 @@ export class TestBackupKeeper implements DbxEditorBackupKeeper<TestEdit, TestUnd
     this.texts = this._textsWithout(visit);
   }
 
-  get backups(): readonly DbxEditorBackup<TestEdit, TestUndo>[] {
+  get backups(): readonly DbxEditorBackup<E, U>[] {
     return this.texts.map((x) => {
-      const backup = JSON.parse(x) as DbxEditorBackup<TestEdit, TestUndo>;
+      const backup = JSON.parse(x) as DbxEditorBackup<E, U>;
       return { ...backup, at: new Date(backup.at) };
     });
   }
 
   private _textsWithout(visit: string): readonly string[] {
-    return this.texts.filter((x) => (JSON.parse(x) as DbxEditorBackup<TestEdit, TestUndo>).visit !== visit);
+    return this.texts.filter((x) => (JSON.parse(x) as DbxEditorBackup<E, U>).visit !== visit);
   }
 }
