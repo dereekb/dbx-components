@@ -1,6 +1,6 @@
 ---
 name: package-refs
-description: "How a package ships its own agent docs (dbx-claude refs) inside its npm package, so the doc an agent reads matches the installed version. Covers the layout (`refs/<name>/REF.md` plus flat `references/<doc>.md` sub-docs), the `package.json` `dbxClaude.refs` declaration (only `name` + `triggers`; packages can only suggest), the rollup asset line, embedding the same files in a CLI bundle with `?raw` imports and an esbuild `.md` text loader, the shared `<cli> docs [topic]` command (`createPackageRefsDocsCommand`, renamable with `commandName` because `runCli` app CLIs reserve `docs` for the app API's docs), the `validatePackageRefs` spec, how dbx-claude discovers and resolves package refs (`references.packages`, precedence, ids, shadowing), and moving a bundled dbx-claude ref into its package. Also package services: the names-only service definitions (`services/<id>.json` + `dbxClaude.services`) of the external services and config a package's code reads, their field reference, the rollup / `ng-package.json` asset lines, and verifying them with `dbx-claude services check`. Also the release migration notes `@dereekb/util` ships (`migration-notes/<version>.json` + `dbxClaude.migrationNotes`): editing a record, writing a `detect` check, and dropping a note. Ships with `@dereekb/dbx-cli`."
+description: "How a package ships its own agent docs (dbx-claude refs) inside its npm package, so the doc an agent reads matches the installed version. Covers the layout (`refs/<name>/REF.md` plus flat `references/<doc>.md` sub-docs), the `package.json` `dbxClaude.refs` declaration (only `name` + `triggers`; packages can only suggest), the rollup / `ng-package.json` asset line, writing text that is public and names docs instead of tool calls, embedding the same files in a CLI bundle with `?raw` imports and an esbuild `.md` text loader, the shared `<cli> docs [topic]` command (`createPackageRefsDocsCommand`, renamable with `commandName` because `runCli` app CLIs reserve `docs` for the app API's docs), the `validatePackageRefs` spec, how dbx-claude discovers and resolves package refs (`references.packages`, precedence, ids, shadowing), and moving a bundled dbx-claude ref into its package. Also package services: the names-only service definitions (`services/<id>.json` + `dbxClaude.services`) of the external services and config a package's code reads, their field reference, the rollup / `ng-package.json` asset lines, and verifying them with `dbx-claude services check`. Also the release migration notes `@dereekb/util` ships (`migration-notes/<version>.json` + `dbxClaude.migrationNotes`): editing a record, writing a `detect` check, and dropping a note. Ships with `@dereekb/dbx-cli`."
 ---
 
 # Package-shipped refs
@@ -23,7 +23,7 @@ and dbx-claude all read them. Never hand-maintain a second copy.
 ```
 packages/<pkg>/
   package.json              # "dbxClaude": { "refs": [ ... ], "services": [ ... ] }
-  rollup.config.cjs         # copies refs/ and services/ into the published package
+  rollup.config.cjs         # or ng-package.json: copies refs/ and services/ into the published package
   services/                 # optional: dbx-claude service definitions
     <id>.json               # one service; "id" = <id>
   refs/
@@ -38,7 +38,7 @@ packages/<pkg>/
 - REF.md frontmatter is `name` + `description`, like a bundled dbx-claude ref. The `description` is what
   an agent sees before it fetches the doc, so name the commands, options and error codes it covers.
 - REF.md lists every sub-doc key (the hub convention). Only `.md` files ship.
-- Cross-link other refs by name (`dbx-claude-ref { ref: 'cli-handoff' }`), never by path or id.
+- Cross-link other refs by name ("the `cli-handoff` ref"), never by path, id or tool call.
 
 ## Declaration: `package.json` → `dbxClaude.refs`
 
@@ -78,6 +78,26 @@ Add one entry to the package's root `rollup.config.cjs` `assets`:
 Nx moves a glob's literal prefix into `input`, so `{ glob: 'packages/<pkg>/refs/**', input: '.', output: '.' }`
 would drop the `refs/` folder name. Use the form above. Nothing else is needed: there is no `files`
 whitelist.
+
+A package built with ng-packagr has no rollup config. Add the entry to the `assets` of its root
+`ng-package.json`, with paths relative to that file:
+
+```json
+{ "glob": "**/*.md", "input": "refs", "output": "refs" }
+```
+
+`tools/scripts/finalize-esm-exports.mjs` runs after each package build and fails when a declared ref has
+no `refs/<name>/REF.md` in `dist`.
+
+## Writing for every reader
+
+The text ships on npm, and more than one tool serves it. An app may read it without dbx-claude.
+
+- **It is public.** No names of private apps, people or customers, no local paths, no session or queue ids.
+- **Name a doc, not a tool call.** Write "see the `dbx-new-model` ref, sub-doc `api-steps`", never
+  `dbx-claude-ref { ... }`. The reader's tool may be a different one.
+- **Do not link to files of this repo.** An app cannot open them. Put a short sample in the text.
+- **Keep sections small.** At most 12,000 characters per section and 30,000 per doc.
 
 ## Embedding in a CLI bundle
 
@@ -134,8 +154,9 @@ the embedded copy cannot go stale.
 
 `validatePackageRefs` checks the declaration, that each REF.md exists with a matching frontmatter
 `name` and a `description`, that every `refs/` folder is declared and every sub-doc is flat and listed
-in REF.md, that the rollup asset entry is present, and (given `embedded`) that the CLI embeds exactly
-the files on disk.
+in REF.md, that the asset entry is present, and (given `embedded`) that the CLI embeds exactly the files
+on disk. The asset entry is looked for in `ng-package.json` when the package has one, otherwise in
+`rollup.config.cjs`. Both report the code `ROLLUP_ASSET_MISSING`; the finding's `path` names the file.
 
 ```ts
 import { validatePackageRefs } from '@dereekb/dbx-cli';
@@ -151,6 +172,11 @@ describe('msgraph-cli package refs', () => {
 
 A package without a CLI drops `embedded`. Trigger contents are not checked here; dbx-claude's doctor
 owns the trigger schema.
+
+`@dereekb/dbx-web`, `@dereekb/dbx-form` and `@dereekb/firebase` have no such spec. The first two cannot
+load `@dereekb/dbx-cli` under the Angular test preset, and `@dereekb/dbx-cli` depends on the third. They
+are validated by path in `packages/dbx-cli/src/lib/package-refs/dbx-cli.package-refs.spec.ts`; add a
+package with the same problem to the list there.
 
 ## How dbx-claude finds them
 
@@ -318,16 +344,22 @@ moves to. For a scaffolded file `detect` is the only way to decide, because apps
 1. Copy `capability/hint/refs/<name>/REF.md` (and `references/`) to `packages/<pkg>/refs/<name>/`,
    correct it against the code, and keep the same name so the bundled id keeps answering.
 2. Port its `config.ts` triggers into the `dbxClaude.refs` entry (drop `delivery` / `tone`).
-3. Wire the rollup line, the CLI embedding and the spec as above.
+3. Wire the asset line, the CLI embedding and the spec as above.
 4. In dbx-claude, replace the bundled REF.md with a short pointer and keep its id slot and triggers
    (bundled ids must stay contiguous). The pointer only shows in projects whose installed package
    predates the shipped ref, so it tells them to upgrade.
+
+**When the name changes.** A package ref replaces a bundled one only when the names are equal, and a ref
+name allows no underscore, so `dbx__guide__firestore-rules` has to become `dbx-firestore-rules`. Until
+dbx-claude maps the old name to the new one, both are suggested. File that mapping as a follow-up in
+dbx-claude, and search this repo for the old name: tool texts and rule catalogs name guides too.
 
 ## Checklist
 
 - [ ] `refs/<name>/REF.md` with frontmatter `name` + `description`; sub-docs flat under `references/` and listed in REF.md
 - [ ] `package.json` `dbxClaude.refs` entry: `name` + specific `triggers`, nothing else
-- [ ] `rollup.config.cjs` asset `{ glob: '**/*.md', input: 'packages/<pkg>/refs', output: 'refs' }`
+- [ ] `rollup.config.cjs` asset `{ glob: '**/*.md', input: 'packages/<pkg>/refs', output: 'refs' }` (ng-packagr: `{ "glob": "**/*.md", "input": "refs", "output": "refs" }` in `ng-package.json`)
+- [ ] The text is public and names docs, not tool calls
 - [ ] CLI only: `?raw` imports, esbuild `.md` text loader, `markdown-raw.d.ts`, `createPackageRefsDocsCommand` in the config commands
 - [ ] A spec asserting `validatePackageRefs(...)` returns `[]`
 - [ ] After a build: `dist/packages/<pkg>/refs/<name>/REF.md` exists and `<cli> docs` lists it

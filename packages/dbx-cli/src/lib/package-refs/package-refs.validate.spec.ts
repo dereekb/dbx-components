@@ -132,6 +132,32 @@ describe('validatePackageRefs()', () => {
     expect(codes()).toEqual([]);
   });
 
+  it('should accept an ng-package.json object asset entry instead of the rollup config', () => {
+    writeCleanPackage();
+    rmSync(join(packageRoot, 'rollup.config.cjs'));
+    write('ng-package.json', JSON.stringify({ assets: [{ glob: '**/*.md', input: './refs/', output: 'refs' }] }));
+    expect(codes()).toEqual([]);
+  });
+
+  it('should accept an ng-package.json string asset entry, and report its absence there', () => {
+    writeCleanPackage();
+    write('ng-package.json', JSON.stringify({ assets: ['./src/**/*.scss', 'refs/**/*.md'] }));
+    expect(codes()).toEqual([]);
+    write('ng-package.json', JSON.stringify({ assets: ['./src/**/*.scss', { glob: '**/*.md', input: 'refs', output: '.' }] }));
+    const findings = validatePackageRefs({ packageRoot });
+    expect(findings.map((x) => x.code)).toEqual(['ROLLUP_ASSET_MISSING']);
+    expect(findings[0].path).toBe('ng-package.json');
+    expect(findings[0].message).toContain('ng-package.json does not copy the refs');
+  });
+
+  it('should report an ng-package.json that does not parse, even when the rollup config copies the refs', () => {
+    writeCleanPackage();
+    write('ng-package.json', '{ nope');
+    const findings = validatePackageRefs({ packageRoot });
+    expect(findings.map((x) => x.code)).toEqual(['ROLLUP_ASSET_MISSING']);
+    expect(findings[0].path).toBe('ng-package.json');
+  });
+
   it('should report an embedded package name mismatch', () => {
     writeCleanPackage();
     expect(codes({ ...CLEAN_EMBEDDED, packageName: '@acme/other' })).toEqual(['EMBEDDED_PACKAGE_NAME_MISMATCH']);

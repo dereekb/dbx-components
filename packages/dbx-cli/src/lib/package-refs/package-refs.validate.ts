@@ -14,6 +14,11 @@ const PACKAGE_REF_ALLOWED_KEYS = new Set(['name', 'triggers']);
 export const PACKAGE_REFS_ROLLUP_CONFIG_FILENAME = 'rollup.config.cjs';
 
 /**
+ * The ng-packagr config file the refs asset entry is looked for in. When a package has one, it is checked instead of the rollup config.
+ */
+export const PACKAGE_REFS_NG_PACKAGE_CONFIG_FILENAME = 'ng-package.json';
+
+/**
  * Codes of the findings {@link validatePackageRefs} reports.
  */
 export type PackageRefsFindingCode =
@@ -54,7 +59,7 @@ export interface PackageRefsFinding {
  */
 export interface ValidatePackageRefsConfig {
   /**
-   * The package's source folder, holding its `package.json`, `refs/` and `rollup.config.cjs`.
+   * The package's source folder, holding its `package.json`, `refs/` and `rollup.config.cjs` or `ng-package.json`.
    */
   readonly packageRoot: string;
   /**
@@ -76,7 +81,8 @@ interface PackageRefsFiles {
  * 2. Each `refs/<name>/REF.md` exists, and its frontmatter `name` equals `<name>` and `description` is set.
  * 3. Every folder under `refs/` is declared, and each `references/` folder holds only flat `<doc>.md` files.
  * 4. REF.md mentions every sub-doc key.
- * 5. `rollup.config.cjs` copies `packages/<pkg>/refs` to `refs`.
+ * 5. The build copies the refs into the published package: `ng-package.json` copies `refs` to `refs` when the package has
+ *    one, otherwise `rollup.config.cjs` copies `packages/<pkg>/refs` to `refs`. Both report `ROLLUP_ASSET_MISSING`.
  * 6. When `embedded` is given, its package name, refs, sub-doc keys and contents equal the files on disk.
  *
  * Trigger contents are not checked here: dbx-claude owns that schema and its doctor reports on it.
@@ -102,7 +108,7 @@ export function validatePackageRefs(config: ValidatePackageRefsConfig): PackageR
   findUndeclaredRefDirs(packageRoot, new Set(names), findings);
 
   if (names.length > 0) {
-    checkRollupAsset(packageRoot, findings);
+    checkBuildAsset(packageRoot, findings);
   }
 
   if (config.embedded != null && packageJson != null) {
@@ -260,12 +266,35 @@ function findUndeclaredRefDirs(packageRoot: string, declared: ReadonlySet<string
   }
 }
 
-function checkRollupAsset(packageRoot: string, findings: PackageRefsFinding[]): void {
+interface BuildAssetCheck {
+  /**
+   * Whether the build config copies the refs.
+   */
+  readonly found: boolean;
+  /**
+   * The build config file that was checked.
+   */
+  readonly configFile: string;
+  /**
+   * The asset entry that config file needs.
+   */
+  readonly expectedEntry: string;
+}
+
+function checkBuildAsset(packageRoot: string, findings: PackageRefsFinding[]): void {
+  const ngPackageFile = join(packageRoot, PACKAGE_REFS_NG_PACKAGE_CONFIG_FILENAME);
+  const { found, configFile, expectedEntry } = existsSync(ngPackageFile) ? checkNgPackageAsset(ngPackageFile) : checkRollupAsset(packageRoot);
+
+  if (!found) {
+    findings.push({ code: 'ROLLUP_ASSET_MISSING', message: `${configFile} does not copy the refs into the published package. Add to its assets: ${expectedEntry}`, path: configFile });
+  }
+}
+
+function checkRollupAsset(packageRoot: string): BuildAssetCheck {
   const rollupFile = join(packageRoot, PACKAGE_REFS_ROLLUP_CONFIG_FILENAME);
   const workspaceRoot = findWorkspaceRoot(packageRoot);
   const packagePath = workspaceRoot == null ? undefined : relative(workspaceRoot, packageRoot).split(sep).join('/');
   const expectedInput = `${packagePath ?? '<pkg>'}/${PACKAGE_REFS_DIR}`;
-  const expectedEntry = `{ glob: '**/*.md', input: '${expectedInput}', output: '${PACKAGE_REFS_DIR}' }`;
   let found = false;
 
   if (packagePath != null && existsSync(rollupFile)) {
@@ -276,9 +305,42 @@ function checkRollupAsset(packageRoot: string, findings: PackageRefsFinding[]): 
     found = objects.some((x) => inputRegex.test(x) && outputRegex.test(x));
   }
 
-  if (!found) {
-    findings.push({ code: 'ROLLUP_ASSET_MISSING', message: `${PACKAGE_REFS_ROLLUP_CONFIG_FILENAME} does not copy the refs into the published package. Add to its assets: ${expectedEntry}`, path: PACKAGE_REFS_ROLLUP_CONFIG_FILENAME });
+  return { found, configFile: PACKAGE_REFS_ROLLUP_CONFIG_FILENAME, expectedEntry: `{ glob: '**/*.md', input: '${expectedInput}', output: '${PACKAGE_REFS_DIR}' }` };
+}
+
+function checkNgPackageAsset(ngPackageFile: string): BuildAssetCheck {
+  let assets: unknown;
+
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(ngPackageFile, 'utf8'));
+    assets = isPlainObject(parsed) ? parsed['assets'] : undefined;
+  } catch {
+    assets = undefined;
   }
+
+  return {
+    found: Array.isArray(assets) && assets.some(isNgPackageRefsAssetEntry),
+    configFile: PACKAGE_REFS_NG_PACKAGE_CONFIG_FILENAME,
+    expectedEntry: `{ "glob": "**/*.md", "input": "${PACKAGE_REFS_DIR}", "output": "${PACKAGE_REFS_DIR}" }`
+  };
+}
+
+function isNgPackageRefsAssetEntry(entry: unknown): boolean {
+  let result = false;
+
+  if (typeof entry === 'string') {
+    const path = normalizeAssetPath(entry);
+    result = path === PACKAGE_REFS_DIR || path.startsWith(`${PACKAGE_REFS_DIR}/`);
+  } else if (isPlainObject(entry)) {
+    const { input, output } = entry;
+    result = typeof input === 'string' && typeof output === 'string' && normalizeAssetPath(input) === PACKAGE_REFS_DIR && normalizeAssetPath(output) === PACKAGE_REFS_DIR;
+  }
+
+  return result;
+}
+
+function normalizeAssetPath(path: string): string {
+  return path.replace(/^\.\//, '').replace(/\/$/, '');
 }
 
 interface CheckEmbeddedInput {
