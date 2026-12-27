@@ -56,6 +56,73 @@
     }
   },
   "dbxClaude": {
+    "refs": [
+      {
+        "name": "component-token",
+        "triggers": [
+          {
+            "words": [
+              "component token",
+              "--dbx-",
+              "--mat-sys-",
+              "CSS custom property",
+              "token convention",
+              "override point"
+            ],
+            "capabilities": [
+              "dbx-components-angular"
+            ]
+          },
+          {
+            "pathContains": [
+              "packages/dbx-web/",
+              "packages/dbx-form/"
+            ],
+            "suffixes": [
+              ".scss"
+            ],
+            "capabilities": [
+              "dbx-components-angular"
+            ]
+          },
+          {
+            "toolNames": [
+              "mcp__dbx-components__dbx_color_*",
+              "mcp__dbx-components__dbx_css_*"
+            ],
+            "capabilities": [
+              "dbx-components-angular"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "dbx-web-styling",
+        "triggers": [
+          {
+            "words": [
+              "reduce scss",
+              "reduce styling",
+              "scss duplication",
+              "dbx-web utility class",
+              "design token"
+            ],
+            "capabilities": [
+              "dbx-components"
+            ]
+          },
+          {
+            "suffixes": [
+              ".scss"
+            ],
+            "capabilities": [
+              "dbx-components-angular"
+            ],
+            "every": 8
+          }
+        ]
+      }
+    ],
     "services": [
       "mapbox"
     ]
