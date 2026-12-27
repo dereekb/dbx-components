@@ -2,6 +2,9 @@ import {
   type CalendarFunctionTypeMap,
   calendarFunctionMap,
   CalendarFunctions,
+  editorTabFunctionMap,
+  EditorTabFunctions,
+  type EditorTabFunctionTypeMap,
   type FirebaseFunctionGetter,
   type FirebaseFunctionsConfigMap,
   type FIREBASE_DEVELOPMENT_FUNCTIONS_MAP_KEY,
@@ -40,6 +43,7 @@ export type DemoFirebaseFunctionsMap = {
   readonly storageFileFunctions: StorageFileFunctionTypeMap;
   readonly formSpaceFunctions: FormSpaceFunctionTypeMap;
   readonly noteTreeFunctions: NoteTreeFunctionTypeMap;
+  readonly editorTabFunctions: EditorTabFunctionTypeMap;
   readonly systemStateFunctions: SystemStateFunctionTypeMap;
   readonly calendarFunctions: CalendarFunctionTypeMap;
   readonly oidcModelFunctions: OidcModelFunctionTypeMap;
@@ -64,6 +68,7 @@ export const DEMO_FIREBASE_FUNCTIONS_CONFIG: FirebaseFunctionsConfigMap<DemoFire
   calendarFunctions: [CalendarFunctions, calendarFunctionMap],
   formSpaceFunctions: [FormSpaceFunctions, formSpaceFunctionMap],
   noteTreeFunctions: [NoteTreeFunctions, noteTreeFunctionMap],
+  editorTabFunctions: [EditorTabFunctions, editorTabFunctionMap],
   oidcModelFunctions: [OidcModelFunctions, oidcModelFunctionMap],
   userExternalConnectionFunctions: [UserExternalConnectionFunctions, userExternalConnectionFunctionMap],
   systemStateFunctions: [SystemStateFunctions, systemStateFunctionMap],
@@ -84,6 +89,7 @@ export abstract class DemoFirebaseFunctionsGetter {
   abstract readonly calendarFunctions: FirebaseFunctionGetter<CalendarFunctions>;
   abstract readonly formSpaceFunctions: FirebaseFunctionGetter<FormSpaceFunctions>;
   abstract readonly noteTreeFunctions: FirebaseFunctionGetter<NoteTreeFunctions>;
+  abstract readonly editorTabFunctions: FirebaseFunctionGetter<EditorTabFunctions>;
   abstract readonly oidcModelFunctions: FirebaseFunctionGetter<OidcModelFunctions>;
   abstract readonly userExternalConnectionFunctions: FirebaseFunctionGetter<UserExternalConnectionFunctions>;
   abstract readonly systemStateFunctions: FirebaseFunctionGetter<SystemStateFunctions>;

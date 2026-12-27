@@ -24,6 +24,7 @@ import { formSpaceDelete } from '../formspace/formspace.delete';
 import { noteTreeNoteCreate } from '../notetree/notetreenote.create';
 import { noteTreeNoteUpdate } from '../notetree/notetreenote.update';
 import { noteTreeNoteDelete } from '../notetree/notetreenote.delete';
+import { editorTabUserAsk, editorTabUserTell } from '../editortab/editortabuser.invoke';
 import { storageFileDownload, storageFileDownloadMultiple, storageFileReadMetadata, storageFileReadMetadataMultiple } from '../storagefile/storagefile.read';
 import { storageFileGroupRegenerateContent, storageFileGroupUpdate } from '../storagefile/storagefilegroup.update';
 import { guestbookEntryAllPublishedEntries, guestbookEntryEntryDetails } from '../guestbook/guestbookentry.invoke';
@@ -214,6 +215,10 @@ export const DEMO_QUERY_MODEL_MAP: DemoOnCallQueryModelMap = {
 
 // MARK: Invoke
 export const DEMO_INVOKE_MODEL_MAP: DemoOnCallInvokeModelMap = {
+  editorTabUser: onCallSpecifierHandler({
+    tell: editorTabUserTell,
+    ask: editorTabUserAsk
+  }),
   guestbookEntry: onCallSpecifierHandler({
     allPublishedEntries: guestbookEntryAllPublishedEntries,
     entryDetails: guestbookEntryEntryDetails

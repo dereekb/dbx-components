@@ -129,6 +129,7 @@ import {
   CalendarServerActions,
   type CreateFormSpaceActionInput,
   FormSpaceServerActions,
+  EditorTabServerActions,
   NoteTreeServerActions,
   NotificationInitServerActions,
   NotificationSendService,
@@ -207,6 +208,7 @@ export interface DemoApiContext {
   get calendarServerActions(): CalendarServerActions;
   get formSpaceServerActions(): FormSpaceServerActions;
   get noteTreeServerActions(): NoteTreeServerActions;
+  get editorTabServerActions(): EditorTabServerActions;
   get notificationServerActions(): NotificationServerActions;
   get notificationInitServerActions(): NotificationInitServerActions;
   get notificationSendService(): NotificationSendService;
@@ -253,6 +255,10 @@ export class DemoApiContextFixture<F extends FirebaseAdminTestContextInstance = 
 
   get noteTreeServerActions() {
     return this.instance.noteTreeServerActions;
+  }
+
+  get editorTabServerActions() {
+    return this.instance.editorTabServerActions;
   }
 
   get notificationServerActions() {
@@ -367,6 +373,10 @@ export class DemoApiContextFixtureInstance<F extends FirebaseAdminTestContextIns
 
   get noteTreeServerActions() {
     return this.get(NoteTreeServerActions);
+  }
+
+  get editorTabServerActions() {
+    return this.get(EditorTabServerActions);
   }
 
   get notificationServerActions() {
@@ -507,6 +517,10 @@ export class DemoApiFunctionContextFixture<F extends FirebaseAdminFunctionTestCo
     return this.instance.noteTreeServerActions;
   }
 
+  get editorTabServerActions() {
+    return this.instance.editorTabServerActions;
+  }
+
   get notificationServerActions() {
     return this.instance.notificationServerActions;
   }
@@ -611,6 +625,10 @@ export class DemoApiFunctionContextFixtureInstance<F extends FirebaseAdminFuncti
 
   get noteTreeServerActions() {
     return this.get(NoteTreeServerActions);
+  }
+
+  get editorTabServerActions() {
+    return this.get(EditorTabServerActions);
   }
 
   get notificationServerActions() {

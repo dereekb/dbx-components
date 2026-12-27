@@ -3,6 +3,7 @@
 // Run `pnpm nx run demo-cli:generate-api-manifest` to refresh.
 
 import {
+  askEditorTabUserParamsType,
   createFormSpaceParamsType,
   createNoteTreeNoteParamsType,
   createNotificationUserParamsType,
@@ -41,6 +42,7 @@ import {
   sendNotificationParamsType,
   submitFormSpaceParamsType,
   syncStorageFileWithGroupsParamsType,
+  tellEditorTabUserParamsType,
   unlinkUserExternalConnectionLoginParamsType,
   updateFormSpaceParamsType,
   updateNoteTreeNoteParamsType,
@@ -105,6 +107,40 @@ export const DEMO_CLI_API_MANIFEST: CliApiManifest = [
         description:
           'True if the expedited publish finished, meaning the replacement url is already live in `Calendar.iu`.\n\nFalse means only that the publish did not complete INLINE — the replacement is still queued and the\nregular sweep will publish it. Rotation itself has already succeeded either way, so a caller treats this\nas "is the new link ready to show yet", never as a failure.'
       }
+    ]
+  },
+  {
+    model: 'editorTabUser',
+    verb: 'invoke',
+    specifier: 'ask',
+    paramsTypeName: 'AskEditorTabUserParams',
+    paramsValidator: askEditorTabUserParamsType,
+    resultTypeName: 'DbxEditorTabReply',
+    groupName: 'EditorTab',
+    sourceFile: 'packages/firebase/src/lib/model/editortab/editortab.api.ts',
+    description: "An agent asks the caller's open editor pages what is open, selected and not saved, sets the selection, or shows a proposal.\n\nIt waits for the pages, and never edits what is open there.",
+    paramsTypeDescription: "Parameters for what an agent asks of the open pages.\n\nAlways the caller's own pages, resolved from their auth.",
+    paramsFields: [
+      { name: 'request', typeText: 'JSONEncodedString', description: 'A `DbxEditorTabRequest` as JSON: `read`, `select` or `show`.' },
+      { name: 'tab', typeText: 'Maybe<DbxEditorTabId>', description: 'The page to ask. None = the one that was used last.' }
+    ]
+  },
+  {
+    model: 'editorTabUser',
+    verb: 'invoke',
+    specifier: 'tell',
+    paramsTypeName: 'TellEditorTabUserParams',
+    paramsValidator: tellEditorTabUserParamsType,
+    resultTypeName: 'TellEditorTabUserResult',
+    groupName: 'EditorTab',
+    sourceFile: 'packages/firebase/src/lib/model/editortab/editortab.api.ts',
+    description: 'A page says hello or goodbye, or answers a question.',
+    paramsTypeDescription: "Parameters for what a page tells the server.\n\nAlways about the caller's own pages, resolved from their auth.",
+    paramsFields: [{ name: 'message', typeText: 'JSONEncodedString', description: 'A `DbxEditorTabMessage` as JSON: `hello`, `answer` or `bye`.' }],
+    resultTypeDescription: 'What the server says to a message of a page.',
+    resultFields: [
+      { name: 'at', typeText: 'UnixDateTimeMillisecondsNumber', description: 'The time of the server, read last. The page works out from it how far its own clock is off.' },
+      { name: 'isTaken', typeText: 'boolean', description: 'Whether the message counts. False = it is an answer that nobody waits for any more, and nothing was kept of it.' }
     ]
   },
   {
@@ -1673,6 +1709,69 @@ export const DEMO_CLI_MODEL_MANIFEST: CliModelManifest = [
     ],
     read: 'owner',
     serviceFactory: { exportName: 'calendarFirebaseModelServiceFactory', sourceFile: 'components/demo-firebase/src/lib/model/service.ts' }
+  },
+  {
+    modelType: 'editorTabAsk',
+    modelName: 'EditorTabAsk',
+    identityConst: 'editorTabAskIdentity',
+    collectionPrefix: 'eta',
+    exampleKey: 'eta/<editorTabAskId>',
+    description: 'One ask of an agent, while the server waits for the answers.',
+    sourcePackage: '@dereekb/firebase',
+    sourceFile: 'packages/firebase/src/lib/model/editortab/editortab.ts',
+    fields: [
+      { name: 'uid', longName: 'uid', optional: false },
+      { name: 'a', longName: 'answers', tsType: 'JSONEncodedString[]', optional: false, description: 'The answers to the question that is open, each a `DbxEditorTabAnswerMessage` as JSON.' },
+      { name: 'e', longName: 'overAt', tsType: 'Date', optional: false, description: 'When nobody waits any more, so that no answer is taken and a sweep can delete it.' }
+    ],
+    read: 'system',
+    serverOnly: true,
+    serviceFactory: { exportName: 'editorTabAskFirebaseModelServiceFactory', sourceFile: 'components/demo-firebase/src/lib/model/service.ts' }
+  },
+  {
+    modelType: 'editorTabUser',
+    modelName: 'EditorTabUser',
+    identityConst: 'editorTabUserIdentity',
+    collectionPrefix: 'etu',
+    exampleKey: 'etu/<editorTabUserId>',
+    description: 'The open pages of one person that let an agent look into them, and the questions to these pages. Its id is the uid.',
+    sourcePackage: '@dereekb/firebase',
+    sourceFile: 'packages/firebase/src/lib/model/editortab/editortab.ts',
+    fields: [
+      { name: 'uid', longName: 'uid', optional: false },
+      {
+        name: 'p',
+        longName: 'pages',
+        tsType: 'EditorTabUserPage[]',
+        optional: false,
+        description: 'The open pages.',
+        nestedFields: [
+          { name: 't', longName: 'tab', tsType: 'DbxEditorTabId', optional: false, description: 'The name of this visit of the page. The page makes it.' },
+          { name: 'n', longName: 'title', tsType: 'string', optional: false, description: 'The title of the page.' },
+          { name: 'e', longName: 'overAt', tsType: 'Date', optional: false, description: 'When the page counts as gone, if it does not say hello again before.' }
+        ],
+        nestedIsArray: true
+      },
+      {
+        name: 'q',
+        longName: 'questions',
+        tsType: 'EditorTabUserQuestion[]',
+        optional: false,
+        description: 'The open questions.',
+        nestedFields: [
+          { name: 'i', longName: 'id', tsType: 'DbxEditorTabQuestionId', optional: false, description: 'The id of the question: `<ask>-<count>`.' },
+          { name: 't', longName: 'tab', tsType: 'Maybe<DbxEditorTabId>', optional: true, description: 'The page that is asked. None = every page.' },
+          { name: 'r', longName: 'request', tsType: 'JSONEncodedString', optional: false, description: 'The request as JSON. It is no object, since `firebase-functions` writes some objects into the log.' },
+          { name: 'at', longName: 'askedAt', tsType: 'Date', optional: false, description: 'When it was left here, by the clock of the server.' },
+          { name: 'ms', longName: 'answerTime', tsType: 'Milliseconds', optional: false, description: "How long it counts, in milliseconds. The clock of a page may differ from the server's, so the page adds this to its own time." }
+        ],
+        nestedIsArray: true
+      },
+      { name: 'l', longName: 'leftAt', tsType: 'Maybe<Date>', optional: true, description: 'When a page last left that may only be loading again. None = no page is expected back.' },
+      { name: 'e', longName: 'overAt', tsType: 'Date', optional: false, description: 'When all of it is over, so that a sweep can delete it.' }
+    ],
+    read: 'owner',
+    serviceFactory: { exportName: 'editorTabUserFirebaseModelServiceFactory', sourceFile: 'components/demo-firebase/src/lib/model/service.ts' }
   },
   {
     modelType: 'formSpace',

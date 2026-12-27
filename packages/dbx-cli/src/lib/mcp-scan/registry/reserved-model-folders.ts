@@ -58,5 +58,10 @@ export const RESERVED_MODEL_FOLDERS: readonly ReservedModelFolder[] = [
     name: 'notetree',
     reason: 'NoteTree is a canonical group from `@dereekb/firebase` with a richer layout than the base 5 files (id, period codec, config, query, api); a downstream project only registers its own tree configs and does not redeclare the model.',
     recommendedTool: 'dbx_model_validate_folder'
+  },
+  {
+    name: 'editortab',
+    reason: 'EditorTab is a canonical group from `@dereekb/firebase`: one id helper and two callables on top of the base files. A downstream project wires its collections and functions, and does not redeclare the model.',
+    recommendedTool: 'dbx_model_validate_folder'
   }
 ];

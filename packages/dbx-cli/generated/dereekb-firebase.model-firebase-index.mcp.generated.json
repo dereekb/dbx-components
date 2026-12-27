@@ -183,6 +183,131 @@
       "example": "const constraints = calendarsForTypeQuery('demo_profile');"
     },
     {
+      "slug": "editor-tab-users-over-query",
+      "name": "editorTabUsersOverQuery",
+      "module": "@dereekb/firebase",
+      "subpath": "model/editortab/editortab.query",
+      "signature": "editorTabUsersOverQuery(now: Date): FirestoreQueryConstraint[]",
+      "description": "Returns query constraints for the EditorTabUser documents of which every page and question is over.",
+      "model": "EditorTabUser",
+      "collection": "etu",
+      "isNested": false,
+      "scope": "COLLECTION",
+      "manual": false,
+      "skip": false,
+      "category": "cleanup",
+      "params": [
+        {
+          "name": "now",
+          "type": "Date",
+          "description": "- The current time.",
+          "optional": false
+        }
+      ],
+      "returns": "Firestore query constraints for the documents that nobody needs any more.",
+      "tags": [
+        "cleanup",
+        "editortabuser",
+        "editor",
+        "tab",
+        "users",
+        "over",
+        "query",
+        "editortabusersoverquery",
+        "user",
+        "constraints",
+        "documents",
+        "which",
+        "every",
+        "page",
+        "question"
+      ],
+      "constraintSequences": [
+        {
+          "pathLabel": "all",
+          "entries": [
+            {
+              "kind": "orderBy",
+              "fieldPath": "e",
+              "direction": "asc"
+            },
+            {
+              "kind": "where",
+              "fieldPath": "e",
+              "operator": "<=",
+              "fromHelper": "whereDateIsOnOrBefore"
+            }
+          ]
+        }
+      ],
+      "derivedComposites": [],
+      "derivedFieldOverrides": [],
+      "example": "const constraints = editorTabUsersOverQuery(new Date());"
+    },
+    {
+      "slug": "editor-tab-asks-over-query",
+      "name": "editorTabAsksOverQuery",
+      "module": "@dereekb/firebase",
+      "subpath": "model/editortab/editortab.query",
+      "signature": "editorTabAsksOverQuery(now: Date): FirestoreQueryConstraint[]",
+      "description": "Returns query constraints for the EditorTabAsk documents that a server left behind when it died in the middle of an ask.",
+      "model": "EditorTabAsk",
+      "collection": "eta",
+      "isNested": false,
+      "scope": "COLLECTION",
+      "manual": false,
+      "skip": false,
+      "category": "cleanup",
+      "params": [
+        {
+          "name": "now",
+          "type": "Date",
+          "description": "- The current time.",
+          "optional": false
+        }
+      ],
+      "returns": "Firestore query constraints for the asks that nobody waits for any more.",
+      "tags": [
+        "cleanup",
+        "editortabask",
+        "editor",
+        "tab",
+        "asks",
+        "over",
+        "query",
+        "editortabasksoverquery",
+        "ask",
+        "constraints",
+        "documents",
+        "server",
+        "left",
+        "behind",
+        "died",
+        "middle"
+      ],
+      "constraintSequences": [
+        {
+          "pathLabel": "all",
+          "entries": [
+            {
+              "kind": "orderBy",
+              "fieldPath": "e",
+              "direction": "asc"
+            },
+            {
+              "kind": "where",
+              "fieldPath": "e",
+              "operator": "<=",
+              "fromHelper": "whereDateIsOnOrBefore"
+            }
+          ]
+        }
+      ],
+      "derivedComposites": [],
+      "derivedFieldOverrides": [],
+      "example": "const constraints = editorTabAsksOverQuery(new Date());"
+    },
+    {
       "slug": "form-spaces-queued-for-processing-query",
       "name": "formSpacesQueuedForProcessingQuery",
       "module": "@dereekb/firebase",

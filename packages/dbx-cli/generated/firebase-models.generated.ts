@@ -149,6 +149,101 @@ export const FIREBASE_MODELS: readonly FirebaseModel[] = [
     archetypes: ['root-entity']
   },
   {
+    name: 'EditorTabAsk',
+    identityConst: 'editorTabAskIdentity',
+    modelType: 'editorTabAsk',
+    collectionPrefix: 'eta',
+    sourcePackage: '@dereekb/firebase',
+    sourceFile: 'packages/firebase/src/lib/model/editortab/editortab.ts',
+    fields: [
+      {
+        name: 'uid',
+        longName: 'uid',
+        converter: 'firestoreUID()',
+        optional: false
+      },
+      {
+        name: 'a',
+        longName: 'answers',
+        converter: 'firestoreArray<JSONEncodedString>({})',
+        tsType: 'JSONEncodedString[]',
+        optional: false,
+        description: 'The answers to the question that is open, each a `DbxEditorTabAnswerMessage` as JSON.'
+      },
+      {
+        name: 'e',
+        longName: 'overAt',
+        converter: 'firestoreDate({ saveDefaultAsNow: true })',
+        tsType: 'Date',
+        optional: false,
+        description: 'When nobody waits any more, so that no answer is taken and a sweep can delete it.'
+      }
+    ],
+    enums: [],
+    detectionHints: ['a', 'e'],
+    description: 'One ask of an agent, while the server waits for the answers.',
+    modelGroup: 'EditorTab',
+    collectionKind: 'root',
+    hasUserUidField: true,
+    archetypes: ['root-entity']
+  },
+  {
+    name: 'EditorTabUser',
+    identityConst: 'editorTabUserIdentity',
+    modelType: 'editorTabUser',
+    collectionPrefix: 'etu',
+    sourcePackage: '@dereekb/firebase',
+    sourceFile: 'packages/firebase/src/lib/model/editortab/editortab.ts',
+    fields: [
+      {
+        name: 'uid',
+        longName: 'uid',
+        converter: 'firestoreUID()',
+        optional: false
+      },
+      {
+        name: 'p',
+        longName: 'pages',
+        converter: 'firestoreObjectArray<EditorTabUserPage>({ objectField: { fields: editorTabUserPageFields } })',
+        tsType: 'EditorTabUserPage[]',
+        optional: false,
+        description: 'The open pages.'
+      },
+      {
+        name: 'q',
+        longName: 'questions',
+        converter: 'firestoreObjectArray<EditorTabUserQuestion>({ objectField: { fields: editorTabUserQuestionFields } })',
+        tsType: 'EditorTabUserQuestion[]',
+        optional: false,
+        description: 'The open questions.'
+      },
+      {
+        name: 'l',
+        longName: 'leftAt',
+        converter: 'optionalFirestoreDate()',
+        tsType: 'Maybe<Date>',
+        optional: true,
+        description: 'When a page last left that may only be loading again. None = no page is expected back.'
+      },
+      {
+        name: 'e',
+        longName: 'overAt',
+        converter: 'firestoreDate({ saveDefaultAsNow: true })',
+        tsType: 'Date',
+        optional: false,
+        description: 'When all of it is over, so that a sweep can delete it.'
+      }
+    ],
+    enums: [],
+    detectionHints: ['p', 'q', 'l', 'e'],
+    description: 'The open pages of one person that let an agent look into them, and the questions to these pages. Its id is the uid.',
+    modelGroup: 'EditorTab',
+    collectionKind: 'root',
+    userKeyedById: true,
+    hasUserUidField: true,
+    archetypes: ['user-keyed-entity-root']
+  },
+  {
     name: 'FormSpace',
     identityConst: 'formSpaceIdentity',
     modelType: 'formSpace',
@@ -1720,6 +1815,14 @@ export const FIREBASE_MODEL_GROUPS: readonly FirebaseModelGroup[] = [
     sourceFile: 'packages/firebase/src/lib/model/calendar/calendar.ts',
     description: 'Abstract base providing access to the Calendar Firestore collection.',
     modelNames: ['Calendar']
+  },
+  {
+    name: 'EditorTab',
+    containerName: 'EditorTabFirestoreCollections',
+    sourcePackage: '@dereekb/firebase',
+    sourceFile: 'packages/firebase/src/lib/model/editortab/editortab.ts',
+    description: 'Abstract base providing access to the EditorTab collections.',
+    modelNames: ['EditorTabAsk', 'EditorTabUser']
   },
   {
     name: 'FormSpace',

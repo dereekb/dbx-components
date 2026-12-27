@@ -47,6 +47,59 @@ describe('firestore.rules', () => {
       });
     });
 
+    describe('EditorTab', () => {
+      const ADMIN_UID = 'rulestestsysadmin';
+      const ADMIN_TOKEN = { a: 1 };
+
+      beforeEach(async () => {
+        await f.withSecurityRulesDisabled(async (firestore) => {
+          await setDoc(doc(firestore, 'etu', OWNER_UID), { uid: OWNER_UID, p: [{ t: 'aaaaaa', n: 'Weekly menu', e: new Date() }], q: [], e: new Date() });
+          await setDoc(doc(firestore, 'eta', 'ask'), { uid: OWNER_UID, a: [{ q: 'ask-1', t: 'aaaaaa', a: 'not saved yet' }], e: new Date() });
+        });
+      });
+
+      describe('etu (EditorTabUser)', () => {
+        it('should allow the owner to read their own document', async () => {
+          await assertSucceeds(getDoc(doc(f.firestoreForUser(OWNER_UID), 'etu', OWNER_UID)));
+        });
+
+        it('should allow the owner to read when no page is open and there is no document', async () => {
+          await assertSucceeds(getDoc(doc(f.firestoreForUser('rulestestnopage'), 'etu', 'rulestestnopage')));
+        });
+
+        it('should deny another user, a sys admin and somebody signed out', async () => {
+          await assertFails(getDoc(doc(f.firestoreForUser(OTHER_UID), 'etu', OWNER_UID)));
+          await assertFails(getDoc(doc(f.firestoreForUser(ADMIN_UID, ADMIN_TOKEN), 'etu', OWNER_UID)));
+          await assertFails(getDoc(doc(f.unauthenticatedFirestore(), 'etu', OWNER_UID)));
+        });
+
+        it('should deny listing/querying the collection', async () => {
+          await assertFails(getDocs(query(collection(f.firestoreForUser(OWNER_UID), 'etu'), where('uid', '==', OWNER_UID))));
+          await assertFails(getDocs(collection(f.firestoreForUser(ADMIN_UID, ADMIN_TOKEN), 'etu')));
+        });
+
+        it('should deny writes, also by the owner', async () => {
+          await assertFails(setDoc(doc(f.firestoreForUser(OWNER_UID), 'etu', OWNER_UID), { p: [] }));
+          await assertFails(setDoc(doc(f.firestoreForUser(ADMIN_UID, ADMIN_TOKEN), 'etu', OWNER_UID), { p: [] }));
+        });
+      });
+
+      // There is deliberately NO match block for /eta: it holds what somebody has not saved yet.
+      describe('eta (EditorTabAsk)', () => {
+        it('should deny every read, also by the owner and a sys admin', async () => {
+          await assertFails(getDoc(doc(f.firestoreForUser(OWNER_UID), 'eta', 'ask')));
+          await assertFails(getDoc(doc(f.firestoreForUser(OTHER_UID), 'eta', 'ask')));
+          await assertFails(getDoc(doc(f.firestoreForUser(ADMIN_UID, ADMIN_TOKEN), 'eta', 'ask')));
+          await assertFails(getDoc(doc(f.unauthenticatedFirestore(), 'eta', 'ask')));
+          await assertFails(getDocs(query(collection(f.firestoreForUser(OWNER_UID), 'eta'), where('uid', '==', OWNER_UID))));
+        });
+
+        it('should deny writes, also by the owner', async () => {
+          await assertFails(setDoc(doc(f.firestoreForUser(OWNER_UID), 'eta', 'ask'), { a: [] }));
+        });
+      });
+    });
+
     describe('nu (NotificationUser)', () => {
       beforeEach(async () => {
         await f.withSecurityRulesDisabled(async (firestore) => {

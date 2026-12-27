@@ -139,7 +139,19 @@ import {
   type NoteTreeNoteFirestoreCollectionGroup,
   type NoteTreeNoteRoles,
   noteTreeNoteFirestoreCollectionFactory,
-  noteTreeNoteFirestoreCollectionGroup
+  noteTreeNoteFirestoreCollectionGroup,
+  type EditorTabAsk,
+  type EditorTabAskDocument,
+  editorTabAskFirestoreCollection,
+  type EditorTabAskFirestoreCollection,
+  type EditorTabAskRoles,
+  type EditorTabFirestoreCollections,
+  type EditorTabTypes,
+  type EditorTabUser,
+  type EditorTabUserDocument,
+  editorTabUserFirestoreCollection,
+  type EditorTabUserFirestoreCollection,
+  type EditorTabUserRoles
 } from '@dereekb/firebase';
 import {
   type OpenRouterPrompt,
@@ -215,6 +227,7 @@ export abstract class DemoFirestoreCollections
     CalendarFirestoreCollections,
     FormSpaceFirestoreCollections,
     NoteTreeFirestoreCollections,
+    EditorTabFirestoreCollections,
     OidcModelFirestoreCollections,
     UserExternalConnectionFirestoreCollections,
     OpenRouterPromptFirestoreCollections,
@@ -250,6 +263,8 @@ export abstract class DemoFirestoreCollections
   abstract readonly noteTreePeriodCollectionGroup: NoteTreePeriodFirestoreCollectionGroup;
   abstract readonly noteTreeNoteCollectionFactory: NoteTreeNoteFirestoreCollectionFactory;
   abstract readonly noteTreeNoteCollectionGroup: NoteTreeNoteFirestoreCollectionGroup;
+  abstract readonly editorTabUserCollection: EditorTabUserFirestoreCollection;
+  abstract readonly editorTabAskCollection: EditorTabAskFirestoreCollection;
   abstract readonly oidcEntryCollection: OidcEntryFirestoreCollection;
   abstract readonly userExternalConnectionCollection: UserExternalConnectionFirestoreCollection;
   abstract readonly openRouterPromptCollection: OpenRouterPromptFirestoreCollection;
@@ -299,6 +314,8 @@ export function makeDemoFirestoreCollections(firestoreContext: FirestoreContext)
     noteTreePeriodCollectionGroup: noteTreePeriodFirestoreCollectionGroup(firestoreContext),
     noteTreeNoteCollectionFactory: noteTreeNoteFirestoreCollectionFactory(firestoreContext),
     noteTreeNoteCollectionGroup: noteTreeNoteFirestoreCollectionGroup(firestoreContext),
+    editorTabUserCollection: editorTabUserFirestoreCollection(firestoreContext),
+    editorTabAskCollection: editorTabAskFirestoreCollection(firestoreContext),
     oidcEntryCollection: oidcEntryFirestoreCollection({ firestoreContext }),
     userExternalConnectionCollection: userExternalConnectionFirestoreCollection(firestoreContext),
     openRouterPromptCollection: openRouterPromptFirestoreCollection(firestoreContext),
@@ -800,8 +817,33 @@ export const userExternalConnectionFirebaseModelServiceFactory = firebaseModelSe
   getFirestoreCollection: (c) => c.app.userExternalConnectionCollection
 });
 
+// MARK: EditorTab
+/**
+ * @dbxModelServiceFactory editorTabUser
+ */
+export const editorTabUserFirebaseModelServiceFactory = firebaseModelServiceFactory<DemoFirebaseContext, EditorTabUser, EditorTabUserDocument, EditorTabUserRoles>({
+  // Only the person. A system admin gets nothing either, since the questions of an agent are nobody else's business.
+  roleMapForModel: function (output: FirebasePermissionServiceModel<EditorTabUser, EditorTabUserDocument>, context: DemoFirebaseContext, model: EditorTabUserDocument): PromiseOrValue<GrantedRoleMap<EditorTabUserRoles>> {
+    return grantFullAccessIfAuthUserRelated({ context, document: model });
+  },
+  getFirestoreCollection: (c) => c.app.editorTabUserCollection
+});
+
+/**
+ * @dbxModelServiceFactory editorTabAsk
+ */
+export const editorTabAskFirebaseModelServiceFactory = firebaseModelServiceFactory<DemoFirebaseContext, EditorTabAsk, EditorTabAskDocument, EditorTabAskRoles>({
+  // SERVER-ONLY: it holds what somebody has not saved, and firestore.rules has no match block for `eta`. Nobody has a role either,
+  // its owner and a system admin included.
+  serverOnly: true,
+  roleMapForModel: function (_output: FirebasePermissionServiceModel<EditorTabAsk, EditorTabAskDocument>, _context: DemoFirebaseContext, _model: EditorTabAskDocument): PromiseOrValue<GrantedRoleMap<EditorTabAskRoles>> {
+    return noAccessRoleMap();
+  },
+  getFirestoreCollection: (c) => c.app.editorTabAskCollection
+});
+
 // MARK: Services
-export type DemoFirebaseModelTypes = SystemStateTypes | GuestbookTypes | ProfileTypes | NotificationTypes | StorageFileTypes | CalendarTypes | FormSpaceTypes | NoteTreeTypes | OidcModelTypes | UserExternalConnectionTypes | OpenRouterPromptTypes | OpenRouterRunTaskTypes;
+export type DemoFirebaseModelTypes = SystemStateTypes | GuestbookTypes | ProfileTypes | NotificationTypes | StorageFileTypes | CalendarTypes | FormSpaceTypes | NoteTreeTypes | EditorTabTypes | OidcModelTypes | UserExternalConnectionTypes | OpenRouterPromptTypes | OpenRouterRunTaskTypes;
 
 export type DemoFirebaseContextAppContext = DemoFirestoreCollections;
 
@@ -829,6 +871,8 @@ export const DEMO_FIREBASE_MODEL_SERVICE_FACTORIES = {
   noteTree: noteTreeFirebaseModelServiceFactory,
   noteTreePeriod: noteTreePeriodFirebaseModelServiceFactory,
   noteTreeNote: noteTreeNoteFirebaseModelServiceFactory,
+  editorTabUser: editorTabUserFirebaseModelServiceFactory,
+  editorTabAsk: editorTabAskFirebaseModelServiceFactory,
   oidcEntry: oidcEntryFirebaseModelServiceFactory,
   userExternalConnection: userExternalConnectionFirebaseModelServiceFactory,
   openRouterPrompt: openRouterPromptFirebaseModelServiceFactory,

@@ -29,6 +29,7 @@ import { type OnCallCreateModelResult, type OnCallQueryModelRequestParams } from
 import { ProfileServerActions, GuestbookServerActions, DemoApiAuthService, DemoFirebaseServerActionsContext } from '../common';
 import {
   CalendarServerActions,
+  EditorTabServerActions,
   FormSpaceServerActions,
   NoteTreeServerActions,
   NotificationInitServerActions,
@@ -99,6 +100,10 @@ export class DemoApiNestContext extends AbstractFirebaseNestContext<DemoFirebase
 
   get noteTreeServerActions(): NoteTreeServerActions {
     return this.nestApplication.get(NoteTreeServerActions);
+  }
+
+  get editorTabServerActions(): EditorTabServerActions {
+    return this.nestApplication.get(EditorTabServerActions);
   }
 
   get oidcModelServerActions(): OidcModelServerActions {
