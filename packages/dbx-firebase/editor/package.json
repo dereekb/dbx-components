@@ -1,0 +1,15 @@
+{
+  "name": "@dereekb/dbx-firebase/editor",
+  "version": "14.36.0",
+  "sideEffects": false,
+  "peerDependencies": {
+    "@angular/core": "22.3.3",
+    "@dereekb/dbx-firebase": "14.36.0",
+    "@dereekb/dbx-web": "14.36.0",
+    "@dereekb/firebase": "14.36.0",
+    "@dereekb/util": "14.36.0",
+    "@dereekb/vitest": "14.36.0",
+    "firebase": "^13.5.1",
+    "rxjs": "^7.8.2"
+  }
+}

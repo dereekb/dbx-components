@@ -6,5 +6,5 @@
   "angularCompilerOptions": {
     "compilationMode": "partial"
   },
-  "exclude": ["oidc/**", "sw/**/*", "**/*.test.ts", "**/*.spec.ts", "jest.config.ts"]
+  "exclude": ["editor/**", "oidc/**", "sw/**/*", "**/*.test.ts", "**/*.spec.ts", "jest.config.ts"]
 }

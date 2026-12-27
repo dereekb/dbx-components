@@ -181,6 +181,9 @@ jobs:
           name: run dbx-web-editor tests
           command: npx nx test dbx-web-editor
       - run:
+          name: run dbx-firebase-editor tests
+          command: npx nx test dbx-firebase-editor
+      - run:
           name: run dbx-form tests
           command: npx nx test dbx-form
       - store_test_results:

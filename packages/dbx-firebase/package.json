@@ -30,6 +30,7 @@
     ".": {
       "sass": "./_index.scss"
     },
+    "./editor": {},
     "./oidc": {},
     "./style-demo": {}
   },

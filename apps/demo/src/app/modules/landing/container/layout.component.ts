@@ -134,6 +134,10 @@ export class LandingLayoutComponent {
       ],
       children: [
         {
+          name: '@dereekb/dbx-firebase/editor',
+          description: "Lets an agent look into an open editor page through the app's own server"
+        },
+        {
           name: '@dereekb/dbx-firebase/oidc',
           description: 'OIDC authentication provider integration'
         }
