@@ -21,6 +21,7 @@
  */
 
 import { type } from 'arktype';
+import { catalogOutcome, type CatalogEntryId } from '../_catalog/catalog-entry.js';
 import { toolError, type ToolResult } from '../types.js';
 
 const SEARCH_ARGS_TYPE = type({
@@ -217,6 +218,10 @@ export function searchEntries<TEntry>(config: { readonly entries: readonly TEntr
  */
 export interface SearchToolConfig<TEntry> {
   readonly entries: readonly TEntry[];
+  /**
+   * Catalog id of an entry, reported in the result's served line.
+   */
+  readonly entryId: (entry: TEntry) => CatalogEntryId;
   readonly defaultLimit: number;
   readonly maxLimit: number;
   /**
@@ -261,7 +266,11 @@ export function runSearchTool<TEntry>(config: SearchToolConfig<TEntry>, rawArgs:
     const ranked = searchEntries<TEntry>({ entries: config.entries, tokens, scoreFn: config.scoreEntry, tieBreaker: config.tieBreaker, mode: config.tokenMatchMode });
     const hits = ranked.slice(0, args.limit);
     const text = config.formatResults({ query: args.query, tokens, hits });
-    result = { content: [{ type: 'text', text }] };
+    const catalog = catalogOutcome(
+      hits.map((hit) => config.entryId(hit.entry)),
+      args.query
+    );
+    result = { content: [{ type: 'text', text }], catalog };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     result = toolError(message);

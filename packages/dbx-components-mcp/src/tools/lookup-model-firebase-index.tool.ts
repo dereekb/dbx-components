@@ -17,6 +17,7 @@ import type { Tool } from '@modelcontextprotocol/server';
 import { type Maybe } from '@dereekb/util';
 import type { DerivedComposite, DerivedFieldOverride, ModelFirebaseIndexEntryInfo, ModelFirebaseIndexRegistry } from '@dereekb/dbx-cli/firestore-indexes';
 import { createLookupTool, type FuzzyField, type LookupDepth } from './_lookup.factory.js';
+import { catalogEntryId } from './_catalog/catalog-entry.js';
 import { type DbxTool } from './types.js';
 
 // MARK: Tool definition
@@ -243,6 +244,7 @@ export function createLookupModelFirebaseIndexTool(input: CreateLookupModelFireb
   return createLookupTool<ModelFirebaseIndexEntryInfo>({
     definition: DBX_MODEL_FIREBASE_INDEX_LOOKUP_TOOL,
     entries: registry.all,
+    entryId: (entry) => catalogEntryId('model-firebase-index', entry.slug),
     resolvers: [resolveBySlug, resolveByName],
     fuzzyFields,
     formatCatalog,

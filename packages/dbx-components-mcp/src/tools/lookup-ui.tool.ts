@@ -14,6 +14,8 @@ import type { Tool } from '@modelcontextprotocol/server';
 import { type } from 'arktype';
 import { type Maybe } from '@dereekb/util';
 import { UI_COMPONENT_CATEGORIES, UI_COMPONENT_KINDS, type UiComponentCategoryValue, type UiComponentEntry, type UiComponentRegistry } from '@dereekb/dbx-cli';
+import { catalogEntryId } from './_catalog/catalog-entry.js';
+import { lookupCatalogOutcome, type GroupedLookupMatch } from './_lookup.factory.js';
 import { toolError, type DbxTool, type ToolResult } from './types.js';
 
 // MARK: Tool advertisement
@@ -71,11 +73,7 @@ function parseLookupUiArgs(raw: unknown): ParsedLookupUiArgs {
 }
 
 // MARK: Resolution
-type LookupUiMatch =
-  | { readonly kind: 'single'; readonly entry: UiComponentEntry }
-  | { readonly kind: 'group'; readonly title: string; readonly entries: readonly UiComponentEntry[] }
-  | { readonly kind: 'catalog' }
-  | { readonly kind: 'not-found'; readonly normalized: string; readonly candidates: readonly UiComponentEntry[] };
+type LookupUiMatch = GroupedLookupMatch<UiComponentEntry>;
 
 function isCategory(value: string): value is UiComponentCategoryValue {
   return UI_COMPONENT_CATEGORIES.includes(value as UiComponentCategoryValue);
@@ -386,7 +384,8 @@ export function createLookupUiTool(input: CreateLookupUiToolInput): DbxTool {
           text = formatNotFound(match.normalized, match.candidates);
           break;
       }
-      result = { content: [{ type: 'text', text }] };
+      const catalog = lookupCatalogOutcome({ match, entries: registry.all, entryId: (entry) => catalogEntryId('ui', entry.slug), topic: args.topic });
+      result = { content: [{ type: 'text', text }], catalog };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       result = toolError(message);

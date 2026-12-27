@@ -19,6 +19,7 @@
 import type { Tool } from '@modelcontextprotocol/server';
 import { type } from 'arktype';
 import { findRule, formatRuleAsJson, formatRuleAsMarkdown, RULE_CATALOG, searchRules, type RuleEntry, type RuleSeverity, type RuleSource } from '@dereekb/dbx-cli/validate';
+import { catalogEntryId, catalogOutcome, type CatalogOutcome } from './_catalog/catalog-entry.js';
 import { toolError, type DbxTool, type ToolResult } from './types.js';
 
 const ExplainRuleArgsType = type({
@@ -75,6 +76,13 @@ async function run(rawArgs: unknown): Promise<ToolResult> {
   return runList({ source: parsed.source, severity: parsed.severity, format: parsed.format });
 }
 
+function ruleCatalogOutcome(entries: readonly RuleEntry[], query: string | undefined): CatalogOutcome | undefined {
+  return catalogOutcome(
+    entries.map((entry) => catalogEntryId('rule', entry.code)),
+    query
+  );
+}
+
 interface RunLookupInput {
   readonly code: string;
   readonly format: 'markdown' | 'json' | undefined;
@@ -84,12 +92,14 @@ function runLookup(input: RunLookupInput): ToolResult {
   const exact = findRule(input.code);
   if (exact) {
     const text = input.format === 'json' ? formatRuleAsJson(exact) : formatRuleAsMarkdown(exact);
-    const result: ToolResult = { content: [{ type: 'text', text }] };
+    const result: ToolResult = { content: [{ type: 'text', text }], catalog: ruleCatalogOutcome([exact], input.code) };
     return result;
   }
+  const catalog = ruleCatalogOutcome([], input.code);
   const candidates = searchRules(input.code, 5);
   if (candidates.length === 0) {
-    return toolError(`No rule found for code \`${input.code}\`. The catalog has ${RULE_CATALOG.length} entries; try \`dbx_explain_rule code="<keyword>"\` to search by substring, or omit \`code\` for a full listing.`);
+    const notFound = toolError(`No rule found for code \`${input.code}\`. The catalog has ${RULE_CATALOG.length} entries; try \`dbx_explain_rule code="<keyword>"\` to search by substring, or omit \`code\` for a full listing.`);
+    return { ...notFound, catalog };
   }
   const lines: string[] = [`# No exact match for \`${input.code}\``, '', `Top ${candidates.length} candidate${candidates.length === 1 ? '' : 's'}:`, ''];
   for (const candidate of candidates) {
@@ -97,7 +107,7 @@ function runLookup(input: RunLookupInput): ToolResult {
   }
   lines.push('', 'Re-run `dbx_explain_rule code="<exact code>"` for the full doc.');
   const text = input.format === 'json' ? JSON.stringify({ candidates }, null, 2) : lines.join('\n');
-  const result: ToolResult = { content: [{ type: 'text', text }], isError: true };
+  const result: ToolResult = { content: [{ type: 'text', text }], isError: true, catalog };
   return result;
 }
 
@@ -144,16 +154,18 @@ function renderListMarkdown(filtered: readonly RuleEntry[], filterParts: readonl
 
 function runList(input: RunListInput): ToolResult {
   const filtered = applyListFilters(input);
+  const catalog = ruleCatalogOutcome(filtered, input.source ?? input.severity);
   const filterParts = describeListFilters(input);
   if (filtered.length === 0) {
     const filterSummary = filterParts.length === 0 ? '' : ` (filters: ${filterParts.join(', ')})`;
-    return toolError(`No rules match${filterSummary}. The catalog has ${RULE_CATALOG.length} entries — try omitting filters to list all rules.`);
+    const noMatch = toolError(`No rules match${filterSummary}. The catalog has ${RULE_CATALOG.length} entries — try omitting filters to list all rules.`);
+    return { ...noMatch, catalog };
   }
   if (input.format === 'json') {
     const text = JSON.stringify({ entries: filtered.map(({ code, source, severity, title }) => ({ code, source, severity, title })) }, null, 2);
-    return { content: [{ type: 'text', text }] };
+    return { content: [{ type: 'text', text }], catalog };
   }
-  return { content: [{ type: 'text', text: renderListMarkdown(filtered, filterParts) }] };
+  return { content: [{ type: 'text', text: renderListMarkdown(filtered, filterParts) }], catalog };
 }
 
 function groupBySource(entries: readonly RuleEntry[]): readonly (readonly [RuleSource, readonly RuleEntry[]])[] {

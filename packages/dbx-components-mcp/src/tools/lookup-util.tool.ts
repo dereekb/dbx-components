@@ -16,6 +16,7 @@ import type { Tool } from '@modelcontextprotocol/server';
 import { type Maybe } from '@dereekb/util';
 import type { UtilEntryInfo, UtilRegistry } from '@dereekb/dbx-cli';
 import { createLookupTool, type FuzzyField, type LookupDepth } from './_lookup.factory.js';
+import { catalogEntryId } from './_catalog/catalog-entry.js';
 import { type DbxTool } from './types.js';
 
 // MARK: Tool definition
@@ -182,6 +183,7 @@ export function createLookupUtilTool(input: CreateLookupUtilToolInput): DbxTool 
   return createLookupTool<UtilEntryInfo>({
     definition: DBX_UTIL_LOOKUP_TOOL,
     entries: registry.all,
+    entryId: (entry) => catalogEntryId('util', entry.slug),
     resolvers: [resolveBySlug, resolveByName, resolveByNameInsensitive],
     fuzzyFields: utilFuzzyFields,
     formatCatalog,

@@ -21,6 +21,8 @@
 import type { Tool } from '@modelcontextprotocol/server';
 import { type } from 'arktype';
 import { DBX_ACTION_STATE_VALUES, type DbxActionStateValue, ACTION_ROLE_ORDER, type ActionDirectiveInfo, type ActionEntryInfo, type ActionEntryRole, type ActionRegistry, type ActionStateInfo, type ActionStoreInfo } from '@dereekb/dbx-cli';
+import { catalogEntryId } from './_catalog/catalog-entry.js';
+import { lookupCatalogOutcome, type GroupedLookupMatch } from './_lookup.factory.js';
 import { toolError, type DbxTool, type ToolResult } from './types.js';
 
 // MARK: Tool registry
@@ -81,11 +83,7 @@ function parseLookupActionArgs(raw: unknown): ParsedLookupActionArgs {
 }
 
 // MARK: Resolution
-type LookupActionMatch =
-  | { readonly kind: 'single'; readonly entry: ActionEntryInfo }
-  | { readonly kind: 'group'; readonly title: string; readonly entries: readonly ActionEntryInfo[] }
-  | { readonly kind: 'catalog' }
-  | { readonly kind: 'not-found'; readonly normalized: string; readonly candidates: readonly ActionEntryInfo[] };
+type LookupActionMatch = GroupedLookupMatch<ActionEntryInfo>;
 
 const ROLE_TITLES: Record<ActionEntryRole, string> = {
   directive: 'Action directives',
@@ -417,7 +415,8 @@ export function createLookupActionTool(input: CreateLookupActionToolInput): DbxT
           text = formatNotFound(match.normalized, match.candidates);
           break;
       }
-      result = { content: [{ type: 'text', text }] };
+      const catalog = lookupCatalogOutcome({ match, entries: registry.all, entryId: (entry) => catalogEntryId('action', entry.slug), topic: args.topic });
+      result = { content: [{ type: 'text', text }], catalog };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       result = toolError(message);

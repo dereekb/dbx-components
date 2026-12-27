@@ -15,12 +15,18 @@ import { resolve } from 'node:path';
 import type { Tool } from '@modelcontextprotocol/server';
 import { type } from 'arktype';
 import { colorSmellCheck, colorTemplateListApp, ensurePathInsideCwd, resolveValidatorSources } from '@dereekb/dbx-cli/validate';
+import { catalogEntryId, catalogOutcome } from './_catalog/catalog-entry.js';
 import { toolError, type DbxTool, type ToolResult } from './types.js';
 
 const { extractHtmlLiterals, extractTsLiterals, formatResultAsJson, formatResultAsMarkdown, groupColorSmells } = colorSmellCheck;
 type ColorSmellEquivalenceMode = colorSmellCheck.ColorSmellEquivalenceMode;
 const { extractColorTemplates, inspectColorTemplates } = colorTemplateListApp;
 type ColorTemplateEntry = colorTemplateListApp.ColorTemplateEntry;
+
+/**
+ * Rule id of the only finding this check produces.
+ */
+const DUPLICATE_INLINE_COLOR_CONFIG_RULE = 'duplicate-inline-color-config';
 
 const DBX_COLOR_SMELL_CHECK_TOOL_DEFINITION: Tool = {
   name: 'dbx_color_smell_check',
@@ -101,7 +107,9 @@ async function run(rawArgs: unknown): Promise<ToolResult> {
   const literals = sources.flatMap((source) => extractLiteralsFromSource(source));
   const result = groupColorSmells({ literals, equivalenceMode, minDuplicates, filesScanned: sources.length, templates: templates.value });
   const text = parsed.format === 'json' ? formatResultAsJson(result) : formatResultAsMarkdown(result);
-  return { content: [{ type: 'text', text }] };
+  // A clean scan missed nothing, so it reports no outcome.
+  const catalog = result.findings.length > 0 ? catalogOutcome([catalogEntryId('rule', DUPLICATE_INLINE_COLOR_CONFIG_RULE)], undefined) : undefined;
+  return { content: [{ type: 'text', text }], catalog };
 }
 
 function extractLiteralsFromSource(source: { readonly name: string; readonly text: string }) {

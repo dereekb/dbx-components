@@ -15,6 +15,7 @@ import type { Tool } from '@modelcontextprotocol/server';
 import { type } from 'arktype';
 import type { SemanticTypeRegistry } from '@dereekb/dbx-cli';
 import { formatSemanticTypeCatalog, formatSemanticTypeCollision, formatSemanticTypeEntry } from './semantic-type-lookup.formatter.js';
+import { catalogEntryId, catalogOutcome } from './_catalog/catalog-entry.js';
 import { toolError, type DbxTool, type ToolResult } from './types.js';
 
 // MARK: Tool advertisement
@@ -115,7 +116,11 @@ export function createSemanticTypeLookupTool(config: CreateSemanticTypeLookupToo
         } else {
           text = formatSemanticTypeCollision(trimmed, matches);
         }
-        result = { content: [{ type: 'text', text }] };
+        const catalog = catalogOutcome(
+          matches.map((entry) => catalogEntryId('semantic-type', entry.name)),
+          trimmed
+        );
+        result = { content: [{ type: 'text', text }], catalog };
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

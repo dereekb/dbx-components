@@ -15,6 +15,7 @@ import type { Tool } from '@modelcontextprotocol/server';
 import { type } from 'arktype';
 import { TOKEN_ROLES, type TokenRegistry } from '@dereekb/dbx-cli';
 import { resolveToken, formatCssTokenLookup, type ResolveTokenInput } from './css-token-lookup/index.js';
+import { catalogEntryId, catalogOutcome } from './_catalog/catalog-entry.js';
 import { toolError, type DbxTool, type ToolResult } from './types.js';
 
 // MARK: Tool advertisement
@@ -95,7 +96,11 @@ export function createCssTokenLookupTool(input: CreateCssTokenLookupToolInput): 
       const args = parseArgs(rawArgs);
       const result = resolveToken(registry, args);
       const text = formatCssTokenLookup(registry, args, result);
-      tool = { content: [{ type: 'text', text }] };
+      const catalog = catalogOutcome(
+        result.matches.map((match) => catalogEntryId('css-token', match.entry.cssVariable)),
+        args.intent ?? args.value ?? args.component ?? args.role ?? args.category
+      );
+      tool = { content: [{ type: 'text', text }], catalog };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       tool = toolError(message);

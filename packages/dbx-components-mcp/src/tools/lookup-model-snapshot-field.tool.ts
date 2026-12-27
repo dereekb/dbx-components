@@ -16,6 +16,7 @@ import type { Tool } from '@modelcontextprotocol/server';
 import { type Maybe } from '@dereekb/util';
 import type { ModelSnapshotFieldEntryInfo, ModelSnapshotFieldRegistry } from '@dereekb/dbx-cli';
 import { createLookupTool, type FuzzyField, type LookupDepth } from './_lookup.factory.js';
+import { catalogEntryId } from './_catalog/catalog-entry.js';
 import { type DbxTool } from './types.js';
 
 // MARK: Tool definition
@@ -201,6 +202,7 @@ export function createLookupModelSnapshotFieldTool(input: CreateLookupModelSnaps
   return createLookupTool<ModelSnapshotFieldEntryInfo>({
     definition: DBX_MODEL_SNAPSHOT_FIELD_LOOKUP_TOOL,
     entries: registry.all,
+    entryId: (entry) => catalogEntryId('model-snapshot-field', entry.slug),
     resolvers: [resolveBySlug, resolveByName, resolveByNameInsensitive],
     fuzzyFields,
     formatCatalog,

@@ -14,6 +14,7 @@ import type { Tool } from '@modelcontextprotocol/server';
 import { type FormFieldInfo, type ForgeFieldRegistry } from '@dereekb/dbx-cli';
 import { resolveTopicAlias } from './form-alias-resolver.js';
 import { runSearchTool, type QueryToken, type SearchHit } from './_search/score.js';
+import { catalogEntryId } from './_catalog/catalog-entry.js';
 import { type DbxTool, type ToolResult } from './types.js';
 
 const DEFAULT_LIMIT = 10;
@@ -193,6 +194,7 @@ export function createSearchFormTool(config: CreateSearchFormToolConfig): DbxToo
     return runSearchTool<FormFieldInfo>(
       {
         entries: registry.all,
+        entryId: (field) => catalogEntryId('form', field.slug),
         defaultLimit: DEFAULT_LIMIT,
         maxLimit: MAX_LIMIT,
         aliasResolver: resolveTopicAlias,

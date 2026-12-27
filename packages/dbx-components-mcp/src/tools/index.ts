@@ -213,7 +213,7 @@ import {
   type DbxDocsUiExamplesRegistry
 } from '@dereekb/dbx-cli';
 import type { ModelFirebaseIndexRegistry } from '@dereekb/dbx-cli/firestore-indexes';
-import { toCallToolResult, toolError, type DbxTool } from './types.js';
+import { toCallToolResult, toolError, type DbxTool, type ToolResult } from './types.js';
 
 /**
  * Every registered tool in order of presentation in `tools/list`.
@@ -311,7 +311,7 @@ export function createAuthClusterTools(registry: AuthRegistry): readonly DbxTool
 }
 
 /**
- * Options consumed by {@link registerTools}. Registries are loaded
+ * Options consumed by {@link createDbxTools} and {@link registerTools}. Registries are loaded
  * asynchronously at server startup, so registry-bound tools (semantic-types,
  * form fields) receive their registry via this options bag rather than from a
  * module-level static. When a registry is not supplied (e.g. tests that
@@ -388,17 +388,16 @@ export interface RegisterToolsOptions {
 }
 
 /**
- * Wires `tools/list` and `tools/call` against the underlying MCP server using
- * a single shared dispatch table. Each tool surfaces its own definition and a
- * pure handler — the dispatcher routes calls by name and converts thrown
- * errors into `isError` tool results.
+ * Assembles every tool the server exposes, in `tools/list` order: the static
+ * {@link DBX_TOOLS}, then the tools bound to a registry or to config. The MCP
+ * server and the shell commands share this table.
  *
- * @param server - The MCP server whose underlying transport handlers to register.
  * @param options - Optional registry handles passed to tool factories.
+ * @returns The tools whose registries were supplied, plus the ones that need none.
+ *
+ * @__NO_SIDE_EFFECTS__
  */
-export function registerTools(server: McpServer, options: RegisterToolsOptions = {}): void {
-  const underlyingServer = server.server;
-
+export function createDbxTools(options: RegisterToolsOptions = {}): readonly DbxTool[] {
   const tools: DbxTool[] = [...DBX_TOOLS];
   tools.push(
     createUiExamplesTool({ examplesRegistry: options.dbxDocsUiExamplesRegistry }),
@@ -447,14 +446,41 @@ export function registerTools(server: McpServer, options: RegisterToolsOptions =
     tools.push(...createAuthClusterTools(options.authRegistry));
   }
 
+  return tools;
+}
+
+/**
+ * Routes one call to the named tool.
+ *
+ * @param tools - The table from {@link createDbxTools}.
+ * @param name - The tool name as advertised in `tools/list`.
+ * @param args - The unvalidated tool arguments.
+ * @returns The tool's result, or an error result naming the known tools.
+ */
+export async function callDbxTool(tools: readonly DbxTool[], name: string, args: unknown): Promise<ToolResult> {
+  const tool = tools.find((t) => t.definition.name === name);
+  return tool ? tool.run(args) : toolError(`Unknown tool: ${name}. Known tools: ${tools.map((t) => t.definition.name).join(', ')}.`);
+}
+
+/**
+ * Wires `tools/list` and `tools/call` against the underlying MCP server using
+ * a single shared dispatch table. Each tool surfaces its own definition and a
+ * pure handler — the dispatcher routes calls by name and converts thrown
+ * errors into `isError` tool results.
+ *
+ * @param server - The MCP server whose underlying transport handlers to register.
+ * @param options - Optional registry handles passed to tool factories.
+ */
+export function registerTools(server: McpServer, options: RegisterToolsOptions = {}): void {
+  const underlyingServer = server.server;
+  const tools = createDbxTools(options);
+
   underlyingServer.setRequestHandler('tools/list', async () => {
     return { tools: tools.map((t) => t.definition) };
   });
 
   underlyingServer.setRequestHandler('tools/call', async (request) => {
     const { name, arguments: toolArgs } = request.params;
-    const tool = tools.find((t) => t.definition.name === name);
-    const result = tool ? await tool.run(toolArgs) : toolError(`Unknown tool: ${name}. Known tools: ${tools.map((t) => t.definition.name).join(', ')}.`);
-    return toCallToolResult(result);
+    return toCallToolResult(await callDbxTool(tools, name, toolArgs));
   });
 }

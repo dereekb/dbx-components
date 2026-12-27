@@ -23,6 +23,7 @@
 import type { Tool } from '@modelcontextprotocol/server';
 import { type } from 'arktype';
 import { CSS_UTILITY_ROLES, type CssUtilityEntry, type CssUtilityRegistry, type ScoredCssUtilityMatch } from '@dereekb/dbx-cli';
+import { catalogEntryId, catalogOutcome, type CatalogEntryId } from './_catalog/catalog-entry.js';
 import { toolError, type DbxTool, type ToolResult } from './types.js';
 
 // MARK: Tool advertisement
@@ -63,6 +64,11 @@ const DBX_CSS_CLASS_LOOKUP_TOOL: Tool = {
     }
   }
 };
+
+/**
+ * Most candidates listed when an intent matches more than one utility.
+ */
+const MAX_AMBIGUOUS_MATCHES = 5;
 
 // MARK: Input validation
 const CssClassLookupArgs = type({
@@ -126,8 +132,9 @@ export function createCssClassLookupTool(input: CreateCssClassLookupToolInput): 
     let tool: ToolResult;
     try {
       const args = parseArgs(rawArgs);
-      const text = renderResponse(registry, args);
-      tool = { content: [{ type: 'text', text }] };
+      const { text, entries } = renderResponse(registry, args);
+      const catalog = catalogOutcome(entries.map(cssUtilityEntryId), args.name ?? args.declarations ?? args.intent ?? args.parent ?? args.role ?? args.category);
+      tool = { content: [{ type: 'text', text }], catalog };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       tool = toolError(message);
@@ -138,75 +145,102 @@ export function createCssClassLookupTool(input: CreateCssClassLookupToolInput): 
 }
 
 // MARK: Rendering
-function renderResponse(registry: CssUtilityRegistry, args: ParsedArgs): string {
-  let text: string;
-  if (args.name !== undefined) {
-    text = renderByName(registry, args);
-  } else if (args.declarations !== undefined) {
-    text = renderByDeclarations(registry, args);
-  } else if (args.intent !== undefined) {
-    text = renderByIntent(registry, args);
-  } else if (args.parent !== undefined) {
-    text = renderByParent(registry, args);
-  } else if (args.category !== undefined || args.role !== undefined) {
-    text = renderBrowse(registry, args);
-  } else {
-    text = renderNoQuery();
-  }
-  return text;
+/**
+ * A rendered response plus the utilities it shows, main answer first.
+ */
+interface RenderedCssUtilities {
+  readonly text: string;
+  readonly entries: readonly CssUtilityEntry[];
 }
 
-function renderByName(registry: CssUtilityRegistry, args: ParsedArgs): string {
+/**
+ * Catalog id of a utility: the class the consumer writes, not the slug.
+ *
+ * @param entry - The utility to identify.
+ * @returns The `css-utility/<class>` id.
+ */
+function cssUtilityEntryId(entry: CssUtilityEntry): CatalogEntryId {
+  return catalogEntryId('css-utility', entry.selector.replace(/^\./, ''));
+}
+
+function renderResponse(registry: CssUtilityRegistry, args: ParsedArgs): RenderedCssUtilities {
+  let result: RenderedCssUtilities;
+  if (args.name !== undefined) {
+    result = renderByName(registry, args);
+  } else if (args.declarations !== undefined) {
+    result = renderByDeclarations(registry, args);
+  } else if (args.intent !== undefined) {
+    result = renderByIntent(registry, args);
+  } else if (args.parent !== undefined) {
+    result = renderByParent(registry, args);
+  } else if (args.category !== undefined || args.role !== undefined) {
+    result = renderBrowse(registry, args);
+  } else {
+    result = { text: renderNoQuery(), entries: [] };
+  }
+  return result;
+}
+
+function renderByName(registry: CssUtilityRegistry, args: ParsedArgs): RenderedCssUtilities {
   const name = args.name ?? '';
   const entry = registry.findByName(name);
   let text: string;
+  let entries: readonly CssUtilityEntry[] = [];
   if (entry === undefined) {
     text = `# No match for \`${name}\`\n\nNo utility class registered under that selector or slug.`;
   } else {
     text = renderEntry({ entry, registry });
+    entries = [entry, ...registry.findChildrenOf(entry.slug)];
   }
-  return text;
+  return { text, entries };
 }
 
-function renderByDeclarations(registry: CssUtilityRegistry, args: ParsedArgs): string {
+function renderByDeclarations(registry: CssUtilityRegistry, args: ParsedArgs): RenderedCssUtilities {
   const matches = registry.searchByDeclarations(args.declarations ?? '', {
     role: args.role,
     parent: args.parent,
     includeChildren: args.includeChildren
   });
   let text: string;
+  let entries: readonly CssUtilityEntry[] = [];
   if (matches.length === 0) {
     text = `# No utility-class matches for declarations\n\n\`\`\`css\n${args.declarations ?? ''}\n\`\`\`\n\nThe equivalency engine did not find a confident match. Consider whether the rule should compose existing utilities (\`.dbx-flex-bar\`, \`.dbx-flex-fill\`, …) or if it is genuinely feature-specific.`;
   } else {
     const top = matches[0];
     const others = matches.slice(1);
     text = renderEntry({ entry: top.entry, scored: top, otherMatches: others, registry });
+    entries = [...matches.map((match) => match.entry), ...registry.findChildrenOf(top.entry.slug)];
   }
-  return text;
+  return { text, entries };
 }
 
-function renderByIntent(registry: CssUtilityRegistry, args: ParsedArgs): string {
+function renderByIntent(registry: CssUtilityRegistry, args: ParsedArgs): RenderedCssUtilities {
   const matches = registry.findByIntent(args.intent ?? '', {
     role: args.role,
     parent: args.parent,
     includeChildren: args.includeChildren
   });
   let text: string;
+  let entries: readonly CssUtilityEntry[] = [];
   if (matches.length === 0) {
     text = `# No utility-class matches for intent "${args.intent ?? ''}"\n\nTry \`declarations\` with a CSS sketch instead, or \`category="list"\` to browse the catalog.`;
   } else if (matches.length === 1) {
-    text = renderEntry({ entry: matches[0].entry, registry });
+    const entry = matches[0].entry;
+    text = renderEntry({ entry, registry });
+    entries = [entry, ...registry.findChildrenOf(entry.slug)];
   } else {
-    text = renderAmbiguous(matches);
+    entries = matches.slice(0, MAX_AMBIGUOUS_MATCHES).map((match) => match.entry);
+    text = renderAmbiguous(entries);
   }
-  return text;
+  return { text, entries };
 }
 
-function renderByParent(registry: CssUtilityRegistry, args: ParsedArgs): string {
+function renderByParent(registry: CssUtilityRegistry, args: ParsedArgs): RenderedCssUtilities {
   const parent = args.parent ?? '';
   const children = registry.findChildrenOf(parent);
   const parentEntry = registry.findByName(parent);
   let text: string;
+  let entries: readonly CssUtilityEntry[] = [];
   if (children.length === 0) {
     const lines: string[] = [`# No children registered under \`${parent}\``, ''];
     if (parentEntry === undefined) {
@@ -227,11 +261,12 @@ function renderByParent(registry: CssUtilityRegistry, args: ParsedArgs): string 
       lines.push(`- \`${child.selector}\` (${role})${intent}`);
     }
     text = lines.join('\n');
+    entries = parentEntry === undefined ? children : [...children, parentEntry];
   }
-  return text;
+  return { text, entries };
 }
 
-function renderBrowse(registry: CssUtilityRegistry, args: ParsedArgs): string {
+function renderBrowse(registry: CssUtilityRegistry, args: ParsedArgs): RenderedCssUtilities {
   const candidates = pickBrowseCandidates(registry, args);
   const includeChildren = args.includeChildren === true;
   const visible = includeChildren ? candidates : candidates.filter((entry) => entry.parent === undefined);
@@ -242,7 +277,7 @@ function renderBrowse(registry: CssUtilityRegistry, args: ParsedArgs): string {
   } else {
     text = renderBrowseList(visible, includeChildren);
   }
-  return text;
+  return { text, entries: visible };
 }
 
 function pickBrowseCandidates(registry: CssUtilityRegistry, args: ParsedArgs): readonly CssUtilityEntry[] {
@@ -420,12 +455,12 @@ function formatPropList(props: readonly string[]): string {
   return parts.join(', ');
 }
 
-function renderAmbiguous(matches: readonly ScoredCssUtilityMatch[]): string {
+function renderAmbiguous(entries: readonly CssUtilityEntry[]): string {
   const lines: string[] = ['# Multiple utility classes match', ''];
-  for (const match of matches.slice(0, 5)) {
-    const role = match.entry.role ?? 'misc';
-    const intent = match.entry.intent === undefined ? '' : ` — ${match.entry.intent}`;
-    lines.push(`- \`${match.entry.selector}\` (${role})${intent}`);
+  for (const entry of entries) {
+    const role = entry.role ?? 'misc';
+    const intent = entry.intent === undefined ? '' : ` — ${entry.intent}`;
+    lines.push(`- \`${entry.selector}\` (${role})${intent}`);
   }
   return lines.join('\n');
 }

@@ -16,6 +16,7 @@ import type { Tool } from '@modelcontextprotocol/server';
 import { type Maybe } from '@dereekb/util';
 import type { PipeEntryInfo, PipeRegistry } from '@dereekb/dbx-cli';
 import { createLookupTool, type FuzzyField, type LookupDepth } from './_lookup.factory.js';
+import { catalogEntryId } from './_catalog/catalog-entry.js';
 import { type DbxTool } from './types.js';
 
 // MARK: Tool definition
@@ -159,6 +160,7 @@ export function createLookupPipeTool(input: CreateLookupPipeToolInput): DbxTool 
   return createLookupTool<PipeEntryInfo>({
     definition: DBX_PIPE_LOOKUP_TOOL,
     entries: registry.all,
+    entryId: (entry) => catalogEntryId('pipe', entry.slug),
     resolvers: [resolveBySlug, resolveByPipeName, resolveByClassName],
     fuzzyFields: pipeFuzzyFields,
     formatCatalog,

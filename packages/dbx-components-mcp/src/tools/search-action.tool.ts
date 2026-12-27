@@ -13,6 +13,7 @@
 import type { Tool } from '@modelcontextprotocol/server';
 import { ACTION_ROLE_ORDER, type ActionEntryInfo, type ActionEntryRole, type ActionRegistry } from '@dereekb/dbx-cli';
 import { runSearchTool, type QueryToken, type SearchHit } from './_search/score.js';
+import { catalogEntryId } from './_catalog/catalog-entry.js';
 import { type DbxTool, type ToolResult } from './types.js';
 
 const DEFAULT_LIMIT = 10;
@@ -223,6 +224,7 @@ export function createSearchActionTool(config: CreateSearchActionToolConfig): Db
     return runSearchTool<ActionEntryInfo>(
       {
         entries: corpus,
+        entryId: (entry) => catalogEntryId('action', entry.slug),
         defaultLimit: DEFAULT_LIMIT,
         maxLimit: MAX_LIMIT,
         scoreEntry: scoreEntryAgainstToken,
