@@ -154,7 +154,7 @@ export class DbxEditorTabService {
   /**
    * Answers a request, whatever way it came in.
    *
-   * It never moves the focus, and never sets the selection while that would throw away what somebody is typing.
+   * It never moves the focus, and never sets the selection while that would throw away what somebody is typing, or has typed and not applied yet.
    *
    * @param input - What came. It may be anything.
    * @returns The report as it is after the request, or a refusal with a sentence.
@@ -215,7 +215,10 @@ export class DbxEditorTabService {
       const active = this._registry.activeSignal();
       const editors = this._registry
         .editorsSignal()
-        .map((session) => dbxEditorTabEditorOf({ session, label: this._registry.infoOf(session)?.labelSignal(), isActive: session === active }))
+        .map((session) => {
+          const { labelSignal, canvas } = this._registry.infoOf(session) ?? {};
+          return dbxEditorTabEditorOf({ session, label: labelSignal?.(), isActive: session === active, unapplied: canvas?.unapplied() });
+        })
         .reverse(); // the one used last comes first
       const named = editors.filter((x) => x.document === document);
 
@@ -239,9 +242,10 @@ export class DbxEditorTabService {
 
   private _select(session: DbxEditorSession, { addresses }: DbxEditorTabSelectRequest): Maybe<DbxEditorTabRefusal> {
     const canvas = this._registry.infoOf(session)?.canvas;
+    const leftAlone = 'the selection was left alone';
     // a text that is typed on the page stays as it is when the selection changes. A field in the panel would go
     const isTypingOnPage = this._isTypingOnPage(session);
-    let result = this._notLoaded(session) ?? (isTypingOnPage ? undefined : this._busy(session, 'the selection was left alone'));
+    let result = this._notLoaded(session) ?? (isTypingOnPage ? undefined : this._busy(session, leftAlone)) ?? this._unapplied(session, leftAlone);
 
     if (result == null) {
       const [missing] = session.setSelection(addresses);
@@ -258,7 +262,8 @@ export class DbxEditorTabService {
   }
 
   private async _show(session: DbxEditorSession, { proposal: id }: DbxEditorTabShowRequest): Promise<Maybe<DbxEditorTabRefusal>> {
-    let result = this._notLoaded(session) ?? this._busy(session, 'the page was left as it is');
+    const leftAlone = 'the page was left as it is';
+    let result = this._notLoaded(session) ?? this._busy(session, leftAlone) ?? this._unapplied(session, leftAlone);
 
     if (result == null) {
       const isShown = await session.showProposal(id);
@@ -319,6 +324,19 @@ export class DbxEditorTabService {
     }
 
     return result;
+  }
+
+  /**
+   * Whether a tool holds a text that somebody typed and has not applied yet. The tools are made anew with the selection, so it would be gone.
+   *
+   * @param session - The editor.
+   * @param leftAlone - What was not done then.
+   * @returns Why nothing may change. None = no tool holds one.
+   */
+  private _unapplied(session: DbxEditorSession, leftAlone: string): Maybe<DbxEditorTabRefusal> {
+    const names = untracked(() => this._registry.infoOf(session)?.canvas.unapplied()) ?? [];
+    const where = names.map((x) => `“${x}”`).join(' and ');
+    return names.length === 0 ? undefined : { code: DBX_EDITOR_TAB_BUSY_CODE, message: `Somebody typed in ${where} of ${this._nameOf(session)} and has not applied it yet, so ${leftAlone}. Ask them to apply it or to take it back, and try again.`, at: session.id };
   }
 
   private _nameOf(session: DbxEditorSession): string {

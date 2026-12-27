@@ -58,6 +58,15 @@ describe('dbxEditorTabReplyText()', () => {
     ]);
   });
 
+  it('should say which tools hold a text that is not applied yet', () => {
+    const linesOf = (unapplied?: readonly string[]) => dbxEditorTabReplyText({ ok: true, reports: [makeReport({ editors: [makeEditor({ unapplied })] })], silent: [] }).split('\n');
+
+    expect(linesOf(['Text'])[3]).toBe('  Typed in “Text” and not applied yet. It is not in the list, and nothing else can be selected until it is.');
+    expect(linesOf(['Text', 'Photo'])[3]).toContain('  Typed in “Text” and “Photo” and not');
+    expect(linesOf([])).toHaveLength(5);
+    expect(linesOf([])).toEqual(linesOf()); // an older page does not tell it
+  });
+
   it('should tell two editors, other pages and silent pages apart', () => {
     const editors = [makeEditor(), makeEditor({ document: 'photo', label: undefined, isActive: false, state: 'loading' })];
     const other = makeReport({ tab: 'd4e5f6', title: 'Other', usedAt: undefined, isVisible: false, editors: [makeEditor({ unsaved: [makeChange('x')] })] });

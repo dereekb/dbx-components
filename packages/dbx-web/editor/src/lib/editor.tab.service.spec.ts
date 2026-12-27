@@ -4,12 +4,13 @@ import { MemoryStorageObject, provideDbxStorage, SimpleStorageAccessorFactory, S
 import { type DbxEditorTabAnswer, DbxEditorTabDesk, type DbxEditorTabEditor, type DbxEditorTabMessage, type DbxEditorTabQuestion, type DbxEditorTabRefusal, type DbxEditorTabReport, type DbxEditorTabRequest } from '@dereekb/dbx-web/editor-tab';
 import { errorResult, type LoadingState } from '@dereekb/rxjs';
 import { type Maybe } from '@dereekb/util';
+import { DbxActionModule } from '@dereekb/dbx-web';
 import { expectNoA11yViolations } from '@dereekb/vitest';
-import { BehaviorSubject, Observable, Subject } from 'rxjs';
+import { BehaviorSubject, firstValueFrom, Observable, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setTestText, TEST_PAGE, type TestEdit, type TestPage, testPageText, type TestUndo } from '../test/page';
 import { TestServer, type TestSource, type TestSourceInput, waitMs } from '../test/server';
-import { type DbxEditorSnapshot } from './editor';
+import { type DbxEditorRefused, type DbxEditorSnapshot } from './editor';
 import { DbxEditorDirective } from './editor.directive';
 import { DbxEditorFrameComponent } from './editor.frame.component';
 import { DbxEditorSectionDirective } from './editor.section.directive';
@@ -20,6 +21,7 @@ import { DbxEditorTabSwitchComponent } from './editor.tab.switch.component';
 import { type DbxEditorTextConfig, DbxEditorTextDirective } from './editor.text.directive';
 import { type DbxEditorTool } from './editor.tool';
 import { DbxEditorToolPanelComponent } from './editor.tool.panel.component';
+import { dbxEditorWork } from './editor.work';
 
 const TEXT: DbxEditorTextConfig<TestPage, TestEdit> = { read: testPageText, editsOf: (section, text) => [setTestText(section, text)] };
 
@@ -30,7 +32,46 @@ const TEXT: DbxEditorTextConfig<TestPage, TestEdit> = { read: testPageText, edit
 })
 class TestFieldToolComponent {}
 
+/**
+ * A text of a section that is not there, so it is refused.
+ */
+const REFUSED_TEXT: DbxEditorTextConfig<TestPage, TestEdit> = { read: testPageText, editsOf: (_, text) => [setTestText(text === 'fits' ? 'a' : 'nope', text)] };
+
 const TOOLS: readonly DbxEditorTool<TestPage, TestEdit>[] = [{ name: 'field', label: 'Field', kinds: ['heading', 'text'], component: { componentClass: TestFieldToolComponent } }];
+
+/**
+ * How the next action of a tool ends. None = it goes through at once.
+ */
+let nextWork: Maybe<() => Promise<{ readonly ok: true } | DbxEditorRefused>>;
+
+/**
+ * A form around its fields, a field of its own with an action that has no element, and what is no typed text.
+ */
+@Component({
+  template: `
+    <div dbxAction #form="dbxAction" dbxActionValue [dbxActionHandler]="handleApply">
+      @if (hasField()) {
+        <textarea class="form-field" aria-label="Form"></textarea>
+      }
+      <button type="button" class="form-apply" (click)="form.trigger()">Apply</button>
+    </div>
+    <input class="own-field" value="kept" aria-label="Own" (input)="$event.stopPropagation()" />
+    <ng-container dbxAction #own="dbxAction" dbxActionValue [dbxActionHandler]="handleApply">
+      <button type="button" class="own-apply" (click)="own.trigger()">Apply</button>
+    </ng-container>
+    <input class="choice" type="checkbox" aria-label="Choice" />
+    <input class="draft-field" aria-label="Draft" dbxEditorText="a" [dbxEditorTextConfig]="text" />
+  `,
+  imports: [DbxActionModule, DbxEditorTextDirective]
+})
+class TestApplyToolComponent {
+  static readonly hasField = signal(true);
+  readonly hasField = TestApplyToolComponent.hasField;
+  readonly text = REFUSED_TEXT;
+  readonly handleApply = dbxEditorWork(async () => (await nextWork?.()) ?? { ok: true });
+}
+
+const APPLY_TOOLS: readonly DbxEditorTool<TestPage, TestEdit>[] = [...TOOLS, { name: 'apply', label: 'Words', kinds: ['heading', 'text'], component: { componentClass: TestApplyToolComponent } }];
 
 interface TestOneEditor {
   readonly name: string;
@@ -55,7 +96,7 @@ interface TestOneEditor {
             </p>
           }
           <div panel>
-            <dbx-editor-tool-panel [tools]="tools"></dbx-editor-tool-panel>
+            <dbx-editor-tool-panel [tools]="tools()"></dbx-editor-tool-panel>
             <input class="field" aria-label="Field" />
             <button type="button" class="panel-button">Button</button>
           </div>
@@ -70,7 +111,7 @@ class TestTabHostComponent {
   readonly hasSwitch = signal(true);
   readonly editors = signal<readonly TestOneEditor[]>([]);
   readonly text = TEXT;
-  readonly tools = TOOLS;
+  readonly tools = signal(TOOLS);
 }
 
 /**
@@ -124,6 +165,7 @@ interface OpenTestTabInput extends TestSourceInput {
   readonly names?: readonly string[];
   readonly isOff?: boolean;
   readonly storage?: MemoryStorageObject;
+  readonly tools?: readonly DbxEditorTool<TestPage, TestEdit>[];
 }
 
 describe('DbxEditorTabService', () => {
@@ -157,6 +199,7 @@ describe('DbxEditorTabService', () => {
     fixture = TestBed.createComponent(TestTabHostComponent);
     document.body.appendChild(fixture.nativeElement);
     service = TestBed.inject(DbxEditorTabService);
+    fixture.componentInstance.tools.set(input?.tools ?? TOOLS);
     fixture.componentInstance.editors.set((input?.names ?? ['left']).map((name) => ({ name, source: server.source({ ...input, id: name }) })));
     await settle();
 
@@ -514,6 +557,204 @@ describe('DbxEditorTabService', () => {
       await settle();
       expect(selectedIn('left')).toEqual(['b']);
       expect(document.activeElement).toBe(one('#right .field'));
+    });
+  });
+
+  // MARK: Unapplied
+  describe('a text in a tool that is not applied yet', () => {
+    const UNAPPLIED = 'Somebody typed in “Words” of “left menu” and has not applied it yet, so the selection was left alone. Ask them to apply it or to take it back, and try again.';
+
+    /**
+     * Types into a field as a person does, and clicks beside it then.
+     */
+    async function typeIn(selector: string, text: string, isLeft = true): Promise<HTMLInputElement> {
+      const field = one<HTMLInputElement>(`#left ${selector}`);
+      field.focus();
+      field.dispatchEvent(new Event('beforeinput', { bubbles: true }));
+      field.value = text;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+
+      if (isLeft) {
+        field.blur();
+      }
+
+      await settle();
+      return field;
+    }
+
+    async function press(selector: string): Promise<void> {
+      one(`#left ${selector}`).click();
+      await settle();
+    }
+
+    const selectB = () => service.answer({ type: 'select', addresses: ['b'] });
+
+    async function expectSelectable(): Promise<void> {
+      expect(await selectB()).toMatchObject({ ok: true });
+      expect((await editor()).unapplied).toEqual([]);
+      expect(selectedIn()).toEqual(['b']);
+    }
+
+    async function expectRefused(): Promise<void> {
+      expect((await editor()).unapplied).toEqual(['Words']);
+      expect(await selectB()).toMatchObject({ ok: false, refusal: { code: 'EDITOR_TAB_BUSY', message: UNAPPLIED, at: 'left' } });
+      await settle();
+      expect(selectedIn()).toEqual(['a']);
+    }
+
+    beforeEach(async () => {
+      nextWork = undefined;
+      TestApplyToolComponent.hasField.set(true);
+      await open({ tools: APPLY_TOOLS });
+      sessionOf().setSelection(['a']);
+      await settle();
+    });
+
+    it.each([['.form-field'], ['.own-field']])('should keep what was typed in %s, and say where it is', async (selector) => {
+      expect((await editor()).unapplied).toEqual([]);
+      const field = await typeIn(selector, 'half a sen');
+      expect(document.activeElement).toBe(document.body);
+
+      await expectRefused();
+      expect(one(`#left ${selector}`)).toBe(field);
+      expect(field.value).toBe('half a sen');
+      expect(JSON.stringify(await report())).not.toContain('half a sen');
+    });
+
+    it('should not show a proposal over it either', async () => {
+      server.editByOther([setTestText('b', 'Proposed')], 'ana', true);
+      await typeIn('.form-field', 'half a sen');
+
+      const { code, message } = await refusal({ type: 'show', proposal: server.pending[0].id });
+      expect(code).toBe('EDITOR_TAB_BUSY');
+      expect(message).toContain('has not applied it yet, so the page was left as it is.');
+      expect(sessionOf().proposalsSignal()).toMatchObject([{ isShown: false }]);
+    });
+
+    it('should count for somebody who types on the page since', async () => {
+      await typeIn('.form-field', 'half a sen');
+      typeOnPage('More');
+      await settle();
+      await expectRefused();
+    });
+
+    it.each([
+      ['.form-field', '.form-apply'],
+      ['.own-field', '.own-apply']
+    ])('should be over for %s once %s has gone through', async (field, button) => {
+      await typeIn(field, 'done');
+      await press(button);
+      await expectSelectable();
+    });
+
+    it.each([
+      ['.form-field', '.own-apply'],
+      ['.own-field', '.form-apply']
+    ])('should not be over for %s with %s, which is another action', async (field, button) => {
+      await typeIn(field, 'half a sen');
+      await press(button);
+      await expectRefused();
+    });
+
+    it('should not be over when the action was refused, and be over when it goes through then', async () => {
+      nextWork = async () => ({ ok: false, refusal: { code: 'NO', message: 'No.' } });
+      await typeIn('.form-field', 'half a sen');
+      await press('.form-apply');
+      await expectRefused();
+
+      nextWork = undefined;
+      await press('.form-apply');
+      await expectSelectable();
+    });
+
+    it('should count what is typed while the action works', async () => {
+      const work = new Subject<void>();
+      nextWork = () => firstValueFrom(work).then(() => ({ ok: true }) as const);
+      await typeIn('.form-field', 'one');
+      await press('.form-apply');
+      await expectRefused();
+      await typeIn('.form-field', 'one two');
+      work.next();
+      await settle();
+      await expectRefused();
+
+      await typeIn('.form-field', 'one'); // that is what was applied
+      await expectSelectable();
+    });
+
+    it('should count the old text when it is typed back while the action works', async () => {
+      const work = new Subject<void>();
+      nextWork = () => firstValueFrom(work).then(() => ({ ok: true }) as const);
+      await typeIn('.own-field', 'new');
+      await press('.own-apply');
+      await typeIn('.own-field', 'kept');
+      work.next();
+      await settle();
+      await expectRefused();
+    });
+
+    it('should be over once a field that the tool clears itself was applied', async () => {
+      const field = await typeIn('.form-field', 'a note');
+      nextWork = async () => {
+        field.value = '';
+        return { ok: true };
+      };
+      await press('.form-apply');
+      await expectSelectable();
+    });
+
+    it('should be over when the text is typed back, or its field is gone', async () => {
+      await typeIn('.own-field', 'kept!');
+      await typeIn('.own-field', 'kept');
+      expect((await editor()).unapplied).toEqual([]);
+
+      await typeIn('.form-field', 'half a sen');
+      expect((await editor()).unapplied).toEqual(['Words']);
+      TestApplyToolComponent.hasField.set(false);
+      await settle();
+      await expectSelectable();
+    });
+
+    it('should start from what the form holds when somebody types', async () => {
+      const field = one<HTMLInputElement>('#left .own-field');
+      field.focus();
+      field.value = 'from somebody else';
+      await typeIn('.own-field', 'from somebody else!');
+      await typeIn('.own-field', 'from somebody else');
+      await expectSelectable();
+    });
+
+    it('should count a text of the document only while it is refused', async () => {
+      await typeIn('.draft-field', 'fits');
+      expect(await editor()).toMatchObject({ unapplied: [], unsaved: [{ edits: [setTestText('a', 'fits')] }] });
+
+      const field = await typeIn('.draft-field', 'does not');
+      await expectRefused();
+      expect(field.value).toBe('does not');
+
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await settle();
+      await expectSelectable();
+    });
+
+    it('should not count a choice, or a field beside the tools', async () => {
+      const choice = one<HTMLInputElement>('#left .choice');
+      choice.click();
+      choice.blur();
+      await typeIn('.field', 'half a sen');
+      await expectSelectable();
+      expect(one<HTMLInputElement>('#left .field').value).toBe('half a sen');
+    });
+
+    it('should be told and refused through the desk of a host too', async () => {
+      const desk = new DbxEditorTabDesk({ send: (question) => link.events.next({ question: sentAsText(question) as DbxEditorTabQuestion }), returnTime: 0 });
+      vi.spyOn(link, 'send').mockImplementation(async (x) => void desk.receive(sentAsText(x)));
+      link.events.next({ isConnected: true });
+      await typeIn('.form-field', 'half a sen');
+
+      expect(await desk.ask({ request: { type: 'read' } })).toMatchObject({ ok: true, reports: [{ editors: [{ unapplied: ['Words'] }] }] });
+      expect(await desk.ask({ request: { type: 'select', addresses: ['b'] } })).toMatchObject({ ok: false, refusal: { code: 'EDITOR_TAB_BUSY', message: UNAPPLIED } });
+      expect(one<HTMLInputElement>('#left .form-field').value).toBe('half a sen');
     });
   });
 

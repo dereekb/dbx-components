@@ -256,7 +256,7 @@ export class DbxEditorTextDirective<D = unknown, E = unknown> {
   }
 
   /**
-   * Says that a text is refused, also on a field that something else says is fine, such as `matInput`.
+   * Says that a text is refused, also on a field that something else says is fine, such as `matInput`. With the class, a tool of the panel knows that it holds one.
    *
    * @param renderer - The renderer.
    */
@@ -271,7 +271,10 @@ export class DbxEditorTextDirective<D = unknown, E = unknown> {
       if (isInvalid && !isMarked) {
         ownValue = element.getAttribute('aria-invalid');
         renderer.setAttribute(element, 'aria-invalid', 'true');
+        renderer.addClass(element, 'dbx-editor-text-refused');
       } else if (!isInvalid && isMarked) {
+        renderer.removeClass(element, 'dbx-editor-text-refused');
+
         if (ownValue == null) {
           renderer.removeAttribute(element, 'aria-invalid');
         } else {

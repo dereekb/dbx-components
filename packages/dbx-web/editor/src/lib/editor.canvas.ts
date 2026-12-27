@@ -210,6 +210,7 @@ export class DbxEditorCanvas {
   private readonly _containersSignal = signal<ReadonlyMap<HTMLElement, DbxEditorCanvasContainer>>(new Map());
   private readonly _ownSelectionElements = new Set<Element>();
   private readonly _refusalSourcesSignal = signal<readonly Signal<Maybe<DbxEditorCanvasRefusal>>[]>([]);
+  private readonly _unappliedSources = new Set<() => Maybe<string>>();
   private readonly _pageElementSignal = signal<Maybe<HTMLElement>>(undefined);
   private readonly _panelElementSignal = signal<Maybe<HTMLElement>>(undefined);
   private readonly _barElementSignal = signal<Maybe<HTMLElement>>(undefined);
@@ -711,6 +712,29 @@ export class DbxEditorCanvas {
     const drawn = this.drawnAddressOf(address);
     const element = drawn == null ? undefined : this.elementOf(drawn, false);
     element?.scrollIntoView({ block: 'nearest' });
+  }
+
+  // MARK: Unapplied
+  /**
+   * Adds something that may hold a text which somebody typed and has not applied yet, such as a tool of the panel with a form.
+   *
+   * @param source - Answers what it is called while it holds one. It is asked only when somebody wants to know.
+   * @returns Removes it again.
+   */
+  registerUnapplied(source: () => Maybe<string>): DbxEditorCanvasUnregisterFunction {
+    this._unappliedSources.add(source);
+    return () => {
+      this._unappliedSources.delete(source);
+    };
+  }
+
+  /**
+   * What holds a text right now that somebody typed and has not applied yet. Such a text is not in the document, and is gone when another thing is selected.
+   *
+   * @returns What each is called.
+   */
+  unapplied(): readonly string[] {
+    return Array.from(this._unappliedSources).flatMap((x) => x() ?? []);
   }
 
   // MARK: Refusals

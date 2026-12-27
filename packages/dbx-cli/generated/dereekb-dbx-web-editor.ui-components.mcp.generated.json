@@ -503,7 +503,7 @@
       "selector": "dbx-editor-tool-panel",
       "className": "DbxEditorToolPanelComponent",
       "module": "@dereekb/dbx-web/editor",
-      "description": "Names what is selected, and shows the tools that take it: a button for a tool with edits, and the app's own component for the rest.\n\nEvery tool is made anew when another thing is selected. So a form never keeps the values of the thing before it, and a component can read the selection once, when it is made.\n\nIn a `dbx-editor-frame` with the panel beside the page, the panel then scrolls to it.",
+      "description": "Names what is selected, and shows the tools that take it: a button for a tool with edits, and the app's own component for the rest.\n\nEvery tool is made anew when another thing is selected. So a form never keeps the values of the thing before it, and a component can read the selection once, when it is made.\n\nAn agent cannot select another thing while a component holds a text that somebody typed and has not applied yet, see `DbxEditorToolFieldsDirective`. Put `[dbxAction]` around the fields it is about, or on an `ng-container` when there is only one in the component.\n\nIn a `dbx-editor-frame` with the panel beside the page, the panel then scrolls to it.",
       "inputs": [
         {
           "name": "config",

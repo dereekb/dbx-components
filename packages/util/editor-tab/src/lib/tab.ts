@@ -194,6 +194,12 @@ export interface DbxEditorTabEditor<E = unknown> {
    * Whether something is being typed or dragged right now. It is not in `unsaved` before it ends.
    */
   readonly isDrafting: boolean;
+  /**
+   * The tools of the panel that hold a text which somebody typed and has not applied yet, by name. The text is not told, and is not in `unsaved`. Nothing else can be selected while there is one.
+   *
+   * None = the page is older, and does not tell it.
+   */
+  readonly unapplied?: Maybe<readonly string[]>;
   readonly problems: readonly DbxEditorTabProblem<E>[];
   readonly proposals: readonly DbxEditorTabProposal[];
   readonly backup?: Maybe<DbxEditorTabBackup>;
@@ -271,7 +277,7 @@ export const DBX_EDITOR_TAB_BAD_REQUEST_CODE = 'EDITOR_TAB_BAD_REQUEST';
  */
 export const DBX_EDITOR_TAB_OFF_CODE = 'EDITOR_TAB_OFF';
 /**
- * Somebody is typing or dragging, and it would disturb them.
+ * Somebody is typing or dragging, or has typed something in the panel and not applied it yet. It would disturb them.
  */
 export const DBX_EDITOR_TAB_BUSY_CODE = 'EDITOR_TAB_BUSY';
 /**

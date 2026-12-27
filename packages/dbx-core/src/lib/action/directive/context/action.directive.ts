@@ -1,7 +1,8 @@
-import { Directive, inject } from '@angular/core';
+import { Directive, ElementRef, inject } from '@angular/core';
 import { SecondaryActionContextStoreSource } from '../../action.store.source';
 import { provideActionStoreSource } from '../../action.store.source.provide';
 import { DbxActionContextBaseSource } from '../../action.holder';
+import { DbxActionContextObserver } from '../../action.observer';
 import { clean } from '../../../rxjs/clean';
 
 /**
@@ -16,6 +17,8 @@ import { clean } from '../../../rxjs/clean';
  *
  * On destruction, the directive coordinates cleanup through a {@link LockSet} to ensure
  * in-flight operations complete before the store is torn down.
+ *
+ * A {@link DbxActionContextObserver} around the element is told of the action. It is optional.
  *
  * @dbxAction
  * @dbxActionSlug action
@@ -60,5 +63,7 @@ export class DbxActionDirective<T = unknown, O = unknown> extends DbxActionConte
         this.destroy();
       });
     });
+
+    inject(DbxActionContextObserver, { optional: true })?.onActionContext(this as DbxActionContextBaseSource, inject<ElementRef<Node>>(ElementRef).nativeElement);
   }
 }

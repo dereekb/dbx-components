@@ -5,6 +5,7 @@ import { type Maybe } from '@dereekb/util';
 import { DbxEditorFrameComponent } from './editor.frame.component';
 import { DbxEditorSession } from './editor.session';
 import { type DbxEditorComponentTool, type DbxEditorEditTool, type DbxEditorTool, type DbxEditorToolInput, dbxEditorToolTakesSelection } from './editor.tool';
+import { DbxEditorToolFieldsDirective } from './editor.tool.fields.directive';
 import { dbxEditorWork } from './editor.work';
 
 /**
@@ -86,6 +87,8 @@ interface DbxEditorShownTool<D, E> {
  *
  * Every tool is made anew when another thing is selected. So a form never keeps the values of the thing before it, and a component can read the selection once, when it is made.
  *
+ * An agent cannot select another thing while a component holds a text that somebody typed and has not applied yet, see `DbxEditorToolFieldsDirective`. Put `[dbxAction]` around the fields it is about, or on an `ng-container` when there is only one in the component.
+ *
  * In a `dbx-editor-frame` with the panel beside the page, the panel then scrolls to it.
  *
  * @dbxWebComponent
@@ -114,7 +117,7 @@ interface DbxEditorShownTool<D, E> {
       @if (shown.button; as tool) {
         <dbx-editor-tool-button [tool]="tool"></dbx-editor-tool-button>
       } @else {
-        <div class="dbx-editor-tool-component" role="group" [attr.aria-label]="shown.tool.label">
+        <div class="dbx-editor-tool-component" role="group" [attr.aria-label]="shown.tool.label" [dbxEditorToolFields]="shown.tool.label">
           <dbx-injection [config]="shown.component"></dbx-injection>
         </div>
       }
@@ -123,7 +126,7 @@ interface DbxEditorShownTool<D, E> {
   host: {
     class: 'dbx-editor-tool-panel'
   },
-  imports: [DbxEditorToolButtonComponent, DbxInjectionComponent]
+  imports: [DbxEditorToolButtonComponent, DbxEditorToolFieldsDirective, DbxInjectionComponent]
 })
 export class DbxEditorToolPanelComponent<D = unknown, E = unknown> {
   private readonly _session = inject(DbxEditorSession);

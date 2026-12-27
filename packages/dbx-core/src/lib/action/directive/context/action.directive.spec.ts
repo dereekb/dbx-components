@@ -1,7 +1,9 @@
-import { Component, signal, viewChild } from '@angular/core';
+import { Component, Directive, forwardRef, signal, viewChild } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { delay, first, map, of, tap, throwError, timer } from 'rxjs';
 import { SubscriptionObject, type WorkUsingObservable } from '@dereekb/rxjs';
+import { type DbxActionContextBaseSource } from '../../action.holder';
+import { DbxActionContextObserver } from '../../action.observer';
 import { type DbxActionContextStoreSourceInstance } from '../../action.store.source';
 import { DbxActionDirective } from './action.directive';
 import { DbxActionHandlerDirective } from '../state/action.handler.directive';
@@ -20,6 +22,66 @@ class TestActionContextDirectiveComponent {
   readonly handlerDirective = viewChild.required<DbxActionHandlerDirective<number, number>>(DbxActionHandlerDirective);
   readonly handlerFunctionSignal = signal<WorkUsingObservable<number, number> | undefined>(undefined);
 }
+
+@Directive({
+  selector: '[dbxTestActionObserver]',
+  providers: [{ provide: DbxActionContextObserver, useExisting: forwardRef(() => TestActionObserverDirective) }]
+})
+class TestActionObserverDirective implements DbxActionContextObserver {
+  readonly told: { readonly source: DbxActionContextBaseSource; readonly node: Node }[] = [];
+
+  onActionContext(source: DbxActionContextBaseSource, node: Node): void {
+    this.told.push({ source, node });
+  }
+}
+
+@Component({
+  template: `
+    <div dbxTestActionObserver>
+      <div class="one" dbxAction></div>
+      <p><ng-container dbxAction></ng-container></p>
+    </div>
+    <div class="outside" dbxAction></div>
+  `,
+  imports: [DbxActionDirective, TestActionObserverDirective]
+})
+class TestActionObserverComponent {
+  readonly observer = viewChild.required(TestActionObserverDirective);
+}
+
+describe('DbxActionContextObserver', () => {
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  it('should be told of each action below it with its place, and of no other', () => {
+    const fixture = TestBed.createComponent(TestActionObserverComponent);
+    fixture.detectChanges();
+
+    const { told } = fixture.componentInstance.observer();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(told).toHaveLength(2);
+    expect(told[0].node).toBe(element.querySelector('.one'));
+    expect(told[1].node.nodeType).toBe(Node.COMMENT_NODE);
+    expect(told[1].node.parentNode).toBe(element.querySelector('p'));
+  });
+
+  it('should follow what the action does', () => {
+    const fixture = TestBed.createComponent(TestActionObserverComponent);
+    fixture.detectChanges();
+
+    const [{ source }] = fixture.componentInstance.observer().told;
+    const seen: unknown[] = [];
+    source.triggered$.subscribe(() => seen.push('triggered'));
+    source.success$.subscribe((x) => seen.push(x));
+
+    source.triggerWithValue(1);
+    source.sourceInstance.startWorking();
+    source.sourceInstance.resolve(2);
+    expect(seen).toEqual(['triggered', 2]);
+  });
+});
 
 describe('DbxActionDirective', () => {
   let testComponent: TestActionContextDirectiveComponent;

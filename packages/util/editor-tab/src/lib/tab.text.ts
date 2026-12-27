@@ -85,7 +85,7 @@ export function dbxEditorTabReplyText(reply: DbxEditorTabReply, config?: Maybe<D
   };
 
   const editorLines = (editor: DbxEditorTabEditor, isOnlyOne: boolean) => {
-    const { document, label, isActive, selection, unsaved, isDrafting, problems, proposals, backup } = editor;
+    const { document, label, isActive, selection, unsaved, isDrafting, unapplied, problems, proposals, backup } = editor;
     const shown = proposals.find((x) => x.isShown);
 
     return [
@@ -103,6 +103,7 @@ export function dbxEditorTabReplyText(reply: DbxEditorTabReply, config?: Maybe<D
             unsaved.map((x, i) => `${i + 1}. ${changeText(x)}`)
           )),
       ...(isDrafting ? ['  Something is being typed or dragged right now. It is not in the list yet.'] : []),
+      ...(unapplied == null || unapplied.length === 0 ? [] : [`  Typed in${unapplied.map(quoted).join(' and')} and not applied yet. It is not in the list, and nothing else can be selected until it is.`]),
       ...listOf(
         'Changes that no longer fit, and are not in the document:',
         problems.map((x) => `${lineOf(x.reason)} ${changeText(x.change)}`)

@@ -30,5 +30,6 @@ export * from './editor.tab.switch.component';
 export * from './editor.text';
 export * from './editor.text.directive';
 export * from './editor.tool';
+export * from './editor.tool.fields.directive';
 export * from './editor.tool.panel.component';
 export * from './editor.work';

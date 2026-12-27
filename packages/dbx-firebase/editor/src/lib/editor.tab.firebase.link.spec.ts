@@ -1,11 +1,12 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { Component, provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DbxFirebaseAuthService, DbxFirebaseEmulatorService, FIREBASE_FUNCTIONS_TOKEN } from '@dereekb/dbx-firebase';
-import { type DbxEditorTabLink, type DbxEditorTabLinkEvent, DbxEditorTabService, provideDbxEditorTab } from '@dereekb/dbx-web/editor';
+import { DbxEditorDirective, type DbxEditorDocumentSource, DbxEditorSectionDirective, type DbxEditorTabLink, type DbxEditorTabLinkEvent, DbxEditorTabService, type DbxEditorTool, DbxEditorToolPanelComponent, provideDbxEditorTab } from '@dereekb/dbx-web/editor';
 import { EditorTabFirestoreCollections, EditorTabFunctions, type EditorTabUser, type EditorTabUserQuestion, type TellEditorTabUserParams, type TellEditorTabUserResult } from '@dereekb/firebase';
+import { successResult } from '@dereekb/rxjs';
 import { type Maybe, type Milliseconds } from '@dereekb/util';
 import { type DbxEditorTabAnswer, type DbxEditorTabMessage, type DbxEditorTabQuestion } from '@dereekb/util/editor-tab';
-import { BehaviorSubject, Observable, type Subscriber, type Subscription } from 'rxjs';
+import { BehaviorSubject, Observable, of, type Subscriber, type Subscription } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DBX_FIREBASE_EDITOR_TAB_DROPPED_HELLO_TIME, DBX_FIREBASE_EDITOR_TAB_MAX_RETRY_TIME, DBX_FIREBASE_EDITOR_TAB_RETRY_TIME, dbxFirebaseEditorTabLink, DEFAULT_DBX_FIREBASE_EDITOR_TAB_HELLO_TIME } from './editor.tab.firebase.link';
 
@@ -123,6 +124,38 @@ class TestServer {
   get goodbyes(): DbxEditorTabMessage[] {
     return this.fetched.mock.calls.map(([, { body }]) => JSON.parse(JSON.parse(body).data.data.message));
   }
+}
+
+@Component({
+  template: `
+    <input class="words" aria-label="Words" />
+  `
+})
+class TestWordsToolComponent {}
+
+/**
+ * A document with two sections that nobody can change, and a tool with a field.
+ */
+@Component({
+  template: `
+    <div [dbxEditor]="source" #editor="dbxEditor" dbxEditorLabel="Menu">
+      <p dbxEditorSection="a">A</p>
+      <p dbxEditorSection="b">B</p>
+      <dbx-editor-tool-panel [tools]="tools"></dbx-editor-tool-panel>
+    </div>
+  `,
+  imports: [DbxEditorDirective, DbxEditorSectionDirective, DbxEditorToolPanelComponent]
+})
+class TestMenuComponent {
+  readonly source: DbxEditorDocumentSource<readonly string[], unknown, unknown> = {
+    id: 'menu',
+    snapshot$: of(successResult({ document: ['a', 'b'], revision: 1 })),
+    nodeOf: (menu, address) => (menu.includes(address) ? { address, kind: 'text', label: address } : undefined),
+    apply: () => Promise.reject(new Error('Nothing is changed here.')),
+    save: () => Promise.reject(new Error('Nothing is saved here.'))
+  };
+
+  readonly tools: readonly DbxEditorTool<readonly string[], unknown>[] = [{ name: 'words', label: 'Words', kinds: ['text'], component: { componentClass: TestWordsToolComponent } }];
 }
 
 describe('dbxFirebaseEditorTabLink()', () => {
@@ -493,6 +526,34 @@ describe('dbxFirebaseEditorTabLink() with the page', () => {
       ['d-1', true],
       ['e-1', false]
     ]);
+  });
+
+  it('should tell of a text in a tool that is not applied yet, and select nothing over it', async () => {
+    Element.prototype.scrollIntoView = vi.fn(); // jsdom has none
+    const fixture = TestBed.createComponent(TestMenuComponent);
+    document.body.appendChild(fixture.nativeElement);
+    service.setOn(true);
+    await settle();
+    server.ask({ i: 'a-1', r: '{"type":"select","addresses":["a"]}' });
+    await settle();
+
+    const field = (fixture.nativeElement as HTMLElement).querySelector('.words') as HTMLInputElement;
+    field.focus();
+    field.value = 'half a sen';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    field.blur();
+    server.ask({ i: 'b-1' }, { i: 'c-1', r: '{"type":"select","addresses":["b"]}' });
+    await settle();
+
+    expect(answers().map((x) => x.answer)).toMatchObject([
+      { ok: true, report: { editors: [{ document: 'menu', selection: [{ address: 'a' }], unapplied: [] }] } },
+      { ok: true, report: { editors: [{ document: 'menu', selection: [{ address: 'a' }], unapplied: ['Words'] }] } },
+      { ok: false, refusal: { code: 'EDITOR_TAB_BUSY', message: 'Somebody typed in “Words” of “Menu” and has not applied it yet, so the selection was left alone. Ask them to apply it or to take it back, and try again.' } }
+    ]);
+    expect(JSON.stringify(answers())).not.toContain('half a sen');
+    expect(field.isConnected).toBe(true);
+    fixture.destroy();
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
   });
 
   it('should say goodbye when it is switched off, and answer nothing after it', async () => {
