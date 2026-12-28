@@ -1,5 +1,6 @@
 export * from './external';
 export * from './calendar';
+export * from './editortab';
 export * from './formspace';
 export * from './user';
 export * from './notification';

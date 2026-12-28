@@ -18,7 +18,10 @@
  *   - no CommonJS build artifacts survive anywhere in the tree;
  *   - every directory holding ambiguous `.js` files sits in a package scope declaring
  *     `"type": "module"`, so Node's parse goal is explicit rather than left to syntax detection;
- *   - every path an `exports` entry points at actually exists on disk.
+ *   - every path an `exports` entry points at actually exists on disk;
+ *   - every agent doc a package declares (`dbxClaude.refs`) was copied next to its `package.json`, as
+ *     `refs/<name>/REF.md`. A build whose assets forgot the `refs/` folder would publish a declaration
+ *     that points at nothing.
  *
  * Those two halves have different scopes, which is what `--mode` selects:
  *
@@ -185,6 +188,12 @@ function exportTargets(exports) {
   return targets;
 }
 
+/** The names of the agent docs a package.json declares in `dbxClaude.refs`. */
+function declaredRefNames(packageJson) {
+  const refs = packageJson.dbxClaude?.refs;
+  return Array.isArray(refs) ? refs.map((ref) => ref?.name).filter((name) => typeof name === 'string') : [];
+}
+
 const violations = [];
 let rewritten = 0;
 let inspected = 0;
@@ -238,6 +247,14 @@ for (const root of roots) {
 
       if (!existsSync(join(dirname(packageJsonPath), target))) {
         violations.push(`${packageJsonPath}: exports["${key}"] points at ${target}, which was not built.`);
+      }
+    }
+
+    for (const name of declaredRefNames(packageJson)) {
+      const refPath = `refs/${name}/REF.md`;
+
+      if (!existsSync(join(dirname(packageJsonPath), refPath))) {
+        violations.push(`${packageJsonPath}: dbxClaude.refs declares "${name}", but ${refPath} was not copied into the package.`);
       }
     }
   }

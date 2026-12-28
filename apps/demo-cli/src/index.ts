@@ -40,6 +40,9 @@ void runCli({
   // `?include=data` and unpacks the caller's stored data into the bundle's `settings`. Only `microsoft` has one,
   // so msgraph-cli receives the admin's stored mail signatures as defaults below its own config and flags
   externalConnectionData: DEMO_CLI_EXTERNAL_CONNECTION_DATA_CONFIG,
+  // the `editor-tab` group (read / select / show): an agent looks into the editor pages that the signed-in person has
+  // open, through demo-api. The page has to be signed in as the same person, with its switch turned on
+  editorTab: true,
   // the generator version the committed manifests were emitted by, so `doctor`'s `cli-build-not-stale`
   // check can also catch manifests left behind by a `@dereekb/*` bump that skipped regeneration
   manifestGeneratorVersion: DEMO_CLI_FIRESTORE_QUERY_MANIFEST_STAMP.generatorVersion,

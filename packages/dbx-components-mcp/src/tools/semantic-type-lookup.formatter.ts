@@ -15,7 +15,8 @@
  * name (the registry already sorts; the formatter just keeps order).
  */
 
-import type { SemanticTypeEntry } from '@dereekb/dbx-cli';
+import type { SemanticTypeEntry, SemanticTypeRegistry } from '@dereekb/dbx-cli';
+import { createCatalogEntry, type DbxCatalog } from './_catalog/catalog.js';
 
 // MARK: Single-entry rendering
 /**
@@ -193,4 +194,22 @@ function formatBacktickInline(values: readonly string[]): string {
     result = values.map((v) => `\`${v}\``).join(', ');
   }
   return result;
+}
+
+// MARK: Catalog
+/**
+ * Lists the semantic types for `dbx_search` and `dbx_get`.
+ *
+ * @param registry - The registry to read.
+ * @returns The `semantic-type` catalog.
+ *
+ * @__NO_SIDE_EFFECTS__
+ */
+export function createSemanticTypeCatalog(registry: SemanticTypeRegistry): DbxCatalog {
+  return {
+    name: 'semantic-type',
+    title: 'Semantic types',
+    tool: 'dbx_semantic_type_search',
+    load: async () => registry.all.map((entry) => createCatalogEntry({ catalog: 'semantic-type', key: entry.name, description: entry.notes ?? entry.definition, aliases: entry.aliases, tags: entry.topics, text: entry.definition, origin: entry.package, render: () => formatSemanticTypeEntry(entry, 'full') }))
+  };
 }

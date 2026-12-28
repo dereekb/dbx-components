@@ -36,6 +36,11 @@ describe('DbxMcpConfig schema', () => {
     expect(parsed instanceof type.errors).toBe(true);
   });
 
+  it('accepts a guides block with workspace globs', () => {
+    expect(DbxMcpConfig({ version: 1, guides: { workspace: ['packages/*'] } }) instanceof type.errors).toBe(false);
+    expect(DbxMcpConfig({ version: 1, guides: { workspace: 'packages/*' } }) instanceof type.errors).toBe(true);
+  });
+
   it('accepts a modelValidate block with both fields', () => {
     const parsed = DbxMcpConfig({
       version: 1,

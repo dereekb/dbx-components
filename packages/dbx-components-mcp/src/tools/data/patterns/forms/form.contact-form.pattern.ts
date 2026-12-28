@@ -20,8 +20,9 @@ const contactFields: FieldDef[] = [
   dbxForgeTextAreaField({ key: 'message', label: 'Message', rows: 4, required: true })
 ];`,
     full: `import { dbxForgeNameField, dbxForgeEmailField, dbxForgePhoneField, dbxForgeTextAreaField } from '@dereekb/dbx-form';
+import { type FormConfig } from '@ng-forge/dynamic-forms';
 
-export const contactFormConfig: FormConfig<ContactFormValue> = {
+export const contactFormConfig: FormConfig = {
   fields: [
     dbxForgeNameField({ key: 'name', label: 'Your name', required: true }),
     dbxForgeEmailField({ key: 'email', required: true }),

@@ -16,6 +16,8 @@ import type { Tool } from '@modelcontextprotocol/server';
 import { type Maybe } from '@dereekb/util';
 import type { FilterEntryInfo, FilterRegistry } from '@dereekb/dbx-cli';
 import { createLookupTool, type FuzzyField, type LookupDepth } from './_lookup.factory.js';
+import { createCatalogEntry, type DbxCatalog } from './_catalog/catalog.js';
+import { catalogEntryId } from './_catalog/catalog-entry.js';
 import { type DbxTool } from './types.js';
 
 // MARK: Tool definition
@@ -117,6 +119,24 @@ function code(value: string): string {
   return '`' + value + '`';
 }
 
+// MARK: Catalog
+/**
+ * Lists the filters for `dbx_search` and `dbx_get`.
+ *
+ * @param registry - The registry to read.
+ * @returns The `filter` catalog.
+ *
+ * @__NO_SIDE_EFFECTS__
+ */
+export function createFilterCatalog(registry: FilterRegistry): DbxCatalog {
+  return {
+    name: 'filter',
+    title: 'Filters',
+    tool: 'dbx_filter_lookup',
+    load: async () => registry.all.map((entry) => createCatalogEntry({ catalog: 'filter', key: entry.slug, name: entry.className, description: entry.description, aliases: [entry.selector], tags: [entry.kind], origin: entry.module, render: () => formatEntry(entry, 'full') }))
+  };
+}
+
 // MARK: Tool factory
 /**
  * Input to {@link createLookupFilterTool}.
@@ -148,6 +168,7 @@ export function createLookupFilterTool(input: CreateLookupFilterToolInput): DbxT
   return createLookupTool<FilterEntryInfo>({
     definition: DBX_FILTER_LOOKUP_TOOL,
     entries: registry.all,
+    entryId: (entry) => catalogEntryId('filter', entry.slug),
     resolvers: [resolveBySlug, resolveBySelector, resolveByClassName],
     fuzzyFields: filterFuzzyFields,
     formatCatalog,

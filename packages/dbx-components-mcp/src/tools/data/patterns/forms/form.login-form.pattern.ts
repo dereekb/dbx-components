@@ -9,8 +9,9 @@ export const FORM_PATTERN_LOGIN_FORM: ExamplePattern = {
     minimal: `dbxForgeUsernamePasswordLoginFields({ username: 'email' })`,
     brief: `const loginFields = dbxForgeUsernamePasswordLoginFields({ username: 'email' });`,
     full: `import { dbxForgeUsernamePasswordLoginFields } from '@dereekb/dbx-form';
+import { type FormConfig } from '@ng-forge/dynamic-forms';
 
-export const loginFormConfig: FormConfig<LoginValue> = {
+export const loginFormConfig: FormConfig = {
   fields: dbxForgeUsernamePasswordLoginFields({ username: 'email' })
 };
 

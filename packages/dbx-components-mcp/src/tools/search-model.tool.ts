@@ -16,6 +16,7 @@ import { type } from 'arktype';
 import { FIREBASE_MODELS, getDownstreamCatalog, type DownstreamCatalog, type FirebaseModel } from '@dereekb/dbx-cli';
 import { ensurePathInsideCwd } from '@dereekb/dbx-cli/validate';
 import { runSearchTool, type QueryToken, type SearchHit } from './_search/score.js';
+import { catalogEntryId } from './_catalog/catalog-entry.js';
 import { toolError, type DbxTool, type ToolResult } from './types.js';
 
 const DEFAULT_LIMIT = 10;
@@ -294,6 +295,7 @@ export async function runSearchModel(rawArgs: unknown): Promise<ToolResult> {
       result = runSearchTool<FirebaseModel>(
         {
           entries: pool.entries,
+          entryId: (model) => catalogEntryId('model', model.name),
           defaultLimit: DEFAULT_LIMIT,
           maxLimit: MAX_LIMIT,
           scoreEntry: scoreFirebaseModelAgainstToken,

@@ -802,6 +802,55 @@ An audience miss is never a 403: `list` and `search` leave the doc out, and `rea
 An env with narrowed scopes does not carry the app scope. For example, hellosubs-cli's `external-token` and `msgraph-*`
 envs answer `docs` with the 403 above; run it on the main env instead (`hellosubs-cli docs list --env dev`).
 
+## Open editor pages (`editor-tab`)
+
+An agent can look into the document editor pages that the signed-in person has open: what is open, what is selected, and
+what is not saved yet. It asks the app's own server, the server asks the pages, and the question and its answer are deleted
+again. Page and command have to be signed in as the same person, and a page answers only while its switch is on. Nothing
+here edits a page.
+
+```bash
+demo-cli editor-tab read                     # what is open, selected and not saved
+demo-cli editor-tab select <address..>       # select these, the main one last. With none, nothing is selected
+demo-cli editor-tab show [proposal]          # draw the page with a proposal. With none, the document again
+```
+
+| Flag | Effect |
+|---|---|
+| `--document <id>` | The document it is about. Without it, the one used last |
+| `--tab <name>` | The page to ask. Without it, the one used last |
+| `--json` | The whole answer as JSON (`DbxEditorTabReply` of `@dereekb/util/editor-tab`), with no envelope around it |
+| `--full` | Cuts no list and no line of the text |
+| `--time` | Prints to stderr how long the question took, and how long the whole command took |
+
+### Wiring
+
+```ts
+runCli({ cliName: 'demo-cli', editorTab: true });
+```
+
+- The API serves the EditorTab functions: `editorTabFunctionMap` of `@dereekb/firebase`, and `appEditorTabModuleMetadata()`
+  of `@dereekb/firebase-server/model`.
+- The web app links its pages to them with `dbxFirebaseEditorTabLink()` of `@dereekb/dbx-firebase/editor`.
+- The login needs the scope `model.invoke`. Add it to the `scopes` of the env presets. A login from before that has to log
+  in again. `auth login --read-only-scopes` drops the scope, so such a login cannot look.
+
+### Output and exit codes
+
+What a page answers can hold text that nobody has saved, so it goes to stdout only. `--dump-dir` never writes it to the
+disk, also when one is saved in the config, and `--pick` does nothing. The generated `model editorTabUser` commands and `call`
+print like any other API command and do follow a saved `--dump-dir`, so use `editor-tab` instead.
+
+A refusal goes to stderr as a sentence with its code, and with `--json` to stdout.
+
+| Exit code | Means |
+|---|---|
+| 0 | Done |
+| 1 | Refused (somebody is typing, no such address, ...), or the call failed. A failed call prints the usual `{ ok: false, error, code }` envelope on stdout |
+| 3 | No open page lets an agent look into it, or the one that was named is gone |
+| 4 | The sign-in failed, as everywhere |
+| 5 | A page did not answer in time. It may be closed, or asleep |
+
 ## Bulk downloads (for CLI authors)
 
 `src/lib/download` is a shared engine for commands that copy many remote files into a local folder and can be

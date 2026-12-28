@@ -195,8 +195,8 @@ describe('mergeCliExternalConnectionHints', () => {
 });
 
 describe('filterReadOnlyModelScopes', () => {
-  it('removes model.create / model.update / model.delete and preserves the rest', () => {
-    expect(filterReadOnlyModelScopes('openid profile email demo model.create model.read model.update model.delete model.query')).toBe('openid profile email demo model.read model.query');
+  it('removes model.create / model.update / model.delete / model.invoke and preserves the rest', () => {
+    expect(filterReadOnlyModelScopes('openid profile email demo model.create model.read model.update model.delete model.query model.invoke')).toBe('openid profile email demo model.read model.query');
   });
 
   it('returns the default scopes filtered when input is undefined', () => {
@@ -212,7 +212,7 @@ describe('filterReadOnlyModelScopes', () => {
   });
 
   it('returns an empty string when every scope is a write scope', () => {
-    expect(filterReadOnlyModelScopes('model.create model.update model.delete')).toBe('');
+    expect(filterReadOnlyModelScopes('model.create model.update model.delete model.invoke')).toBe('');
   });
 });
 

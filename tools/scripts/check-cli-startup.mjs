@@ -14,9 +14,12 @@
  *    package (`thirdParty: true`) removes the resolves altogether.
  * 2. Startup CPU time stays within a multiple of a bare `node -e 0`. CPU time and not wall time,
  *    because wall time on a loaded machine measures the other processes; a multiple and not a number of
- *    milliseconds, so the same budget holds on a laptop, a throttled laptop and a CI container.
+ *    milliseconds, so the budget holds on a laptop and a throttled laptop. A CI container needs its own:
+ *    the same bundle that costs 14x on a laptop costs 24x to 26x on CircleCI, where a bare start is about
+ *    as fast but evaluating the bundle is not. The regression above cost about 4x the whole startup, so
+ *    both budgets catch it.
  *
- * Usage: node tools/scripts/check-cli-startup.mjs <entry.js> [--max-ratio=20] [--runs=5]
+ * Usage: node tools/scripts/check-cli-startup.mjs <entry.js> [--max-ratio=20, or 35 when CI=true] [--runs=5]
  *
  * Exits non-zero and says which check failed. The numbers are printed either way.
  */
@@ -31,7 +34,7 @@ import { fileURLToPath } from 'node:url';
  */
 const HEAVY_EXPORTS_BYTES = 32 * 1024;
 
-const DEFAULT_MAX_RATIO = 20;
+const DEFAULT_MAX_RATIO = process.env.CI === 'true' ? 35 : 20;
 const DEFAULT_RUNS = 5;
 
 /**
@@ -63,7 +66,7 @@ function parseArgs(argv) {
   }
 
   if (options.entry == null || !(options.maxRatio > 0) || !(options.runs >= 1)) {
-    throw new Error('Usage: node tools/scripts/check-cli-startup.mjs <entry.js> [--max-ratio=20] [--runs=5]');
+    throw new Error(`Usage: node tools/scripts/check-cli-startup.mjs <entry.js> [--max-ratio=${DEFAULT_MAX_RATIO}] [--runs=5]`);
   }
 
   return options;

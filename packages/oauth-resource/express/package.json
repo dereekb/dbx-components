@@ -1,11 +1,11 @@
 {
   "name": "@dereekb/oauth-resource/express",
-  "version": "14.36.0",
+  "version": "14.37.0",
   "sideEffects": false,
   "type": "module",
   "peerDependencies": {
-    "@dereekb/oauth-resource": "14.36.0",
-    "@dereekb/util": "14.36.0",
+    "@dereekb/oauth-resource": "14.37.0",
+    "@dereekb/util": "14.37.0",
     "cors": "^2.8.6",
     "express": "^5.3.0",
     "jose": "^6.3.1",

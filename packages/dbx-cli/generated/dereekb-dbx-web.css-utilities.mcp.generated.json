@@ -6,6 +6,72 @@
   "generator": "@dereekb/dbx-components-mcp/scripts/generate-manifests.mjs",
   "entries": [
     {
+      "slug": "accent",
+      "selector": ".dbx-accent",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 267,
+      "declarations": [
+        {
+          "property": "--dbx-color-current",
+          "value": "var(--dbx-accent-color)"
+        },
+        {
+          "property": "color",
+          "value": "var(--dbx-color-current)"
+        }
+      ],
+      "role": "text-color",
+      "intent": "text in a theme color: primary, secondary, tertiary, accent, warn (error), notice, success, ok, grey, disabled or default",
+      "seeAlso": [
+        "accent-bg",
+        "color-text",
+        "hint"
+      ],
+      "tokensRead": [
+        "--dbx-accent-color",
+        "--dbx-color-current"
+      ],
+      "tokensSet": [
+        "--dbx-color-current"
+      ]
+    },
+    {
+      "slug": "accent-bg",
+      "selector": ".dbx-accent-bg",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 283,
+      "declarations": [
+        {
+          "property": "--dbx-color-current",
+          "value": "var(--dbx-accent-color-contrast)"
+        },
+        {
+          "property": "--dbx-bg-color-current",
+          "value": "var(--dbx-accent-color)"
+        }
+      ],
+      "role": "color",
+      "intent": "sets the background and contrast text tokens of a theme color (primary, secondary, tertiary, accent, warn, notice, success, ok, grey, disabled or default) for the element and what is inside it",
+      "seeAlso": [
+        "color-bg",
+        "color-tonal",
+        "accent"
+      ],
+      "antiUse": "It paints nothing by itself: add `.dbx-color-bg` to paint the background and the text.",
+      "tokensRead": [
+        "--dbx-accent-color",
+        "--dbx-accent-color-contrast"
+      ],
+      "tokensSet": [
+        "--dbx-bg-color-current",
+        "--dbx-color-current"
+      ]
+    },
+    {
       "slug": "action-snackbar",
       "selector": ".dbx-action-snackbar",
       "source": "@dereekb/dbx-web",
@@ -60,7 +126,7 @@
       "declarations": [
         {
           "property": "--dbx-avatar-view-size",
-          "value": "var(#{theming.$dbx-avatar-large-size-var}, 128px)"
+          "value": "var(--dbx-avatar-large-size, 128px)"
         }
       ],
       "role": "layout",
@@ -71,6 +137,9 @@
       ],
       "parent": "avatar-view",
       "selectorContext": ".dbx-avatar-large .dbx-avatar-view",
+      "tokensRead": [
+        "--dbx-avatar-large-size"
+      ],
       "tokensSet": [
         "--dbx-avatar-view-size"
       ]
@@ -85,7 +154,7 @@
       "declarations": [
         {
           "property": "--dbx-avatar-view-size",
-          "value": "var(#{theming.$dbx-avatar-small-size-var}, 32px)"
+          "value": "var(--dbx-avatar-small-size, 32px)"
         }
       ],
       "role": "layout",
@@ -96,6 +165,9 @@
       ],
       "parent": "avatar-view",
       "selectorContext": ".dbx-avatar-small .dbx-avatar-view",
+      "tokensRead": [
+        "--dbx-avatar-small-size"
+      ],
       "tokensSet": [
         "--dbx-avatar-view-size"
       ]
@@ -110,7 +182,7 @@
       "declarations": [
         {
           "property": "--dbx-avatar-view-size",
-          "value": "var(#{theming.$dbx-avatar-size-var}, 64px)"
+          "value": "var(--dbx-avatar-size, 64px)"
         },
         {
           "property": "position",
@@ -157,6 +229,7 @@
       "component": "DbxAvatarViewComponent",
       "scope": "component-class",
       "tokensRead": [
+        "--dbx-avatar-size",
         "--dbx-avatar-view-size",
         "--mat-sys-on-surface"
       ],
@@ -295,11 +368,11 @@
       "declarations": [
         {
           "property": "--dbx-icon-tile-padding",
-          "value": "var(--dbx-avatar-tile-padding, calc(var(--dbx-avatar-view-size) * #{$tile-padding-to-avatar-size-ratio}))"
+          "value": "var(--dbx-avatar-tile-padding, calc(var(--dbx-avatar-view-size) * 0.15))"
         },
         {
           "property": "--dbx-icon-tile-icon-size",
-          "value": "var(--dbx-avatar-tile-icon-size, calc(var(--dbx-avatar-view-size) * #{$icon-to-avatar-size-ratio}))"
+          "value": "var(--dbx-avatar-tile-icon-size, calc(var(--dbx-avatar-view-size) * 0.65))"
         }
       ],
       "role": "layout",
@@ -335,7 +408,7 @@
         },
         {
           "property": "padding",
-          "value": "$bar-vertical-padding"
+          "value": "var(--dbx-padding-1)"
         },
         {
           "property": "display",
@@ -362,6 +435,7 @@
         "dbx-flex-bar"
       ],
       "tokensRead": [
+        "--dbx-padding-1",
         "--mat-sys-body-small-size"
       ]
     },
@@ -434,7 +508,7 @@
       "declarations": [
         {
           "property": "height",
-          "value": "$bar-fixed-height"
+          "value": "40px"
         },
         {
           "property": "overflow",
@@ -517,7 +591,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/style/_style.scss",
-      "line": 92,
+      "line": 128,
       "declarations": [
         {
           "property": "display",
@@ -541,23 +615,23 @@
       "declarations": [
         {
           "property": "--mat-button-text-container-height",
-          "value": "var(--dbx-button-big-height, #{$big-button-height})"
+          "value": "var(--dbx-button-big-height, 46px)"
         },
         {
           "property": "--mat-button-filled-container-height",
-          "value": "var(--dbx-button-big-height, #{$big-button-height})"
+          "value": "var(--dbx-button-big-height, 46px)"
         },
         {
           "property": "--mat-button-protected-container-height",
-          "value": "var(--dbx-button-big-height, #{$big-button-height})"
+          "value": "var(--dbx-button-big-height, 46px)"
         },
         {
           "property": "--mat-button-outlined-container-height",
-          "value": "var(--dbx-button-big-height, #{$big-button-height})"
+          "value": "var(--dbx-button-big-height, 46px)"
         },
         {
           "property": "--mat-button-tonal-container-height",
-          "value": "var(--dbx-button-big-height, #{$big-button-height})"
+          "value": "var(--dbx-button-big-height, 46px)"
         }
       ],
       "role": "layout",
@@ -625,7 +699,7 @@
         },
         {
           "property": "bottom",
-          "value": "$button-floating-offset-y"
+          "value": "var(--dbx-button-floating-offset-y, var(--dbx-button-floating-offset, var(--dbx-padding-4)))"
         },
         {
           "property": "display",
@@ -670,8 +744,11 @@
         "content-pit-floating-button"
       ],
       "tokensRead": [
+        "--dbx-button-floating-offset",
+        "--dbx-button-floating-offset-y",
         "--dbx-button-floating-z-index",
         "--dbx-padding-2",
+        "--dbx-padding-4",
         "--mat-sys-level3",
         "--mat-sys-level4"
       ],
@@ -726,11 +803,11 @@
         },
         {
           "property": "right",
-          "value": "$button-floating-offset-x"
+          "value": "var(--dbx-button-floating-offset-x, var(--dbx-button-floating-offset, var(--dbx-padding-4)))"
         },
         {
           "property": "bottom",
-          "value": "$button-floating-offset-y"
+          "value": "var(--dbx-button-floating-offset-y, var(--dbx-button-floating-offset, var(--dbx-padding-4)))"
         }
       ],
       "role": "layout",
@@ -741,7 +818,13 @@
         "button-floating-left",
         "button-floating-center"
       ],
-      "parent": "button-floating"
+      "parent": "button-floating",
+      "tokensRead": [
+        "--dbx-button-floating-offset",
+        "--dbx-button-floating-offset-x",
+        "--dbx-button-floating-offset-y",
+        "--dbx-padding-4"
+      ]
     },
     {
       "slug": "button-floating-left",
@@ -767,7 +850,12 @@
         "button-floating-top",
         "button-floating-center"
       ],
-      "parent": "button-floating"
+      "parent": "button-floating",
+      "tokensRead": [
+        "--dbx-button-floating-offset",
+        "--dbx-button-floating-offset-x",
+        "--dbx-padding-4"
+      ]
     },
     {
       "slug": "button-floating-top",
@@ -779,7 +867,7 @@
       "declarations": [
         {
           "property": "top",
-          "value": "$button-floating-offset-y"
+          "value": "var(--dbx-button-floating-offset-y, var(--dbx-button-floating-offset, var(--dbx-padding-4)))"
         },
         {
           "property": "bottom",
@@ -793,7 +881,12 @@
         "button-floating-left",
         "button-floating-center"
       ],
-      "parent": "button-floating"
+      "parent": "button-floating",
+      "tokensRead": [
+        "--dbx-button-floating-offset",
+        "--dbx-button-floating-offset-y",
+        "--dbx-padding-4"
+      ]
     },
     {
       "slug": "button-form-field-height",
@@ -886,7 +979,7 @@
       "declarations": [
         {
           "property": "padding-right",
-          "value": "$button-spacer-width"
+          "value": "var(--dbx-padding-2)"
         }
       ],
       "role": "spacing",
@@ -894,6 +987,9 @@
       "seeAlso": [
         "chip-spacer",
         "icon-spacer"
+      ],
+      "tokensRead": [
+        "--dbx-padding-2"
       ]
     },
     {
@@ -932,6 +1028,32 @@
       ]
     },
     {
+      "slug": "card-accent",
+      "selector": ".dbx-card-accent",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/card/_card.scss",
+      "line": 43,
+      "declarations": [
+        {
+          "property": "border-left",
+          "value": "var(--dbx-card-accent-border-width, 4px) solid var(--dbx-card-accent-color, var(--mat-sys-primary))"
+        }
+      ],
+      "role": "layout",
+      "intent": "accent-edged `<mat-card>` — paints a solid border down the card's left edge to flag or categorize the card. Defaults to the M3 primary color; override `--dbx-card-accent-color` for a different hue or `--dbx-card-accent-border-width` for thickness.",
+      "seeAlso": [
+        "card-banner",
+        "card-select",
+        "color"
+      ],
+      "tokensRead": [
+        "--dbx-card-accent-border-width",
+        "--dbx-card-accent-color",
+        "--mat-sys-primary"
+      ]
+    },
+    {
       "slug": "card-banner",
       "selector": ".dbx-card-banner",
       "source": "@dereekb/dbx-web",
@@ -949,6 +1071,33 @@
       "tokensRead": [
         "--dbx-padding-2",
         "--dbx-padding-3"
+      ]
+    },
+    {
+      "slug": "card-color-accent",
+      "selector": ".dbx-card-color-accent",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/card/_card.scss",
+      "line": 54,
+      "declarations": [
+        {
+          "property": "border-left",
+          "value": "var(--dbx-card-accent-border-width, 4px) solid var(--dbx-bg-color-current, var(--dbx-card-accent-color, var(--mat-sys-primary)))"
+        }
+      ],
+      "role": "layout",
+      "intent": "accent-edged status `<mat-card>` driven by `[dbxColor]` — the left edge paints from the bound color's `--dbx-bg-color-current` token while the card body keeps its normal unpainted surface (the `mat-card.dbx-color` surface paint exempts this class via its `:where()` guard). Always pair with `[dbxColor]` (e.g. `dbxColor=\"success\"`); override `--dbx-card-accent-border-width` for thickness. Caveat: the theme root declares a default `--dbx-bg-color-current`, so without a bound `[dbxColor]` the edge shows that inherited default, not the `--mat-sys-primary` fallback.",
+      "seeAlso": [
+        "card-accent",
+        "color",
+        "mat-card-dbx-color"
+      ],
+      "tokensRead": [
+        "--dbx-bg-color-current",
+        "--dbx-card-accent-border-width",
+        "--dbx-card-accent-color",
+        "--mat-sys-primary"
       ]
     },
     {
@@ -1506,7 +1655,7 @@
       "declarations": [
         {
           "property": "margin-right",
-          "value": "$chip-spacing"
+          "value": "var(--dbx-padding-1)"
         }
       ],
       "role": "spacing",
@@ -1514,6 +1663,9 @@
       "seeAlso": [
         "chip-margin",
         "icon-spacer"
+      ],
+      "tokensRead": [
+        "--dbx-padding-1"
       ]
     },
     {
@@ -1546,7 +1698,7 @@
         },
         {
           "property": "background",
-          "value": "$dbx-click-to-copy-field-background"
+          "value": "color-mix(in srgb, var(--mat-sys-on-surface) 4%, transparent)"
         }
       ],
       "role": "layout",
@@ -1560,6 +1712,7 @@
         "--dbx-padding-2",
         "--dbx-padding-3",
         "--mat-sys-corner-small",
+        "--mat-sys-on-surface",
         "--mat-sys-outline-variant",
         "--mat-sys-primary"
       ]
@@ -1574,11 +1727,11 @@
       "declarations": [
         {
           "property": "font-family",
-          "value": "$dbx-click-to-copy-field-monospace-font-family"
+          "value": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
         },
         {
           "property": "font-size",
-          "value": "$dbx-click-to-copy-field-monospace-font-size"
+          "value": "13px"
         }
       ],
       "role": "text",
@@ -1596,13 +1749,34 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/style/_style.scss",
-      "line": 167,
-      "declarations": [],
+      "line": 203,
+      "declarations": [
+        {
+          "property": "--dbx-color-bg-tone",
+          "value": "100%"
+        },
+        {
+          "property": "background",
+          "value": "color-mix(in srgb, var(--dbx-bg-color-current) var(--dbx-color-bg-tone), transparent)"
+        },
+        {
+          "property": "color",
+          "value": "var(--dbx-color-current)"
+        }
+      ],
       "role": "color",
       "intent": "the painting utility — paints `background` (a `color-mix` of `--dbx-bg-color-current` with `--dbx-color-bg-tone`) plus the contrast `color` from `--dbx-color-current`. Pair with `[dbxColor]` (or a static `dbx-{color}-bg` token class) on the same element to supply those tokens. `[dbxColor]` itself never paints; this class (or a component's own `.dbx-color`-scoped SCSS) is what turns the tokens into a visible surface.",
       "seeAlso": [
         "color-text",
         "color-tonal"
+      ],
+      "tokensRead": [
+        "--dbx-bg-color-current",
+        "--dbx-color-bg-tone",
+        "--dbx-color-current"
+      ],
+      "tokensSet": [
+        "--dbx-color-bg-tone"
       ]
     },
     {
@@ -1611,11 +1785,11 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/style/_style.scss",
-      "line": 194,
+      "line": 230,
       "declarations": [
         {
           "property": "border",
-          "value": "var(--dbx-color-border-width, 1px) solid color-mix(in srgb, #{theming.$dbx-color} var(--dbx-color-border-tone, 25%), transparent)"
+          "value": "var(--dbx-color-border-width, 1px) solid color-mix(in srgb, var(--dbx-color-current) var(--dbx-color-border-tone, 25%), transparent)"
         }
       ],
       "role": "color",
@@ -1627,7 +1801,8 @@
       ],
       "tokensRead": [
         "--dbx-color-border-tone",
-        "--dbx-color-border-width"
+        "--dbx-color-border-width",
+        "--dbx-color-current"
       ]
     },
     {
@@ -1636,10 +1811,18 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/style/_style.scss",
-      "line": 186,
-      "declarations": [],
+      "line": 222,
+      "declarations": [
+        {
+          "property": "color",
+          "value": "var(--dbx-color-current)"
+        }
+      ],
       "role": "color",
-      "intent": "generic themed-text class — pair with `[dbxTextColor]=\"config\"` to drive `--dbx-color-current` from an arbitrary CSS color value"
+      "intent": "generic themed-text class — pair with `[dbxTextColor]=\"config\"` to drive `--dbx-color-current` from an arbitrary CSS color value",
+      "tokensRead": [
+        "--dbx-color-current"
+      ]
     },
     {
       "slug": "color-text-dim",
@@ -1647,11 +1830,11 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/style/_style.scss",
-      "line": 202,
+      "line": 238,
       "declarations": [
         {
           "property": "color",
-          "value": "color-mix(in srgb, #{theming.$dbx-color} var(--dbx-color-text-dim-tone, 72%), transparent)"
+          "value": "color-mix(in srgb, var(--dbx-color-current) var(--dbx-color-text-dim-tone, 72%), transparent)"
         }
       ],
       "role": "color",
@@ -1662,6 +1845,7 @@
         "hint"
       ],
       "tokensRead": [
+        "--dbx-color-current",
         "--dbx-color-text-dim-tone"
       ]
     },
@@ -1671,17 +1855,20 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/style/_style.scss",
-      "line": 179,
+      "line": 215,
       "declarations": [
         {
           "property": "color",
-          "value": "var(#{theming.$dbx-bg-color-var})"
+          "value": "var(--dbx-bg-color-current)"
         }
       ],
       "role": "state",
       "intent": "paint text with the vibrant `--dbx-bg-color` (tonal mode) instead of the contrast color — pair with `.dbx-color-bg` + `[dbxColor]` + `[dbxColorTone]` for the muted background variant",
       "seeAlso": [
         "color-bg"
+      ],
+      "tokensRead": [
+        "--dbx-bg-color-current"
       ]
     },
     {
@@ -1694,7 +1881,7 @@
       "declarations": [
         {
           "property": "padding",
-          "value": "$content-border-inner-padding"
+          "value": "var(--dbx-padding-3)"
         }
       ],
       "role": "layout",
@@ -1702,6 +1889,9 @@
       "seeAlso": [
         "dbx-content-elevate",
         "dbx-content-pit"
+      ],
+      "tokensRead": [
+        "--dbx-padding-3"
       ]
     },
     {
@@ -1718,15 +1908,15 @@
         },
         {
           "property": "padding",
-          "value": "$box-padding"
+          "value": "var(--dbx-padding-4)"
         },
         {
           "property": "margin-bottom",
-          "value": "$box-bottom-margin"
+          "value": "2vh"
         },
         {
           "property": "max-width",
-          "value": "$box-max-width"
+          "value": "var(--dbx-box-max-width)"
         }
       ],
       "role": "layout",
@@ -1734,6 +1924,10 @@
       "seeAlso": [
         "dbx-content-container",
         "dbx-prompt-box"
+      ],
+      "tokensRead": [
+        "--dbx-box-max-width",
+        "--dbx-padding-4"
       ]
     },
     {
@@ -1750,15 +1944,17 @@
         },
         {
           "property": "padding",
-          "value": "0 $content-container-padding"
+          "value": "0 var(--dbx-padding-4)"
         }
       ],
       "role": "layout",
       "intent": "centered, padded content container with width-class and padding-class modifiers",
       "tokensRead": [
+        "--dbx-content-max-width",
         "--dbx-padding-1",
         "--dbx-padding-2",
-        "--dbx-padding-3"
+        "--dbx-padding-3",
+        "--dbx-padding-4"
       ]
     },
     {
@@ -1771,7 +1967,7 @@
       "declarations": [
         {
           "property": "padding",
-          "value": "$content-border-inner-padding"
+          "value": "var(--dbx-padding-3)"
         }
       ],
       "role": "layout",
@@ -1780,6 +1976,9 @@
         "dbx-content-border",
         "dbx-content-pit",
         "dbx-corners-none"
+      ],
+      "tokensRead": [
+        "--dbx-padding-3"
       ]
     },
     {
@@ -1792,7 +1991,7 @@
       "declarations": [
         {
           "property": "padding",
-          "value": "$pit-padding"
+          "value": "var(--dbx-padding-4)"
         }
       ],
       "role": "layout",
@@ -1802,6 +2001,9 @@
         "dbx-content-border",
         "dbx-content-elevate",
         "dbx-corners-none"
+      ],
+      "tokensRead": [
+        "--dbx-padding-4"
       ]
     },
     {
@@ -1822,7 +2024,7 @@
         },
         {
           "property": "top",
-          "value": "$dbx-content-pit-floating-button-margin"
+          "value": "8px"
         },
         {
           "property": "z-index",
@@ -1830,11 +2032,11 @@
         },
         {
           "property": "margin-right",
-          "value": "$dbx-content-pit-floating-button-margin"
+          "value": "8px"
         },
         {
           "property": "margin-bottom",
-          "value": "$dbx-content-pit-floating-button-margin"
+          "value": "8px"
         }
       ],
       "role": "layout",
@@ -1855,7 +2057,7 @@
       "declarations": [
         {
           "property": "border-radius",
-          "value": "theming.$dbx-content-pit-rounded-border-radius"
+          "value": "var(--dbx-content-pit-rounded-border-radius)"
         }
       ],
       "role": "layout",
@@ -1864,7 +2066,10 @@
         "dbx-content-pit",
         "dbx-corners-none"
       ],
-      "parent": "content-pit"
+      "parent": "content-pit",
+      "tokensRead": [
+        "--dbx-content-pit-rounded-border-radius"
+      ]
     },
     {
       "slug": "content-pit-scrollable",
@@ -1901,7 +2106,7 @@
       "declarations": [
         {
           "property": "max-height",
-          "value": "theming.$dbx-content-pit-scrollable-max-height"
+          "value": "var(--dbx-content-pit-scrollable-max-height)"
         },
         {
           "property": "max-width",
@@ -1921,19 +2126,19 @@
         },
         {
           "property": "margin-top",
-          "value": "calc(-1 * #{$pit-padding})"
+          "value": "calc(-1 * var(--dbx-padding-4))"
         },
         {
           "property": "margin-bottom",
-          "value": "calc(-1 * #{$pit-padding})"
+          "value": "calc(-1 * var(--dbx-padding-4))"
         },
         {
           "property": "padding-top",
-          "value": "$pit-padding"
+          "value": "var(--dbx-padding-4)"
         },
         {
           "property": "padding-bottom",
-          "value": "$pit-padding"
+          "value": "var(--dbx-padding-4)"
         }
       ],
       "role": "layout",
@@ -1943,7 +2148,11 @@
         "dbx-content-pit-scrollable"
       ],
       "parent": "content-pit-scrollable",
-      "selectorContext": ".dbx-content-pit .dbx-content-pit-scrollable-content"
+      "selectorContext": ".dbx-content-pit .dbx-content-pit-scrollable-content",
+      "tokensRead": [
+        "--dbx-content-pit-scrollable-max-height",
+        "--dbx-padding-4"
+      ]
     },
     {
       "slug": "content-scroll-lock",
@@ -1987,7 +2196,7 @@
       "declarations": [
         {
           "property": "border-radius",
-          "value": "theming.$dbx-corners-border-radius"
+          "value": "var(--dbx-corners-border-radius)"
         }
       ],
       "role": "layout",
@@ -1999,6 +2208,9 @@
         "dbx-corners-extra-large",
         "dbx-corners-full",
         "dbx-corners-none"
+      ],
+      "tokensRead": [
+        "--dbx-corners-border-radius"
       ]
     },
     {
@@ -2132,6 +2344,72 @@
       ]
     },
     {
+      "slug": "default",
+      "selector": ".dbx-default",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 267,
+      "declarations": [
+        {
+          "property": "--dbx-color-current",
+          "value": "var(--dbx-default-color-contrast)"
+        },
+        {
+          "property": "color",
+          "value": "var(--dbx-color-current)"
+        }
+      ],
+      "role": "text-color",
+      "intent": "text in a theme color: primary, secondary, tertiary, accent, warn (error), notice, success, ok, grey, disabled or default",
+      "seeAlso": [
+        "default-bg",
+        "color-text",
+        "hint"
+      ],
+      "tokensRead": [
+        "--dbx-color-current",
+        "--dbx-default-color-contrast"
+      ],
+      "tokensSet": [
+        "--dbx-color-current"
+      ]
+    },
+    {
+      "slug": "default-bg",
+      "selector": ".dbx-default-bg",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 283,
+      "declarations": [
+        {
+          "property": "--dbx-color-current",
+          "value": "var(--dbx-default-color)"
+        },
+        {
+          "property": "--dbx-bg-color-current",
+          "value": "var(--dbx-default-color-contrast)"
+        }
+      ],
+      "role": "color",
+      "intent": "sets the background and contrast text tokens of a theme color (primary, secondary, tertiary, accent, warn, notice, success, ok, grey, disabled or default) for the element and what is inside it",
+      "seeAlso": [
+        "color-bg",
+        "color-tonal",
+        "default"
+      ],
+      "antiUse": "It paints nothing by itself: add `.dbx-color-bg` to paint the background and the text.",
+      "tokensRead": [
+        "--dbx-default-color",
+        "--dbx-default-color-contrast"
+      ],
+      "tokensSet": [
+        "--dbx-bg-color-current",
+        "--dbx-color-current"
+      ]
+    },
+    {
       "slug": "detail-block",
       "selector": ".dbx-detail-block",
       "source": "@dereekb/dbx-web",
@@ -2145,7 +2423,7 @@
         },
         {
           "property": "padding-bottom",
-          "value": "$dbx-detail-block-bottom-padding"
+          "value": "var(--dbx-padding-3)"
         }
       ],
       "role": "layout",
@@ -2158,7 +2436,8 @@
       "scope": "component-class",
       "tokensRead": [
         "--dbx-detail-block-content-offset",
-        "--dbx-padding-1"
+        "--dbx-padding-1",
+        "--dbx-padding-3"
       ]
     },
     {
@@ -2175,11 +2454,11 @@
         },
         {
           "property": "min-height",
-          "value": "var(--dbx-detail-block-tile-size, #{$dbx-detail-block-tile-size})"
+          "value": "var(--dbx-detail-block-tile-size, 28px)"
         },
         {
           "property": "padding-left",
-          "value": "calc(var(--dbx-detail-block-tile-size, #{$dbx-detail-block-tile-size}) + var(--dbx-detail-block-tile-gap, var(--dbx-padding-3)))"
+          "value": "calc(var(--dbx-detail-block-tile-size, 28px) + var(--dbx-detail-block-tile-gap, var(--dbx-padding-3)))"
         },
         {
           "property": "padding-bottom",
@@ -2187,11 +2466,11 @@
         },
         {
           "property": "font-size",
-          "value": "$dbx-detail-block-tile-font-size"
+          "value": "15px"
         },
         {
           "property": "line-height",
-          "value": "$dbx-detail-block-tile-line-height"
+          "value": "20px"
         },
         {
           "property": "color",
@@ -2216,8 +2495,16 @@
         "--dbx-detail-block-tile-shape",
         "--dbx-detail-block-tile-size",
         "--dbx-detail-block-tile-text-color",
+        "--dbx-icon-tile-border-radius",
+        "--dbx-icon-tile-font-size",
+        "--dbx-icon-tile-font-weight",
+        "--dbx-icon-tile-height",
+        "--dbx-icon-tile-min-width",
+        "--dbx-icon-tile-padding",
+        "--dbx-icon-tile-width",
         "--dbx-padding-3",
         "--dbx-padding-4",
+        "--mat-sys-corner-medium",
         "--mat-sys-on-surface",
         "--mat-sys-on-surface-variant",
         "--mat-sys-outline",
@@ -2238,11 +2525,11 @@
         },
         {
           "property": "font-size",
-          "value": "$dbx-detail-block-tile-hint-font-size"
+          "value": "13px"
         },
         {
           "property": "line-height",
-          "value": "$dbx-detail-block-tile-hint-line-height"
+          "value": "18px"
         },
         {
           "property": "color",
@@ -2274,7 +2561,7 @@
         },
         {
           "property": "font-weight",
-          "value": "$dbx-detail-block-tile-value-font-weight"
+          "value": "700"
         }
       ],
       "role": "text",
@@ -2308,6 +2595,72 @@
       "tokensRead": [
         "--dbx-dialog-content-padding",
         "--dbx-padding-4"
+      ]
+    },
+    {
+      "slug": "disabled",
+      "selector": ".dbx-disabled",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 267,
+      "declarations": [
+        {
+          "property": "--dbx-color-current",
+          "value": "var(--dbx-disabled-color-contrast)"
+        },
+        {
+          "property": "color",
+          "value": "var(--dbx-color-current)"
+        }
+      ],
+      "role": "text-color",
+      "intent": "text in a theme color: primary, secondary, tertiary, accent, warn (error), notice, success, ok, grey, disabled or default",
+      "seeAlso": [
+        "disabled-bg",
+        "color-text",
+        "hint"
+      ],
+      "tokensRead": [
+        "--dbx-color-current",
+        "--dbx-disabled-color-contrast"
+      ],
+      "tokensSet": [
+        "--dbx-color-current"
+      ]
+    },
+    {
+      "slug": "disabled-bg",
+      "selector": ".dbx-disabled-bg",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 283,
+      "declarations": [
+        {
+          "property": "--dbx-color-current",
+          "value": "var(--dbx-disabled-color)"
+        },
+        {
+          "property": "--dbx-bg-color-current",
+          "value": "var(--dbx-disabled-color-contrast)"
+        }
+      ],
+      "role": "color",
+      "intent": "sets the background and contrast text tokens of a theme color (primary, secondary, tertiary, accent, warn, notice, success, ok, grey, disabled or default) for the element and what is inside it",
+      "seeAlso": [
+        "color-bg",
+        "color-tonal",
+        "disabled"
+      ],
+      "antiUse": "It paints nothing by itself: add `.dbx-color-bg` to paint the background and the text.",
+      "tokensRead": [
+        "--dbx-disabled-color",
+        "--dbx-disabled-color-contrast"
+      ],
+      "tokensSet": [
+        "--dbx-bg-color-current",
+        "--dbx-color-current"
       ]
     },
     {
@@ -2364,7 +2717,7 @@
       "declarations": [
         {
           "property": "padding-top",
-          "value": "$error-padding"
+          "value": "8px"
         },
         {
           "property": "display",
@@ -2400,7 +2753,10 @@
       "role": "layout",
       "intent": "error with reload — `<dbx-error-reload>` stacks the error row above a stroked Reload button",
       "component": "DbxErrorReloadComponent",
-      "scope": "component-class"
+      "scope": "component-class",
+      "tokensRead": [
+        "--dbx-padding-2"
+      ]
     },
     {
       "slug": "faint",
@@ -2412,7 +2768,7 @@
       "declarations": [
         {
           "property": "opacity",
-          "value": "$faint-opacity"
+          "value": "0.54"
         }
       ],
       "role": "text",
@@ -2428,7 +2784,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/style/_style.scss",
-      "line": 146,
+      "line": 182,
       "declarations": [
         {
           "property": "display",
@@ -2523,7 +2879,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/style/_style.scss",
-      "line": 119,
+      "line": 155,
       "declarations": [
         {
           "property": "display",
@@ -2538,6 +2894,204 @@
         "dbx-flex-column",
         "dbx-iflex"
       ]
+    },
+    {
+      "slug": "flex-1",
+      "selector": ".dbx-flex-1",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/flex/_flex.scss",
+      "line": 98,
+      "declarations": [
+        {
+          "property": "box-sizing",
+          "value": "border-box"
+        },
+        {
+          "property": "padding",
+          "value": "0 8px 8px 0"
+        },
+        {
+          "property": "flex",
+          "value": "1 1 calc(100% * 1 / 6)"
+        },
+        {
+          "property": "max-width",
+          "value": "calc(100% * 1 / 6)"
+        }
+      ],
+      "role": "flex",
+      "intent": "column width inside `.dbx-flex-group`, 1 to 6 sixths of the row",
+      "seeAlso": [
+        "flex-group",
+        "flex-fill"
+      ],
+      "selectorContext": ".dbx-flex-group .dbx-flex-1"
+    },
+    {
+      "slug": "flex-2",
+      "selector": ".dbx-flex-2",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/flex/_flex.scss",
+      "line": 98,
+      "declarations": [
+        {
+          "property": "box-sizing",
+          "value": "border-box"
+        },
+        {
+          "property": "padding",
+          "value": "0 8px 8px 0"
+        },
+        {
+          "property": "flex",
+          "value": "1 1 calc(100% * 2 / 6)"
+        },
+        {
+          "property": "max-width",
+          "value": "calc(100% * 2 / 6)"
+        }
+      ],
+      "role": "flex",
+      "intent": "column width inside `.dbx-flex-group`, 1 to 6 sixths of the row",
+      "seeAlso": [
+        "flex-group",
+        "flex-fill"
+      ],
+      "selectorContext": ".dbx-flex-group .dbx-flex-2"
+    },
+    {
+      "slug": "flex-3",
+      "selector": ".dbx-flex-3",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/flex/_flex.scss",
+      "line": 98,
+      "declarations": [
+        {
+          "property": "box-sizing",
+          "value": "border-box"
+        },
+        {
+          "property": "padding",
+          "value": "0 8px 8px 0"
+        },
+        {
+          "property": "flex",
+          "value": "1 1 calc(100% * 3 / 6)"
+        },
+        {
+          "property": "max-width",
+          "value": "calc(100% * 3 / 6)"
+        }
+      ],
+      "role": "flex",
+      "intent": "column width inside `.dbx-flex-group`, 1 to 6 sixths of the row",
+      "seeAlso": [
+        "flex-group",
+        "flex-fill"
+      ],
+      "selectorContext": ".dbx-flex-group .dbx-flex-3"
+    },
+    {
+      "slug": "flex-4",
+      "selector": ".dbx-flex-4",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/flex/_flex.scss",
+      "line": 98,
+      "declarations": [
+        {
+          "property": "box-sizing",
+          "value": "border-box"
+        },
+        {
+          "property": "padding",
+          "value": "0 8px 8px 0"
+        },
+        {
+          "property": "flex",
+          "value": "1 1 calc(100% * 4 / 6)"
+        },
+        {
+          "property": "max-width",
+          "value": "calc(100% * 4 / 6)"
+        }
+      ],
+      "role": "flex",
+      "intent": "column width inside `.dbx-flex-group`, 1 to 6 sixths of the row",
+      "seeAlso": [
+        "flex-group",
+        "flex-fill"
+      ],
+      "selectorContext": ".dbx-flex-group .dbx-flex-4"
+    },
+    {
+      "slug": "flex-5",
+      "selector": ".dbx-flex-5",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/flex/_flex.scss",
+      "line": 98,
+      "declarations": [
+        {
+          "property": "box-sizing",
+          "value": "border-box"
+        },
+        {
+          "property": "padding",
+          "value": "0 8px 8px 0"
+        },
+        {
+          "property": "flex",
+          "value": "1 1 calc(100% * 5 / 6)"
+        },
+        {
+          "property": "max-width",
+          "value": "calc(100% * 5 / 6)"
+        }
+      ],
+      "role": "flex",
+      "intent": "column width inside `.dbx-flex-group`, 1 to 6 sixths of the row",
+      "seeAlso": [
+        "flex-group",
+        "flex-fill"
+      ],
+      "selectorContext": ".dbx-flex-group .dbx-flex-5"
+    },
+    {
+      "slug": "flex-6",
+      "selector": ".dbx-flex-6",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/flex/_flex.scss",
+      "line": 98,
+      "declarations": [
+        {
+          "property": "box-sizing",
+          "value": "border-box"
+        },
+        {
+          "property": "padding",
+          "value": "0 8px 8px 0"
+        },
+        {
+          "property": "flex",
+          "value": "1 1 calc(100% * 6 / 6)"
+        },
+        {
+          "property": "max-width",
+          "value": "calc(100% * 6 / 6)"
+        }
+      ],
+      "role": "flex",
+      "intent": "column width inside `.dbx-flex-group`, 1 to 6 sixths of the row",
+      "seeAlso": [
+        "flex-group",
+        "flex-fill"
+      ],
+      "selectorContext": ".dbx-flex-group .dbx-flex-6"
     },
     {
       "slug": "flex-bar",
@@ -2743,6 +3297,10 @@
         {
           "property": "box-sizing",
           "value": "border-box"
+        },
+        {
+          "property": "margin",
+          "value": "0 -8px -8px 0"
         }
       ],
       "role": "flex",
@@ -2776,6 +3334,72 @@
       ]
     },
     {
+      "slug": "grey",
+      "selector": ".dbx-grey",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 267,
+      "declarations": [
+        {
+          "property": "--dbx-color-current",
+          "value": "var(--dbx-grey-color)"
+        },
+        {
+          "property": "color",
+          "value": "var(--dbx-color-current)"
+        }
+      ],
+      "role": "text-color",
+      "intent": "text in a theme color: primary, secondary, tertiary, accent, warn (error), notice, success, ok, grey, disabled or default",
+      "seeAlso": [
+        "grey-bg",
+        "color-text",
+        "hint"
+      ],
+      "tokensRead": [
+        "--dbx-color-current",
+        "--dbx-grey-color"
+      ],
+      "tokensSet": [
+        "--dbx-color-current"
+      ]
+    },
+    {
+      "slug": "grey-bg",
+      "selector": ".dbx-grey-bg",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 283,
+      "declarations": [
+        {
+          "property": "--dbx-color-current",
+          "value": "var(--dbx-grey-color-contrast)"
+        },
+        {
+          "property": "--dbx-bg-color-current",
+          "value": "var(--dbx-grey-color)"
+        }
+      ],
+      "role": "color",
+      "intent": "sets the background and contrast text tokens of a theme color (primary, secondary, tertiary, accent, warn, notice, success, ok, grey, disabled or default) for the element and what is inside it",
+      "seeAlso": [
+        "color-bg",
+        "color-tonal",
+        "grey"
+      ],
+      "antiUse": "It paints nothing by itself: add `.dbx-color-bg` to paint the background and the text.",
+      "tokensRead": [
+        "--dbx-grey-color",
+        "--dbx-grey-color-contrast"
+      ],
+      "tokensSet": [
+        "--dbx-bg-color-current",
+        "--dbx-color-current"
+      ]
+    },
+    {
       "slug": "grow-button",
       "selector": ".dbx-grow-button",
       "source": "@dereekb/dbx-web",
@@ -2801,7 +3425,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/style/_style.scss",
-      "line": 84,
+      "line": 120,
       "declarations": [
         {
           "property": "height",
@@ -2840,7 +3464,7 @@
       "declarations": [
         {
           "property": "opacity",
-          "value": "$hint-opacity"
+          "value": "0.8"
         }
       ],
       "role": "text",
@@ -2856,7 +3480,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/style/_style.scss",
-      "line": 101,
+      "line": 137,
       "declarations": [
         {
           "property": "display",
@@ -2880,7 +3504,7 @@
       "declarations": [
         {
           "property": "margin-right",
-          "value": "$icon-spacing"
+          "value": "var(--dbx-padding-2)"
         }
       ],
       "role": "spacing",
@@ -2888,6 +3512,9 @@
       "seeAlso": [
         "chip-spacer",
         "button-spacer"
+      ],
+      "tokensRead": [
+        "--dbx-padding-2"
       ]
     },
     {
@@ -2897,11 +3524,62 @@
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/text/_text.scss",
       "line": 356,
-      "declarations": [],
+      "declarations": [
+        {
+          "property": "display",
+          "value": "flex"
+        },
+        {
+          "property": "align-items",
+          "value": "center"
+        },
+        {
+          "property": "justify-content",
+          "value": "center"
+        },
+        {
+          "property": "border-radius",
+          "value": "var(--dbx-icon-tile-border-radius, var(--mat-sys-corner-medium, 12px))"
+        },
+        {
+          "property": "padding",
+          "value": "var(--dbx-icon-tile-padding, 8px)"
+        },
+        {
+          "property": "width",
+          "value": "var(--dbx-icon-tile-width)"
+        },
+        {
+          "property": "height",
+          "value": "var(--dbx-icon-tile-height)"
+        },
+        {
+          "property": "min-width",
+          "value": "var(--dbx-icon-tile-min-width)"
+        },
+        {
+          "property": "font-size",
+          "value": "var(--dbx-icon-tile-font-size)"
+        },
+        {
+          "property": "font-weight",
+          "value": "var(--dbx-icon-tile-font-weight)"
+        }
+      ],
       "role": "layout",
       "intent": "rounded, padded icon container — the visible body of `<dbx-icon-tile>` / `[dbxIconTile]`. Customize via the `--dbx-icon-tile-*` CSS variables.",
       "component": "DbxIconTileComponent",
-      "scope": "component-class"
+      "scope": "component-class",
+      "tokensRead": [
+        "--dbx-icon-tile-border-radius",
+        "--dbx-icon-tile-font-size",
+        "--dbx-icon-tile-font-weight",
+        "--dbx-icon-tile-height",
+        "--dbx-icon-tile-min-width",
+        "--dbx-icon-tile-padding",
+        "--dbx-icon-tile-width",
+        "--mat-sys-corner-medium"
+      ]
     },
     {
       "slug": "icon-tile-round",
@@ -2929,7 +3607,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/style/_style.scss",
-      "line": 128,
+      "line": 164,
       "declarations": [
         {
           "property": "display",
@@ -2973,7 +3651,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/style/_style.scss",
-      "line": 110,
+      "line": 146,
       "declarations": [
         {
           "property": "display",
@@ -2996,7 +3674,7 @@
       "declarations": [
         {
           "property": "opacity",
-          "value": "$mat-hint-opacity"
+          "value": "0.54"
         }
       ],
       "role": "text",
@@ -3043,13 +3721,16 @@
       "declarations": [
         {
           "property": "padding-bottom",
-          "value": "$dbx-label-padded-padding"
+          "value": "var(--dbx-padding-2)"
         }
       ],
       "role": "spacing",
       "intent": "padded label — adds 6px bottom padding under a label header",
       "seeAlso": [
         "label-block"
+      ],
+      "tokensRead": [
+        "--dbx-padding-2"
       ]
     },
     {
@@ -3422,7 +4103,7 @@
       "declarations": [
         {
           "property": "min-height",
-          "value": "var(--dbx-list-item-padded-min-height, #{$list-item-padded-min-height})"
+          "value": "var(--dbx-list-item-padded-min-height, 42px)"
         },
         {
           "property": "padding",
@@ -3451,11 +4132,11 @@
       "declarations": [
         {
           "property": "min-height",
-          "value": "var(--dbx-list-item-padded-min-height, #{$list-item-padded-min-height})"
+          "value": "var(--dbx-list-item-padded-min-height, 42px)"
         },
         {
           "property": "padding",
-          "value": "theming.$padding-3"
+          "value": "var(--dbx-padding-3)"
         }
       ],
       "role": "spacing",
@@ -3464,7 +4145,8 @@
         "dbx-list-item-padded"
       ],
       "tokensRead": [
-        "--dbx-list-item-padded-min-height"
+        "--dbx-list-item-padded-min-height",
+        "--dbx-padding-3"
       ]
     },
     {
@@ -3570,6 +4252,36 @@
       ]
     },
     {
+      "slug": "list-view-group-card",
+      "selector": ".dbx-list-view-group-card",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/list/_list.scss",
+      "line": 337,
+      "declarations": [
+        {
+          "property": "background",
+          "value": "var(--dbx-list-group-card-header-background, var(--mat-sys-surface-container))"
+        }
+      ],
+      "role": "layout",
+      "intent": "draw a list group's header as a tinted band with an all-caps title, the hint beside it and the detail at the right",
+      "seeAlso": [
+        "list-sticky-headers"
+      ],
+      "selectorContext": ".dbx-list-view-group-card > .dbx-list-view-group-content > .dbx-list-view-group-header",
+      "tokensRead": [
+        "--dbx-list-group-card-header-background",
+        "--dbx-list-group-card-header-min-height",
+        "--dbx-padding-2",
+        "--dbx-padding-3",
+        "--mat-sys-body-small",
+        "--mat-sys-label-medium",
+        "--mat-sys-on-surface-variant",
+        "--mat-sys-surface-container"
+      ]
+    },
+    {
       "slug": "list-view-no-meta-padding",
       "selector": ".dbx-list-view-no-meta-padding",
       "source": "@dereekb/dbx-web",
@@ -3590,7 +4302,7 @@
       "declarations": [
         {
           "property": "padding-top",
-          "value": "$linear-line-height"
+          "value": "4px"
         }
       ],
       "role": "spacing",
@@ -3632,6 +4344,358 @@
       ]
     },
     {
+      "slug": "m0",
+      "selector": ".dbx-m0",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 47,
+      "declarations": [
+        {
+          "property": "margin",
+          "value": "var(--dbx-padding-0) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "margin on all sides (`margin`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "mb0",
+        "mv0",
+        "no-margin"
+      ],
+      "tokensRead": [
+        "--dbx-padding-0"
+      ]
+    },
+    {
+      "slug": "m1",
+      "selector": ".dbx-m1",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 47,
+      "declarations": [
+        {
+          "property": "margin",
+          "value": "var(--dbx-padding-1) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "margin on all sides (`margin`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "mb1",
+        "mv1",
+        "no-margin"
+      ],
+      "tokensRead": [
+        "--dbx-padding-1"
+      ]
+    },
+    {
+      "slug": "m2",
+      "selector": ".dbx-m2",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 47,
+      "declarations": [
+        {
+          "property": "margin",
+          "value": "var(--dbx-padding-2) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "margin on all sides (`margin`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "mb2",
+        "mv2",
+        "no-margin"
+      ],
+      "tokensRead": [
+        "--dbx-padding-2"
+      ]
+    },
+    {
+      "slug": "m3",
+      "selector": ".dbx-m3",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 47,
+      "declarations": [
+        {
+          "property": "margin",
+          "value": "var(--dbx-padding-3) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "margin on all sides (`margin`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "mb3",
+        "mv3",
+        "no-margin"
+      ],
+      "tokensRead": [
+        "--dbx-padding-3"
+      ]
+    },
+    {
+      "slug": "m4",
+      "selector": ".dbx-m4",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 47,
+      "declarations": [
+        {
+          "property": "margin",
+          "value": "var(--dbx-padding-4) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "margin on all sides (`margin`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "mb4",
+        "mv4",
+        "no-margin"
+      ],
+      "tokensRead": [
+        "--dbx-padding-4"
+      ]
+    },
+    {
+      "slug": "m5",
+      "selector": ".dbx-m5",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 47,
+      "declarations": [
+        {
+          "property": "margin",
+          "value": "var(--dbx-padding-5) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "margin on all sides (`margin`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "mb5",
+        "mv5",
+        "no-margin"
+      ],
+      "tokensRead": [
+        "--dbx-padding-5"
+      ]
+    },
+    {
+      "slug": "mat-card-content-flex-column",
+      "selector": ".dbx-flex-column",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/card/_card.scss",
+      "line": 31,
+      "declarations": [
+        {
+          "property": "display",
+          "value": "flex"
+        },
+        {
+          "property": "flex-direction",
+          "value": "column"
+        }
+      ],
+      "role": "flex",
+      "intent": "re-emits the `.dbx-flex-column` display at higher specificity than MDC's `.mat-mdc-card-content` `display: block` rule, so the flex utilities work on `<mat-card-content>` — pair with `.dbx-flex-fill` on the content (fills the card's stretched height) and on a child (absorbs the remaining height).",
+      "seeAlso": [
+        "flex-column",
+        "flex-fill",
+        "mat-card-dbx-color"
+      ],
+      "selectorContext": "mat-card-content.dbx-flex-column"
+    },
+    {
+      "slug": "mat-card-dbx-color",
+      "selector": ".dbx-color",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/card/_card.scss",
+      "line": 11,
+      "declarations": [
+        {
+          "property": "background",
+          "value": "color-mix(in srgb, var(--dbx-bg-color-current) var(--dbx-color-bg-tone, 100%), transparent)"
+        },
+        {
+          "property": "color",
+          "value": "var(--dbx-color-current)"
+        },
+        {
+          "property": "--mat-button-outlined-label-text-color",
+          "value": "var(--dbx-color-current)"
+        },
+        {
+          "property": "--mat-button-outlined-outline-color",
+          "value": "color-mix(in srgb, var(--dbx-color-current) 30%, transparent)"
+        }
+      ],
+      "role": "color",
+      "intent": "re-emits the dbx-color background paint at higher specificity than MDC's `.mat-mdc-card` `background-color` rule, so a host-level `[dbxColor]` on `<mat-card>` shows through every appearance variant (elevated / outlined / filled). Tonal opacity is honoured via the existing `--dbx-color-bg-tone` channel; in tonal mode the text color flips to the vibrant theme color so contrast survives the light wash. A zero-specificity `:where(:not(.dbx-card-color-accent))` guard exempts the `.dbx-card-color-accent` card so its body stays unpainted while only its left edge takes the bound color.",
+      "seeAlso": [
+        "color",
+        "color-bg",
+        "color-tonal",
+        "card-color-accent"
+      ],
+      "selectorContext": "mat-card.dbx-color:where(:not(.dbx-card-color-accent))",
+      "tokensRead": [
+        "--dbx-bg-color-current",
+        "--dbx-color-bg-tone",
+        "--dbx-color-current"
+      ],
+      "tokensSet": [
+        "--mat-button-outlined-label-text-color",
+        "--mat-button-outlined-outline-color"
+      ]
+    },
+    {
+      "slug": "mb0",
+      "selector": ".dbx-mb0",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 55,
+      "declarations": [
+        {
+          "property": "margin-bottom",
+          "value": "var(--dbx-padding-0) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "bottom margin (`margin-bottom`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "m0",
+        "mv0"
+      ],
+      "tokensRead": [
+        "--dbx-padding-0"
+      ]
+    },
+    {
+      "slug": "mb1",
+      "selector": ".dbx-mb1",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 55,
+      "declarations": [
+        {
+          "property": "margin-bottom",
+          "value": "var(--dbx-padding-1) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "bottom margin (`margin-bottom`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "m1",
+        "mv1"
+      ],
+      "tokensRead": [
+        "--dbx-padding-1"
+      ]
+    },
+    {
+      "slug": "mb2",
+      "selector": ".dbx-mb2",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 55,
+      "declarations": [
+        {
+          "property": "margin-bottom",
+          "value": "var(--dbx-padding-2) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "bottom margin (`margin-bottom`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "m2",
+        "mv2"
+      ],
+      "tokensRead": [
+        "--dbx-padding-2"
+      ]
+    },
+    {
+      "slug": "mb3",
+      "selector": ".dbx-mb3",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 55,
+      "declarations": [
+        {
+          "property": "margin-bottom",
+          "value": "var(--dbx-padding-3) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "bottom margin (`margin-bottom`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "m3",
+        "mv3"
+      ],
+      "tokensRead": [
+        "--dbx-padding-3"
+      ]
+    },
+    {
+      "slug": "mb4",
+      "selector": ".dbx-mb4",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 55,
+      "declarations": [
+        {
+          "property": "margin-bottom",
+          "value": "var(--dbx-padding-4) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "bottom margin (`margin-bottom`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "m4",
+        "mv4"
+      ],
+      "tokensRead": [
+        "--dbx-padding-4"
+      ]
+    },
+    {
+      "slug": "mb5",
+      "selector": ".dbx-mb5",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 55,
+      "declarations": [
+        {
+          "property": "margin-bottom",
+          "value": "var(--dbx-padding-5) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "bottom margin (`margin-bottom`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "m5",
+        "mv5"
+      ],
+      "tokensRead": [
+        "--dbx-padding-5"
+      ]
+    },
+    {
       "slug": "modelkey",
       "selector": ".dbx-modelkey",
       "source": "@dereekb/dbx-web",
@@ -3646,6 +4710,144 @@
       ],
       "role": "text",
       "intent": "allow line breaks inside long opaque keys/IDs — `line-break: anywhere`"
+    },
+    {
+      "slug": "mv0",
+      "selector": ".dbx-mv0",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 63,
+      "declarations": [
+        {
+          "property": "margin",
+          "value": "var(--dbx-padding-0) 0 !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "vertical margin, top and bottom (`margin`) from the spacing scale, step 0 to 5 (forced); sets left and right to 0",
+      "seeAlso": [
+        "m0",
+        "mb0"
+      ],
+      "tokensRead": [
+        "--dbx-padding-0"
+      ]
+    },
+    {
+      "slug": "mv1",
+      "selector": ".dbx-mv1",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 63,
+      "declarations": [
+        {
+          "property": "margin",
+          "value": "var(--dbx-padding-1) 0 !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "vertical margin, top and bottom (`margin`) from the spacing scale, step 0 to 5 (forced); sets left and right to 0",
+      "seeAlso": [
+        "m1",
+        "mb1"
+      ],
+      "tokensRead": [
+        "--dbx-padding-1"
+      ]
+    },
+    {
+      "slug": "mv2",
+      "selector": ".dbx-mv2",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 63,
+      "declarations": [
+        {
+          "property": "margin",
+          "value": "var(--dbx-padding-2) 0 !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "vertical margin, top and bottom (`margin`) from the spacing scale, step 0 to 5 (forced); sets left and right to 0",
+      "seeAlso": [
+        "m2",
+        "mb2"
+      ],
+      "tokensRead": [
+        "--dbx-padding-2"
+      ]
+    },
+    {
+      "slug": "mv3",
+      "selector": ".dbx-mv3",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 63,
+      "declarations": [
+        {
+          "property": "margin",
+          "value": "var(--dbx-padding-3) 0 !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "vertical margin, top and bottom (`margin`) from the spacing scale, step 0 to 5 (forced); sets left and right to 0",
+      "seeAlso": [
+        "m3",
+        "mb3"
+      ],
+      "tokensRead": [
+        "--dbx-padding-3"
+      ]
+    },
+    {
+      "slug": "mv4",
+      "selector": ".dbx-mv4",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 63,
+      "declarations": [
+        {
+          "property": "margin",
+          "value": "var(--dbx-padding-4) 0 !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "vertical margin, top and bottom (`margin`) from the spacing scale, step 0 to 5 (forced); sets left and right to 0",
+      "seeAlso": [
+        "m4",
+        "mb4"
+      ],
+      "tokensRead": [
+        "--dbx-padding-4"
+      ]
+    },
+    {
+      "slug": "mv5",
+      "selector": ".dbx-mv5",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 63,
+      "declarations": [
+        {
+          "property": "margin",
+          "value": "var(--dbx-padding-5) 0 !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "vertical margin, top and bottom (`margin`) from the spacing scale, step 0 to 5 (forced); sets left and right to 0",
+      "seeAlso": [
+        "m5",
+        "mb5"
+      ],
+      "tokensRead": [
+        "--dbx-padding-5"
+      ]
     },
     {
       "slug": "no-margin",
@@ -3692,7 +4894,7 @@
       "declarations": [
         {
           "property": "opacity",
-          "value": "$note-opacity"
+          "value": "0.7"
         }
       ],
       "role": "text",
@@ -3700,6 +4902,72 @@
       "seeAlso": [
         "dbx-hint",
         "dbx-faint"
+      ]
+    },
+    {
+      "slug": "notice",
+      "selector": ".dbx-notice",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 267,
+      "declarations": [
+        {
+          "property": "--dbx-color-current",
+          "value": "var(--dbx-notice-color)"
+        },
+        {
+          "property": "color",
+          "value": "var(--dbx-color-current)"
+        }
+      ],
+      "role": "text-color",
+      "intent": "text in a theme color: primary, secondary, tertiary, accent, warn (error), notice, success, ok, grey, disabled or default",
+      "seeAlso": [
+        "notice-bg",
+        "color-text",
+        "hint"
+      ],
+      "tokensRead": [
+        "--dbx-color-current",
+        "--dbx-notice-color"
+      ],
+      "tokensSet": [
+        "--dbx-color-current"
+      ]
+    },
+    {
+      "slug": "notice-bg",
+      "selector": ".dbx-notice-bg",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 283,
+      "declarations": [
+        {
+          "property": "--dbx-color-current",
+          "value": "var(--dbx-notice-color-contrast)"
+        },
+        {
+          "property": "--dbx-bg-color-current",
+          "value": "var(--dbx-notice-color)"
+        }
+      ],
+      "role": "color",
+      "intent": "sets the background and contrast text tokens of a theme color (primary, secondary, tertiary, accent, warn, notice, success, ok, grey, disabled or default) for the element and what is inside it",
+      "seeAlso": [
+        "color-bg",
+        "color-tonal",
+        "notice"
+      ],
+      "antiUse": "It paints nothing by itself: add `.dbx-color-bg` to paint the background and the text.",
+      "tokensRead": [
+        "--dbx-notice-color",
+        "--dbx-notice-color-contrast"
+      ],
+      "tokensSet": [
+        "--dbx-bg-color-current",
+        "--dbx-color-current"
       ]
     },
     {
@@ -3719,6 +4987,72 @@
       "intent": "prevent whitespace wrapping (white-space: nowrap)"
     },
     {
+      "slug": "ok",
+      "selector": ".dbx-ok",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 267,
+      "declarations": [
+        {
+          "property": "--dbx-color-current",
+          "value": "var(--dbx-ok-color)"
+        },
+        {
+          "property": "color",
+          "value": "var(--dbx-color-current)"
+        }
+      ],
+      "role": "text-color",
+      "intent": "text in a theme color: primary, secondary, tertiary, accent, warn (error), notice, success, ok, grey, disabled or default",
+      "seeAlso": [
+        "ok-bg",
+        "color-text",
+        "hint"
+      ],
+      "tokensRead": [
+        "--dbx-color-current",
+        "--dbx-ok-color"
+      ],
+      "tokensSet": [
+        "--dbx-color-current"
+      ]
+    },
+    {
+      "slug": "ok-bg",
+      "selector": ".dbx-ok-bg",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 283,
+      "declarations": [
+        {
+          "property": "--dbx-color-current",
+          "value": "var(--dbx-ok-color-contrast)"
+        },
+        {
+          "property": "--dbx-bg-color-current",
+          "value": "var(--dbx-ok-color)"
+        }
+      ],
+      "role": "color",
+      "intent": "sets the background and contrast text tokens of a theme color (primary, secondary, tertiary, accent, warn, notice, success, ok, grey, disabled or default) for the element and what is inside it",
+      "seeAlso": [
+        "color-bg",
+        "color-tonal",
+        "ok"
+      ],
+      "antiUse": "It paints nothing by itself: add `.dbx-color-bg` to paint the background and the text.",
+      "tokensRead": [
+        "--dbx-ok-color",
+        "--dbx-ok-color-contrast"
+      ],
+      "tokensSet": [
+        "--dbx-bg-color-current",
+        "--dbx-color-current"
+      ]
+    },
+    {
       "slug": "outlined-text",
       "selector": ".dbx-outlined-text",
       "source": "@dereekb/dbx-web",
@@ -3732,7 +5066,7 @@
         },
         {
           "property": "text-shadow",
-          "value": "-1px -1px 0 color-mix(in srgb, var(--mat-sys-surface) 40%, transparent),\n      1px -1px 0 color-mix(in srgb, var(--mat-sys-surface) 40%, transparent),\n      -1px 1px 0 color-mix(in srgb, var(--mat-sys-surface) 40%, transparent),\n      1px 1px 0 color-mix(in srgb, var(--mat-sys-surface) 40%, transparent)"
+          "value": "-1px -1px 0 color-mix(in srgb, var(--mat-sys-surface) 40%, transparent), 1px -1px 0 color-mix(in srgb, var(--mat-sys-surface) 40%, transparent), -1px 1px 0 color-mix(in srgb, var(--mat-sys-surface) 40%, transparent), 1px 1px 0 color-mix(in srgb, var(--mat-sys-surface) 40%, transparent)"
         }
       ],
       "role": "text",
@@ -3743,17 +5077,469 @@
       ]
     },
     {
+      "slug": "p0",
+      "selector": ".dbx-p0",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 71,
+      "declarations": [
+        {
+          "property": "padding",
+          "value": "var(--dbx-padding-0) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "padding on all sides (`padding`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "pv0",
+        "pt0",
+        "pb0",
+        "pl0",
+        "pr0",
+        "no-padding"
+      ],
+      "tokensRead": [
+        "--dbx-padding-0"
+      ]
+    },
+    {
+      "slug": "p1",
+      "selector": ".dbx-p1",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 71,
+      "declarations": [
+        {
+          "property": "padding",
+          "value": "var(--dbx-padding-1) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "padding on all sides (`padding`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "pv1",
+        "pt1",
+        "pb1",
+        "pl1",
+        "pr1",
+        "no-padding"
+      ],
+      "tokensRead": [
+        "--dbx-padding-1"
+      ]
+    },
+    {
+      "slug": "p2",
+      "selector": ".dbx-p2",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 71,
+      "declarations": [
+        {
+          "property": "padding",
+          "value": "var(--dbx-padding-2) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "padding on all sides (`padding`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "pv2",
+        "pt2",
+        "pb2",
+        "pl2",
+        "pr2",
+        "no-padding"
+      ],
+      "tokensRead": [
+        "--dbx-padding-2"
+      ]
+    },
+    {
+      "slug": "p3",
+      "selector": ".dbx-p3",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 71,
+      "declarations": [
+        {
+          "property": "padding",
+          "value": "var(--dbx-padding-3) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "padding on all sides (`padding`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "pv3",
+        "pt3",
+        "pb3",
+        "pl3",
+        "pr3",
+        "no-padding"
+      ],
+      "tokensRead": [
+        "--dbx-padding-3"
+      ]
+    },
+    {
+      "slug": "p4",
+      "selector": ".dbx-p4",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 71,
+      "declarations": [
+        {
+          "property": "padding",
+          "value": "var(--dbx-padding-4) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "padding on all sides (`padding`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "pv4",
+        "pt4",
+        "pb4",
+        "pl4",
+        "pr4",
+        "no-padding"
+      ],
+      "tokensRead": [
+        "--dbx-padding-4"
+      ]
+    },
+    {
+      "slug": "p5",
+      "selector": ".dbx-p5",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 71,
+      "declarations": [
+        {
+          "property": "padding",
+          "value": "var(--dbx-padding-5) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "padding on all sides (`padding`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "pv5",
+        "pt5",
+        "pb5",
+        "pl5",
+        "pr5",
+        "no-padding"
+      ],
+      "tokensRead": [
+        "--dbx-padding-5"
+      ]
+    },
+    {
       "slug": "pagebar-hide",
       "selector": ".dbx-pagebar-hide",
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/bar/_bar.scss",
       "line": 130,
-      "declarations": [],
+      "declarations": [
+        {
+          "property": "--dbx-page-navbar-height",
+          "value": "0px"
+        }
+      ],
       "role": "state",
       "intent": "hide the direct-child `.dbx-pagebar` and reset the `--dbx-pagebar-height` layout token to `0px` so child sidenav heights recalculate (nested sidenav pagebars are restored)",
       "tokensRead": [
         "--dbx-pagebar-height"
+      ],
+      "tokensSet": [
+        "--dbx-page-navbar-height"
+      ]
+    },
+    {
+      "slug": "pb0",
+      "selector": ".dbx-pb0",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 95,
+      "declarations": [
+        {
+          "property": "padding-bottom",
+          "value": "var(--dbx-padding-0) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "bottom padding (`padding-bottom`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "p0",
+        "pt0",
+        "pv0"
+      ],
+      "tokensRead": [
+        "--dbx-padding-0"
+      ]
+    },
+    {
+      "slug": "pb1",
+      "selector": ".dbx-pb1",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 95,
+      "declarations": [
+        {
+          "property": "padding-bottom",
+          "value": "var(--dbx-padding-1) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "bottom padding (`padding-bottom`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "p1",
+        "pt1",
+        "pv1"
+      ],
+      "tokensRead": [
+        "--dbx-padding-1"
+      ]
+    },
+    {
+      "slug": "pb2",
+      "selector": ".dbx-pb2",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 95,
+      "declarations": [
+        {
+          "property": "padding-bottom",
+          "value": "var(--dbx-padding-2) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "bottom padding (`padding-bottom`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "p2",
+        "pt2",
+        "pv2"
+      ],
+      "tokensRead": [
+        "--dbx-padding-2"
+      ]
+    },
+    {
+      "slug": "pb3",
+      "selector": ".dbx-pb3",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 95,
+      "declarations": [
+        {
+          "property": "padding-bottom",
+          "value": "var(--dbx-padding-3) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "bottom padding (`padding-bottom`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "p3",
+        "pt3",
+        "pv3"
+      ],
+      "tokensRead": [
+        "--dbx-padding-3"
+      ]
+    },
+    {
+      "slug": "pb4",
+      "selector": ".dbx-pb4",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 95,
+      "declarations": [
+        {
+          "property": "padding-bottom",
+          "value": "var(--dbx-padding-4) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "bottom padding (`padding-bottom`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "p4",
+        "pt4",
+        "pv4"
+      ],
+      "tokensRead": [
+        "--dbx-padding-4"
+      ]
+    },
+    {
+      "slug": "pb5",
+      "selector": ".dbx-pb5",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 95,
+      "declarations": [
+        {
+          "property": "padding-bottom",
+          "value": "var(--dbx-padding-5) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "bottom padding (`padding-bottom`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "p5",
+        "pt5",
+        "pv5"
+      ],
+      "tokensRead": [
+        "--dbx-padding-5"
+      ]
+    },
+    {
+      "slug": "pl0",
+      "selector": ".dbx-pl0",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 103,
+      "declarations": [
+        {
+          "property": "padding-left",
+          "value": "var(--dbx-padding-0) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "left padding (`padding-left`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "p0",
+        "pr0"
+      ],
+      "tokensRead": [
+        "--dbx-padding-0"
+      ]
+    },
+    {
+      "slug": "pl1",
+      "selector": ".dbx-pl1",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 103,
+      "declarations": [
+        {
+          "property": "padding-left",
+          "value": "var(--dbx-padding-1) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "left padding (`padding-left`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "p1",
+        "pr1"
+      ],
+      "tokensRead": [
+        "--dbx-padding-1"
+      ]
+    },
+    {
+      "slug": "pl2",
+      "selector": ".dbx-pl2",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 103,
+      "declarations": [
+        {
+          "property": "padding-left",
+          "value": "var(--dbx-padding-2) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "left padding (`padding-left`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "p2",
+        "pr2"
+      ],
+      "tokensRead": [
+        "--dbx-padding-2"
+      ]
+    },
+    {
+      "slug": "pl3",
+      "selector": ".dbx-pl3",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 103,
+      "declarations": [
+        {
+          "property": "padding-left",
+          "value": "var(--dbx-padding-3) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "left padding (`padding-left`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "p3",
+        "pr3"
+      ],
+      "tokensRead": [
+        "--dbx-padding-3"
+      ]
+    },
+    {
+      "slug": "pl4",
+      "selector": ".dbx-pl4",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 103,
+      "declarations": [
+        {
+          "property": "padding-left",
+          "value": "var(--dbx-padding-4) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "left padding (`padding-left`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "p4",
+        "pr4"
+      ],
+      "tokensRead": [
+        "--dbx-padding-4"
+      ]
+    },
+    {
+      "slug": "pl5",
+      "selector": ".dbx-pl5",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 103,
+      "declarations": [
+        {
+          "property": "padding-left",
+          "value": "var(--dbx-padding-5) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "left padding (`padding-left`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "p5",
+        "pr5"
+      ],
+      "tokensRead": [
+        "--dbx-padding-5"
       ]
     },
     {
@@ -3800,13 +5586,223 @@
         },
         {
           "property": "max-height",
-          "value": "theming.$app-height"
+          "value": "calc(var(--vh100) - (var(--dbx-top-banner-height) - var(--dbx-bottom-banner-height)) - var(--dbx-app-height-additional-offset, 0px))"
         }
       ],
       "role": "layout",
       "intent": "popup body — `<dbx-popup-content>` host that caps the inner content at `app-height` and clips overflow; pair with `.dbx-popup-content-container` for the inner scroll region and `.dbx-popup-controls` for the header strip",
       "component": "DbxPopupContentComponent",
-      "scope": "component-class"
+      "scope": "component-class",
+      "tokensRead": [
+        "--dbx-app-height-additional-offset",
+        "--dbx-bottom-banner-height",
+        "--dbx-top-banner-height",
+        "--vh100"
+      ]
+    },
+    {
+      "slug": "pr0",
+      "selector": ".dbx-pr0",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 111,
+      "declarations": [
+        {
+          "property": "padding-right",
+          "value": "var(--dbx-padding-0) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "right padding (`padding-right`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "p0",
+        "pl0"
+      ],
+      "tokensRead": [
+        "--dbx-padding-0"
+      ]
+    },
+    {
+      "slug": "pr1",
+      "selector": ".dbx-pr1",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 111,
+      "declarations": [
+        {
+          "property": "padding-right",
+          "value": "var(--dbx-padding-1) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "right padding (`padding-right`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "p1",
+        "pl1"
+      ],
+      "tokensRead": [
+        "--dbx-padding-1"
+      ]
+    },
+    {
+      "slug": "pr2",
+      "selector": ".dbx-pr2",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 111,
+      "declarations": [
+        {
+          "property": "padding-right",
+          "value": "var(--dbx-padding-2) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "right padding (`padding-right`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "p2",
+        "pl2"
+      ],
+      "tokensRead": [
+        "--dbx-padding-2"
+      ]
+    },
+    {
+      "slug": "pr3",
+      "selector": ".dbx-pr3",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 111,
+      "declarations": [
+        {
+          "property": "padding-right",
+          "value": "var(--dbx-padding-3) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "right padding (`padding-right`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "p3",
+        "pl3"
+      ],
+      "tokensRead": [
+        "--dbx-padding-3"
+      ]
+    },
+    {
+      "slug": "pr4",
+      "selector": ".dbx-pr4",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 111,
+      "declarations": [
+        {
+          "property": "padding-right",
+          "value": "var(--dbx-padding-4) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "right padding (`padding-right`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "p4",
+        "pl4"
+      ],
+      "tokensRead": [
+        "--dbx-padding-4"
+      ]
+    },
+    {
+      "slug": "pr5",
+      "selector": ".dbx-pr5",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 111,
+      "declarations": [
+        {
+          "property": "padding-right",
+          "value": "var(--dbx-padding-5) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "right padding (`padding-right`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "p5",
+        "pl5"
+      ],
+      "tokensRead": [
+        "--dbx-padding-5"
+      ]
+    },
+    {
+      "slug": "primary",
+      "selector": ".dbx-primary",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 267,
+      "declarations": [
+        {
+          "property": "--dbx-color-current",
+          "value": "var(--dbx-primary-color)"
+        },
+        {
+          "property": "color",
+          "value": "var(--dbx-color-current)"
+        }
+      ],
+      "role": "text-color",
+      "intent": "text in a theme color: primary, secondary, tertiary, accent, warn (error), notice, success, ok, grey, disabled or default",
+      "seeAlso": [
+        "primary-bg",
+        "color-text",
+        "hint"
+      ],
+      "tokensRead": [
+        "--dbx-color-current",
+        "--dbx-primary-color"
+      ],
+      "tokensSet": [
+        "--dbx-color-current"
+      ]
+    },
+    {
+      "slug": "primary-bg",
+      "selector": ".dbx-primary-bg",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 283,
+      "declarations": [
+        {
+          "property": "--dbx-color-current",
+          "value": "var(--dbx-primary-color-contrast)"
+        },
+        {
+          "property": "--dbx-bg-color-current",
+          "value": "var(--dbx-primary-color)"
+        }
+      ],
+      "role": "color",
+      "intent": "sets the background and contrast text tokens of a theme color (primary, secondary, tertiary, accent, warn, notice, success, ok, grey, disabled or default) for the element and what is inside it",
+      "seeAlso": [
+        "color-bg",
+        "color-tonal",
+        "primary"
+      ],
+      "antiUse": "It paints nothing by itself: add `.dbx-color-bg` to paint the background and the text.",
+      "tokensRead": [
+        "--dbx-primary-color",
+        "--dbx-primary-color-contrast"
+      ],
+      "tokensSet": [
+        "--dbx-bg-color-current",
+        "--dbx-color-current"
+      ]
     },
     {
       "slug": "prompt-box",
@@ -3826,7 +5822,7 @@
         },
         {
           "property": "max-width",
-          "value": "$box-max-width"
+          "value": "var(--dbx-box-max-width)"
         },
         {
           "property": "border-radius",
@@ -3840,6 +5836,8 @@
         "content-elevate"
       ],
       "tokensRead": [
+        "--dbx-bg-color-current",
+        "--dbx-box-max-width",
         "--dbx-prompt-box-border-radius",
         "--dbx-prompt-box-elevate-bg",
         "--dbx-prompt-box-elevate-shadow",
@@ -3848,6 +5846,294 @@
         "--mat-sys-corner-medium",
         "--mat-sys-level2",
         "--mat-sys-surface-bright"
+      ]
+    },
+    {
+      "slug": "pt0",
+      "selector": ".dbx-pt0",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 87,
+      "declarations": [
+        {
+          "property": "padding-top",
+          "value": "var(--dbx-padding-0) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "top padding (`padding-top`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "p0",
+        "pb0",
+        "pv0"
+      ],
+      "tokensRead": [
+        "--dbx-padding-0"
+      ]
+    },
+    {
+      "slug": "pt1",
+      "selector": ".dbx-pt1",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 87,
+      "declarations": [
+        {
+          "property": "padding-top",
+          "value": "var(--dbx-padding-1) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "top padding (`padding-top`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "p1",
+        "pb1",
+        "pv1"
+      ],
+      "tokensRead": [
+        "--dbx-padding-1"
+      ]
+    },
+    {
+      "slug": "pt2",
+      "selector": ".dbx-pt2",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 87,
+      "declarations": [
+        {
+          "property": "padding-top",
+          "value": "var(--dbx-padding-2) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "top padding (`padding-top`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "p2",
+        "pb2",
+        "pv2"
+      ],
+      "tokensRead": [
+        "--dbx-padding-2"
+      ]
+    },
+    {
+      "slug": "pt3",
+      "selector": ".dbx-pt3",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 87,
+      "declarations": [
+        {
+          "property": "padding-top",
+          "value": "var(--dbx-padding-3) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "top padding (`padding-top`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "p3",
+        "pb3",
+        "pv3"
+      ],
+      "tokensRead": [
+        "--dbx-padding-3"
+      ]
+    },
+    {
+      "slug": "pt4",
+      "selector": ".dbx-pt4",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 87,
+      "declarations": [
+        {
+          "property": "padding-top",
+          "value": "var(--dbx-padding-4) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "top padding (`padding-top`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "p4",
+        "pb4",
+        "pv4"
+      ],
+      "tokensRead": [
+        "--dbx-padding-4"
+      ]
+    },
+    {
+      "slug": "pt5",
+      "selector": ".dbx-pt5",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 87,
+      "declarations": [
+        {
+          "property": "padding-top",
+          "value": "var(--dbx-padding-5) !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "top padding (`padding-top`) from the spacing scale, step 0 to 5 (forced)",
+      "seeAlso": [
+        "p5",
+        "pb5",
+        "pv5"
+      ],
+      "tokensRead": [
+        "--dbx-padding-5"
+      ]
+    },
+    {
+      "slug": "pv0",
+      "selector": ".dbx-pv0",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 79,
+      "declarations": [
+        {
+          "property": "padding",
+          "value": "var(--dbx-padding-0) 0 !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "vertical padding, top and bottom (`padding`) from the spacing scale, step 0 to 5 (forced); sets left and right to 0",
+      "seeAlso": [
+        "p0",
+        "pt0",
+        "pb0"
+      ],
+      "tokensRead": [
+        "--dbx-padding-0"
+      ]
+    },
+    {
+      "slug": "pv1",
+      "selector": ".dbx-pv1",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 79,
+      "declarations": [
+        {
+          "property": "padding",
+          "value": "var(--dbx-padding-1) 0 !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "vertical padding, top and bottom (`padding`) from the spacing scale, step 0 to 5 (forced); sets left and right to 0",
+      "seeAlso": [
+        "p1",
+        "pt1",
+        "pb1"
+      ],
+      "tokensRead": [
+        "--dbx-padding-1"
+      ]
+    },
+    {
+      "slug": "pv2",
+      "selector": ".dbx-pv2",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 79,
+      "declarations": [
+        {
+          "property": "padding",
+          "value": "var(--dbx-padding-2) 0 !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "vertical padding, top and bottom (`padding`) from the spacing scale, step 0 to 5 (forced); sets left and right to 0",
+      "seeAlso": [
+        "p2",
+        "pt2",
+        "pb2"
+      ],
+      "tokensRead": [
+        "--dbx-padding-2"
+      ]
+    },
+    {
+      "slug": "pv3",
+      "selector": ".dbx-pv3",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 79,
+      "declarations": [
+        {
+          "property": "padding",
+          "value": "var(--dbx-padding-3) 0 !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "vertical padding, top and bottom (`padding`) from the spacing scale, step 0 to 5 (forced); sets left and right to 0",
+      "seeAlso": [
+        "p3",
+        "pt3",
+        "pb3"
+      ],
+      "tokensRead": [
+        "--dbx-padding-3"
+      ]
+    },
+    {
+      "slug": "pv4",
+      "selector": ".dbx-pv4",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 79,
+      "declarations": [
+        {
+          "property": "padding",
+          "value": "var(--dbx-padding-4) 0 !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "vertical padding, top and bottom (`padding`) from the spacing scale, step 0 to 5 (forced); sets left and right to 0",
+      "seeAlso": [
+        "p4",
+        "pt4",
+        "pb4"
+      ],
+      "tokensRead": [
+        "--dbx-padding-4"
+      ]
+    },
+    {
+      "slug": "pv5",
+      "selector": ".dbx-pv5",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 79,
+      "declarations": [
+        {
+          "property": "padding",
+          "value": "var(--dbx-padding-5) 0 !important"
+        }
+      ],
+      "role": "spacing",
+      "intent": "vertical padding, top and bottom (`padding`) from the spacing scale, step 0 to 5 (forced); sets left and right to 0",
+      "seeAlso": [
+        "p5",
+        "pt5",
+        "pb5"
+      ],
+      "tokensRead": [
+        "--dbx-padding-5"
       ]
     },
     {
@@ -3860,7 +6146,7 @@
       "declarations": [
         {
           "property": "padding-bottom",
-          "value": "var(--dbx-scroll-content-bottom-padding, #{$scroll-content-bottom-padding})"
+          "value": "var(--dbx-scroll-content-bottom-padding, 42px)"
         }
       ],
       "role": "spacing",
@@ -3872,6 +6158,72 @@
       ],
       "tokensRead": [
         "--dbx-scroll-content-bottom-padding"
+      ]
+    },
+    {
+      "slug": "secondary",
+      "selector": ".dbx-secondary",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 267,
+      "declarations": [
+        {
+          "property": "--dbx-color-current",
+          "value": "var(--dbx-secondary-color)"
+        },
+        {
+          "property": "color",
+          "value": "var(--dbx-color-current)"
+        }
+      ],
+      "role": "text-color",
+      "intent": "text in a theme color: primary, secondary, tertiary, accent, warn (error), notice, success, ok, grey, disabled or default",
+      "seeAlso": [
+        "secondary-bg",
+        "color-text",
+        "hint"
+      ],
+      "tokensRead": [
+        "--dbx-color-current",
+        "--dbx-secondary-color"
+      ],
+      "tokensSet": [
+        "--dbx-color-current"
+      ]
+    },
+    {
+      "slug": "secondary-bg",
+      "selector": ".dbx-secondary-bg",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 283,
+      "declarations": [
+        {
+          "property": "--dbx-color-current",
+          "value": "var(--dbx-secondary-color-contrast)"
+        },
+        {
+          "property": "--dbx-bg-color-current",
+          "value": "var(--dbx-secondary-color)"
+        }
+      ],
+      "role": "color",
+      "intent": "sets the background and contrast text tokens of a theme color (primary, secondary, tertiary, accent, warn, notice, success, ok, grey, disabled or default) for the element and what is inside it",
+      "seeAlso": [
+        "color-bg",
+        "color-tonal",
+        "secondary"
+      ],
+      "antiUse": "It paints nothing by itself: add `.dbx-color-bg` to paint the background and the text.",
+      "tokensRead": [
+        "--dbx-secondary-color",
+        "--dbx-secondary-color-contrast"
+      ],
+      "tokensSet": [
+        "--dbx-bg-color-current",
+        "--dbx-color-current"
       ]
     },
     {
@@ -3967,7 +6319,7 @@
         },
         {
           "property": "gap",
-          "value": "var(--dbx-step-block-gap, #{$dbx-step-block-gap})"
+          "value": "var(--dbx-step-block-gap, 16px)"
         },
         {
           "property": "align-items",
@@ -3975,7 +6327,7 @@
         },
         {
           "property": "padding",
-          "value": "var(--dbx-step-block-padding, #{$dbx-step-block-padding}) 0"
+          "value": "var(--dbx-step-block-padding, 16px) 0"
         }
       ],
       "role": "layout",
@@ -4009,27 +6361,27 @@
         },
         {
           "property": "--dbx-icon-tile-width",
-          "value": "var(--dbx-step-block-badge-size, #{$dbx-step-block-badge-size})"
+          "value": "var(--dbx-step-block-badge-size, 32px)"
         },
         {
           "property": "--dbx-icon-tile-height",
-          "value": "var(--dbx-step-block-badge-size, #{$dbx-step-block-badge-size})"
+          "value": "var(--dbx-step-block-badge-size, 32px)"
         },
         {
           "property": "--dbx-icon-tile-min-width",
-          "value": "var(--dbx-step-block-badge-size, #{$dbx-step-block-badge-size})"
+          "value": "var(--dbx-step-block-badge-size, 32px)"
         },
         {
           "property": "--dbx-icon-tile-font-size",
-          "value": "var(--dbx-step-block-badge-font-size, var(--mat-sys-label-large-size, #{$dbx-step-block-badge-font-size}))"
+          "value": "var(--dbx-step-block-badge-font-size, var(--mat-sys-label-large-size, 14px))"
         },
         {
           "property": "--dbx-icon-tile-font-weight",
-          "value": "var(--dbx-step-block-badge-font-weight, #{$dbx-step-block-badge-font-weight})"
+          "value": "var(--dbx-step-block-badge-font-weight, 600)"
         },
         {
           "property": "--dbx-icon-tile-icon-size",
-          "value": "var(--dbx-step-block-badge-icon-size, #{$dbx-step-block-badge-icon-size})"
+          "value": "var(--dbx-step-block-badge-icon-size, 18px)"
         }
       ],
       "role": "layout",
@@ -4056,6 +6408,138 @@
         "--dbx-icon-tile-min-width",
         "--dbx-icon-tile-padding",
         "--dbx-icon-tile-width"
+      ]
+    },
+    {
+      "slug": "success",
+      "selector": ".dbx-success",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 267,
+      "declarations": [
+        {
+          "property": "--dbx-color-current",
+          "value": "var(--dbx-success-color)"
+        },
+        {
+          "property": "color",
+          "value": "var(--dbx-color-current)"
+        }
+      ],
+      "role": "text-color",
+      "intent": "text in a theme color: primary, secondary, tertiary, accent, warn (error), notice, success, ok, grey, disabled or default",
+      "seeAlso": [
+        "success-bg",
+        "color-text",
+        "hint"
+      ],
+      "tokensRead": [
+        "--dbx-color-current",
+        "--dbx-success-color"
+      ],
+      "tokensSet": [
+        "--dbx-color-current"
+      ]
+    },
+    {
+      "slug": "success-bg",
+      "selector": ".dbx-success-bg",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 283,
+      "declarations": [
+        {
+          "property": "--dbx-color-current",
+          "value": "var(--dbx-success-color-contrast)"
+        },
+        {
+          "property": "--dbx-bg-color-current",
+          "value": "var(--dbx-success-color)"
+        }
+      ],
+      "role": "color",
+      "intent": "sets the background and contrast text tokens of a theme color (primary, secondary, tertiary, accent, warn, notice, success, ok, grey, disabled or default) for the element and what is inside it",
+      "seeAlso": [
+        "color-bg",
+        "color-tonal",
+        "success"
+      ],
+      "antiUse": "It paints nothing by itself: add `.dbx-color-bg` to paint the background and the text.",
+      "tokensRead": [
+        "--dbx-success-color",
+        "--dbx-success-color-contrast"
+      ],
+      "tokensSet": [
+        "--dbx-bg-color-current",
+        "--dbx-color-current"
+      ]
+    },
+    {
+      "slug": "tertiary",
+      "selector": ".dbx-tertiary",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 267,
+      "declarations": [
+        {
+          "property": "--dbx-color-current",
+          "value": "var(--dbx-tertiary-color)"
+        },
+        {
+          "property": "color",
+          "value": "var(--dbx-color-current)"
+        }
+      ],
+      "role": "text-color",
+      "intent": "text in a theme color: primary, secondary, tertiary, accent, warn (error), notice, success, ok, grey, disabled or default",
+      "seeAlso": [
+        "tertiary-bg",
+        "color-text",
+        "hint"
+      ],
+      "tokensRead": [
+        "--dbx-color-current",
+        "--dbx-tertiary-color"
+      ],
+      "tokensSet": [
+        "--dbx-color-current"
+      ]
+    },
+    {
+      "slug": "tertiary-bg",
+      "selector": ".dbx-tertiary-bg",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 283,
+      "declarations": [
+        {
+          "property": "--dbx-color-current",
+          "value": "var(--dbx-tertiary-color-contrast)"
+        },
+        {
+          "property": "--dbx-bg-color-current",
+          "value": "var(--dbx-tertiary-color)"
+        }
+      ],
+      "role": "color",
+      "intent": "sets the background and contrast text tokens of a theme color (primary, secondary, tertiary, accent, warn, notice, success, ok, grey, disabled or default) for the element and what is inside it",
+      "seeAlso": [
+        "color-bg",
+        "color-tonal",
+        "tertiary"
+      ],
+      "antiUse": "It paints nothing by itself: add `.dbx-color-bg` to paint the background and the text.",
+      "tokensRead": [
+        "--dbx-tertiary-color",
+        "--dbx-tertiary-color-contrast"
+      ],
+      "tokensSet": [
+        "--dbx-bg-color-current",
+        "--dbx-color-current"
       ]
     },
     {
@@ -4397,7 +6881,20 @@
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/text/_text.scss",
       "line": 510,
-      "declarations": [],
+      "declarations": [
+        {
+          "property": "overflow",
+          "value": "hidden"
+        },
+        {
+          "property": "white-space",
+          "value": "nowrap"
+        },
+        {
+          "property": "text-overflow",
+          "value": "ellipsis"
+        }
+      ],
       "role": "text",
       "intent": "single-line truncation with ellipsis on any block-level element",
       "seeAlso": [
@@ -4449,7 +6946,7 @@
         },
         {
           "property": "min-width",
-          "value": "var(--dbx-timeline-item-min-width, #{$dbx-timeline-item-min-width})"
+          "value": "var(--dbx-timeline-item-min-width, 96px)"
         },
         {
           "property": "overflow-wrap",
@@ -4481,6 +6978,7 @@
       ],
       "parent": "timeline",
       "tokensRead": [
+        "--dbx-padding-2",
         "--dbx-timeline-connector-color",
         "--dbx-timeline-connector-gap",
         "--dbx-timeline-connector-thickness",
@@ -4520,12 +7018,22 @@
         {
           "property": "height",
           "value": "100%"
+        },
+        {
+          "property": "--dbx-two-block-top-height",
+          "value": "50px"
         }
       ],
       "role": "layout",
       "intent": "two-block stack content area — fixed-height region whose `.dbx-two-block-bottom` child fills the remaining height after a 50px (default) `.dbx-two-block-top`. Override the top height via `--dbx-two-block-top-height`.",
       "seeAlso": [
         "two-column"
+      ],
+      "tokensRead": [
+        "--dbx-two-block-top-height"
+      ],
+      "tokensSet": [
+        "--dbx-two-block-top-height"
       ]
     },
     {
@@ -4570,7 +7078,8 @@
       "tokensRead": [
         "--dbx-divider-color",
         "--dbx-two-column-border-color",
-        "--dbx-two-column-border-top"
+        "--dbx-two-column-border-top",
+        "--dbx-two-column-left-width"
       ]
     },
     {
@@ -4635,7 +7144,7 @@
       "source": "@dereekb/dbx-web",
       "module": "@dereekb/dbx-web",
       "file": "src/lib/layout/style/_style.scss",
-      "line": 137,
+      "line": 173,
       "declarations": [
         {
           "property": "width",
@@ -4646,6 +7155,72 @@
       "intent": "fill width — `width: 100%`",
       "seeAlso": [
         "dbx-h100"
+      ]
+    },
+    {
+      "slug": "warn",
+      "selector": ".dbx-warn",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 267,
+      "declarations": [
+        {
+          "property": "--dbx-color-current",
+          "value": "var(--dbx-warn-color)"
+        },
+        {
+          "property": "color",
+          "value": "var(--dbx-color-current)"
+        }
+      ],
+      "role": "text-color",
+      "intent": "text in a theme color: primary, secondary, tertiary, accent, warn (error), notice, success, ok, grey, disabled or default",
+      "seeAlso": [
+        "warn-bg",
+        "color-text",
+        "hint"
+      ],
+      "tokensRead": [
+        "--dbx-color-current",
+        "--dbx-warn-color"
+      ],
+      "tokensSet": [
+        "--dbx-color-current"
+      ]
+    },
+    {
+      "slug": "warn-bg",
+      "selector": ".dbx-warn-bg",
+      "source": "@dereekb/dbx-web",
+      "module": "@dereekb/dbx-web",
+      "file": "src/lib/layout/style/_style.scss",
+      "line": 283,
+      "declarations": [
+        {
+          "property": "--dbx-color-current",
+          "value": "var(--dbx-warn-color-contrast)"
+        },
+        {
+          "property": "--dbx-bg-color-current",
+          "value": "var(--dbx-warn-color)"
+        }
+      ],
+      "role": "color",
+      "intent": "sets the background and contrast text tokens of a theme color (primary, secondary, tertiary, accent, warn, notice, success, ok, grey, disabled or default) for the element and what is inside it",
+      "seeAlso": [
+        "color-bg",
+        "color-tonal",
+        "warn"
+      ],
+      "antiUse": "It paints nothing by itself: add `.dbx-color-bg` to paint the background and the text.",
+      "tokensRead": [
+        "--dbx-warn-color",
+        "--dbx-warn-color-contrast"
+      ],
+      "tokensSet": [
+        "--dbx-bg-color-current",
+        "--dbx-color-current"
       ]
     }
   ]

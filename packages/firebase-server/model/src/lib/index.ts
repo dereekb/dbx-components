@@ -1,4 +1,5 @@
 export * from './calendar';
+export * from './editortab';
 export * from './formspace';
 export * from './mailgun';
 export * from './notetree';

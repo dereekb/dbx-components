@@ -9,6 +9,7 @@
 import type { Tool } from '@modelcontextprotocol/server';
 import { type } from 'arktype';
 import { ACTION_EXAMPLE_PATTERNS, getActionExamplePattern, type ActionExampleDepth, type ActionExamplePattern } from './data/patterns/action-patterns.js';
+import { createCatalogEntry, type DbxCatalog } from './_catalog/catalog.js';
 import { toolError, type DbxTool, type ToolResult } from './types.js';
 
 const DEPTH_VALUES = ['minimal', 'brief', 'full'] as const;
@@ -95,6 +96,23 @@ function formatNotFound(slug: string): string {
 
 function code(value: string): string {
   return '`' + value + '`';
+}
+
+// MARK: Catalog
+/**
+ * Lists the action examples for `dbx_search` and `dbx_get`.
+ *
+ * @returns The `action-example` catalog.
+ *
+ * @__NO_SIDE_EFFECTS__
+ */
+export function createActionExampleCatalog(): DbxCatalog {
+  return {
+    name: 'action-example',
+    title: 'Action examples',
+    tool: 'dbx_action_examples',
+    load: async () => ACTION_EXAMPLE_PATTERNS.map((pattern) => createCatalogEntry({ catalog: 'action-example', key: pattern.slug, name: pattern.name, description: pattern.summary, tags: pattern.usesActionSlugs, render: () => formatPattern(pattern, 'full') }))
+  };
 }
 
 // MARK: Handler

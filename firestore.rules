@@ -94,6 +94,19 @@ service cloud.firestore {
       allow list: if resourceIsOwnedByAuthUserId();
     }
 
+    // MARK: EditorTab
+    match /etu/{editorTabUser} {
+      // The open editor pages of one person, and the questions to them. The document id IS the user's uid. The path variable also
+      // allows a page to listen before the document exists. Nobody else reads it, a system admin neither.
+      allow get: if request.auth != null && request.auth.uid == editorTabUser;
+      allow list: if false;
+
+      // No write grant: a page tells the server through the invoke:tell callable.
+    }
+
+    // NOTE: there is deliberately NO match block for /eta (EditorTabAsk).
+    // It holds what somebody has not saved yet, and only the server reads it.
+
     // MARK: UserExternalConnection
     match /uec/{userExternalConnection} {
       // The document id IS the user's uid. Use the path variable, not resourceIsOwnedByAuthUserId():

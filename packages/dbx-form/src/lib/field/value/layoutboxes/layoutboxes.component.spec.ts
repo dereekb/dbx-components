@@ -4,9 +4,8 @@ import { Component, provideZonelessChangeDetection, signal } from '@angular/core
 import { By } from '@angular/platform-browser';
 import { type DbxInjectionComponentConfig } from '@dereekb/dbx-core';
 import { type Maybe } from '@dereekb/util';
-import { type DbxLayoutBoxesItemConfigFunction, type DbxLayoutBoxesValue } from './layoutboxes';
+import { DbxLayoutBoxesCanvasComponent, type DbxLayoutBoxesItemConfigFunction, type DbxLayoutBoxesValue } from './layoutboxes';
 import { type DbxLayoutBoxesComponentConfig, DbxLayoutBoxesComponent } from './layoutboxes.component';
-import { DbxLayoutBoxesCanvasComponent } from './layoutboxes.canvas.component';
 import { AbstractDbxLayoutBoxesItemDirective } from './layoutboxes.item';
 
 interface TestData {

@@ -1,3 +1,73 @@
+# [14.37.0](https://github.com/dereekb/dbx-components/compare/v14.36.0-dev...v14.37.0) (2026-12-28)
+
+### Bug Fixes
+
+- **build:** fail dbx-* finalize scripts when a scss copy fails ([7956b26e](https://github.com/dereekb/dbx-components/commit/7956b26eb31f6b5c0ac281c9536719e6e622e588))
+- **ci:** fix the test jobs that fail on every develop push ([171da98d](https://github.com/dereekb/dbx-components/commit/171da98df493ee6ef22f99cc18b4a3e37062690a))
+- **dbx-firebase:** lay out push device buttons and rows correctly ([a4abcd0d](https://github.com/dereekb/dbx-components/commit/a4abcd0db5890c4c77c22b6a4c25697c65551ae4))
+- **dbx-web:** drag an editor panel row by its text ([2abf1689](https://github.com/dereekb/dbx-components/commit/2abf16897ec329e0876082af6802dacbe4b54610))
+- **dbx-web:** keep a quick drag, and say before the drop why not ([b492e299](https://github.com/dereekb/dbx-components/commit/b492e299cc78bb5693df45db5bd14fa1cc510c4f))
+- **dbx-web:** keep a refused text, and scroll to what select draws ([ccebc5da](https://github.com/dereekb/dbx-components/commit/ccebc5da8506241b57828b4933f02ab8379ec8ff))
+- **dbx-web:** keep scrolling up at the very top of the window ([8317387f](https://github.com/dereekb/dbx-components/commit/8317387f3089b30f6ea1595b13e359ffeb8b0a15))
+- **dbx-web:** keep the focus and the page in place in the editor ([a5a8f648](https://github.com/dereekb/dbx-components/commit/a5a8f6482c609e57c6ceb9c2adee40eb4e9b76ee))
+- **dbx-web:** keep the reason of a refused move in sight ([34d730ec](https://github.com/dereekb/dbx-components/commit/34d730ec6ff08633684a1d7a42289c4fe95fae97))
+- **dbx-web:** keep typed text that is not applied when an agent selects ([b4b8c11a](https://github.com/dereekb/dbx-components/commit/b4b8c11a1aa4c8287b6c089ec298a3b04bd42c58))
+- **dbx-web:** take back a save that a closed tab got no answer for ([d4316b61](https://github.com/dereekb/dbx-components/commit/d4316b61d0a2267e110e360695d785d55bef38c9))
+- **demo-api:** restore the binaryParser callback type in test/http ([596f70f2](https://github.com/dereekb/dbx-components/commit/596f70f2b015199f2d23f75f184dd19eaf78c23d))
+- **demo:** ask before deleting a secret guestbook note ([8ffeb3ac](https://github.com/dereekb/dbx-components/commit/8ffeb3ac32abaf6a4c90349e85fe1b035a4cb14c))
+
+### Build System
+
+- **dbx-web:** drop an unused peer of the editor entry ([876677d4](https://github.com/dereekb/dbx-components/commit/876677d47971d5da7711c0c3827e8a5de37c7964))
+- lint fix + mcp regeneration + firestore indexes + peer dep sync ([6e5004e8](https://github.com/dereekb/dbx-components/commit/6e5004e8c9f3c093bb00bf4660d39636f0ecabb2))
+
+### Code Refactoring
+
+- **dbx-components-mcp:** move lookup tracking into result metadata ([f5437e9f](https://github.com/dereekb/dbx-components/commit/f5437e9f73b2993c0e3ea8607911600f5fa0e326))
+- **dbx-web:** move the layout boxes canvas to its own entry ([90e26e8c](https://github.com/dereekb/dbx-components/commit/90e26e8ca70d4eb653efde7eb2abe21ab344bae1))
+- **demo:** let the editor page use only the server route ([1d0b43c6](https://github.com/dereekb/dbx-components/commit/1d0b43c64a554e07fac1b90fd4eba391185841fd))
+- test fix ([1f6c9b92](https://github.com/dereekb/dbx-components/commit/1f6c9b92da6ffe5125305db7b8240fe884381626))
+
+### Features
+
+- **dbx-cli:** accept ng-package.json in validatePackageRefs ([657d145d](https://github.com/dereekb/dbx-components/commit/657d145d9da22a23ce8a72c1a2a916f5ab78c174))
+- **dbx-cli:** look into an open editor page from a terminal ([08b1f3ea](https://github.com/dereekb/dbx-components/commit/08b1f3ea143d1aab240599a7b5892a32542a108a))
+- **dbx-cli:** resolve shared converter fields + add Calendar specs ([645befa4](https://github.com/dereekb/dbx-components/commit/645befa42f3623d99db2eaedd7fc45da29843edb))
+- **dbx-components-mcp:** browse and name tokens, explain smell ids ([f853eb3d](https://github.com/dereekb/dbx-components/commit/f853eb3d16814f414f34e6b3284154a03807713d))
+- **dbx-components-mcp:** find the CSS classes made in SCSS loops ([fdcec9fa](https://github.com/dereekb/dbx-components/commit/fdcec9fa4336de6a7b5dedd766fb456614608407))
+- **dbx-components-mcp:** name the catalog entries each result served ([1d0f8bfd](https://github.com/dereekb/dbx-components/commit/1d0f8bfddecb81669bf533bfe0b4851205a0612b))
+- **dbx-components-mcp:** run every MCP tool from a shell ([bb1f2e73](https://github.com/dereekb/dbx-components/commit/bb1f2e736b78136f2845fbe36baa2a6edf219983))
+- **dbx-components-mcp:** search and get across every catalog ([2ed79233](https://github.com/dereekb/dbx-components/commit/2ed79233b02aaf32dc2e5be7ca2a17e612d62fcd))
+- **dbx-components-mcp:** serve package refs as guides ([e87d4e85](https://github.com/dereekb/dbx-components/commit/e87d4e85e81aa5175796d1c7f09323309fc1ec25))
+- **dbx-firebase:** link an open editor page to the app's own server ([eb0b4838](https://github.com/dereekb/dbx-components/commit/eb0b483813618fcd3011b5f958773d90d951cc89))
+- **dbx-form:** ship the form component guide as a package ref ([e542113b](https://github.com/dereekb/dbx-components/commit/e542113bb5a75de21cea5b2d4b96643fa195b915))
+- **dbx-web:** add the document editor contract and store ([4cdf7f1f](https://github.com/dereekb/dbx-components/commit/4cdf7f1f5e1e8aeff83e5f79887b0b0d865d4550))
+- **dbx-web:** add the document editor's parts ([782bcea4](https://github.com/dereekb/dbx-components/commit/782bcea486ffc86325438698199718266a1895b3))
+- **dbx-web:** arrange sections of the document editor ([1cce0f26](https://github.com/dereekb/dbx-components/commit/1cce0f26621e143a79e9e5bd2259ddfb8cbb8a4b))
+- **dbx-web:** flash changes over pictures, and let the URL follow ([5358118c](https://github.com/dereekb/dbx-components/commit/5358118ce12b55fbef69deb09ba74aecc71d1e73))
+- **dbx-web:** hold sections on a shelf on their way to another place ([832149da](https://github.com/dereekb/dbx-components/commit/832149da4e0cb57a351262a10a0c4091b28a99e0))
+- **dbx-web:** let an agent look into an open editor page ([253451d9](https://github.com/dereekb/dbx-components/commit/253451d9b364e426246ed28c068c0c568ac6b1c2))
+- **dbx-web:** let an app answer redo, and tell what others changed ([bc61b83b](https://github.com/dereekb/dbx-components/commit/bc61b83b6545e444e4b65f9bf60f2bb905e5d078))
+- **dbx-web:** mark proposals on the page and list what changed ([61641b53](https://github.com/dereekb/dbx-components/commit/61641b539535c97c6bdd92983c3dc77cbda4543d))
+- **dbx-web:** say why a place takes no section, and reach every place ([1d7a7613](https://github.com/dereekb/dbx-components/commit/1d7a7613218b33bb77d0357d6632c84ed83418dc))
+- **dbx-web:** scroll lists during a drag, and go on where one worked ([e487bbf0](https://github.com/dereekb/dbx-components/commit/e487bbf064e3caa9f49b2c957dc656d217ded9f6))
+- **dbx-web:** ship the styling guides as package refs ([ffa6594f](https://github.com/dereekb/dbx-components/commit/ffa6594f85470221dd82dab0867e32c45866f841))
+- **dbx-web:** support several document editors on one screen ([15d3c250](https://github.com/dereekb/dbx-components/commit/15d3c250ff9932fb25d6bb85cc9f1a802e9e995d))
+- **dbx-web:** take typing and dragging as a draft into the editor ([9ca02717](https://github.com/dereekb/dbx-components/commit/9ca02717ae08e5ca560d8a66c2b98eb903b6ca03))
+- **dbx-web:** zoom, nest and select several layout boxes ([87e0adb1](https://github.com/dereekb/dbx-components/commit/87e0adb127fbc0d1f2ed56f53712611b2bcb051f))
+- **demo:** add the document editor page ([80faf5f6](https://github.com/dereekb/dbx-components/commit/80faf5f6d38c617506403c4186997f6a3eb18244))
+- **demo:** let an agent in through the server on the editor page ([713492ee](https://github.com/dereekb/dbx-components/commit/713492ee3f486d84854dd6e7919176d614cd40f9))
+- **demo:** show long pages, refusals and links in the editor example ([bcea18ed](https://github.com/dereekb/dbx-components/commit/bcea18edaa41e4b8b86d69b39318cee53260153c))
+- **firebase:** let an agent look into an open editor page ([bcca32f5](https://github.com/dereekb/dbx-components/commit/bcca32f59ab8f5bc1408f8e9425433d442278d8d))
+- **firebase:** ship the model design guide as a package ref ([e82ab591](https://github.com/dereekb/dbx-components/commit/e82ab5914535d60fb761e431c5db2c875ebe720d))
+- **firebase:** ship the new-model and rules guides as package refs ([85b46053](https://github.com/dereekb/dbx-components/commit/85b460539093910bcfe172ff73f96680d6ec20d2))
+- **util:** share the messages and the desk of an open editor page ([ea542ec0](https://github.com/dereekb/dbx-components/commit/ea542ec005d427d46fcff9b9d8149cf2c77964b0))
+- **util:** ship each release's migration notes to apps ([ca34afe1](https://github.com/dereekb/dbx-components/commit/ca34afe11bbbda66f493f8bae1fe13eb023fca60))
+
+### Tests
+
+- **dbx-web:** type the scroll spy of the editor focus spec ([fc95db8a](https://github.com/dereekb/dbx-components/commit/fc95db8a0f2fd3eecef1128a44f7dfaed8229880))
+
 # [14.36.0](https://github.com/dereekb/dbx-components/compare/v14.35.1-dev...v14.36.0) (2026-12-23)
 
 ### Bug Fixes

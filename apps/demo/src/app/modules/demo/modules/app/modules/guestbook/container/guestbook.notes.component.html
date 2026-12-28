@@ -3,18 +3,19 @@
     @if (access.canReadNotes) {
       <div class="dbx-flex-bar dbx-pb2">
         <mat-icon class="dbx-pr2">lock</mat-icon>
-        <span class="dbx-note">Only you can see these notes. The entries' authors and other visitors can't: Firestore's security rules refuse the read.</span>
+        <span class="dbx-note dbx-pr2">Only you can see these notes. The entries' authors and other visitors can't: Firestore's security rules refuse the read.</span>
         @if (access.isAdmin && !access.isCreator) {
-          <dbx-chip class="dbx-ml2" [small]="true" color="accent">Admin view</dbx-chip>
+          <dbx-chip [small]="true" color="accent">Admin view</dbx-chip>
         }
       </div>
       @if (access.canLock) {
         <div class="dbx-flex-bar dbx-pb2">
           <dbx-chip [small]="true" [color]="lockedSignal() ? 'warn' : 'primary'">{{ lockedSignal() ? 'Locked' : 'Open' }}</dbx-chip>
+          <dbx-button-spacer></dbx-button-spacer>
           <ng-container dbxAction dbxActionValue dbxActionSnackbarError [dbxActionHandler]="handleToggleLock">
-            <dbx-button class="dbx-ml2" dbxActionButton [raised]="true" [text]="lockedSignal() ? 'Unlock guestbook' : 'Lock guestbook'"></dbx-button>
+            <dbx-button dbxActionButton [raised]="true" [text]="lockedSignal() ? 'Unlock guestbook' : 'Lock guestbook'"></dbx-button>
           </ng-container>
-          <span class="dbx-hint dbx-ml2">Locking freezes moderation notes (and new entries). Comments stay open.</span>
+          <span class="dbx-hint dbx-pl2">Locking freezes moderation notes (and new entries). Comments stay open.</span>
         </div>
       }
       <div dbxFirebaseNoteTreePeriodCollection [constraints]="allPeriodsConstraints" dbxFirebaseCollectionChange="auto">
@@ -29,7 +30,7 @@
               <mat-panel-description>
                 <span class="dbx-pr2">{{ vm.entry.signed }}</span>
                 @for (chip of vm.chips; track chip.text) {
-                  <dbx-chip class="dbx-mr1" [small]="true">{{ chip.text }}</dbx-chip>
+                  <span class="dbx-pr1"><dbx-chip [small]="true">{{ chip.text }}</dbx-chip></span>
                 }
               </mat-panel-description>
             </mat-expansion-panel-header>

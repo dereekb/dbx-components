@@ -13,8 +13,10 @@
  */
 import type { Tool } from '@modelcontextprotocol/server';
 import { type } from 'arktype';
+import { type Maybe } from '@dereekb/util';
 import { UI_PATTERNS, getUiExamplePattern, type UiExampleDepth, type UiExamplePattern } from './data/patterns/ui-patterns.js';
 import { type DbxDocsUiExamplesRegistry, EMPTY_DBX_DOCS_UI_EXAMPLES_REGISTRY, type DbxDocsUiExampleEntry, type DbxDocsUiExampleUseEntry } from '@dereekb/dbx-cli';
+import { createCatalogEntry, type DbxCatalog } from './_catalog/catalog.js';
 import { toolError, type DbxTool, type ToolResult } from './types.js';
 
 const DEPTH_VALUES = ['minimal', 'brief', 'full'] as const;
@@ -289,4 +291,28 @@ export const uiExamplesTool: DbxTool = createUiExamplesTool();
  */
 export function runUiExamples(rawArgs: unknown): ToolResult {
   return uiExamplesTool.run(rawArgs);
+}
+
+// MARK: Catalog
+/**
+ * Lists the UI examples for `dbx_search` and `dbx_get`: the curated patterns and
+ * the examples of the docs app.
+ *
+ * @param registry - The scanned examples, when they are loaded.
+ * @returns The `ui-example` catalog.
+ *
+ * @__NO_SIDE_EFFECTS__
+ */
+export function createUiExampleCatalog(registry: Maybe<DbxDocsUiExamplesRegistry>): DbxCatalog {
+  return {
+    name: 'ui-example',
+    title: 'UI examples',
+    tool: 'dbx_ui_examples',
+    load: async () => [
+      ...UI_PATTERNS.map((pattern) => createCatalogEntry({ catalog: 'ui-example', key: pattern.slug, name: pattern.name, description: pattern.summary, tags: pattern.usesUiSlugs, origin: 'curated', render: () => formatPattern(pattern, 'full') })),
+      ...(registry?.all ?? []).map((entry) =>
+        createCatalogEntry({ catalog: 'ui-example', key: entry.slug, name: entry.header, description: entry.summary, aliases: [entry.className, entry.selector], tags: [entry.category, ...(entry.relatedSlugs ?? [])], text: entry.hint, origin: entry.appRef, render: () => formatScannedExample(entry, 'full') })
+      )
+    ]
+  };
 }

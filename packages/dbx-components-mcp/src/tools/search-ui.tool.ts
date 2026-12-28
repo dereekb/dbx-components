@@ -14,6 +14,7 @@
 import type { Tool } from '@modelcontextprotocol/server';
 import { type } from 'arktype';
 import { UI_COMPONENT_CATEGORIES, type UiComponentCategoryValue, type UiComponentEntry, type UiComponentRegistry, type DbxDocsUiExamplesRegistry, EMPTY_DBX_DOCS_UI_EXAMPLES_REGISTRY, type DbxDocsUiExampleEntry } from '@dereekb/dbx-cli';
+import { catalogEntryId, catalogOutcome } from './_catalog/catalog-entry.js';
 import { toolError, type DbxTool, type ToolResult } from './types.js';
 
 const DEFAULT_LIMIT = 10;
@@ -357,7 +358,11 @@ export function createSearchUiTool(input: CreateSearchUiToolInput): DbxTool {
       const corpus = args.category ? registry.findByCategory(args.category) : registry.all;
       const hits = searchRegistry(corpus, tokens, args.limit);
       const text = formatSearchResults({ query: args.query, tokens, hits, category: args.category, examplesRegistry });
-      result = { content: [{ type: 'text', text }] };
+      const catalog = catalogOutcome(
+        hits.map((hit) => catalogEntryId('ui', hit.entry.slug)),
+        args.query
+      );
+      result = { content: [{ type: 'text', text }], catalog };
     }
     return result;
   };

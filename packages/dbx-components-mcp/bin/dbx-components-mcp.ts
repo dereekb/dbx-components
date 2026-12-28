@@ -7,6 +7,7 @@
  *
  * Dispatch:
  *   - no args             → run the MCP stdio server
+ *   - `tools`, `css`, `ui`, `color` → call the MCP tools from a shell
  *   - `scan-semantic-types <flags>` → run the manifest generator
  *   - `--help` / `-h`     → top-level usage
  */
@@ -14,11 +15,13 @@
 import packageJson from '../package.json' with { type: 'json' };
 import { runForgeFieldsScanCli, runScanCli, runUiComponentsScanCli, runCssUtilitiesScanCli, runModelFirebaseIndexScanCli, runModelSnapshotFieldsScanCli, runUtilsScanCli, runActionsScanCli, runFiltersScanCli, runPipesScanCli, runDbxDocsUiExamplesScanCli } from '@dereekb/dbx-cli';
 import { runGenerateFirestoreIndexesCli } from '@dereekb/dbx-cli/firestore-indexes';
+import { isToolsCliCommand, runToolsCli, TOOLS_CLI_USAGE } from '../src/cli/tools-cli.js';
 import { runStdioServer } from '../src/server.js';
 
 const TOP_LEVEL_USAGE = [
   'Usage:',
   '  dbx-components-mcp                                            Run the MCP stdio server',
+  TOOLS_CLI_USAGE,
   '  dbx-components-mcp scan-semantic-types       --project <dir>  Generate a SemanticTypeManifest',
   '  dbx-components-mcp scan-ui-components        --project <dir>  Generate a UiComponentManifest',
   '  dbx-components-mcp scan-forge-fields         --project <dir>  Generate a ForgeFieldManifest',
@@ -33,7 +36,7 @@ const TOP_LEVEL_USAGE = [
   '  dbx-components-mcp generate-firestore-indexes --component <dir> Generate firestore.indexes.json',
   '  dbx-components-mcp --help                                     Show this message',
   '',
-  'Run `dbx-components-mcp <subcommand> --help` for scanner-specific options.'
+  'Run `dbx-components-mcp <subcommand> --help` for its options.'
 ].join('\n');
 
 async function main(): Promise<number> {
@@ -45,6 +48,11 @@ async function main(): Promise<number> {
     exitCode = 0;
   } else if (argv[0] === '--help' || argv[0] === '-h') {
     console.log(TOP_LEVEL_USAGE);
+    exitCode = 0;
+  } else if (isToolsCliCommand(argv[0])) {
+    // Not returned as the exit code: `process.exit` would cut a long answer that is still being written to a pipe.
+    const result = await runToolsCli({ argv });
+    process.exitCode = result.exitCode;
     exitCode = 0;
   } else if (argv[0] === 'scan-semantic-types') {
     const result = await runScanCli({

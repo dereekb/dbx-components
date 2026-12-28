@@ -1,0 +1,8 @@
+{
+  "name": "@dereekb/dbx-web/editor-tab",
+  "version": "14.37.0",
+  "sideEffects": false,
+  "peerDependencies": {
+    "@dereekb/util": "14.37.0"
+  }
+}

@@ -5,8 +5,9 @@
  * Maps intent-style synonyms ("encoded", "reference", "coords") to canonical
  * tokens that appear in the registry's slugs/categories/tags. Plugged into
  * `tokenize()` via the `aliasResolver` hook so search can rewrite a typed
- * token before scoring (e.g. `"encoded array"` → tokens `["encoded → object",
- * "array"]`, both of which then score `firestoreObjectArray` highly).
+ * token before scoring. The typed token still counts, and the better of the two
+ * scores wins: `"encoded array"` brings up `firestoreEncodedArray` through the
+ * word `encoded`, and `firestoreObjectArray` through its alias `object`.
  *
  * Snapshot-field-only by design — other clusters (form, util, model, etc.)
  * keep their alias tables inline since synonyms differ wildly across domains.

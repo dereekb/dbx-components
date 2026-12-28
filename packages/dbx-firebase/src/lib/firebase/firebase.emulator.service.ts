@@ -46,6 +46,17 @@ export class DbxFirebaseEmulatorService {
     return this.useEmulators ? this.originForEmulator(this.emulatorsConfig.storage) : undefined;
   }
 
+  /**
+   * Origin of the functions emulator, or undefined when the app is not pointed at one.
+   *
+   * Gated on the same condition `createDbxFirebaseFunctions()` uses to decide whether to call `connectFunctionsEmulator()`.
+   *
+   * @returns The functions emulator's origin, or undefined when functions are not emulated.
+   */
+  get functionsEmulatorOrigin(): Maybe<WebsiteUrl> {
+    return this.useEmulators ? this.originForEmulator(this.emulatorsConfig.functions) : undefined;
+  }
+
   get emulatorUIAnchor(): Maybe<ClickableUrl> {
     const url = this.originForEmulator(this.emulatorsConfig.ui);
 

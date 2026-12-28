@@ -15,7 +15,7 @@
  * Fails the build (non-zero exit) when:
  *   - A required tag (`@dbxRuleSeverity`, `@dbxRuleApplies`,
  *     `@dbxRuleNotApplies`, `@dbxRuleFix`) is missing.
- *   - `@dbxRuleSeverity` is anything other than `error` / `warning`.
+ *   - `@dbxRuleSeverity` is anything other than `error` / `warning` / `info`.
  *   - The cluster folder does not appear in the
  *     CLUSTER_TO_SOURCE map below (an unknown cluster joining the
  *     catalog must be intentionally registered here).
@@ -54,9 +54,12 @@ const CLUSTER_TO_SOURCE = {
   'system-m-validate-folder': 'dbx_system_m_validate_folder',
   'dbx-asset-validate-app': 'dbx_asset_validate_app',
   'dbx-asset-validate-folder': 'dbx_asset_validate_folder',
-  'workspace-validate': 'dbx_workspace_validate'
+  'workspace-validate': 'dbx_workspace_validate',
+  'ui-smell-check': 'dbx_ui_smell_check',
+  'dbx-color-smell-check': 'dbx_color_smell_check'
 };
 
+const SEVERITIES = ['error', 'warning', 'info'];
 const REQUIRED_TAGS = ['dbxRuleSeverity', 'dbxRuleApplies', 'dbxRuleNotApplies', 'dbxRuleFix'];
 
 function processCodeFile({ file, project, entries, errors }) {
@@ -178,8 +181,8 @@ function buildEntry({ member, source, file }) {
   if (messages.length > 0) return { kind: 'error', messages };
 
   const severity = raw.tags.get('dbxRuleSeverity').trim();
-  if (severity !== 'error' && severity !== 'warning') {
-    messages.push(`${relPath(file)}: enum member '${code}' has invalid @dbxRuleSeverity '${severity}' (expected 'error' or 'warning').`);
+  if (!SEVERITIES.includes(severity)) {
+    messages.push(`${relPath(file)}: enum member '${code}' has invalid @dbxRuleSeverity '${severity}' (expected one of: ${SEVERITIES.join(', ')}).`);
     return { kind: 'error', messages };
   }
 

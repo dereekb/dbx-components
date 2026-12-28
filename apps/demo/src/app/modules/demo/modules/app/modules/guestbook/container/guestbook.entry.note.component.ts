@@ -42,12 +42,12 @@ import { DemoGuestbookNotesContext } from './guestbook.notes.context';
             <dbx-button-spacer></dbx-button-spacer>
           }
           @if (change.canDelete) {
-            <ng-container dbxAction dbxActionValue dbxActionSnackbarError [dbxActionConfirm]="deleteConfirmConfig" [dbxActionHandler]="handleDelete">
+            <ng-container dbxAction dbxActionSnackbarError [dbxActionConfirm]="deleteConfirmConfig" [dbxActionHandler]="handleDelete">
               <dbx-button dbxActionButton color="warn" icon="delete" text="Delete"></dbx-button>
             </ng-container>
           }
           @if (typeConfig().delete === 'none') {
-            <span class="dbx-hint dbx-ml2">{{ typeConfig().name }}s can't be deleted.</span>
+            <span class="dbx-hint dbx-pl2">{{ typeConfig().name }}s can't be deleted.</span>
           }
         </div>
       }

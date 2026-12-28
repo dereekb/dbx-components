@@ -42,7 +42,8 @@ describe('dbx_form_scaffold', () => {
     expect(text).toMatch(/import \{[^}]*dbxForgeTextField[^}]*\} from '@dereekb\/dbx-form';/);
     expect(text).toMatch(/import \{[^}]*dbxForgeEmailField/);
     expect(text).toMatch(/import \{[^}]*dbxForgeNumberField/);
-    expect(text).toMatch(/export const formConfig: FormConfig<ScaffoldedFormValue>/);
+    expect(text).toMatch(/import \{ type FormConfig \} from '@ng-forge\/dynamic-forms';/);
+    expect(text).toMatch(/export const formConfig: FormConfig = \{/);
     expect(text).toMatch(/dbxForgeTextField\(\{ key: 'name' \}\)/);
     expect(text).toMatch(/dbxForgeEmailField\(\{ key: 'email' \}\)/);
     expect(text).toMatch(/dbxForgeNumberField\(\{ key: 'age' \}\)/);
@@ -54,7 +55,6 @@ describe('dbx_form_scaffold', () => {
 
   it('honors a custom value type name', () => {
     const text = firstText(tool.run({ fields: ['text:name'], valueTypeName: 'ContactValue' }));
-    expect(text).toMatch(/FormConfig<ContactValue>/);
     expect(text).toMatch(/export interface ContactValue \{/);
   });
 
@@ -71,10 +71,10 @@ describe('dbx_form_scaffold', () => {
     expect(text).toMatch(/dbxForgeRow\(\{ \/\* TODO \*\/ \}\)/);
   });
 
-  it('wrapInSection injects a section wrapper on the first field', () => {
+  it('wrapInSection puts every field in one container with a section wrapper', () => {
     const text = firstText(tool.run({ fields: ['text:name', 'email:email'], wrapInSection: true }));
-    expect(text).toMatch(/dbxForgeSectionWrapper/);
-    expect(text).toMatch(/wrappers: \[dbxForgeSectionWrapper/);
+    expect(text).toMatch(/import \{[^}]*dbxForgeContainer[^}]*dbxForgeSectionWrapper[^}]*\} from '@dereekb\/dbx-form';/);
+    expect(text).toMatch(/dbxForgeContainer\(\{\s+fields: \[\s+dbxForgeTextField\([^)]*\),\s+dbxForgeEmailField\([^)]*\)\s+\],\s+wrappers: \[dbxForgeSectionWrapper\(\{ headerConfig: \{ header: 'Section' \} \}\)\]/);
   });
 
   it('reflects array-yielding fields in the inferred value type', () => {

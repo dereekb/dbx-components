@@ -4,11 +4,13 @@
 @use './table/table';
 @use './zip/zip';
 @use './help/help';
+@use './layout-boxes/layout-boxes';
 @use './pdf/pdf';
 @use './download/download';
 @use './mcp/mcp';
 @use './audiovideo/audiovideo';
 @use './mapbox/mapbox';
+@use './editor/editor';
 
 @mixin all-extension-core($theme-config) {
   $calendar-enabled: 1;
@@ -16,6 +18,7 @@
   $zip-enabled: 1;
   $help-enabled: 1;
   $mapbox-enabled: 1;
+  $editor-enabled: 1;
 
   @if ($theme-config != null) {
     $calendar-enabled: config.get-dbx-extension-calendar-enabled($theme-config);
@@ -23,6 +26,7 @@
     $zip-enabled: config.get-dbx-extension-zip-enabled($theme-config);
     $help-enabled: config.get-dbx-extension-help-enabled($theme-config);
     $mapbox-enabled: config.get-dbx-extension-mapbox-enabled($theme-config);
+    $editor-enabled: config.get-dbx-extension-editor-enabled($theme-config);
   }
 
   @if ($calendar-enabled == 1) {
@@ -45,6 +49,11 @@
     @include mapbox.core();
   }
 
+  @if ($editor-enabled == 1) {
+    @include editor.core();
+  }
+
+  @include layout-boxes.core();
   @include pdf.core();
   @include download.core();
   @include mcp.core();
@@ -60,6 +69,7 @@
   $zip-enabled: 1;
   $help-enabled: 1;
   $mapbox-enabled: 1;
+  $editor-enabled: 1;
 
   @if ($theme-config != null) {
     $calendar-enabled: config.get-dbx-extension-calendar-enabled($theme-config);
@@ -67,6 +77,7 @@
     $zip-enabled: config.get-dbx-extension-zip-enabled($theme-config);
     $help-enabled: config.get-dbx-extension-help-enabled($theme-config);
     $mapbox-enabled: config.get-dbx-extension-mapbox-enabled($theme-config);
+    $editor-enabled: config.get-dbx-extension-editor-enabled($theme-config);
   }
 
   @if ($calendar-enabled == 1) {
@@ -89,6 +100,11 @@
     @include mapbox.theme($theme-config);
   }
 
+  @if ($editor-enabled == 1) {
+    @include editor.theme($theme-config);
+  }
+
+  @include layout-boxes.theme($theme-config);
   @include pdf.theme($theme-config);
   @include download.theme($theme-config);
   @include mcp.theme($theme-config);

@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "upstream": "dbx-components",
+  "version": "14.35.1",
+  "from": "v14.35.0-dev",
+  "to": "v14.35.1-dev",
+  "notes": [
+    {
+      "id": "14.35.1/firebase-admin-14-firebase-13-upgrade/required",
+      "kind": "required",
+      "feature": "firebase-admin 14 / firebase 13 upgrade",
+      "packages": ["firebase-admin", "@dereekb/firebase-server"],
+      "note": "Apps must use firebase-admin 14: the admin.auth.*, admin.app.App, admin.firestore.* namespaces and App.auth()/firestore()/storage()/appCheck()/delete() were removed. Use subpath imports (firebase-admin/auth, /app, /firestore, /storage, /app-check) with getAuth(app), getFirestore(app), getStorage(app), getAppCheck(app), deleteApp(app). @google-cloud/storage must be ^8.4.0 and @google-cloud/firestore ^9.1.0 to match firebase-admin 14.",
+      "commits": ["ea1c5c48a"],
+      "source": "session"
+    },
+    {
+      "id": "14.35.1/timestamp-toinstant/check",
+      "kind": "check",
+      "feature": "Timestamp.toInstant",
+      "packages": ["@dereekb/firebase"],
+      "note": "The platform-neutral Timestamp interface now requires toInstant(): TimestampInstant (mirrors the Firestore SDKs). Any custom or fake Timestamp implementation must add it.",
+      "commits": ["ea1c5c48a"],
+      "source": "session"
+    },
+    {
+      "id": "14.35.1/firebase-tools-16-requires-java-25-circleci-docker/required",
+      "kind": "required",
+      "feature": "firebase-tools 16 requires Java 25 (CircleCI + Docker)",
+      "packages": ["@dereekb/dbx-components-cli"],
+      "note": "Install Java 25 or newer wherever the firebase emulators run. firebase-tools 16 refuses to start on older Java ('firebase-tools no longer supports Java version before 25'), so a CI job running emulators:exec on openjdk-21-jre-headless fails before any test runs. In .circleci/config.yml, in every job that runs the emulators (test-with-node-firebase, the setup test job), replace `- run: sudo apt-get update -y && sudo apt-get install -y curl openjdk-21-jre-headless` with a run step that does `sudo apt-get update -y; sudo apt-get install -y curl;` then `if ! sudo apt-get install -y openjdk-25-jre-headless; then curl -fsSL https://api.adoptium.net/v3/binary/latest/25/ga/linux/x64/jre/hotspot/normal/eclipse -o /tmp/jre25.tar.gz; sudo mkdir -p /opt/jre25; sudo tar -xzf /tmp/jre25.tar.gz -C /opt/jre25 --strip-components=1; sudo ln -sf /opt/jre25/bin/java /usr/local/bin/java; fi; java -version` (the Temurin fallback covers base images whose apt repos lack openjdk-25). With several emulator jobs, define it once under a top-level `commands:` entry (install-jdk) and call `- install-jdk` in each job, as this repo's .circleci/config.yml does. New apps get the step from the dbx-components-cli CircleCI template. In your Dockerfile install openjdk-25-jre-headless instead of openjdk-21-jre-headless, and on local machines install a JDK 25+ before running firebase emulators.",
+      "appliesWhen": "apps that install a JDK older than 25 in CI or Docker",
+      "detect": {
+        "needed": [
+          {
+            "files": [".circleci/config.yml", "**/Dockerfile"],
+            "match": "openjdk-(?:\\d|1\\d|2[0-4])-"
+          }
+        ]
+      },
+      "commits": ["a91cafaaf", "f266e2882", "879bfacc3"],
+      "source": "session"
+    },
+    {
+      "id": "14.35.1/firebase-tools-16-requires-java-25-circleci-docker/check",
+      "kind": "check",
+      "feature": "firebase-tools 16 requires Java 25 (CircleCI + Docker)",
+      "note": "Any other CI config, dev container or script that installs openjdk-21 / openjdk-17 for the emulators.",
+      "commits": ["a91cafaaf", "f266e2882", "879bfacc3"],
+      "source": "session"
+    }
+  ],
+  "dropped": [
+    {
+      "id": "14.35.1/firebase-tools-16-requires-java-25-circleci-docker/required-2",
+      "kind": "required",
+      "feature": "firebase-tools 16 requires Java 25 (CircleCI + Docker)",
+      "note": "Install Java 25 or newer wherever the firebase emulators run. firebase-tools 16 refuses to start on older Java ('firebase-tools no longer supports Java version before 25'), so a CI job running emulators:exec on openjdk-21-jre-headless fails before any test runs. In .circleci/config.yml, in every job that runs the emulators, replace `sudo apt-get update -y && sudo apt-get install -y curl openjdk-21-jre-headless` with `sudo apt-get update -y && sudo apt-get install -y curl openjdk-25-jre-headless` (available in Ubuntu noble-updates, the base of cimg/node). New apps get this from the dbx-components-cli CircleCI template. In your Dockerfile install openjdk-25-jre-headless instead of openjdk-21-jre-headless, and on local machines install a JDK 25+ before running firebase emulators.",
+      "reason": "the same step as 14.35.1/firebase-tools-16-requires-java-25-circleci-docker/required"
+    }
+  ],
+  "undeclared": []
+}

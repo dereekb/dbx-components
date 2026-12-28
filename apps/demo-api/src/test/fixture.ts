@@ -129,6 +129,7 @@ import {
   CalendarServerActions,
   type CreateFormSpaceActionInput,
   FormSpaceServerActions,
+  EditorTabServerActions,
   NoteTreeServerActions,
   NotificationInitServerActions,
   NotificationSendService,
@@ -207,6 +208,7 @@ export interface DemoApiContext {
   get calendarServerActions(): CalendarServerActions;
   get formSpaceServerActions(): FormSpaceServerActions;
   get noteTreeServerActions(): NoteTreeServerActions;
+  get editorTabServerActions(): EditorTabServerActions;
   get notificationServerActions(): NotificationServerActions;
   get notificationInitServerActions(): NotificationInitServerActions;
   get notificationSendService(): NotificationSendService;
@@ -253,6 +255,10 @@ export class DemoApiContextFixture<F extends FirebaseAdminTestContextInstance = 
 
   get noteTreeServerActions() {
     return this.instance.noteTreeServerActions;
+  }
+
+  get editorTabServerActions() {
+    return this.instance.editorTabServerActions;
   }
 
   get notificationServerActions() {
@@ -367,6 +373,10 @@ export class DemoApiContextFixtureInstance<F extends FirebaseAdminTestContextIns
 
   get noteTreeServerActions() {
     return this.get(NoteTreeServerActions);
+  }
+
+  get editorTabServerActions() {
+    return this.get(EditorTabServerActions);
   }
 
   get notificationServerActions() {
@@ -507,6 +517,10 @@ export class DemoApiFunctionContextFixture<F extends FirebaseAdminFunctionTestCo
     return this.instance.noteTreeServerActions;
   }
 
+  get editorTabServerActions() {
+    return this.instance.editorTabServerActions;
+  }
+
   get notificationServerActions() {
     return this.instance.notificationServerActions;
   }
@@ -611,6 +625,10 @@ export class DemoApiFunctionContextFixtureInstance<F extends FirebaseAdminFuncti
 
   get noteTreeServerActions() {
     return this.get(NoteTreeServerActions);
+  }
+
+  get editorTabServerActions() {
+    return this.get(EditorTabServerActions);
   }
 
   get notificationServerActions() {
@@ -792,8 +810,8 @@ export interface DemoApiCalendarTestContextParams {
 }
 
 export class DemoApiCalendarTestContextFixture<F extends FirebaseAdminFunctionTestContextInstance = FirebaseAdminFunctionTestContextInstance> extends ModelTestContextFixture<Calendar, CalendarDocument, DemoApiFunctionContextFixtureInstance<F>, DemoApiFunctionContextFixture<F>, DemoApiCalendarTestContextInstance<F>> {
-  async createTestCalendarEvent(name?: Maybe<string>): Promise<void> {
-    return this.instance.createTestCalendarEvent(name);
+  async createTestCalendarEvent(name?: Maybe<string>, startsAt?: Maybe<Date>): Promise<void> {
+    return this.instance.createTestCalendarEvent(name, startsAt);
   }
 
   async createTestRecurringCalendarEvent(recurrenceRule: string, name?: Maybe<string>): Promise<void> {
@@ -826,8 +844,8 @@ export class DemoApiCalendarTestContextInstance<F extends FirebaseAdminFunctionT
    * Adds an event to the owning Profile's calendar, which creates/updates the Calendar and flags it for
    * the next sweep. The event action lives on the Profile, since that is the model the demo exposes.
    */
-  async createTestCalendarEvent(name?: Maybe<string>): Promise<void> {
-    return this._createTestCalendarEvent({ name });
+  async createTestCalendarEvent(name?: Maybe<string>, startsAt?: Maybe<Date>): Promise<void> {
+    return this._createTestCalendarEvent({ name, startsAt });
   }
 
   /**
@@ -841,7 +859,7 @@ export class DemoApiCalendarTestContextInstance<F extends FirebaseAdminFunctionT
     return this._createTestCalendarEvent({ name, recurrenceRule });
   }
 
-  private async _createTestCalendarEvent(params: { readonly name?: Maybe<string>; readonly recurrenceRule?: Maybe<string> }): Promise<void> {
+  private async _createTestCalendarEvent(params: { readonly name?: Maybe<string>; readonly startsAt?: Maybe<Date>; readonly recurrenceRule?: Maybe<string> }): Promise<void> {
     const profileDocument = this.testContext.demoFirestoreCollections.profileCollection.documentAccessor().loadDocumentForKey(inferCalendarRelatedModelKey(this.documentId));
     const createTestCalendarEvent = await this.testContext.profileServerActions.createTestCalendarEvent(params);
     await createTestCalendarEvent(profileDocument);

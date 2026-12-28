@@ -56,7 +56,7 @@ export interface DbxForgeSectionWrapper {
  *
  * @example
  * ```typescript
- * dbxForgeSectionWrapper({ headerConfig: { text: 'Contact Details' } })
+ * dbxForgeSectionWrapper({ headerConfig: { header: 'Contact Details' } })
  * ```
  */
 export function dbxForgeSectionWrapper(config: Omit<DbxForgeSectionWrapper, 'type'>): DbxForgeSectionWrapper {
@@ -79,7 +79,7 @@ export function dbxForgeSectionWrapper(config: Omit<DbxForgeSectionWrapper, 'typ
  *
  * @example
  * ```typescript
- * dbxForgeSubsectionWrapper({ headerConfig: { text: 'Options' } })
+ * dbxForgeSubsectionWrapper({ headerConfig: { header: 'Options' } })
  * ```
  */
 export function dbxForgeSubsectionWrapper(config: Omit<DbxForgeSectionWrapper, 'type' | 'subsection'>): DbxForgeSectionWrapper {

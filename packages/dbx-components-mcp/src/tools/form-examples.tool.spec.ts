@@ -32,6 +32,15 @@ describe('dbx_form_examples', () => {
     expect(text).toMatch(/ContactFormValue/);
   });
 
+  it('types every full snippet as a plain, imported FormConfig', () => {
+    // The first type parameter of FormConfig is the list of fields, so FormConfig<Value> does not compile.
+    for (const { slug } of EXAMPLE_PATTERNS) {
+      const text = firstText(runFormExamples({ pattern: slug, depth: 'full' }));
+      expect(text, slug).toMatch(/import \{ type FormConfig \} from '@ng-forge\/dynamic-forms';/);
+      expect(text, slug).not.toMatch(/FormConfig</);
+    }
+  });
+
   it('returns the minimal snippet when requested', () => {
     const text = firstText(runFormExamples({ pattern: 'contact-form', depth: 'minimal' }));
     expect(text).toMatch(/\*\*depth:\*\* `minimal`/);

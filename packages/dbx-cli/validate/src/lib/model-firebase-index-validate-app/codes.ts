@@ -51,8 +51,8 @@ export enum ModelFirebaseIndexValidateAppCode {
    * @dbxRuleSeverity warning
    * @dbxRuleApplies When the model name on the tag does not resolve to a `firestoreModelIdentity(...)` declaration in the scanned project.
    * @dbxRuleNotApplies Models whose identity lives in an upstream package not included in the scan globs — extend the scan config instead.
-   * @dbxRuleFix Either fix the typo or add a `firestoreModelIdentity('<short>', '<plural>')` declaration in the component.
-   * @dbxRuleSeeAlso doc:dbx__guide__new-model
+   * @dbxRuleFix Either fix the typo or add a `firestoreModelIdentity('<modelType>', '<collectionName>')` declaration in the component.
+   * @dbxRuleSeeAlso doc:dbx-new-model
    */
   MODEL_FIREBASE_INDEX_UNRESOLVED_MODEL = 'MODEL_FIREBASE_INDEX_UNRESOLVED_MODEL',
 

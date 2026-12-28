@@ -35,7 +35,7 @@ export interface DemoGuestbookNotesPeriodViewModel {
       <div class="dbx-pb2">
         <div>
           <strong>{{ period.monthDate | date: 'MMMM y' : 'UTC' }}</strong>
-          <span class="dbx-hint">· {{ period.rows.length }} {{ period.rows.length === 1 ? 'entry' : 'entries' }} with notes</span>
+          <span class="dbx-hint dbx-pl1">· {{ period.rows.length }} {{ period.rows.length === 1 ? 'entry' : 'entries' }} with notes</span>
         </div>
         @for (row of period.rows; track row.subjectKey) {
           <div class="dbx-pl3">

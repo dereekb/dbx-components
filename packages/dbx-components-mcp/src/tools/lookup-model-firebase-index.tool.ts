@@ -17,6 +17,8 @@ import type { Tool } from '@modelcontextprotocol/server';
 import { type Maybe } from '@dereekb/util';
 import type { DerivedComposite, DerivedFieldOverride, ModelFirebaseIndexEntryInfo, ModelFirebaseIndexRegistry } from '@dereekb/dbx-cli/firestore-indexes';
 import { createLookupTool, type FuzzyField, type LookupDepth } from './_lookup.factory.js';
+import { createCatalogEntry, type DbxCatalog } from './_catalog/catalog.js';
+import { catalogEntryId } from './_catalog/catalog-entry.js';
 import { type DbxTool } from './types.js';
 
 // MARK: Tool definition
@@ -219,6 +221,24 @@ function code(value: string): string {
   return '`' + value + '`';
 }
 
+// MARK: Catalog
+/**
+ * Lists the query factories for `dbx_search` and `dbx_get`.
+ *
+ * @param registry - The registry to read.
+ * @returns The `model-firebase-index` catalog.
+ *
+ * @__NO_SIDE_EFFECTS__
+ */
+export function createModelFirebaseIndexCatalog(registry: ModelFirebaseIndexRegistry): DbxCatalog {
+  return {
+    name: 'model-firebase-index',
+    title: 'Query factories',
+    tool: 'dbx_model_firebase_index_search',
+    load: async () => registry.all.map((entry) => createCatalogEntry({ catalog: 'model-firebase-index', key: entry.slug, name: entry.name, description: entry.description, tags: [entry.category, entry.model, entry.collection, ...entry.tags], origin: entry.module, render: () => formatEntry(entry, 'full') }))
+  };
+}
+
 // MARK: Tool factory
 /**
  * Input to {@link createLookupModelFirebaseIndexTool}.
@@ -243,6 +263,7 @@ export function createLookupModelFirebaseIndexTool(input: CreateLookupModelFireb
   return createLookupTool<ModelFirebaseIndexEntryInfo>({
     definition: DBX_MODEL_FIREBASE_INDEX_LOOKUP_TOOL,
     entries: registry.all,
+    entryId: (entry) => catalogEntryId('model-firebase-index', entry.slug),
     resolvers: [resolveBySlug, resolveByName],
     fuzzyFields,
     formatCatalog,

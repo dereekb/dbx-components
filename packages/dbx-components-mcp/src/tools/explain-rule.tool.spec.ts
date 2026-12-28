@@ -72,6 +72,20 @@ describe('dbx_explain_rule', () => {
     expect(result.content[0].text).toContain('# `FOLDER_NOT_FOUND`');
   });
 
+  it.each(['hardcoded-radius', 'HARDCODED_RADIUS', 'duplicate-inline-color-config'])('explains the smell %s', async (code) => {
+    const result = await EXPLAIN_RULE_TOOL.run({ code });
+    expect(result.isError).toBeFalsy();
+    expect(result.content[0].text).toContain('## When it does NOT apply');
+  });
+
+  it('filters list mode by the info severity', async () => {
+    const result = await EXPLAIN_RULE_TOOL.run({ severity: 'info' });
+    expect(result.isError).toBeFalsy();
+    const text = result.content[0].text;
+    expect(text).toContain('## `dbx_ui_smell_check` (8)');
+    expect(text).not.toMatch(/\((?:error|warning)\) —/);
+  });
+
   it('falls back to candidate suggestions on an unknown code', async () => {
     const result = (await EXPLAIN_RULE_TOOL.run({ code: 'FOLDER_BOGUS' })) as { content: { text: string }[]; isError?: boolean };
     expect(result.isError).toBe(true);

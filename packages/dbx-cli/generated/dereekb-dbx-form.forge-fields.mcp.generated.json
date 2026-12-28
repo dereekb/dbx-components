@@ -1636,6 +1636,30 @@
           "required": false
         },
         {
+          "name": "nested (props)",
+          "type": "Maybe<boolean>",
+          "description": "Whether boxes lie in boxes. A press then takes the smallest box that it reaches, and a press on the selected box goes one level in.",
+          "required": false
+        },
+        {
+          "name": "multiple (props)",
+          "type": "Maybe<boolean>",
+          "description": "Whether several boxes can be selected.",
+          "required": false
+        },
+        {
+          "name": "zoomable (props)",
+          "type": "Maybe<boolean>",
+          "description": "Whether the picture can be zoomed and moved around.",
+          "required": false
+        },
+        {
+          "name": "minSide (props)",
+          "type": "Maybe<PercentDecimal>",
+          "description": "The smallest side a resize leaves on a box, as a fraction of the canvas. Defaults to {@link DBX_LAYOUT_BOX_MIN_SIDE}.",
+          "required": false
+        },
+        {
           "name": "item (props)",
           "type": "Maybe<DbxLayoutBoxesItemConfig<T>>",
           "description": "The component that shows or edits one box's payload in the box list. It should extend\n{@link AbstractDbxLayoutBoxesItemDirective}, which provides the row's {@link DbxLayoutBoxesItemRef}.\n\nPass one config for every row, or a {@link DbxLayoutBoxesItemConfigFunction} that picks a config per box, so\ndifferent boxes can show different components. A row keeps its component while its config reference stays the\nsame, and is rebuilt when the function returns a different one, such as after the box's payload changes kind.\n\nKeep the references stable (a class field or module constant, not a new literal on each call or change detection).\nThe `data` and `injector` pass through to the row, so `DBX_INJECTION_COMPONENT_DATA` can carry context such as a\nlookup list.\n\nRows show `Box N` when omitted, or when the function returns nothing for a box.",
@@ -2552,7 +2576,7 @@
       "produces": "WrapperConfig",
       "arrayOutput": "no",
       "description": "Section wrapper config — attach via a field's `wrappers: []` array for a semantic section with header and optional card elevation.",
-      "example": "dbxForgeSectionWrapper({ headerConfig: { text: 'Contact Details' } })",
+      "example": "dbxForgeSectionWrapper({ headerConfig: { header: 'Contact Details' } })",
       "properties": [
         {
           "name": "type",
@@ -2589,7 +2613,7 @@
       "produces": "WrapperConfig",
       "arrayOutput": "no",
       "description": "Subsection variant of `section-wrapper` — defaults to heading level 4 and `subsection: true`.",
-      "example": "dbxForgeSubsectionWrapper({ headerConfig: { text: 'Options' } })",
+      "example": "dbxForgeSubsectionWrapper({ headerConfig: { header: 'Options' } })",
       "properties": [
         {
           "name": "type",

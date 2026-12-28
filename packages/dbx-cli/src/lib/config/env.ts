@@ -10,11 +10,14 @@ export const DEFAULT_CLI_OIDC_SCOPES = 'openid profile email';
 /**
  * The `model.*` write scopes filtered out by {@link filterReadOnlyModelScopes}.
  *
- * Mirrors the write half of the dbx-components callModel CRUD scope set
+ * `model.invoke` is one of them: an invoke function may change anything, and some hand out more than a read does
+ * (such as what is not saved yet on an open editor page).
+ *
+ * Mirrors the write half of the dbx-components callModel scope set
  * (`CALL_MODEL_OIDC_SCOPES` in `@dereekb/firebase`) — duplicated here so the
  * CLI doesn't take a server-side dependency just to know the names.
  */
-export const MODEL_WRITE_OIDC_SCOPES = ['model.create', 'model.update', 'model.delete'] as const;
+export const MODEL_WRITE_OIDC_SCOPES = ['model.create', 'model.update', 'model.delete', 'model.invoke'] as const;
 
 /**
  * The default redirect URI used by the CLI.
@@ -39,11 +42,11 @@ export const DEFAULT_CLI_REDIRECT_URI = 'http://127.0.0.1:0/callback';
 export const SERVICE_TOKEN_REQUIRED_OIDC_SCOPES = ['token.service', 'offline_access'] as const;
 
 /**
- * Returns the input scope string with the `model.create`, `model.update`, and `model.delete`
+ * Returns the input scope string with the `model.create`, `model.update`, `model.delete` and `model.invoke`
  * scopes removed, preserving every other scope (including `model.read` and `model.query`).
  *
  * Drives the `auth login --read-only-scopes` flag: when a CLI's env defaults request the
- * full callModel CRUD scope set, this trims the request down to read/query only.
+ * full callModel scope set, this trims the request down to read/query only.
  *
  * @param scopes - Space-separated scope list, or `undefined` to filter the default scopes.
  * @returns The filtered space-separated scope list.

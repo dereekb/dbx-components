@@ -37,7 +37,11 @@
       "serve": { "devServer": true }
     }
   },
-  "migrationNotes": {},
+  "migrationNotes": {
+    "commitTypes": ["feat", "fix", "perf", "refactor", "build"],
+    "paths": ["packages/**", "!packages/**/*.spec.ts", "!packages/**/*.md", "!packages/**/*.generated.*"],
+    "records": { "dir": "packages/util/migration-notes", "doc": "VERSION_MIGRATION.md" }
+  },
   "references": {
     "packages": { "workspace": ["packages/*"] },
     "project": [

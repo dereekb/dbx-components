@@ -1,3 +1,1076 @@
+<!-- migration-notes:14.37.0 -->
+
+## Migration to v14.37.0 — shared converter fields in manifests
+
+### Adopt
+
+- The model extractor now resolves a converter's `fields` when it is a const in the same file, and expands `...spread` entries. Regenerate the app's CLI API manifest to pick up nested fields that were missing before; expect a larger diff for models that share field objects. (`@dereekb/dbx-cli`)
+
+## Migration to v14.37.0 — Calendar index exemptions
+
+### Adopt
+
+- Apps that use the Calendar model may add empty-index `fieldOverrides` for `cal.e` and `cal.r` to firestore.indexes.json, so the embedded event arrays do not use index entries. Skip this if the app queries on either field. (`@dereekb/firebase`)
+
+## Migration to v14.37.0 — manifest-extract shared converter fields
+
+### Adopt
+
+- The generated CLI model manifest now includes fields declared through a same-file const or a spread in a converter's `fields`. Regenerate the app's API manifest to pick up nested fields that were missing before. (`@dereekb/dbx-cli`)
+
+## Migration to v14.37.0 — layout boxes canvas entry
+
+### Check
+
+- The canvas styles now come with the dbx-web extension styles instead of the dbx-form styles. An app that includes only the dbx-form styles has to include the dbx-web ones too. Escape during a drag and an interrupted drag now put the box back; an interrupted drag used to be kept. (`@dereekb/dbx-web`, `@dereekb/dbx-form`)
+
+### Adopt
+
+- Give layout box items an `id` and bind `selectedId` when the list can change while the canvas is open. Listen to `boxMove` to follow a drag while it runs, and to `boxCancel` to drop that preview. (`@dereekb/dbx-web`)
+- dbx-layout-boxes-canvas has new outputs boxMove and boxCancel to preview a drag while it runs, and a selectedId model. Give items an optional id to keep the selection and a drag on their box when the list changes. (`@dereekb/dbx-web`)
+
+### New
+
+- dbx-layout-boxes-canvas and its geometry functions can be used without a form, from @dereekb/dbx-web/layout-boxes. @dereekb/dbx-form still exports the same names, so existing imports keep working. The canvas styles are now part of dbx-web's extension styles. (`@dereekb/dbx-web`, `@dereekb/dbx-form`)
+- The layout boxes canvas, its geometry and its value types can be imported from @dereekb/dbx-web/layout-boxes. The old imports from @dereekb/dbx-form are still exported. (`@dereekb/dbx-web`, `@dereekb/dbx-form`)
+- `dbx-layout-boxes-canvas` and its geometry can be imported from `@dereekb/dbx-web/layout-boxes` without dbx-form. The old imports from `@dereekb/dbx-form` keep working. (`@dereekb/dbx-web`, `@dereekb/dbx-form`)
+
+## Migration to v14.37.0 — document editor
+
+### Required
+
+- Renamed since the first unreleased version: `DbxEditorArrangerRefusal` is `DbxEditorCanvasRefusal`, the class `dbx-editor-move-refusal` is `dbx-editor-refusal`, `refusalSignal` of `dbx-editor-marks` is `refusalsSignal`, and `replacedTextsSignal` of `dbx-editor-bar` is `replacedMessagesSignal`. (`@dereekb/dbx-web`)
+
+### Check
+
+- Only for an app that already uses an unreleased build of `@dereekb/dbx-web/editor`: `DbxEditorStatus.backup` is a `DbxEditorBackupOffer` (`at`, `visits`, `changes`) for all earlier visits together, without `visit`, `baseRevision` and `sent`. A fake `DbxEditorSession` needs `news$`. (`@dereekb/dbx-web`)
+- Only for an app that already uses an unreleased build of `@dereekb/dbx-web/editor`: `DbxEditorDraft.update()` returns whether the draft took the edits, so a fake draft has to return a boolean. `refusal$` completes as soon as the draft is over, before a slow save has answered, and its last value is the refusal of its change. Closing a document commits the open draft. `.dbx-layout-boxes-box` no longer sets `outline: none`. (`@dereekb/dbx-web`)
+- The messages of `dbx-editor-bar` are a layer below the bar, over the panel or over the top of the page when the panel is under it. Remove own styles that placed them, limited the height of the panel, or worked out when it goes under the page: use the class `dbx-editor-frame-stacked` and `--dbx-editor-view-height-current`. (`@dereekb/dbx-web`)
+- The page and the panel of the editor have `tabindex="-1"`, and the editor gives the focus back when what had it goes. Remove own code that did that. A refused text or box on the page shows its reason there by itself. (`@dereekb/dbx-web`)
+- On a touch screen, a finger that moves at once on a layout box now scrolls the page. A tap selects the box, and a finger held for 300 ms drags it. This is also so in the layout boxes form field. A test that drags a box with pointerType 'touch' has to hold first. (`@dereekb/dbx-web`, `@dereekb/dbx-form`)
+- The boxes of dbx-layout-boxes-canvas lie inside of .dbx-layout-boxes-canvas-view and .dbx-layout-boxes-canvas-stage now, no longer directly in the canvas. A style with a child selector (.dbx-layout-boxes-canvas > .dbx-layout-boxes-box) needs a descendant selector. A resize no longer makes a side that is under 2 % larger by itself. (`@dereekb/dbx-web`)
+- apply of the document source now also runs for each pending entry when the document changes, one at a time, to know what accepting it would do. documentSignal and document$ of the session are the proposed document while a proposal is on show. A fake DbxEditorSession needs proposals$, proposalsSignal, differences$, differencesSignal and showProposal(). (`@dereekb/dbx-web`)
+
+### Adopt
+
+- The styles of the editor are on by default. An app that does not use it can set 'editor': 0 in the extension part of its dbx theme config. (`@dereekb/dbx-web`)
+- Set [dbxEditorLabel] to the name of the document. The bar, the panel and the question before unsaved changes are lost then name it. (`@dereekb/dbx-web`)
+- dbx-editor-change-list lists what the unsaved changes make different from the saved document. It needs the diff of the document source, and takes differenceText. (`@dereekb/dbx-web`)
+
+### New
+
+- New secondary entry `@dereekb/dbx-web/editor`: write a `DbxEditorDocumentSource` for a document, and `DbxEditorStore` / `DbxEditorSession` hold its unsaved changes, drafts, undo and redo, proposals and selection, saving each change or on demand. The components around it follow in the same entry. (`@dereekb/dbx-web`)
+- The parts of @dereekb/dbx-web/editor: [dbxEditor], [dbxEditorSelectable], [dbxEditorPage], [dbxEditorKeys], dbx-editor-frame, dbx-editor-bar, dbx-editor-tool-panel, dbx-editor-entry-list and dbx-editor-problem-list. Unsaved changes are kept in the browser when the app has provideDbxStorage(); [dbxEditorBackup]="false" turns that off. (`@dereekb/dbx-web`)
+- Sections of a page can be arranged: put `[dbxEditorSection]="address"` on each section and `[dbxEditorContainer]` on what holds them (no address = the document itself), and answer `editsForMove` in the document source. `dbx-editor-frame` brings the grip and the drop line; an app with a frame of its own adds `<dbx-editor-marks>`. Add `<dbx-editor-move-buttons>` to the panel for people who can neither drag nor use a keyboard. (`@dereekb/dbx-web`)
+- [dbxEditorOwnSelection] marks a part of the page that decides itself what a click selects, such as dbx-layout-boxes-canvas. It calls setSelection of the DbxEditorSession. (`@dereekb/dbx-web`)
+- `DbxEditorDocumentSource.changeForRedo` (optional): answer it when the document names what an edit creates, so Redo brings it back with the same id. `DbxEditorSaved.replaced` (optional): a server that accepts a save made on an older revision says what each change went over. `DbxEditorRefusal.isAlreadyDone` (optional): the document is already as the change would make it. `DbxEditorSession.news$` tells what somebody else changed, `DbxEditorCanvas.newsSignal` holds it for a moment, and the page marks it with the class `dbx-editor-selectable-news` (`--dbx-editor-news-color`). (`@dereekb/dbx-web`)
+- `[dbxEditorText]` with a constant `DbxEditorTextConfig` makes a text on the page, an `input` or a `textarea` one that is typed in as a draft. `dbxEditorDragDraft()` makes any drag, and a held key, one change. `[dbxEditorBoxes]` with a constant `DbxEditorBoxesConfig` joins `dbx-layout-boxes-canvas` with the editor around it: selection, drag and the classes `dbx-editor-selectable-hovered`, `-touched`, `-news` and `-selected` on a box. Without an editor around, all three only show the document. `DbxLayoutBoxesCanvasComponent` has `setOverlay()` and `boxElementsSignal`. (`@dereekb/dbx-web`)
+- `DbxEditorCanvas` has `focusOn`, `focusOnPanel`, `hasNoFocus`, `sectionOf`, `isInPanel`, `registerRefusal` and `refusalsSignal`. `dbx-editor-frame` is exported as `dbxEditorFrame` with `isStackedSignal` and `showInPanel`. (`@dereekb/dbx-web`)
+- Several [dbxEditor] can be open on one screen. Put [dbxEditorKeys] on each: the keys go to the one that was pressed or had the focus last. DbxEditorRegistry (root) has editorsSignal and activeSignal. Style the classes dbx-editor-active and dbx-editor-inactive, which are set only while several are open. (`@dereekb/dbx-web`)
+- dbx-layout-boxes-canvas takes nested (with parentId on the items), multiple (with selectedIds), zoomable (with zoom and dbx-layout-boxes-zoom-buttons) and minSide. All are off unless asked for. [dbxEditorBoxes] turns nested and multiple on; set [nested]="false" or [multiple]="false" on the canvas to keep the old press. (`@dereekb/dbx-web`)
+- Pending proposals are marked on the page by dbx-editor-marks (dbx-editor-frame brings it), with Show on the page, Accept and Decline. Answer the optional placeOf(document, address) on the document source, so that a proposal that moves or adds something is marked where that would land. dbx-editor-frame and dbx-editor-marks take changeText to say what a proposal holds. (`@dereekb/dbx-web`)
+
+## Migration to v14.37.0 — layout boxes focus
+
+### Check
+
+- When something else selects another box while one has the focus, `dbx-layout-boxes-canvas` moves the focus to that box, or to the canvas when none is selected. (`@dereekb/dbx-web`)
+
+## Migration to v14.37.0 — action transition safety prompt
+
+### New
+
+- [dbxActionTransitionSafety] takes dbxActionTransitionSafetyPrompt, the sentence its dialog shows in place of "You have unsaved changes on this page." (`@dereekb/dbx-web`)
+
+## Migration to v14.37.0 — release migration notes
+
+### Adopt
+
+- `@dereekb/util` now ships the migration notes of every release from 14.31.0. After an upgrade, run `dbx-claude migration-notes check` to list what the app still has to do. Add `"upstreamMigrations": {}` to `.dbx-claude/dbx-claude.json` to get a reminder when the version changes. (`@dereekb/util`)
+
+## Migration to v14.37.0 — editor connection for an agent
+
+### Check
+
+- `DbxEditorRegistry.register()` takes a second, optional argument with the element, the label and the canvas. An app that registers a session itself should pass it, or an agent's selection is not brought into view and typing in its fields is not noticed. (`@dereekb/dbx-web`)
+
+### New
+
+- A command can read the selection and the unsaved changes of an open editor page, set the selection and show a proposal. Put `<dbx-editor-tab-switch>` where the editors are, and provide a way in with `provideDbxEditorTab((tab) => dbxEditorTabHostLink({ tab }))` or a link of your own. The host uses `DbxEditorTabDesk` of `@dereekb/dbx-web/editor-tab`, which needs no Angular. It is off until a person turns it on. (`@dereekb/dbx-web`)
+
+## Migration to v14.37.0 — shared editor: where a section can go
+
+### Check
+
+- A drop where no container takes the section now shows a sentence: the one of the refusal that editsForMove answers, or "It cannot go there." It used to end without a word. An empty [dbxEditorContainer] of 10 px or more leaves its rim to what is around it. (`@dereekb/dbx-web`)
+
+### New
+
+- [dbxEditorContainer] has the input dbxEditorContainerPointerOnly, for a container that the arrow keys and the move buttons go past. DbxEditorDocumentSource.editsForMove may answer dbxEditorRefused(...) in place of nothing, to say why a section cannot go to a place. (`@dereekb/dbx-web`)
+
+## Migration to v14.37.0 — shared editor: lists and sections drawn twice
+
+### Check
+
+- During a drag, everything that scrolls around a [dbxEditorContainer] scrolls while the pointer is near its edge, a container that scrolls itself too. An app that scrolled its own list during a drag can remove that. (`@dereekb/dbx-web`)
+- DbxEditorCanvas.focusOn(address) has no second parameter any more: of a thing that is drawn more than once, the one nearest to what was used last has the focus. An app that moved the focus to the row of its list after a drag or a key can remove that. (`@dereekb/dbx-web`)
+
+### New
+
+- DbxEditorDocumentSource.nodeOf() may answer a node with another address than the one asked for, such as of a section that was moved when the address names its holder too. The editor goes on with that. DbxEditorCanvas has setUsed(), hoveredSection(), scrollers() and setBarElement(). An app with a frame of its own calls setBarElement() for a bar that stays in sight. (`@dereekb/dbx-web`)
+
+## Migration to v14.37.0 — editor shelf
+
+### Check
+
+- Cmd or Ctrl with X on a section, and with V while something is held, belong to `[dbxEditor]` now. A key press that the app prevented before is left alone, and both stay the browser's while somebody types or has text selected. (`@dereekb/dbx-web`)
+  - Applies to: apps that use `[dbxEditor]` with keys of their own for X or V
+- The messages of the bar are in `.dbx-editor-bar-messages-list` now, inside of `.dbx-editor-bar-messages`. It has the `role="status"` and the scrolling. (`@dereekb/dbx-web`)
+  - Applies to: apps with styles or specs for `.dbx-editor-bar-messages`
+
+### New
+
+- `dbx-editor-bar` brings `dbx-editor-shelf`: during a drag its end is a place to hold a section, which is dragged or put down from there later. An app with a bar of its own puts `<dbx-editor-shelf>` in a layer below that bar. (`@dereekb/dbx-web`)
+
+## Migration to v14.37.0 — editor flash on pictures
+
+### Check
+
+- What a change reached flashes in a layer of `dbx-editor-marks` over the page now, no longer as the background of the element. Remove a flash of your own over a picture, or it shows twice. The classes `dbx-editor-selectable-touched` and `-news` and `--dbx-editor-touched-color-current` are on the elements as before. (`@dereekb/dbx-web`)
+  - Applies to: apps that style `.dbx-editor-selectable-touched` or `-news`, or that use `[dbxEditor]` without `dbx-editor-marks`
+
+## Migration to v14.37.0 — editor leave guard
+
+### Check
+
+- `dbx-editor-bar` lets a page change pass that stays on the same state and only changes dynamic params. When a dynamic param names the document itself, set `isLeaving` on the bar, or another document opens without a question while something is unsaved. (`@dereekb/dbx-web`)
+  - Applies to: apps with `dbx-editor-bar` on a state whose document is named by a dynamic param
+
+## Migration to v14.37.0 — transition safety: which transitions leave
+
+### New
+
+- `[dbxActionTransitionSafety]` takes `[dbxActionTransitionSafetyIsLeaving]`, a function that says which transitions leave what is unsaved. Without it every transition is held, as before. (`@dereekb/dbx-web`)
+
+## Migration to v14.37.0 — makeTimer without unhandled rejections
+
+### New
+
+- Destroying a timer of `makeTimer()` whose promise nobody waits for no longer ends in an unhandled rejection. Whoever waits for it is still told with a `TimerCancelledError`. (`@dereekb/util`)
+
+## Migration to v14.37.0 — agent looks into an open editor page
+
+### Check
+
+- A page that is asked by its name and leaves while it is asked now answers EDITOR_TAB_GONE, no longer EDITOR_TAB_NONE. Check code that compares the refusal code. (`@dereekb/util`)
+  - Why: The named page is gone, while others may still be open.
+- The default restTime of the EditorTab server actions is 2 seconds, no longer 1. An app that wants the old time sets restTime in its config. (`@dereekb/firebase-server`)
+  - Why: A browser runs the timers of a page in the background once a second, so its answer could come too late for 1 second.
+
+### Adopt
+
+- Add the two collections (`editorTabUserFirestoreCollection`, `editorTabAskFirestoreCollection`) and `editorTabFunctionMap`; the two model service factories, with a role only for the person on `editorTabUser` and `serverOnly: true` with no role on `editorTabAsk`; the `match /etu/{editorTabUser}` block in firestore.rules (get for the person only) and NO block for `/eta`; the three index exemptions `eta.a`, `etu.p` and `etu.q` in firestore.indexes.json; a module with `appEditorTabModuleMetadata`; the invoke functions `tell` and `ask`, both with `mcp: { visibility: false }`; and `deleteAllEditorTabsThatAreOver()` in the hourly schedule. Deploy rules and API before the web app. (`@dereekb/firebase`, `@dereekb/firebase-server`)
+  - Applies to: apps that use the document editor and want an agent to look into an open page
+  - Why: Without the rules the page cannot listen. Without the sweep, what a crashed page or server left is never deleted.
+
+### New
+
+- The messages, `DbxEditorTabDesk` and `dbxEditorTabReplyText()` live in `@dereekb/util/editor-tab`, so a host, a server and a CLI can import them without @dereekb/dbx-web. `@dereekb/dbx-web/editor-tab` exports the same names. For a server that keeps nothing in memory, the desk takes `name`, `leftAt` and `isSureOpen`. (`@dereekb/util`, `@dereekb/dbx-web`)
+- `EditorTabUser` (`etu`) and `EditorTabAsk` (`eta`) with `EditorTabServerActions` and `appEditorTabModuleMetadata` let an agent read, select and show in the open editor pages of the person it is signed in as. Page and command talk through the app's own functions, and everything they leave is deleted or expires. (`@dereekb/firebase`, `@dereekb/firebase-server`)
+- New entry `@dereekb/dbx-firebase/editor`: `provideDbxEditorTab((tab) => dbxFirebaseEditorTabLink({ tab }))` lets an agent look into an open editor page through the app's own server. It needs the EditorTab models and functions on the server, and `provideEditorTabFirestoreCollections: true` in the Firestore collection config of the web app. (`@dereekb/dbx-firebase`)
+  - Applies to: web apps with a document editor of `@dereekb/dbx-web/editor` that want an agent to look into an open page
+- `dbxFirebaseFunctionUrl()` returns the address the Firebase SDK calls a function at, for a request that has to outlive its page. `DbxFirebaseEmulatorService.functionsEmulatorOrigin` is the origin of the functions emulator. (`@dereekb/dbx-firebase`)
+- Set `editorTab: true` in `runCli` to add the `editor-tab read | select | show` commands. The CLI's env scopes need `model.invoke`, and a login from before that has to log in again. (`@dereekb/dbx-cli`)
+- `restTime` of `EditorTabServerActionsConfig` defaults to 2 seconds: once one page has answered, the server waits that long for the others. Set it with `editorTabServerActionsConfig({ restTime })`. (`@dereekb/firebase-server`)
+  - Why: A browser runs the timers of a page in the background only once a second, so 1 second was too short now and then.
+- `DbxEditorTabDesk` waits for a page to come back, and asks once more, when all pages leave while they are asked. A page that was asked by its name and leaves meanwhile answers with `EDITOR_TAB_GONE`, no longer `EDITOR_TAB_NONE`. A host of your own that knows a page was switched off has to pass `isOff: true` in its `bye`, otherwise the ask waits out `returnTime`. (`@dereekb/util`)
+  - Why: A goodbye that crosses a network arrives late, so a page that is only loading again looked like no page at all.
+
+## Migration to v14.37.0 — read-only CLI login drops model.invoke
+
+### Check
+
+- `auth login --read-only-scopes` now also drops `model.invoke` (`MODEL_WRITE_OIDC_SCOPES`, `filterReadOnlyModelScopes()`). A read-only login that has to call an invoke function needs its scopes set by hand. (`@dereekb/dbx-cli`)
+  - Why: An invoke function may change anything, and the flag promises a login that only reads.
+
+## Migration to v14.37.0 — shared document editor
+
+### Adopt
+
+- Remove an app's own listener that prevents `dragstart` around the editor, and its own style that hides a `.dbx-editor-tool-component` with nothing in it. The editor does both now. (`@dereekb/dbx-web`)
+  - Applies to: apps that use a local build of @dereekb/dbx-web/editor from before part 4
+
+### New
+
+- A document source of `@dereekb/dbx-web/editor` may answer `labelForMove(document, move)`: what a move is called in Undo and in the lists. Without it a move is called "Move" and the label of the thing, as before. (`@dereekb/dbx-web`)
+  - Applies to: apps that use @dereekb/dbx-web/editor and drag a thing from outside of the document into it
+- A backup tells which of the sent changes were taken back while their save was out (`DbxEditorBackupSent.takenBack`). An app's own `DbxEditorBackupKeeper` has to keep the whole `sent` object, which it does when it stores the backup as it is. (`@dereekb/dbx-web`)
+  - Why: Without it a restored Undo names a step of the closed editor, and the server refuses it. A backup without it is restored as before.
+
+## Migration to v14.37.0 — document editor: typed text that is not applied
+
+### Check
+
+- An agent's select and show are refused while a tool of dbx-editor-tool-panel holds a typed text that is not applied. A dbxAction with a field inside of its element counts for the fields inside of it. One with none, such as on an ng-container, counts for the fields that are in no other action's element. So put each field inside of the element of its own dbxAction in a tool with several fields and several buttons. A tool that applies its text with no dbxAction holds a select back until the text is typed back or the person selects something else. (`@dereekb/dbx-web`)
+  - Why: The tools are made anew with the selection, so the typed text was gone.
+
+### New
+
+- DbxEditorCanvas.registerUnapplied() and unapplied(), DbxEditorToolFieldsDirective, the class dbx-editor-text-refused on a dbxEditorText whose text is refused, and DbxEditorTabEditor.unapplied in the report of an open tab. (`@dereekb/dbx-web`, `@dereekb/util`)
+
+## Migration to v14.37.0 — DbxActionContextObserver
+
+### New
+
+- Provide a DbxActionContextObserver on an element to be told of every dbxAction below it, with its source and its place. It is optional, and an action works the same with none. (`@dereekb/dbx-core`)
+
+## Migration to v14.37.0 — editor drag to the top
+
+### New
+
+- Nothing to do. A drag in @dereekb/dbx-web/editor scrolls up while the pointer is on the app's own bars above the editor, up to the edge of the window, when what scrolls begins at most 128 px below that edge. (`@dereekb/dbx-web`)
+
+## Migration to v14.37.0 — dbx-components-mcp catalog outcome and shell commands
+
+### Check
+
+- The classes `.dbx-mt0` to `.dbx-mt5` and `.dbx-text-hint` do not exist in dbx-web, though the token catalog recommended `.dbx-mt3` and `.dbx-text-hint` until now. Templates that use them get no style. Use `.dbx-hint` for hint text, and `var(--dbx-padding-N)` or a bottom margin class (`.dbx-mb3`) for spacing. (`@dereekb/dbx-web`)
+
+### New
+
+- Catalog tools end their result with a text block of its own: `served: <catalog>/<name>, …` (at most 50 ids, then `+N`) or `missed: <query>`. Nothing to do; a script that reads a result should take the first text block as the answer. (`@dereekb/dbx-components-mcp`)
+  - Why: Tools such as dbx-claude can record which catalog entries a session looked up.
+- Every MCP tool also runs from a shell: `npx dbx-components-mcp css token "muted text"`, `css class <name>`, `ui smell-check <files>`, `color smell-check <files>`, and `tools list` / `tools call <tool>` for all others (`--help` after a tool shows its flags). The answer goes to stdout and the `served:` / `missed:` line to stderr. Exit code 0 when the tool answered, 1 when it reports an error or violations, 2 for wrong usage. (`@dereekb/dbx-components-mcp`)
+- Replaces what the earlier notes of this feature say about a `served:` / `missed:` line: there is no such line, in MCP results or from the shell. An MCP result of a catalog tool names the entries it served in `_meta["com.dereekb/catalog"]`, as `{ served: [ids] }` or `{ missed: query }`. Nothing to do. (`@dereekb/dbx-components-mcp`)
+  - Why: The line is for session recorders. As text it cost the model context in every lookup.
+- `dbx_css_class_lookup` (and `npx dbx-components-mcp css class`) finds the dbx-web classes made in SCSS loops: spacing (`dbx-pt2`, `dbx-mb3`), theme colors (`dbx-ok`, `dbx-warn-bg`) and `dbx-flex-1` to `dbx-flex-6`. An intent is matched by its words, so "muted text" finds `.dbx-hint`. Nothing to do. (`@dereekb/dbx-components-mcp`, `@dereekb/dbx-cli`)
+  - Why: The lookup answered "no match" for valid classes that apps use.
+- `dbx_css_token_lookup` lists every token of a category, role or component, and finds a token by its name (`--dbx-padding-3`, `var(--dbx-padding-3)`, `$padding-3`). `dbx_explain_rule` explains the ids that `dbx_ui_smell_check` and `dbx_color_smell_check` report, for example `npx dbx-components-mcp tools call explain-rule hardcoded-radius`. (`@dereekb/dbx-components-mcp`)
+
+## Migration to v14.37.0 — package refs in ng-packagr packages
+
+### Check
+
+- validatePackageRefs checks ng-package.json instead of rollup.config.cjs when the package has one. A package with both files that copied its refs only through the rollup config now gets ROLLUP_ASSET_MISSING with path ng-package.json; add { "glob": "**/*.md", "input": "refs", "output": "refs" } to its assets. (`@dereekb/dbx-cli`)
+
+## Migration to v14.37.0 — dbx-components search and get
+
+### New
+
+- Two new MCP tools: `dbx_search { query, areas? }` searches every catalog in one call and returns ids, and `dbx_get { id }` returns the entry behind an id. From a shell: `npx dbx-components-mcp search encoded array field` and `npx dbx-components-mcp get form/text`. All existing tools stay as they are. (`@dereekb/dbx-components-mcp`)
+  - Why: An agent can ask once, without knowing which of the other tools has the answer.
+
+## Migration to v14.37.0 — snapshot field catalog
+
+### New
+
+- The snapshot-field tools now also know 31 factories that were missing, such as `firestoreEncodedArray`, `firestoreDencoderArray`, `firestoreUniqueArray`, `firestoreBitwiseSet` and `firestoreDateCellRange`. The factories themselves did not change. (`@dereekb/firebase`, `@dereekb/dbx-components-mcp`)
+
+## Migration to v14.37.0 — package guides in dbx_search and dbx_get
+
+### New
+
+- The dbx-components MCP server serves the docs that installed @dereekb/* packages ship as the `guide` catalog. Search them with `dbx_search areas=["guide"]` and read one with `dbx_get id="guide/<name>"`. Nothing to set up. (`@dereekb/dbx-components-mcp`)
+- A workspace that has packages with a refs/ folder as source can serve them too: set `"guides": { "workspace": ["packages/*"] }` in dbx-mcp.config.json. `loadPackageRefs` and `sliceDocsSections` are exported for other tools. (`@dereekb/dbx-cli`, `@dereekb/dbx-components-mcp`)
+
+## Migration to v14.37.0 — guides in dbx-components-mcp
+
+### New
+
+- `dbx_search` and `dbx_get` serve the docs that the installed `@dereekb/*` packages ship in `refs/`: `areas: ["guide"]`, `guide/<name>`, `guide/<name>/<sub-doc>`, and either with `#<section>`. Nothing to configure for installed packages. A workspace that has such packages as source names their folders with `"guides": { "workspace": ["packages/*"] }` in `dbx-mcp.config.json`. (`@dereekb/dbx-components-mcp`)
+- `loadPackageRefs({ cwd, workspace?, workspaceRoot? })` reads the refs of the installed and workspace packages and returns `{ refs, warnings }`. `sliceDocsSections(body)` splits a doc into its intro and its H2 / H3 sections. (`@dereekb/dbx-cli`)
+- `@dereekb/dbx-web` ships the guides `dbx-web-styling` (style an app with existing building blocks, utility classes and tokens) and `component-token` (the `--dbx-*` token convention). Read them with `dbx_get id="guide/dbx-web-styling"`, or find them with `dbx_search`. (`@dereekb/dbx-web`)
+
+## Migration to v14.37.0 — guides as package refs
+
+### Check
+
+- The old security rules guide showed collection group rules (`match /{path=**}/...`) with `allow get` only, which denies every collection group query, and did not say that such a rule also covers direct reads of the collection. If an app's `firestore.rules` was written from it, check that each `{path=**}` rule allows `list` where it is needed and is at least as strict as the nested rule. (`@dereekb/firebase`)
+
+### New
+
+- `@dereekb/dbx-form` ships the `dbx-form-component` guide: base classes, fields file, hiding fields, and wiring a form to an action. Read it with `dbx_get id="guide/dbx-form-component"` or as a dbx-claude ref. It replaces `dbx__guide__form-component`. (`@dereekb/dbx-form`)
+- `@dereekb/firebase` ships the `dbx-new-model` and `dbx-firestore-rules` guides. Read them with `dbx_get id="guide/dbx-new-model"` or as dbx-claude refs. They replace `dbx__guide__new-model`, `dbx__guide__new-model-checklist` and `dbx__guide__firestore-rules`. (`@dereekb/firebase`)
+- The `dbx-design-models` guide (designing Firestore models, common shapes, archetype recommender, design template) ships in `@dereekb/firebase`. Read it with `dbx_get id="guide/dbx-design-models"` or `npx dbx-components-mcp get guide/dbx-design-models`. (`@dereekb/firebase`)
+
+## Migration to v14.37.0 — editor refused text
+
+### Check
+
+- A text typed with [dbxEditorText] that is refused is now listed in statusSignal().problems when its field goes, for example when somebody else removed the thing. A spec that expects no problems there has to change (dbx-chara: source-whole-editor.spec.ts, 'says what becomes of a text whose thing somebody else took away while it was typed'). A custom DbxEditorDraft or fake needs letGo(). (`@dereekb/dbx-web`)
+
+## Migration to v14.37.0 — editor select scrolls after the page is drawn
+
+### Adopt
+
+- An agent's select and 'Select' in dbx-editor-change-list wait for the next render before they scroll, so an app that turns its page to the selection needs no effect of its own for that. dbx-chara can drop the ones in comic-page-ui.directive.ts and source-whole-ui.directive.ts. (`@dereekb/dbx-web`)
+
+## Migration to v14.37.0 — editor panel row drag
+
+### New
+
+- In the panel of dbx-editor-frame, a [dbxEditorSection] row can be dragged with the mouse anywhere on it, and its text can no longer be selected there. Nothing to change in the app. (`@dereekb/dbx-web`)
+
+<!-- /migration-notes:14.37.0 -->
+
+<!-- migration-notes:14.36.0 -->
+
+## Migration to v14.36.0 — NoteTree
+
+### New
+
+- New generic NoteTree model for sparse, access-controlled notes on arbitrary subjects under an owner: nt/ntp/ntn collections, NoteTreeConfig registry (appNoteTreeConfigService), period codec and expandNoteTreePeriod decoder, query factories, and noteTreeNote CRUD params. Apps add NoteTreeFirestoreCollections and roleMapForModel factories for noteTree/noteTreePeriod/noteTreeNote to adopt it. (`@dereekb/firebase`)
+- NoteTreeServerActions + appNoteTreeModuleMetadata({ dependencyModule, noteTreeConfigs, noteTreeServerConfigsFactory }); bind BASE_NOTE_TREE_SERVER_ACTION_CONTEXT_TOKEN and supply loadOwner/loadSubject hooks per tree. prepareNoteTreeNoteWriteInTransaction composes a note write into an app transaction (run initializeNoteTree first). (`@dereekb/firebase-server`)
+- describeNoteTreeFirestoreRulesTests({ f, readableOwnerKey, unreadableOwnerKey, subjectKeyForOwner, seedAccessDocuments, groupKeyForOwner?, rejectedNoteTreeIds?, adminToken? }) checks an app's nt/ntp/ntn rules inside a firestoreRulesTestBuilder suite. (`@dereekb/firebase`)
+
+## Migration to v14.36.0 — NoteTree sparse access-controlled notes
+
+### New
+
+- Apps can add a NoteTree: define a NoteTreeConfig in their -firebase component, add the three @dbxModelServiceFactory factories, register appNoteTreeModuleMetadata in the api, add noteTreeNote create/update/delete callables, copy the NoteTree firestore.rules block and the ntn.b / ntp.g / ntp.k index exemptions into firestore.indexes.json. See the demo-api / demo-firebase notetree folders. (`@dereekb/firebase`, `@dereekb/firebase-server`)
+
+## Migration to v14.36.0 — openrouter template scripts with await
+
+### Adopt
+
+- Template scripts and accessors that `await` now compile in the published build. Apps that avoided accessors because of the `await is only valid in async functions` error can move async data loading behind accessors. They should also flip any spec that pinned that error. (`@dereekb/openrouter`)
+  - Applies to: apps that compile openrouter template scripts
+
+## Migration to v14.36.0 — NoteTree client module
+
+### New
+
+- @dereekb/dbx-firebase now exports NoteTreeDocumentStore, NoteTreePeriodDocumentStore, NoteTreePeriodCollectionStore, NoteTreeNoteDocumentStore, NoteTreeNoteCollectionStore and their directives, provideDbxFirebaseNoteTreeConfigService({ service | configs }), and a provideNoteTreeFirestoreCollections flag on provideDbxFirestoreCollection (false by default). Apps using NoteTree set the flag and implement NoteTreeFirestoreCollections on their collections class. (`@dereekb/dbx-firebase`)
+
+## Migration to v14.36.0 — lint-cache inferred lint targets
+
+### Check
+
+- On Nx 24, `dbx-cli-lint-cache build-many` now also lints projects whose `lint` target is only inferred (no `lint` key in `project.json`). Projects that were silently skipped can report errors for the first time, so run it once after upgrading and fix what it finds. (`@dereekb/dbx-cli`)
+
+## Migration to v14.36.0 — authRoles plain string roles
+
+### Adopt
+
+- A state's authRoles can now be a plain role string or an array of them (authRoles: ['onboarded']), as documented. Apps that wrapped a single role as [{ authRoles: [ROLE], authRolesMode: 'all' }] to work around the bug can go back to the plain string form. Guards that use config objects with arrays behave as before. (`@dereekb/dbx-core`)
+
+## Migration to v14.36.0 — app CLI startup time
+
+### Adopt
+
+- Set `thirdParty: true` on an app CLI's @nx/esbuild:esbuild target if it is still false and the CLI reaches date-fns (through @dereekb/date or @dereekb/firebase). Left external, date-fns costs about 2 s of CPU on every command under Node 24. If esbuild reports unresolved optional oxfmt plugins, copy the `external` list from apps/demo-cli/project.json. No export or runtime behaviour changed. (`@dereekb/dbx-cli`)
+  - Applies to: apps with a CLI built by @nx/esbuild:esbuild
+  - Why: date-fns left external costs about 2 s of CPU on every command
+
+## Migration to v14.36.0 — Vapi webhook verification
+
+### Check
+
+- An app that sets VAPI_AI_WEBHOOK_SECRET_VERIFICATION_TYPE to anything but hmac, secret or none, or sets secret without VAPI_AI_WEBHOOK_SECRET_TOKEN, no longer starts. (`@dereekb/nestjs`)
+
+## Migration to v14.36.0 — setup CLI env keys
+
+### Adopt
+
+- A project scaffolded with the CLI up to v14.35.1 has placeholder keys in .env for services it does not use, and make-env.js rejects each one on a staging or prod build. Delete the keys no module in the project reads. (`@dereekb/dbx-components-cli`)
+
+## Migration to v14.36.0 — setup CLI services.json
+
+### Adopt
+
+- A project that already has the dbx-claude add-on can get .dbx-claude/services.json with `dbx-components-cli setup addon dbx-claude --skip-scaffold`. An existing file is left as it is. (`@dereekb/dbx-components-cli`)
+  - Applies to: projects with the dbx-claude add-on
+
+## Migration to v14.36.0 — setup CLI keeps env files
+
+### New
+
+- Re-running `setup root` keeps an existing .env, .env.local, .env.prod and .env.staging. To get the template version of one, delete the file first. (`@dereekb/dbx-components-cli`)
+
+## Migration to v14.36.0 — service definition missing-value fields
+
+### Adopt
+
+- With a dbx-claude that has `services status`, run it to see which missing keys stop the app and the value that starts it. Older versions ignore the new fields with an info finding. An app that reads a package's key with its own factory should override that item in its .dbx-claude/services.json.
+
+## Migration to v14.36.0 — dev function off in production
+
+### Check
+
+- provideDbxFirebaseDevelopment() starts the development scheduler only when `enabled` is true. An app that omitted `enabled` and relied on the scheduler must now pass `enabled: true` for local builds. (`@dereekb/dbx-firebase`)
+- `disableDevelopmentScheduleFunction` on firebaseServerDevFunctions() was inverted. `true` now removes the schedule runner and `false` keeps it; swap the value if an app worked around the old behavior. (`@dereekb/firebase-server`)
+
+### Adopt
+
+- Pass `enabled: !environment.production` to firebaseServerDevFunctions() in the API's main.ts. An enabled `dev` accepts any signed-in user and can run the scheduled functions. Apps scaffolded before this change have `enabled: true`. (`@dereekb/firebase-server`)
+
+## Migration to v14.36.0 — signed upload size limit
+
+### Required
+
+- createStorageFileSignedUploadUrl now signs `x-goog-content-length-range` as well as `content-type`. A client that PUTs with only the Content-Type header is refused: send every entry of the result's `requiredHeaders` with its exact value. Update any app text that tells callers to send only the content type, or that does not mention the headers. (`@dereekb/firebase`, `@dereekb/firebase-server`)
+  - Applies to: apps that call createStorageFileSignedUploadUrl
+
+### Check
+
+- If a browser PUTs to a signed upload URL, the bucket's CORS configuration must allow the PUT method and list `content-type` and `x-goog-content-length-range` under `responseHeader`, or the preflight request fails. Server, CLI and MCP callers are not affected. (`@dereekb/firebase-server`)
+
+### Adopt
+
+- Set `uploadPolicy: <the purpose's StorageFilePurposeUploadPolicy>` on each StorageFileInitializeFromUploadServiceInitializer that loads the file. The upload service then compares the stored file's size with `maxFileSizeBytes` first, and refuses and DELETES a larger upload without loading it. Before turning it on, check that storage.rules does not allow a larger size than the policy for the same path. (`@dereekb/firebase-server`)
+  - Applies to: apps with a StorageFile upload initializer
+  - Why: without a policy, a file of any size is loaded
+
+## Migration to v14.36.0 — upload initializer uploadPolicy lint rule
+
+### Check
+
+- `dbx_storagefile_m_validate_app` now warns with `STORAGEFILE_UPLOAD_INITIALIZER_POLICY_MISSING` for an initializer with no `uploadPolicy`. It is a warning, so `dbx_app_validate` does not fail on it. (`@dereekb/dbx-cli`, `@dereekb/dbx-components-mcp`)
+
+### Adopt
+
+- Add `'dereekb-firebase/require-upload-policy-for-storagefile-initializer': 'error'` to the app's `eslint.config.mjs`, then set `uploadPolicy` on each `StorageFileInitializeFromUploadServiceInitializer` it reports: the purpose's `<NAME>_UPLOAD_POLICY`, or `null` when no limit is wanted or `initialize()` checks the size itself. Without a policy the upload service passes a file of any size to `initialize()`. (`@dereekb/firebase`, `@dereekb/firebase-server`)
+  - Applies to: apps with a StorageFile upload initializer
+
+## Migration to v14.36.0 — make-env.js generated secrets
+
+### Adopt
+
+- An app with its own make-env.js can copy the new one, which takes the random secrets (OIDC_JWKS_ENCRYPTION_SECRET, USER_EXTERNAL_CONNECTION_ENCRYPTION_SECRET, USER_EXTERNAL_CONNECTION_STATE_SECRET, ZOHO_ACCESS_TOKEN_ENCRYPTION_SECRET, OPENROUTER_TEMPLATE_APPROVAL_SECRET) only from the suffixed key in a staging or prod build. First set each of the five keys its .env lists as KEY_STAGING / KEY_PROD in CI, with the value that environment runs on now: a new value cannot read data stored with the old one. (`@dereekb/dbx-components-cli`)
+  - Applies to: apps with their own make-env.js
+  - Why: the old file fell back to the plain key, so a deploy could take a secret from .env.local or the committed .env
+
+## Migration to v14.36.0 — @dereekb/comfyui
+
+### New
+
+- New package: a ComfyUI client (`makeComfyClient`), graph fill by node title (`fillComfyGraph`), the laid-out workflow carry (`comfyUiWorkflowOf`), and a fake ComfyUI for specs in `@dereekb/comfyui/test`. It has no peer dependencies and installs next to any @dereekb/* version. (`@dereekb/comfyui`)
+
+## Migration to v14.36.0 — npm trusted publishing
+
+### Check
+
+- Only for a project that publishes its own packages to npm with the scaffolded CircleCI publish-to-npm job: that job uses NPM_TOKEN, and npm plans to stop accepting tokens that publish directly on 2027-02-28. Make the CircleCI project the trusted publisher of each package on npmjs.com and pass NPM_ID_TOKEN as the updated template .circleci/config.yml does. Projects that do not publish to npm need nothing. (`@dereekb/dbx-components-cli`)
+
+## Migration to v14.36.0 — npm trusted publishing command
+
+### Adopt
+
+- Apps that publish packages to npm can replace `npx nx run-many -t ci-publish-npmjs` in their CircleCI publish job with `npx --no -- dbx-cli-publish-npm --packages-dir=components` (default: packages). Install @dereekb/dbx-cli, create the CircleCI context `npm-publish` restricted to main, attach it to the job, and follow node_modules/@dereekb/dbx-cli/refs/npm-publish/REF.md. (`@dereekb/dbx-cli`)
+
+## Migration to v14.36.0 — Node 24.15
+
+### Required
+
+- Run Node 24.15 or newer. Change an older 24.x in `.nvmrc`, in the `cimg/node` image of `.circleci/config.yml` and in the `node` image of `Dockerfile`.
+  - Applies to: apps that pin Node 24.0 to 24.14
+  - Why: Angular 22.3 needs Node ^22.22.3, ^24.15.0 or >=26.0.0
+
+## Migration to v14.36.0 — Vapi webhook key name
+
+### Check
+
+- Rename `VAPI_AI_WEBHOOK_VERIFICATION_TYPE` to `VAPI_AI_WEBHOOK_SECRET_VERIFICATION_TYPE` in every env file and in CI, or delete the line.
+  - Applies to: apps that set the old key
+  - Why: the code only ever read the new name, so the old line has no effect
+
+## Migration to v14.36.0 — regenerate CLI manifests
+
+### Check
+
+- Regenerate the app CLI's manifests (`*manifest.generated.ts`) after the upgrade. Each file is stamped with the version of its generator. (`@dereekb/dbx-cli`)
+  - Applies to: apps with a CLI that has generated manifests
+  - Why: the CLI's doctor reports a stale build while the stamp differs from the installed @dereekb/dbx-cli
+
+## Migration to v14.36.0 — no Nest boot during function discovery
+
+### Check
+
+- `nestServerInstance` no longer creates the Nest app while the Firebase CLI only lists the functions (`FUNCTIONS_CONTROL_API=true`, on a deploy and on every emulator load). A missing env value no longer fails or prints an error at that point, so check env values before the deploy if you relied on it. (`@dereekb/firebase-server`)
+  - Applies to: apps that serve their API with nestServerInstance
+  - Why: that process usually runs without the env values, so its config errors were not real
+
+## Migration to v14.36.0 — thinking-disabled reasoning off
+
+### New
+
+- `reasoningOff` accepts `'thinking-disabled'`, which sends DeepSeek's own `thinking: { type: 'disabled' }`. Use it for a route that accepts `reasoning_effort: 'none'` and reasons anyway. A `Record<LlmReasoningOffEncoding, …>` in an app needs the new key. (`@dereekb/llm`)
+
+## Migration to v14.36.0 — @dereekb/twitch
+
+### New
+
+- New package: Twitch polls, predictions, clips and live chat on top of Twurple, with NestJS modules in `@dereekb/twitch/nestjs` and a `twitch-cli` that logs a user in. Not yet tested against a real Twitch account. (`@dereekb/twitch`)
+
+## Migration to v14.36.0 — lint targets on Nx 24
+
+### Check
+
+- Nx 24 removed the ESLint executor. Delete the `executor`, `outputs` and `lintFilePatterns` of each `lint` target, and register `@nx/eslint/plugin` in `nx.json` so the targets are inferred. (`@dereekb/dbx-components-cli`)
+  - Applies to: apps on Nx 24
+  - Why: a target that still names the executor cannot lint
+
+## Migration to v14.36.0 — scaffolded API as ESM
+
+### Check
+
+- Build the API with `"format": ["esm"]` in its `project.json`. A CommonJS bundle fails on load with firebase-admin 14, which has no default export. (`@dereekb/dbx-components-cli`)
+  - Applies to: apps that still build the API as CommonJS
+
+## Migration to v14.36.0 — storage.rules upload limit
+
+### Check
+
+- Add parentheses to storage.rules lines of the form `allow write: if isUploadUser() || isAdmin() && isAllowedSize()`: write `(isUploadUser() || isAdmin()) && isAllowedSize()`. (`@dereekb/dbx-components-cli`)
+  - Applies to: apps whose storage.rules came from the scaffold
+  - Why: `&&` binds first, so the size and type check never applied to a user's own upload
+
+## Migration to v14.36.0 — scaffolded rules and index deploys
+
+### Check
+
+- Copy the four `ci-deploy-firebase-rules-staging`, `-indexes-staging`, `-rules-prod` and `-indexes-prod` targets from the template's root `project.json`. (`@dereekb/dbx-components-cli`)
+  - Applies to: apps with the scaffolded CircleCI deploy jobs
+  - Why: those jobs call targets that older scaffolds do not have
+
+## Migration to v14.36.0 — temporary password at onboarding
+
+### Check
+
+- When a user created with `newUser().initializeNewUser()` finishes onboarding, require a new password, set it, and call `markUserSetupAsComplete(uid)` last. The template's `profileUpdateOnboard` shows the order. (`@dereekb/dbx-components-cli`)
+  - Applies to: apps that create accounts for other people
+  - Why: the account otherwise keeps its 6-digit password, which its setupPassword claim also shows
+
+<!-- /migration-notes:14.36.0 -->
+
+<!-- migration-notes:14.35.1 -->
+
+## Migration to v14.35.1 — firebase-admin 14 / firebase 13 upgrade
+
+### Required
+
+- Apps must use firebase-admin 14: the admin.auth.*, admin.app.App, admin.firestore.* namespaces and App.auth()/firestore()/storage()/appCheck()/delete() were removed. Use subpath imports (firebase-admin/auth, /app, /firestore, /storage, /app-check) with getAuth(app), getFirestore(app), getStorage(app), getAppCheck(app), deleteApp(app). @google-cloud/storage must be ^8.4.0 and @google-cloud/firestore ^9.1.0 to match firebase-admin 14. (`firebase-admin`, `@dereekb/firebase-server`)
+
+## Migration to v14.35.1 — Timestamp.toInstant
+
+### Check
+
+- The platform-neutral Timestamp interface now requires toInstant(): TimestampInstant (mirrors the Firestore SDKs). Any custom or fake Timestamp implementation must add it. (`@dereekb/firebase`)
+
+## Migration to v14.35.1 — firebase-tools 16 requires Java 25 (CircleCI + Docker)
+
+### Required
+
+- Install Java 25 or newer wherever the firebase emulators run. firebase-tools 16 refuses to start on older Java ('firebase-tools no longer supports Java version before 25'), so a CI job running emulators:exec on openjdk-21-jre-headless fails before any test runs. In .circleci/config.yml, in every job that runs the emulators (test-with-node-firebase, the setup test job), replace `- run: sudo apt-get update -y && sudo apt-get install -y curl openjdk-21-jre-headless` with a run step that does `sudo apt-get update -y; sudo apt-get install -y curl;` then `if ! sudo apt-get install -y openjdk-25-jre-headless; then curl -fsSL https://api.adoptium.net/v3/binary/latest/25/ga/linux/x64/jre/hotspot/normal/eclipse -o /tmp/jre25.tar.gz; sudo mkdir -p /opt/jre25; sudo tar -xzf /tmp/jre25.tar.gz -C /opt/jre25 --strip-components=1; sudo ln -sf /opt/jre25/bin/java /usr/local/bin/java; fi; java -version` (the Temurin fallback covers base images whose apt repos lack openjdk-25). With several emulator jobs, define it once under a top-level `commands:` entry (install-jdk) and call `- install-jdk` in each job, as this repo's .circleci/config.yml does. New apps get the step from the dbx-components-cli CircleCI template. In your Dockerfile install openjdk-25-jre-headless instead of openjdk-21-jre-headless, and on local machines install a JDK 25+ before running firebase emulators. (`@dereekb/dbx-components-cli`)
+  - Applies to: apps that install a JDK older than 25 in CI or Docker
+
+### Check
+
+- Any other CI config, dev container or script that installs openjdk-21 / openjdk-17 for the emulators.
+
+<!-- /migration-notes:14.35.1 -->
+
+<!-- migration-notes:14.35.0 -->
+
+## Migration to v14.35.0 — openrouter agent 1.x migration
+
+### Required
+
+- @dereekb/openrouter no longer re-exports convertToolsToAPIFormat (it is not public in @openrouter/agent 1.x). Pass hosted tools through config.tools; they are wrapped with serverTool() and sent through callModel. Apps must install the @openrouter/agent ^1.3.2 peer next to @openrouter/sdk ^1.5.225. (`@dereekb/openrouter`)
+
+### Check
+
+- A manual tool (execute: false) without requireApproval now parks the run at AWAITING_ASYNC_TOOLS with its call in ptc, instead of completing without the tool result. Check run tasks that relied on the old behaviour. (`@dereekb/openrouter`, `@dereekb/openrouter/firebase-server`)
+- Apps that install @dereekb/openrouter must now also install the @openrouter/agent ^1.3.2 peer, and need @openrouter/sdk ^1.5.225. Agent-loop runs now cap at 5 steps by default (DEFAULT_OPENROUTER_MAX_STEPS) unless the config sets maxSteps; check that multi-step tool runs still finish within the cap. (`@dereekb/openrouter`)
+
+### New
+
+- New exports: DEFAULT_OPENROUTER_MAX_STEPS (5, applied when maxSteps is unset), serverTool, and the ServerToolConfig type. (`@dereekb/openrouter`)
+
+## Migration to v14.35.0 — package service definitions
+
+### New
+
+- @dereekb packages now ship services/<id>.json and declare them in package.json dbxClaude.services. A dbx-claude project that installs them gets the service registry (`dbx-claude services`) with no copy, and can add consumers in its own .dbx-claude/services.json. (`@dereekb/nestjs`, `@dereekb/analytics`, `@dereekb/dbx-analytics`, `@dereekb/dbx-web`, `@dereekb/dbx-firebase`, `@dereekb/firebase-server`, `@dereekb/zoho`, `@dereekb/zoom`, `@dereekb/calcom`, `@dereekb/trello`, `@dereekb/microsoft`, `@dereekb/discord`, `@dereekb/openrouter`, `@dereekb/llm`)
+
+## Migration to v14.35.0 — setup-zoho env keys
+
+### Check
+
+- A project that already ran scripts/zoho/setup-zoho.mjs from an older CLI should delete the "# === Zoho ===" block it appended to .env.prod and .env.staging (those placeholder ZOHO_API_URL / ZOHO_<PRODUCT>_ACCOUNTS_* values shadow the CI credentials in deployed functions). New scaffolds get the fixed script, which writes only to .env. (`@dereekb/dbx-components-cli`)
+
+## Migration to v14.35.0 — notification short links
+
+### Check
+
+- sendNotification now sets inputContext.recipient.uid on email, text and notification summary messages for user recipients (previously push only). A message function that used recipient.uid to mean "this is a push message" must stop doing so. Entries created earlier without an owner (o: null) stay unowned until they expire (60 days by default); there is no data migration. (`@dereekb/firebase-server/model`)
+- The short link page's snackbar now always shows a dismiss button (snackbarDismissLabel, default 'Close'). (`@dereekb/dbx-firebase`)
+
+### Adopt
+
+- Custom short domain (e.g. https://go.example.com/j-a8Kd02Lm): build the factory base with notificationShortLinkBaseUrl({ shortLinkUrl: process.env[NOTIFICATION_SHORT_LINK_URL_ENV_KEY], clientUrl, path }) and set NOTIFICATION_SHORT_LINK_URL only where the domain exists (usually .env.prod). Add a redirect-only hosting target (no public): { "target": "shortlink-prod", "redirects": [ { "source": "/:key", "destination": "https://app.example.com/s/:key", "type": 302 }, { "source": "**", "destination": "https://app.example.com", "type": 302 } ] } — use 302, Hosting defaults to 301 which browsers cache permanently. Add the .firebaserc target, run firebase hosting:sites:create <site>, connect the custom domain in the console, and deploy with firebase deploy --only hosting:shortlink-prod. CLIENT_APP_URL must be the URL people open (locally the Angular dev server). (`@dereekb/firebase-server/model`)
+- Add describeNotificationRedirectEntryFirestoreRulesTests({ f }) to your firestore rules spec (apps that limit unowned entries to admins pass unownedEntriesReadableBySignedInUsers: false, adminToken: <admin claims>). Without a rules spec, check by hand against the emulator: curl -H "Authorization: Bearer <unsigned JWT with user_id>" "http://localhost:<firestorePort>/v1/projects/<id>/databases/(default)/documents/nre/<id>" — expected owner 200, other user 403, no auth 403, missing id + signed in 404, missing id + no auth 403. If you passed an explicit owner as a stopgap because recipient.uid was missing on texts, you can return to uid: inputContext.recipient.uid (keep o for contact-only recipients). (`@dereekb/firebase/test`)
+- Set snackbarPersistent: true in the redirect config (provideDbxFirebaseNotifications({ redirect })) to keep the expired / not-yours message until the person closes it; snackbarDuration <= 0 also means persistent. The default still closes after 6 seconds. (`@dereekb/dbx-firebase`)
+
+### New
+
+- notificationMessageInputContextForDeliveryMethod({ method, uid, name, emailAddress, phoneNumber, notificationSummaryId }) builds exactly the NotificationMessageInputContext the sender passes: uid + n + only the method's own address (e for email, t for text, s for summary, none for push). Use it in message-function specs instead of hand-written contexts. (`@dereekb/firebase`)
+- ExpandedNotificationRecipientBase.uid (set on email/text/summary entries of user recipients). NOTIFICATION_SHORT_LINK_URL_ENV_KEY ('NOTIFICATION_SHORT_LINK_URL'), DEFAULT_NOTIFICATION_SHORT_LINK_PATH ('/s') and notificationShortLinkBaseUrl({ shortLinkUrl, clientUrl, path }), which returns the short domain when set, else <clientUrl><path>. (`@dereekb/firebase-server/model`)
+- describeNotificationRedirectEntryFirestoreRulesTests({ f, ownerUid?, otherUid?, ownershipKeyForUid?, unownedEntriesReadableBySignedInUsers?, adminToken? }) registers a reusable nre rules spec inside a firestoreRulesTestBuilder() suite. memoryNotificationTextSendService() / memoryNotificationEmailSendService() record every message for specs that go through sendNotification. (`@dereekb/firebase/test`, `@dereekb/firebase-server/test`)
+- dbx_notification_m_validate_app warning NOTIF_REDIRECT_ENTRY_RULE_DENIES_MISSING_ENTRY: the match /nre/{...} block grants reads but has no resource == null, so the short link page shows the not-owner message for every expired link. DbxFirebaseNotificationRedirectComponent is now in the UI catalog (firebase-notification-redirect). The dbx-components-cli OIDC/MCP add-ons no longer add API rewrites to redirect-only hosting targets. (`@dereekb/dbx-cli`)
+
+## Migration to v14.35.0 — post-login return URL
+
+### Check
+
+- On by default for every app using provideDbxAppAuth / provideDbxAppAuthRouter: the built-in auth guards (enableHasAuthStateHook, enableHasAuthRoleHook, enableIsLoggedInHook) store the requested URL in sessionStorage under 'dbx.auth.returnUrl', and the loggedIn effect now calls goToReturnUrlOrApp() instead of goToApp(). Opt out with returnUrl: false. Give each app a distinct returnUrl.storageKey when several dbx apps share one origin. (`@dereekb/dbx-core`)
+- DbxAppAuthRouterService now injects DbxAuthService and DbxAppAuthReturnUrlService. Tests that construct DbxAppAuthRouterService must provide a DbxAuthService (with authUserState$ and onLogOut$) and a DbxRouterService with transitions$ and params$. (`@dereekb/dbx-core`)
+- DbxUIRouterService.go() now treats a string ref that starts with '/' as an in-app URL and navigates it with urlService.url() (resolving once handed off), instead of passing it to StateService.go() where it silently failed. Auth hook redirectTo SegueRefs now also pass their refOptions to $state.target. (`@dereekb/dbx-core`)
+
+### Adopt
+
+- Declare the return param (?target) on the login state, on any alias state the defaultRedirectTarget goes through, and on the onboarding state, so the target shows in the URL and survives a new tab. Replace hard-coded post-onboarding navigation (go('app')) with DbxAppAuthRouterService.goToReturnUrlOrApp(). (`@dereekb/dbx-core`)
+
+### New
+
+- New API: toSafeAuthReturnUrl, DbxAppAuthReturnUrl, DbxAppAuthReturnUrlConfig, DBX_APP_AUTH_RETURN_URL_CONFIG_TOKEN, DbxAppAuthReturnUrlService, defaultDbxAppAuthReturnUrlStorage, DbxAppAuthRouterService.goToReturnUrlOrApp(), AuthTransitionHookConfig.shouldCaptureReturnUrl, authTransitionRequestedUrl, readAuthTransitionReturnUrlParam, isUrlSourcedAuthTransition, and the returnUrl option on ProvideDbxAppAuthRouterConfig. (`@dereekb/dbx-core`)
+
+## Migration to v14.35.0 — auth emulator through localhost
+
+### Check
+
+- The web app now reaches the Auth emulator at `localhost` when the configured emulator host is `0.0.0.0`. Change a Content-Security-Policy or a test that names `http://0.0.0.0:<auth port>`, or set `allow0000ToLocalhost: false` in the emulators config to keep the old address. (`@dereekb/dbx-firebase`)
+  - Applies to: apps whose emulators config uses the host 0.0.0.0
+  - Why: browsers partition the emulator iframe's storage when it is not same-site with the app, and getRedirectResult() then returns null
+
+## Migration to v14.35.0 — .env.prod overrides CI values
+
+### Check
+
+- Delete every secret and placeholder secret from `.env.prod` and `.env.staging`, and keep only plain values there. The deploy copies the file beside the generated `.env` and the Firebase CLI loads it last, so any key in it replaces the value CI set. (`@dereekb/dbx-components-cli`)
+  - Applies to: apps that keep a .env.prod or .env.staging with a secret, token or API key in it
+
+### Adopt
+
+- Copy `assertHasNoShadowedEnvironmentValues` and its call from the new `make-env.js` template. The build then stops when a key in `.env.<specifier>` contradicts the environment's `KEY_PROD` or `KEY_prod` value. (`@dereekb/dbx-components-cli`)
+  - Applies to: apps with their own make-env.js
+
+<!-- /migration-notes:14.35.0 -->
+
+<!-- migration-notes:14.34.0 -->
+
+## Migration to v14.34.0 — notification settings card grid
+
+### Check
+
+- The notification settings list grid layout now renders labelled On/Off/Default buttons in 112px columns inside outlined group cards (was icon-only 56px). Apps that set --dbx-firebase-notification-settings-cell-width or style the old icon-only cells should re-check the layout. (`@dereekb/dbx-firebase`)
+- The notification settings list grid layout no longer has column headers or fixed 56px icon-button columns: each row shows an even grid of labelled method buttons (method + state) inside outlined group cards. --dbx-firebase-notification-settings-cell-width is gone; use --dbx-firebase-notification-settings-cell-min-width (96px) for the minimum button width. Apps styling the old icon cells or .dbx-firebase-notification-settings-column-header should re-check. (`@dereekb/dbx-firebase`)
+
+### Adopt
+
+- DBX_FIREBASE_NOTIFICATION_SETTINGS_FORCED_CELL_ICON, DbxFirebaseNotificationSettingsListColumn and dbxFirebaseNotificationSettingsListColumns are deprecated (no longer used by the list); stop importing them. (`@dereekb/dbx-firebase`)
+
+### New
+
+- New exports DBX_FIREBASE_NOTIFICATION_SETTINGS_GRID_ON_ICON, _GRID_ON_STYLE, _GRID_OFF_STYLE, _GRID_FORCED_TEXT; dbxFirebaseNotificationSettingsListGroupDelegate() now sets appearance 'card'. (`@dereekb/dbx-firebase`)
+- New exports DBX_FIREBASE_NOTIFICATION_SETTINGS_GRID_ON_STYLE, _GRID_OFF_STYLE, _GRID_FORCED_TEXT, _GRID_UNAVAILABLE_TEXT and DbxFirebaseNotificationSettingsListViewItemCell.stateLabel; dbxFirebaseNotificationSettingsListGroupDelegate() now sets appearance 'card'. (`@dereekb/dbx-firebase`)
+
+## Migration to v14.34.0 — notification delivery settings pits
+
+### Check
+
+- dbx-firebase-notification-user-settings-delivery now wraps each delivery method's switch and its panel (phone number for texts, push devices) in a dbx-content-pit, with the panel directly under its switch. Apps that styled or positioned these panels around the old flat layout should re-check. (`@dereekb/dbx-firebase`)
+
+### New
+
+- New exported types DbxFirebaseNotificationUserSettingsDeliveryMethodSwitchView and DbxFirebaseNotificationUserSettingsDeliverySection. (`@dereekb/dbx-firebase`)
+
+## Migration to v14.34.0 — notification settings card chips
+
+### Check
+
+- dbx-firebase-notification-settings-list now draws each group as an outlined card with a tinted all-caps header band and dividers between rows in both layouts; dbxFirebaseNotificationSettingsListGroupDelegate() defaults to the 'card' appearance (pass 'default' as the second argument for plain headers). The chips layout is now an even grid of method buttons (method + state). Apps that styled the list groups, headers or chips should re-check. (`@dereekb/dbx-firebase`)
+
+### Adopt
+
+- The chips layout of dbx-firebase-notification-settings-list now draws outlined card groups and an even grid of method buttons (method + state). When building your own group delegate for it, pass dbxFirebaseNotificationSettingsListGroupAppearance(layout) as the second argument of dbxFirebaseNotificationSettingsListGroupDelegate() so chips groups get the 'card' header band; dbx-firebase-notification-user-settings does this already. (`@dereekb/dbx-firebase`)
+
+### New
+
+- New exports dbxFirebaseNotificationSettingsListGroupAppearance(), DBX_FIREBASE_NOTIFICATION_SETTINGS_CHIP_FORCED_TEXT, DBX_FIREBASE_NOTIFICATION_SETTINGS_CHIP_UNAVAILABLE_TEXT, DbxFirebaseNotificationSettingsListViewItemCell.stateLabel, and an optional appearance parameter on dbxFirebaseNotificationSettingsListGroupDelegate(). (`@dereekb/dbx-firebase`)
+
+## Migration to v14.34.0 — notification settings list layout and cell mode
+
+### Check
+
+- A custom `DbxFirebaseNotificationSettingsListDelegate` keeps rendering grid/tristate unless it implements the new optional `layoutSignal` / `cellModeSignal`; verify that is what you want. (`@dereekb/dbx-firebase`)
+
+### Adopt
+
+- For labelled on/off toggle chips with no selectable Default state, set `userSettings: { listLayout: 'chips', cellMode: 'onOff' }` in the app's dbx-firebase config (or the same two fields on the page's `[config]`). In `onOff` every toggle saves an explicit value. (`@dereekb/dbx-firebase`)
+
+### New
+
+- `DbxFirebaseNotificationUserSettingsConfig` gains `listLayout?: 'grid' | 'chips'` and `cellMode?: 'tristate' | 'onOff'`; `DbxFirebaseNotificationSettingsListDelegate` gains optional `layoutSignal` / `cellModeSignal`. Also new: `dbxFirebaseNotificationSettingsCellEffectiveValue()`, `dbxFirebaseNotificationSettingsCellRotatingButtonConfig()`, and the exported hint-part constants. (`@dereekb/dbx-firebase`)
+
+## Migration to v14.34.0 — notification settings texting number prefill
+
+### Adopt
+
+- Apps with a phone number on the user's profile can set prefillTextPhoneNumber: true in their notification user settings config and pass the profile phone as textPhoneNumberPrefill so the texting number is pre-filled instead of only shown as a placeholder. (`@dereekb/dbx-firebase`)
+
+### New
+
+- DbxFirebaseNotificationUserSettingsConfig gains prefillTextPhoneNumber (default false) and textPhoneNumberPrefillHint; the store config accepts a textPhoneNumberPrefill observable. With the flag on and no saved texting number, the phone field starts filled in (prefill observable, else the auth phone number) and shows a hint; nothing is saved until the user presses Save. (`@dereekb/dbx-firebase`)
+
+## Migration to v14.34.0 — notification settings copy options
+
+### Check
+
+- DbxFirebaseNotificationUserSettingsStore.hint$ is now Observable<Maybe<string>> (undefined when settingsHint is false). Code that reads it as a string must handle undefined. (`@dereekb/dbx-firebase`)
+- dbx-firebase-notification-healthcheck-view no longer renders a separate 'Push notification devices' block below the report; the device list now renders inside the report's push section under a 'Devices' label. Check any styling or tests that targeted the old block. (`@dereekb/dbx-firebase`)
+
+### Adopt
+
+- Set the copy fields app-wide on provideDbxFirebaseNotifications({ userSettings }) or per view on the dbx-firebase-notification-user-settings [config], e.g. { textMessagesHeader: true, textPhoneNumberLabel: 'Mobile number', textPhoneNumberSaveText: 'Save number', settingsHint: false, noUnsavedChangesStatus: true, deliveryCheckDescription: true }. (`@dereekb/dbx-firebase`)
+
+### New
+
+- DbxFirebaseNotificationUserSettingsConfig gains textMessagesHeader, textPhoneNumberLabel, textPhoneNumberSaveText, settingsHint, noUnsavedChangesStatus, unsavedChangesStatus, deliveryCheckButtonText and deliveryCheckDescription. The opt-in ones take DbxFirebaseNotificationUserSettingsOptionalText (string | boolean): a string is the text (empty hides it), true uses the dbx-firebase default wording, false hides it. Also new: the DEFAULT_DBX_FIREBASE_NOTIFICATION_* copy constants, DEFAULT_NOTIFICATION_HEALTH_CHECK_DIALOG_BUTTON_TEXT, dbxFirebaseNotificationUserSettingsOptionalText(), dbxFirebaseNotificationUserSettingsPhoneForgeField(), label on DbxFirebaseNotificationUserSettingsPhoneFormConfig, the store's textMessagesHeader$ / textPhoneNumberLabel$ / textPhoneNumberSaveText$ / deliveryCheckButtonText$ / deliveryCheckDescription$ / saveStatus$ selectors, and methodFooterTemplates on dbx-firebase-notification-healthcheck. (`@dereekb/dbx-firebase`)
+
+<!-- /migration-notes:14.34.0 -->
+
+<!-- migration-notes:14.33.0 -->
+
+## Migration to v14.33.0 — loading timeout reload widget
+
+### Check
+
+- To keep a custom view for the code, register it as before: `register({ code: DBX_LOADING_TIMEOUT_ERROR_CODE, errorComponentClass })` replaces the default because `override` defaults to `true`. Register `errorComponentClass: null` to fall back to the plain `dbx-error` view. (`@dereekb/dbx-web`)
+- `DbxErrorWidgetService.getErrorWidgetIdentifiers()` now also returns `DBX_LOADING_TIMEOUT_ERROR_CODE`. (`@dereekb/dbx-web`)
+
+### Adopt
+
+- If your app registered its own inline widget for a loading-timeout code, emit `DBX_LOADING_TIMEOUT_ERROR_CODE` instead (for example `loadingTimeoutError()`), then delete your widget and its `DbxErrorWidgetService.register()` call. (`@dereekb/dbx-web`, `@dereekb/rxjs`)
+
+### New
+
+- `DBX_LOADING_TIMEOUT_ERROR_CODE`, `DBX_LOADING_TIMEOUT_ERROR_MESSAGE` and `loadingTimeoutError(message?)`: a generic error code for a loading state that stayed loading too long, and a factory for its `ReadableErrorWithCode`. Emit it with `errorResult(loadingTimeoutError())`; spread it to attach `data`. (`@dereekb/rxjs`)
+- `<dbx-error-reload>` (`DbxErrorReloadComponent`): an error message with a stroked Reload button below it. Inputs: `message`, `icon`, `buttonText`, `buttonIcon`, `config`, and `reloadHandler`, a `Work` the button runs through a `dbxAction` so it shows its working state. Without `reloadHandler` the button reloads the page. Put it in a `dbx-loading` `[error]` slot (`<dbx-error-reload error …>`) to retry one gate. (`@dereekb/dbx-web`)
+- `DbxLoadingTimeoutErrorWidgetComponent` is registered by default in `DbxErrorWidgetService` for `DBX_LOADING_TIMEOUT_ERROR_CODE`. Every `dbx-error` / `dbx-loading` that shows that code renders the message with an `hourglass_disabled` icon and a Reload button (full page reload). (`@dereekb/dbx-web`)
+
+## Migration to v14.33.0 — Firestore persistence default
+
+### Check
+
+- Firestore no longer turns on IndexedDB persistence by default. An app that set none of `firestorePersistence`, `enableIndexedDbPersistence` or `enableMultiTabIndexedDbPersistence` got the IndexedDB cache with the multi-tab manager; it now gets the memory cache. Effect: a fresh tab's first read no longer waits on another tab's lease, but reloads read from the server and offline reads are limited to the session. To keep the old behaviour, set `firestorePersistence: 'multi-tab'`. Apps already on `enableIndexedDbPersistence: false` see no change. (`@dereekb/dbx-firebase`)
+
+## Migration to v14.33.0 — firestorePersistence
+
+### Adopt
+
+- Replace `enableIndexedDbPersistence` / `enableMultiTabIndexedDbPersistence` with `firestorePersistence: 'off' | 'single-tab' | 'multi-tab'`. The `enableIndexedDbPersistence: false` + `enableMultiTabIndexedDbPersistence: true` pair is `'off'`; the multi-tab flag never did anything there. (`@dereekb/dbx-firebase`)
+
+## Migration to v14.33.0 — Document store loading states
+
+### Check
+
+- A store whose input cannot resolve (for example a parent-linked store whose parent has no key) now emits `hasRef$` `false`, `currentExists$` `false`, and loading states; before, it emitted nothing. On a re-key or `clearRefs()`, the loading states go to loading at once instead of replaying the previous document's snapshot; during that time `exists$` / `currentExists$` are `false`, and `data$` no longer replays the previous document's data. A cleared parent now clears the child's document. (`@dereekb/dbx-firebase`)
+
+## Migration to v14.33.0 — LockSetComponentStore destroy
+
+### Check
+
+- Once the lock set releases after `ngOnDestroy()`, the store now also completes as a ComponentStore: `state$` completes, `destroy$` emits, and effects and updaters stop. Document stores release their Firestore listener, and collection stores destroy their loader. Check any subclass that keeps using the store after destroy. (`@dereekb/dbx-core`)
+- Once the lock set releases after ngOnDestroy(), the store now also completes as a ComponentStore: state$ completes, destroy$ emits, and effects and updaters stop. Document stores release their Firestore listener and collection stores destroy their loader. Subclasses overriding _destroyNow() should still call super._destroyNow(). (`@dereekb/dbx-core`)
+
+## Migration to v14.33.0 — waitForServerSnapshot
+
+### New
+
+- Document stores accept waitForServerSnapshot: 'missing' | 'all' | { hold, timeout } (state or setWaitForServerSnapshot). It holds cached snapshots as loading until the server answers; the default timeout is 10 s counted from the first cached snapshot. DocumentSnapshot gains an optional metadata field (fromCache, hasPendingWrites), and snapshotStream(mode, options?) / accessor.stream(options?) accept includeMetadataChanges. The waitForServerSnapshot() rxjs operator is exported from @dereekb/firebase. (`@dereekb/firebase`, `@dereekb/dbx-firebase`)
+
+## Migration to v14.33.0 — external connections auth-role connect rule
+
+### Check
+
+- If the app overrode `isAdminInAuthRoleSet` to show `adminOnly` rows to more users, set `adminRule` instead. If the app's external-connection admin is not `AUTH_ADMIN_ROLE`, set `adminRule` on both configs in the same change that moves handlers to `authRoles`, or its admins are refused. `isAdmin` on the assert and rows inputs is deprecated/optional and behaves as before when passed without `authRoles` (a provider with its own `canConnect` is refused). The registry now also throws at startup on `canConnect` + `signIn`. `UserExternalConnectionResolvedProviderPolicy` gained required `canConnect` / `connectRule`: a hand-built stub must add them or use `resolveUserExternalConnectionProviderPolicy()`. (`@dereekb/firebase-server/model`, `@dereekb/dbx-firebase`)
+  - Applies to: apps with an `adminOnly` or `canConnect` external connection provider
+  - Why: `adminOnly` now means the app-wide `adminRule`, which admits only AUTH_ADMIN_ROLE unless the app sets it
+
+### Adopt
+
+- 1) Declare once in the shared -firebase component: `export const appUserExternalConnectionAdminRule = userExternalConnectionAuthRoleRule({ roles: APP_ADMIN_ROLE })`. 2) Server: `appUserExternalConnectionModuleMetadata({ …, adminRule })`, keep `adminOnly: true` on policies. 3) Handlers: `authRoles: authRolesInRequest(request)` instead of `isAdmin` in read:authorizeState, read:data, update:data; use `isUserExternalConnectionProviderConnectableFunction({ oauthRegistry, policyRegistry, authRoles })` as the data filter. 4) create: `assertHasConnectableUserExternalConnectionProvider({ oauthRegistry, policyRegistry, authRoles: authRolesInRequest(request) })`. 5) Mint: `useFactory: (authService) => userExternalConnectionTokenAuthRolePredicate({ authService, canMint: appUserExternalConnectionAdminRule })`. 6) Web: `provideDbxFirebaseExternalConnections({ …, adminRule })` and restore `adminOnly: true` on rows for the chip. See the demo (`demoUserExternalConnectionAdminRule`). (`@dereekb/firebase`, `@dereekb/firebase-server/model`, `@dereekb/dbx-firebase`)
+  - Applies to: apps with their own UserExternalConnection handlers
+  - Why: `isAdmin` on the assert and rows inputs is deprecated
+
+### New
+
+- v14.33.x: `UserExternalConnectionAuthRoleRule` (`({ providerType, authRoles }) => boolean`), a sync rule over the caller's auth roles shared by server and web. Build with `userExternalConnectionAuthRoleRule({ roles, mode? })` (any of `roles` by default, `mode: 'all'` for every one; empty `roles` throws; a single string is one role). `defaultUserExternalConnectionAdminRule` admits `AUTH_ADMIN_ROLE`. Also `UserExternalConnectionProviderAccess` (`adminOnly`, `canConnect`), `userExternalConnectionProviderConnectRule()` and `isUserExternalConnectionConnectAllowed()`. (`@dereekb/firebase`)
+- v14.33.x server: policy `canConnect` (wins over `adminOnly`); `appUserExternalConnectionModuleMetadata({ adminRule })` / `userExternalConnectionProviderPolicyRegistry(policies, { adminRule })` define who 'admin' means for `adminOnly` (default `AUTH_ADMIN_ROLE`); resolved policy `canConnect` + effective `connectRule`; `AssertUserExternalConnectionProviderConnectableInput.authRoles` with `authRolesInRequest(request)`; `isUserExternalConnectionProviderConnectable()`, `isUserExternalConnectionProviderConnectableFunction()` (read:data filter), `isUserExternalConnectionConnectAllowedByPolicy()`; `hasConnectableUserExternalConnectionProvider()` / `assertHasConnectableUserExternalConnectionProvider()` create gate (403 FORBIDDEN); `userExternalConnectionTokenAuthRolePredicate({ authService, canMint })` standard mint predicate (live roles once; requires canMint AND connectRule). (`@dereekb/firebase-server`, `@dereekb/firebase-server/model`)
+- v14.33.x web: `DbxFirebaseExternalConnectionProvider.canConnect`, `DbxFirebaseExternalConnectionsConfig.adminRule` (`provideDbxFirebaseExternalConnections({ adminRule })`), `DbxFirebaseExternalConnectionRowsInput.authRoles` / `.adminRule`. `adminOnly` now means 'gated by the app adminRule' and still shows the 'Admin Only' chip; the connections list no longer consults `DbxFirebaseAuthService.isAdminInAuthRoleSet`. (`@dereekb/dbx-firebase`)
+
+## Migration to v14.33.0 — list group card appearance
+
+### New
+
+- `appearance: 'card'` on a `dbxListTitleGroup` delegate, `dbx-list-section-view` or `dbx-list-section-list` draws each header as an all-caps band, with the hint beside the title and an optional detail at the right. Set the band's color and height with `--dbx-list-group-card-header-background` and `--dbx-list-group-card-header-min-height`. (`@dereekb/dbx-web`)
+
+<!-- /migration-notes:14.33.0 -->
+
+<!-- migration-notes:14.32.0 -->
+
+## Migration to v14.32.0 — pojo equality primitives
+
+### Check
+
+- areEqualPOJOValuesUsingPojoFilter now compares primitive values directly instead of running the copying pojo filter on them (which turned every primitive into {} so true equaled false). Code that relied on the old (buggy) equal result for primitives will now see them as different. (`@dereekb/util`)
+
+## Migration to v14.32.0 — notification box config single-flag updates
+
+### Check
+
+- updateNotificationUserNotificationBoxRecipientConfigIfChanged now detects a single flipped box flag (e.g. se true -> false); such NotificationUser bc updates were previously dropped silently and now save. (`@dereekb/firebase`, `@dereekb/firebase-server`)
+- updateNotificationUser now saves a box config update that only flips one existing flag (e.g. se true -> false). Before, it was silently dropped. Apps whose users toggle per-box settings will see those saves take effect and get synced. (`@dereekb/firebase`, `@dereekb/firebase-server`)
+
+## Migration to v14.32.0 — notification delivery check Run Check placement
+
+### Check
+
+- dbx-firebase-notification-healthcheck-view now places the Run Check button in the report header by default (was below the report). Pass [runCheckPlacement]="'footer'" (or 'both') on the view, runCheckPlacement on the dialog button/dialog config, or deliveryCheckRunCheckPlacement on the notification user settings config to keep the old layout. (`@dereekb/dbx-firebase`)
+
+## Migration to v14.32.0 — notification delivery check counts
+
+### New
+
+- Each delivery method result carries ec/tc ("Turned on for N of M notifications"), shown on every method row. NotificationUserHealthCheckParams.templateTypes scopes the count; the settings component passes its visible rows automatically when showDeliveryCheckButton is on. Apps rendering the view directly may pass [templateTypes]. (`@dereekb/firebase`, `@dereekb/firebase-server/model`, `@dereekb/dbx-firebase`)
+
+## Migration to v14.32.0 — notification delivery check out-of-date notice
+
+### New
+
+- NotificationUser.cuat (stamped by updateNotificationUser) and hc.v / hc.fat let notificationHealthCheckOutOfDateReason() flag stale checks; the view shows a notice under 'Last checked'. Every check stored before this release reads as out of date (VERSION) until the next full run — intended. (`@dereekb/firebase`, `@dereekb/dbx-firebase`)
+
+## Migration to v14.32.0 — pojo-filtered equality
+
+### Check
+
+- areEqualPOJOValuesUsingPojoFilter no longer runs the pojo filter on primitives. Under a copying filter (filterNullAndUndefinedValues / filterOnlyUndefinedValues), differing booleans and numbers now compare unequal, as they always should have, and null/undefined no longer read as {}. Check any caller that relied on the old (wrong) equality. (`@dereekb/util`)
+
+## Migration to v14.32.0 — saving the texting number opts the user in to texts
+
+### Check
+
+- Saving a phone number in `dbx-firebase-notification-user-settings` now also turns texts on (`gc.c[type].st = true`) for the view's account-level notification types that can be texted, when none of them sends texts yet. That save records `gc.tcat` and, with an `optInConfirmationBuilder`, texts the opt-in confirmation right away; before, both happened only once a type was switched on by hand. Users who already chose types keep their choices. Apps in `perBox` mode should keep per-box types out of the account-level rows (`groups` / `templateTypes` / `hiddenTemplateTypes`). Apps should also restrict `userConfigurableDeliveryMethods` on types that should never be texted, since those types would otherwise get texts turned on. (`@dereekb/dbx-firebase`)
+
+### New
+
+- `DbxFirebaseNotificationUserSettingsStore.textOptInTemplateTypes$` and `textPhoneNumberUpdateParams(phoneNumber)`; `dbxFirebaseNotificationUserTextPhoneNumberUpdateParams()` accepts `textOptInTemplateTypes` and reads `gc.c`. Custom phone-number save UIs should build their params through the store method to get the opt-in. (`@dereekb/dbx-firebase`)
+
+## Migration to v14.32.0 — FCM web push (PUSH delivery method)
+
+### Check
+
+- Exhaustive switches over NotificationDeliveryMethodDecisionSource must handle 'not_sent_by_template_type'. PUSH is now off unless resolveNotificationUidRecipientDelivery gets templateTypeDeliveryMethods listing it. Custom NotificationSendServiceHealthCheckServices receive two new optional request fields. SendNotificationResult/SendQueuedNotificationsResult gain sendPushNotificationsResult. NOTIFICATION_HEALTH_CHECK_VERSION is now 2, so stored checks read as out of date until re-run. With no pushSendService, behaviour is unchanged (ps NO_TRY). (`@dereekb/firebase`, `@dereekb/firebase-server`)
+- Exhaustive switches over NotificationDeliveryMethodDecisionSource must handle not_sent_by_template_type. Custom NotificationSendServiceHealthCheckServices receive two new optional request fields (probeTargets, acknowledgedProbeIds). NOTIFICATION_HEALTH_CHECK_VERSION is now 2, so stored checks read as out of date until re-run. With no pushSendService, behaviour is unchanged (ps NO_TRY). (`@dereekb/firebase`)
+
+### Adopt
+
+- To send push: list PUSH in userConfigurableDeliveryMethods (or forcedDeliveryMethods) of the template types that should push; wire pushSendService: notificationPushSendService({ context, sender: fcmHttpV1SenderForFirebaseAdminApp(app), baseUrl }) into the app's NotificationSendService factory; add the three device handlers (register/update pass request.auth.uid as actingUid; roles 'update'); schedule cleanupStaleNotificationPushDevices; enable the Cloud Messaging API + Web Push certificate. The browser half ships in a later release. (`@dereekb/firebase`, `@dereekb/firebase-server`)
+- To send push: (1) list PUSH on the template types that should push; (2) wire pushSendService (notificationPushSendService({ context, sender: fcmHttpV1SenderForFirebaseAdminApp(app), baseUrl })) into the app's NotificationSendService factory; (3) add the three NotificationUser device handlers (register/update self-only, remove owner-or-admin); (4) schedule cleanupStaleNotificationPushDevices; (5) complete the per-project console setup (dbx-push-notifications ref, setup doc). The browser half ships in a later release. (`@dereekb/firebase`, `@dereekb/firebase-server`)
+
+### New
+
+- NotificationUser.pd/pdc, Notification.psr, NotificationMessage.pushContent + resolveNotificationMessagePushContent, notificationUser update specifiers registerPushDevice/updatePushDevice/removePushDevice, healthCheck probeTargets/acknowledgedProbeIds, FcmNotificationHealthCheckIssueCode, notificationUsersWithPushDevicesQuery, notificationTemplateTypeInfoSendsPush. (`@dereekb/firebase`)
+- fcmHttpV1Sender / fcmHttpV1SenderForFirebaseAdminApp (FCM HTTP v1 to FIDs with the Admin app credential; no firebase-admin 14 needed). /model: pushSendService, notificationPushSendService, ignoreSendNotificationPushSendService, NotificationServerActions.registerNotificationUserPushDevice/updateNotificationUserPushDevice/removeNotificationUserPushDevice/cleanupStaleNotificationPushDevices. /test: memoryFcmSender. (`@dereekb/firebase-server`)
+- NotificationUser.pd/pdc, Notification.psr, NotificationMessage.pushContent, the registerPushDevice/updatePushDevice/removePushDevice NotificationUser specifiers, healthCheck probeTargets/acknowledgedProbeIds, FcmNotificationHealthCheckIssueCode, notificationUsersWithPushDevicesQuery. (`@dereekb/firebase`)
+- fcmHttpV1Sender / fcmHttpV1SenderForFirebaseAdminApp (FCM HTTP v1 REST sender, FID targets on firebase-admin 13); /model: pushSendService, notificationPushSendService, ignoreSendNotificationPushSendService, the register/update/removeNotificationUserPushDevice actions, cleanupStaleNotificationPushDevices; /test: memoryFcmSender. Agent docs ship as the dbx-push-notifications package ref. (`@dereekb/firebase-server`)
+
+## Migration to v14.32.0 — external connection allowed extra scopes
+
+### Check
+
+- A hand-built UserExternalConnectionResolvedProviderPolicy (a test fake, or a custom UserExternalConnectionProviderPolicyRegistry) must now include allowedExtraScopes ([] keeps today's behavior). A custom OAuth service that implements isReadOnlyScope is now checked against its policy's allowedExtraScopes at startup. (`@dereekb/firebase-server`)
+
+### Adopt
+
+- To let msgraph-cli read Teams channel messages: (1) add allowedExtraScopes: [MICROSOFT_GRAPH_CHANNEL_MESSAGE_READ_SCOPE] (or 'ChannelMessage.Read.All') to the Microsoft provider policy; (2) deploy; (3) only then have a tenant admin grant just that scope organization-wide (packages/microsoft/SETUP.md). Granting first refuses every connect and, after each connection's next token refresh, every mint (403 SCOPE_FORBIDDEN). (`@dereekb/firebase-server`)
+
+### New
+
+- UserExternalConnectionProviderPolicy.allowedExtraScopes: provider scopes the connect's over-grant check ignores and every providerScopes token-mint ceiling counts as inside. For READ-ONLY scopes an organization grants tenant-wide (e.g. Microsoft ChannelMessage.Read.All). Defaults to [] (behavior unchanged). Also new: the optional isReadOnlyScope?() provider hook on AbstractUserExternalConnectionOAuthService, and assertUserExternalConnectionAllowedExtraScopesReadOnly(), which userExternalConnectionOAuthProviderRegistry() runs at startup. (`@dereekb/firebase-server`)
+- isMicrosoftGraphReadOnlyScope(): true for Graph scopes whose operation is Read / ReadBasic / ReadFor… (and the OIDC scopes). The Microsoft OAuth adapter implements isReadOnlyScope with it, so a write-capable Graph scope (ReadWrite, Send, Create, Manage, …) in allowedExtraScopes fails app startup. (`@dereekb/microsoft`, `@dereekb/firebase-server`)
+
+## Migration to v14.32.0 — microsoft planner read
+
+### Check
+
+- MICROSOFT_GRAPH_READ_SCOPES (and so the Read + Write preset) now includes Tasks.Read. Mint ceilings built from the constants widen; existing connections keep minting. Each existing connection must reconnect once at its current level (its preset chip disappears until then), then run `msgraph-cli auth token-source refresh`. Add delegated Tasks.Read to the Entra app's API permissions. (`@dereekb/firebase`, `@dereekb/dbx-firebase`)
+
+### Adopt
+
+- Apps with custom Microsoft presets add Tasks.Read to gain msgraph-cli planner. (`@dereekb/firebase`)
+
+### New
+
+- New graph.planner.api (Planner types, MICROSOFT_GRAPH_PLANNER_READ_SCOPE, isMicrosoftGraphPlannerReadScopeGranted, request builders, listMyPlannerTasks, loadPlannerPlanContext, microsoftGraphPlannerTaskSummary and helpers) and msgraph-cli `planner tasks|task|plans|plan` (read only, Tasks.Read). (`@dereekb/microsoft`)
+
+## Migration to v14.32.0 — Notification SMS allowlist (texts only for SMS-ready template types)
+
+### Required
+
+- List TEXT on every template type that should text: `userConfigurableDeliveryMethods: [...DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS, NotificationDeliveryMethod.TEXT]`. A type that does not list it never texts again. The runtime unlisted-delivery-methods warning and `dbx_notification_m_validate_app` name every type whose factory returns `textContent` without listing TEXT. (`@dereekb/firebase`)
+- A template type with `onlyTextExplicitlyEnabledRecipients: false` that does not list TEXT now throws when the record is built (`assertNotificationTemplateTypeInfo`). (`@dereekb/firebase`)
+- Code that calls `expandNotificationRecipients` directly and expects texts (or push) must pass `templateTypeDeliveryMethods`; unset now means no texts. (`@dereekb/firebase-server`)
+
+### Check
+
+- `DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS` is now `[EMAIL, NOTIFICATION_SUMMARY]`, so lists that spread it lose TEXT. `Notification.ots: false`, `explicitOptInTextSmsSendOnly`, a listed recipient's `st: true` and message-function global recipients no longer text a type that is not SMS-ready; its `ts` ends `NO_TRY`. Stored `st`/`sd` flags are kept and resume texting if the type later lists TEXT. (`@dereekb/firebase`)
+- `gc.tcat` and the opt-in confirmation text only count an opt-in to an SMS-ready type. (`@dereekb/firebase-server`)
+- Settings columns drop methods no shown template type lists. `dbxFirebaseNotificationSettingsDeliveryMethods()` now takes `{ ...config, typeInfos }`, and `cliNotificationDeliveryMethods()` reads the config's `templateTypeInfoRecord`. (`@dereekb/dbx-firebase`, `@dereekb/dbx-cli`)
+- `NOTIFICATION_HEALTH_CHECK_VERSION` is now 3, so stored checks read as out of date until re-run. For TEXT and PUSH the delivery check reports a method the checked types are not sent by as a single SKIPPED finding (`METHOD_DISABLED_FOR_TEMPLATE` with `notSentByTemplateType`, or the new `METHOD_NOT_SENT_BY_ANY_TEMPLATE` for the default type), with no test message. (`@dereekb/firebase`)
+
+### Adopt
+
+- Give each SMS-ready type a short `textContent` with a deep link (Twilio otherwise falls back to `content`). Apps with no SMS-ready type can drop `hiddenDeliveryMethods: [NotificationDeliveryMethod.TEXT]`, since the text column hides itself.
+
+### New
+
+- `notificationTemplateTypeInfoSendsText`, `TEMPLATE_TYPE_ALLOWLISTED_NOTIFICATION_DELIVERY_METHODS`, `applyTemplateTypeAllowlistToNotificationDeliveryMethodDecisions`, `DEFAULT_NOTIFICATION_SETTINGS_DELIVERY_METHOD_COLUMNS`, `notificationSettingsDeliveryMethodColumns`, `KnownNotificationHealthCheckIssueCode.METHOD_NOT_SENT_BY_ANY_TEMPLATE`, the `templateTypes` parameter of `hasNotificationDeliveryMethodOptIn` and the `textTemplateTypes` input of `notificationUserTextOptInConfirmationPhoneNumber`. (`@dereekb/firebase`)
+- Validator rule `NOTIF_TEMPLATE_TEXT_DEFAULT_WITHOUT_TEXT_DELIVERY_METHOD`; the notification validator now reads a spread of `DEFAULT_USER_CONFIGURABLE_NOTIFICATION_DELIVERY_METHODS` as the defaults. (`@dereekb/dbx-cli`)
+
+## Migration to v14.32.0 — list section view
+
+### New
+
+- New dbx-list-section-view / dbx-list-section-list: a dbx-list of collapsible sections whose content is a dbx-injection config (typically an inner dbx-list). Group values ahead of time with dbxListSectionsFactory({ sectionKeysForValue, sectionInfoForKey, contentConfigForSection }); content components read their values with injectDbxListSectionContentContext(). Use [multi]="false" for one open section at a time. (`@dereekb/dbx-web`)
+
+## Migration to v14.32.0 — outlined dbx-list-section-view
+
+### New
+
+- dbx-list-section-list and dbx-list-section-view accept `appearance: 'outlined'`: each section header becomes an outlined, rounded card with a gap between cards, and the expanded content sits below it. The default 'flat' look is unchanged. (`@dereekb/dbx-web`)
+- Section headers take a background from --dbx-list-section-header-background, and the groups of a section's inner list are spaced by --dbx-list-section-group-gap (default --dbx-padding-4); set it to 0 to remove the gap. (`@dereekb/dbx-web`)
+- Sections carry .dbx-list-section-expanded / .dbx-list-section-collapsed. The open header can be styled with --dbx-list-section-header-expanded-background, --dbx-list-section-header-expanded-color and (outlined) --dbx-list-section-header-expanded-outline-color; all default to the regular header styling. (`@dereekb/dbx-web`)
+
+## Migration to v14.32.0 — accordion panel outline
+
+### Check
+
+- dbx-list-accordion-view panels now show a 1px outline ring (--dbx-list-accordion-view-panel-outline-color, default --dbx-divider-color) in both themes, on top of the elevation shadow. Check accordion lists that restyle panel shadows; set the token to transparent for the previous look. (`@dereekb/dbx-web`)
+- dbx-list-accordion-view panels are now flat with a 1px hairline border (--dbx-list-accordion-view-panel-outline-color, default --dbx-divider-color) instead of Material's elevation shadow. Set --dbx-list-accordion-view-panel-elevation to a shadow value (e.g. var(--mat-sys-level2), not `none`) to bring elevation back. Check accordion lists that restyle panel shadows. (`@dereekb/dbx-web`)
+
+## Migration to v14.32.0 — FCM web push client
+
+### Check
+
+- DbxFirebaseAuthService.logOut() is now async: it awaits the registered before-logout hooks, then signs out. Callers that relied on sign-out completing synchronously, and custom fakes of DbxFirebaseAuthService, should await it or return a Promise. (`@dereekb/dbx-firebase`)
+- With push configured, the notification settings show a PUSH column and switch by default; apps that set deliveryMethods or switchableDeliveryMethods explicitly must add PUSH themselves. logOut() now awaits before-logout hooks (capped at 5 s). The delivery check sends probeTargets / acknowledgedProbeIds for PUSH. DbxFirebaseNotificationUserSettingsDeliveryMethodSwitch gains awaitingPushDevice (tests comparing switch objects need it). (`@dereekb/dbx-firebase`)
+
+### Adopt
+
+- To enable web push, add the `assets/dbx-firebase-messaging-sw.js` asset from @dereekb/dbx-firebase at the app root (output '/'), add a no-cache header for /dbx-firebase-messaging-sw.js in firebase.json hosting, and set vapidKey plus notifications.push in the app config. (`@dereekb/dbx-firebase`)
+- To turn on browser push: (1) set firebase.vapidKey per environment from each Firebase project's Web Push certificate; (2) pass push: { optInTemplateTypes, handlers? } to provideDbxFirebaseNotifications, with enabled: false on preview builds; (3) add the asset entry { glob: 'dbx-firebase-messaging-sw.js', input: 'node_modules/@dereekb/dbx-firebase/assets', output: '/' }; (4) add a firebase.json no-cache header for /dbx-firebase-messaging-sw.js; (5) place dbx-firebase-push-notification-enable-button or -prompt at high-intent moments. The server half (pushSendService, the device handlers) must already be wired. See dbx-claude-ref dbx-push-notifications doc client. (`@dereekb/dbx-firebase`)
+
+### New
+
+- New push module: provideDbxFirebaseNotifications({ push }), DbxFirebaseAppOptions.vapidKey, DbxFirebasePushDeviceService, DbxFirebasePushNotificationService, the push enable-button / prompt / device-status / device-list components, and browserAgentInfoLabel(). (`@dereekb/dbx-firebase`, `@dereekb/browser`)
+- Services DbxFirebasePushDeviceService, DbxFirebasePushNotificationService, DbxFirebaseMessagingService; config provideDbxFirebaseNotifications({ push }) and DbxFirebaseAppOptions.vapidKey; components dbx-firebase-push-notification-{item-view,enable-button,prompt,device-status,device-list}; the @dereekb/dbx-firebase/assets/dbx-firebase-messaging-sw.js worker; NotificationUserDocumentStore.registerPushDevice / updatePushDevice / removePushDevice; DbxFirebaseAuthService.registerBeforeLogOutHook. (`@dereekb/dbx-firebase`)
+- browserAgentInfoLabel() builds a readable device label such as 'Chrome on macOS'. (`@dereekb/browser`)
+
+## Migration to v14.32.0 — dev-server Nx state pre-launch
+
+### Check
+
+- A project on the dbx-claude supervisor recipe should replace `serve.preLaunch: ["npx", "nx", "reset", "--onlyWorkspaceData"]` with `["node", "--disable-warning=ExperimentalWarning", "tools/scripts/prepare-container-nx-state.mjs", "--container", "<api>-server"]`. Copy `tools/scripts/prepare-container-nx-state.mjs` from the dbx-components-cli root templates (`setup validate` lists it as missing until then), and make the same swap on `serve-server.sh`'s fallback line. The container trusts the host build's cache only when `nx.json` pins `cacheDirectory` into the checkout, as dbx-components does. Without that pin the script only clears stale task rows. (`@dereekb/dbx-components-cli`)
+- After an Nx upgrade, re-check the `<machine-id>-v<N>.db` naming and the `running_tasks` / `task_invocations` / `cache_outputs` / `task_details` tables `prepare-container-nx-state.mjs` relies on.
+
+## Migration to v14.32.0 — dev-server container Nx state prep
+
+### Adopt
+
+- Projects on the dbx-claude serve supervisor should replace `serve.preLaunch: ["npx", "nx", "reset", "--onlyWorkspaceData"]` with `["node", "--disable-warning=ExperimentalWarning", "tools/scripts/prepare-container-nx-state.mjs", "--container", "<api>-server"]`. Copy `tools/scripts/prepare-container-nx-state.mjs` from the dbx-components-cli root templates (`setup validate` lists it as missing until you do), and make the same swap on `serve-server.sh`'s plain-docker fallback line. The container trusts the host build's cache only when nx.json pins `cacheDirectory` into the checkout; without that pin the script only clears stale task rows. After an Nx upgrade, re-check the `<machine-id>-v<N>.db` naming and the running_tasks / task_invocations / cache_outputs / task_details tables the script relies on. (`@dereekb/dbx-components-cli`)
+
+## Migration to v14.32.0 — firebase auth error codes
+
+### Check
+
+- FirebaseAuthError.code is now FirebaseAuthErrorCode (SuggestedString of known codes) instead of the `${string}/${string}` template literal; code that assigned it to a FirebaseErrorCode-typed value may need a cast. (`@dereekb/firebase`)
+
+### New
+
+- New constants FIREBASE_AUTH_INVALID_CREDENTIAL_ERROR, FIREBASE_AUTH_TOO_MANY_REQUESTS_ERROR, FIREBASE_AUTH_USER_DISABLED_ERROR, FIREBASE_AUTH_INVALID_EMAIL_ERROR and type FirebaseAuthErrorCode; firebaseAuthErrorToReadableError now returns specific messages for them. (`@dereekb/firebase`)
+
+<!-- /migration-notes:14.32.0 -->
+
+<!-- migration-notes:14.31.0 -->
+
+## Migration to v14.31.0 — exactOptionalPropertyTypes support
+
+### Check
+
+- LimitDateTimeInstance.dateRange() no longer includes start/end keys that are undefined; fetchJson request init uses body: null instead of undefined. Check any toStrictEqual assertions on these values. (`@dereekb/util`, `@dereekb/date`)
+- sanitizeDbxDialogContentConfig no longer sets panelClass: undefined when no panelClass is given, so a MAT_DIALOG_DEFAULT_OPTIONS.panelClass now applies to those dialogs. (`@dereekb/dbx-web`)
+- DbxTableViewDelegate.columnFooter is now an optional property instead of an optional method; object-literal delegates are unaffected, class implementations with narrower parameter types may need adjusting. (`@dereekb/dbx-web`)
+- SetOptionsMerge.merge is now optional (`merge?: boolean`) to match the Firestore SDKs; code that relied on it being a required key should still compile. (`@dereekb/firebase`)
+- More values leave a key out instead of setting it to `undefined`: the props of several forge fields, `expiresAt` of `oauthResourceAuthInfoForVerifiedBearer()` and the update `sendNotification` writes. Check any `toStrictEqual` or `in` test on these values. Unset `assets` of an external connection login provider no longer overwrite the registered defaults. (`@dereekb/dbx-form`, `@dereekb/dbx-firebase`, `@dereekb/firebase-server`)
+
+### New
+
+- New util types PartialWithUndefined<T>, DefinedValues<T>, NonNullableValues<T>. filterUndefinedValues() now returns DefinedValues<T> (or NonNullableValues<T> with filterNull=true), and filterFromPOJO(obj) with no config returns DefinedValues<T>. (`@dereekb/util`)
+
+## Migration to v14.31.0 — exactOptionalPropertyTypes
+
+### Check
+
+- `Building<T>` is now `PartialWithUndefined<Configurable<T>>`. In an app with exactOptionalPropertyTypes on, a value typed `Building<T>` no longer assigns to a strict `T`/`Maybe<T>` input (seen as an Angular template error); type it `Configurable<T>` when every key of T is optional. Apps without the flag see no change. (`@dereekb/util`)
+
+### Adopt
+
+- dbx-components now compiles with exactOptionalPropertyTypes. Inbound config/input types accept an explicit `undefined` (`foo?: T | undefined`), except configs the library spreads over defaults, which stay strict on purpose. Apps can enable the flag in tsconfig.base.json; it also silences SonarJS S4782 on `?: Maybe<T>`. Sweep the app with tsc flag ON vs OFF before enabling it. (`@dereekb/util`, `@dereekb/firebase`, `@dereekb/dbx-web`, `@dereekb/dbx-form`, `@dereekb/dbx-firebase`)
+
+## Migration to v14.31.0 — @dereekb/llm pre-release API
+
+### New
+
+- Unreleased package; no consumer has published against it yet. New: defineLlmDecision<I, Q, D> descriptor type, maxOutputTokensByProvider / strategy defaultMaxOutputTokens, hintSchema, describeResponseSchemaHint, decision-request fields E on dispatcher hooks, fastFixMeta on miss rows, resolveLlmDefaultProviderId (/node), LLM_PROVIDER_COMPLETION_ONLY_KEYS, generic mapLlmModelSettings, isLlmSendFailureFinishReason. parseLlmQuotaMaxUsed is exported from the root (not /test); the OpenRouter decision strategy kind is 'openrouter-decisions'. (`@dereekb/llm`)
+
+## Migration to v14.31.0 — llm pre-release API fixes
+
+### New
+
+- @dereekb/llm is unpublished, so no consumer migration is required. New API: the defineLlmDecision descriptor type D, LlmStrategy.defaultMaxOutputTokens with maxOutputTokensByProvider, hintSchema, the dispatcher's describeResponseSchemaHint, the decision-request fields E, fastFixMeta, resolveLlmDefaultProviderId, LLM_PROVIDER_COMPLETION_ONLY_KEYS, a generic mapLlmModelSettings, and isLlmSendFailureFinishReason. The OpenRouter decision kind is 'openrouter-decisions'. (`@dereekb/llm`)
+
+## Migration to v14.31.0 — util extra-set removal
+
+### Check
+
+- @dereekb/util no longer declares extra-set as a peer dependency. An app that imported extra-set directly and relied on util's peer to install it must add extra-set to its own dependencies (pin ~3.2.3, or configure the JSR registry for 3.3+). (`@dereekb/util`)
+
+## Migration to v14.31.0 — pickable maxPicks
+
+### Check
+
+- A pickable chip or list field that already sets `maxPicks` now limits the picks. At the limit the unselected items are disabled, and select-all is hidden while `maxPicks` is below the number of loaded items. (`@dereekb/dbx-form`)
+  - Applies to: apps that set maxPicks on a pickable field
+  - Why: maxPicks was declared before, but never read
+- Pickable fields changed how they write their value: the list keeps picks that the filter hides and values that are not loaded, select-all adds or removes the visible items instead of replacing the value, `asArrayValue: false` renders a single choice, and a refused pick no longer writes the field. (`@dereekb/dbx-form`)
+  - Applies to: apps that use dbxForgePickableChipField or dbxForgePickableListField
+- A test that clicks a pickable chip must click its inner button, or use `MatChipOptionHarness`. The value of a chip or list option is now the item key. (`@dereekb/dbx-form`)
+  - Applies to: apps with specs that click a pickable chip
+- Remove `changeSelectionModeToViewOnDisabled` from pickable field props. It was never read, and it is gone from the type. (`@dereekb/dbx-form`)
+
+### Adopt
+
+- Replace a pick limit built from `sortItems` and `filterSelectedValues` with `maxPicks`. Add `maxLength` (and `validationMessages.maxLength`) to also refuse a longer value. (`@dereekb/dbx-form`)
+  - Applies to: apps that limit the picks of a pickable field themselves
+
+### New
+
+- `maxPicks` on `dbxForgePickableChipField` and `dbxForgePickableListField` limits how many items can be picked. (`@dereekb/dbx-form`)
+
+<!-- /migration-notes:14.31.0 -->
+
 ## Migration to v14.30.x — router-neutral history replace for `DbxRouterService.go()`
 
 ### New

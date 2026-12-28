@@ -21,6 +21,8 @@ const options = {
   extractLicenses: true,
   assets: [
     { glob: 'packages/util/README.md', input: '.', output: '.' },
+    // the migration notes of each release (dbx-claude migration-notes) this package ships
+    { glob: '*.json', input: 'packages/util/migration-notes', output: 'migration-notes' },
     { glob: 'LICENSE', input: '.', output: '.' }
   ]
 };

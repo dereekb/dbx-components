@@ -40,38 +40,74 @@
   }
 
   @each $i, $padding in theming.$padding-map {
+    /// @dbx-utility m#{$i}
+    /// @intent margin on all sides (`margin`) from the spacing scale, step 0 to 5 (forced)
+    /// @role spacing
+    /// @see-also mb#{$i}, mv#{$i}, no-margin
     .dbx-m#{$i} {
       margin: $padding !important;
     }
 
+    /// @dbx-utility mb#{$i}
+    /// @intent bottom margin (`margin-bottom`) from the spacing scale, step 0 to 5 (forced)
+    /// @role spacing
+    /// @see-also m#{$i}, mv#{$i}
     .dbx-mb#{$i} {
       margin-bottom: $padding !important;
     }
 
+    /// @dbx-utility mv#{$i}
+    /// @intent vertical margin, top and bottom (`margin`) from the spacing scale, step 0 to 5 (forced); sets left and right to 0
+    /// @role spacing
+    /// @see-also m#{$i}, mb#{$i}
     .dbx-mv#{$i} {
       margin: $padding 0 !important;
     }
 
+    /// @dbx-utility p#{$i}
+    /// @intent padding on all sides (`padding`) from the spacing scale, step 0 to 5 (forced)
+    /// @role spacing
+    /// @see-also pv#{$i}, pt#{$i}, pb#{$i}, pl#{$i}, pr#{$i}, no-padding
     .dbx-p#{$i} {
       padding: $padding !important;
     }
 
+    /// @dbx-utility pv#{$i}
+    /// @intent vertical padding, top and bottom (`padding`) from the spacing scale, step 0 to 5 (forced); sets left and right to 0
+    /// @role spacing
+    /// @see-also p#{$i}, pt#{$i}, pb#{$i}
     .dbx-pv#{$i} {
       padding: $padding 0 !important;
     }
 
+    /// @dbx-utility pt#{$i}
+    /// @intent top padding (`padding-top`) from the spacing scale, step 0 to 5 (forced)
+    /// @role spacing
+    /// @see-also p#{$i}, pb#{$i}, pv#{$i}
     .dbx-pt#{$i} {
       padding-top: $padding !important;
     }
 
+    /// @dbx-utility pb#{$i}
+    /// @intent bottom padding (`padding-bottom`) from the spacing scale, step 0 to 5 (forced)
+    /// @role spacing
+    /// @see-also p#{$i}, pt#{$i}, pv#{$i}
     .dbx-pb#{$i} {
       padding-bottom: $padding !important;
     }
 
+    /// @dbx-utility pl#{$i}
+    /// @intent left padding (`padding-left`) from the spacing scale, step 0 to 5 (forced)
+    /// @role spacing
+    /// @see-also p#{$i}, pr#{$i}
     .dbx-pl#{$i} {
       padding-left: $padding !important;
     }
 
+    /// @dbx-utility pr#{$i}
+    /// @intent right padding (`padding-right`) from the spacing scale, step 0 to 5 (forced)
+    /// @role spacing
+    /// @see-also p#{$i}, pl#{$i}
     .dbx-pr#{$i} {
       padding-right: $padding !important;
     }
@@ -224,6 +260,10 @@
 }
 
 @mixin define-dbx-color-class($name, $color, $contrast, $swap-bg: false) {
+  /// @dbx-utility #{$name}
+  /// @intent text in a theme color: primary, secondary, tertiary, accent, warn (error), notice, success, ok, grey, disabled or default
+  /// @role text-color
+  /// @see-also #{$name}-bg, color-text, hint
   .dbx-#{$name} {
     #{theming.$dbx-color-var}: #{$color};
     color: #{theming.$dbx-color};
@@ -232,6 +272,11 @@
   $bg-color: if($swap-bg, $contrast, $color);
   $bg-text: if($swap-bg, $color, $contrast);
 
+  /// @dbx-utility #{$name}-bg
+  /// @intent sets the background and contrast text tokens of a theme color (primary, secondary, tertiary, accent, warn, notice, success, ok, grey, disabled or default) for the element and what is inside it
+  /// @role color
+  /// @see-also color-bg, color-tonal, #{$name}
+  /// @anti-use It paints nothing by itself: add `.dbx-color-bg` to paint the background and the text.
   // Token-only: a `-bg` class declares the color tokens but paints nothing.
   // Painting happens via the `.dbx-color-bg` utility or a component's own
   // `.dbx-color`-scoped SCSS reading these tokens.

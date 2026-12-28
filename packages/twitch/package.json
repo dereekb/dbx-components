@@ -1,6 +1,6 @@
 {
   "name": "@dereekb/twitch",
-  "version": "14.36.0",
+  "version": "14.37.0",
   "type": "module",
   "sideEffects": false,
   "bin": {
@@ -22,9 +22,9 @@
     ]
   },
   "peerDependencies": {
-    "@dereekb/date": "14.36.0",
-    "@dereekb/dbx-cli": "14.36.0",
-    "@dereekb/util": "14.36.0",
+    "@dereekb/date": "14.37.0",
+    "@dereekb/dbx-cli": "14.37.0",
+    "@dereekb/util": "14.37.0",
     "@nestjs/common": "^12.6.3",
     "@nestjs/config": "^12.1.1",
     "@twurple/api": "^8.2.0",

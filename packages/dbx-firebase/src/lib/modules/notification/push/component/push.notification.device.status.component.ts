@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { DbxButtonComponent, DbxButtonSpacerDirective } from '@dereekb/dbx-web';
+import { DbxButtonComponent } from '@dereekb/dbx-web';
 import { type NotificationTemplateType } from '@dereekb/firebase';
 import { type Maybe } from '@dereekb/util';
 import { type DbxFirebasePushPlacement } from '../push.analytics';
@@ -17,11 +17,11 @@ import { DbxFirebasePushNotificationEnableButtonComponent } from './push.notific
         @switch (state.type) {
           @case ('registered') {
             <p class="dbx-small">Push notifications are on for this browser ({{ state.label }}).</p>
-            <dbx-button [stroked]="true" icon="send" text="Send test" [working]="testWorkingSignal()" (buttonClick)="sendTest()"></dbx-button>
-            <dbx-button-spacer></dbx-button-spacer>
-            <dbx-firebase-push-notification-enable-button [placement]="placement()" [optInTemplateTypes]="optInTemplateTypes()" reconfigureText="Reconfigure"></dbx-firebase-push-notification-enable-button>
-            <dbx-button-spacer></dbx-button-spacer>
-            <dbx-button icon="notifications_off" text="Turn off" [working]="state.working" (buttonClick)="disable()"></dbx-button>
+            <div class="dbx-button-wrap-group">
+              <dbx-button [stroked]="true" icon="send" text="Send test" [working]="testWorkingSignal()" (buttonClick)="sendTest()"></dbx-button>
+              <dbx-firebase-push-notification-enable-button class="dbx-iblock dbx-pr2 dbx-pb2" [placement]="placement()" [optInTemplateTypes]="optInTemplateTypes()" reconfigureText="Reconfigure"></dbx-firebase-push-notification-enable-button>
+              <dbx-button icon="notifications_off" text="Turn off" [working]="state.working" (buttonClick)="disable()"></dbx-button>
+            </div>
             @if (testMessageSignal(); as testMessage) {
               <p class="dbx-hint dbx-small">{{ testMessage }}</p>
             }
@@ -39,7 +39,7 @@ import { DbxFirebasePushNotificationEnableButtonComponent } from './push.notific
       </div>
     }
   `,
-  imports: [DbxButtonComponent, DbxButtonSpacerDirective, DbxFirebasePushNotificationEnableButtonComponent],
+  imports: [DbxButtonComponent, DbxFirebasePushNotificationEnableButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true
 })

@@ -3,6 +3,7 @@ export * from './action.handler';
 export * from './action.holder';
 export * from './action.machine';
 export * from './action.module';
+export * from './action.observer';
 export * from './action.reference';
 export * from './action.store.source';
 export * from './action.store.source.provide';

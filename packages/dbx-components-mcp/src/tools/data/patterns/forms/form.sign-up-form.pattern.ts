@@ -13,8 +13,9 @@ const signUpFields = dbxForgeUsernamePasswordLoginFields({
   verifyPassword: true
 });`,
     full: `import { dbxForgeUsernamePasswordLoginFields } from '@dereekb/dbx-form';
+import { type FormConfig } from '@ng-forge/dynamic-forms';
 
-export const signUpFormConfig: FormConfig<SignUpValue> = {
+export const signUpFormConfig: FormConfig = {
   fields: dbxForgeUsernamePasswordLoginFields({
     username: 'email',
     password: { required: true },

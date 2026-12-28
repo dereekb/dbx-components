@@ -323,7 +323,7 @@
       "selector": "dbx-action,[dbxAction]",
       "className": "DbxActionDirective",
       "module": "@dereekb/dbx-core",
-      "description": "Core directive that creates and provides an action context for its host element and descendants.\n\nThis is the root of the action system in templates. It creates an {@link ActionContextStore}\nand provides it (along with the related source tokens) via Angular's dependency injection,\nmaking the action lifecycle available to all child action directives.\n\nIf a {@link SecondaryActionContextStoreSource} is available on the host, the directive will\nreuse that store instead of creating its own, enabling action context forwarding.\n\nOn destruction, the directive coordinates cleanup through a {@link LockSet} to ensure\nin-flight operations complete before the store is torn down.",
+      "description": "Core directive that creates and provides an action context for its host element and descendants.\n\nThis is the root of the action system in templates. It creates an {@link ActionContextStore}\nand provides it (along with the related source tokens) via Angular's dependency injection,\nmaking the action lifecycle available to all child action directives.\n\nIf a {@link SecondaryActionContextStoreSource} is available on the host, the directive will\nreuse that store instead of creating its own, enabling action context forwarding.\n\nOn destruction, the directive coordinates cleanup through a {@link LockSet} to ensure\nin-flight operations complete before the store is torn down.\n\nA {@link DbxActionContextObserver} around the element is told of the action. It is optional.",
       "skillRefs": [
         "dbx__ref__dbx-component-patterns"
       ],

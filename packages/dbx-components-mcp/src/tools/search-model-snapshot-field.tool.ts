@@ -16,6 +16,7 @@ import type { Tool } from '@modelcontextprotocol/server';
 import type { ModelSnapshotFieldEntryInfo, ModelSnapshotFieldRegistry } from '@dereekb/dbx-cli';
 import { DEFAULT_CATALOG_LIMIT, MAX_CATALOG_LIMIT, buildCatalogSearchInputSchema, formatCatalogSearchResults, scoreCatalogEntryToken } from './_search/catalog-search.js';
 import { runSearchTool } from './_search/score.js';
+import { catalogEntryId } from './_catalog/catalog-entry.js';
 import { resolveSnapshotFieldTopicAlias } from './snapshot-field-alias-resolver.js';
 import { type DbxTool, type ToolResult } from './types.js';
 
@@ -95,6 +96,7 @@ export function createSearchModelSnapshotFieldTool(config: CreateSearchModelSnap
     return runSearchTool<ModelSnapshotFieldEntryInfo>(
       {
         entries,
+        entryId: (entry) => catalogEntryId('model-snapshot-field', entry.slug),
         defaultLimit: DEFAULT_CATALOG_LIMIT,
         maxLimit: MAX_CATALOG_LIMIT,
         aliasResolver: resolveSnapshotFieldTopicAlias,

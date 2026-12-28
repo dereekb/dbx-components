@@ -14,6 +14,9 @@ import type { Tool } from '@modelcontextprotocol/server';
 import { type } from 'arktype';
 import { type Maybe } from '@dereekb/util';
 import { UI_COMPONENT_CATEGORIES, UI_COMPONENT_KINDS, type UiComponentCategoryValue, type UiComponentEntry, type UiComponentRegistry } from '@dereekb/dbx-cli';
+import { createCatalogEntry, type DbxCatalog } from './_catalog/catalog.js';
+import { catalogEntryId } from './_catalog/catalog-entry.js';
+import { lookupCatalogOutcome, type GroupedLookupMatch } from './_lookup.factory.js';
 import { toolError, type DbxTool, type ToolResult } from './types.js';
 
 // MARK: Tool advertisement
@@ -71,11 +74,7 @@ function parseLookupUiArgs(raw: unknown): ParsedLookupUiArgs {
 }
 
 // MARK: Resolution
-type LookupUiMatch =
-  | { readonly kind: 'single'; readonly entry: UiComponentEntry }
-  | { readonly kind: 'group'; readonly title: string; readonly entries: readonly UiComponentEntry[] }
-  | { readonly kind: 'catalog' }
-  | { readonly kind: 'not-found'; readonly normalized: string; readonly candidates: readonly UiComponentEntry[] };
+type LookupUiMatch = GroupedLookupMatch<UiComponentEntry>;
 
 function isCategory(value: string): value is UiComponentCategoryValue {
   return UI_COMPONENT_CATEGORIES.includes(value as UiComponentCategoryValue);
@@ -341,6 +340,24 @@ function formatNotFound(normalized: string, candidates: readonly UiComponentEntr
   return lines.join('\n');
 }
 
+// MARK: Catalog
+/**
+ * Lists the UI components for `dbx_search` and `dbx_get`.
+ *
+ * @param registry - The registry to read.
+ * @returns The `ui` catalog.
+ *
+ * @__NO_SIDE_EFFECTS__
+ */
+export function createUiCatalog(registry: UiComponentRegistry): DbxCatalog {
+  return {
+    name: 'ui',
+    title: 'UI components',
+    tool: 'dbx_ui_search',
+    load: async () => registry.all.map((entry) => createCatalogEntry({ catalog: 'ui', key: entry.slug, name: entry.className, description: entry.description, aliases: [entry.selector], tags: [entry.category, entry.kind], origin: entry.module, render: () => formatEntry(entry, 'full') }))
+  };
+}
+
 // MARK: Tool factory
 /**
  * Input to {@link createLookupUiTool}.
@@ -386,7 +403,8 @@ export function createLookupUiTool(input: CreateLookupUiToolInput): DbxTool {
           text = formatNotFound(match.normalized, match.candidates);
           break;
       }
-      result = { content: [{ type: 'text', text }] };
+      const catalog = lookupCatalogOutcome({ match, entries: registry.all, entryId: (entry) => catalogEntryId('ui', entry.slug), topic: args.topic });
+      result = { content: [{ type: 'text', text }], catalog };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       result = toolError(message);

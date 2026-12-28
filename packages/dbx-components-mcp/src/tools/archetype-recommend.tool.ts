@@ -90,7 +90,7 @@ const DBX_MODEL_ARCHETYPE_RECOMMEND_TOOL: Tool = {
   description: [
     'Given a structured questionnaire describing a proposed Firestore model, returns the best-matching archetype, its derived axis values, the implied `collectionKind`, peer models that already use the archetype, and the alternatives considered.',
     '',
-    'Use during the design phase (Phase 2 of `dbx__guide__design-models`), BEFORE scaffolding the model files. Pair with `dbx_model_archetype_lookup` to browse the catalog and `dbx_model_archetype_search` to find more peers.',
+    'Use while designing the model (see the `dbx-design-models` guide), BEFORE scaffolding the model files. Answer a no with `false` instead of leaving it out: unanswered dimensions rule nothing out. Pair with `dbx_model_archetype_lookup` to browse the catalog and `dbx_model_archetype_search` to find more peers.',
     '',
     'Optional inputs:',
     '  • `scope`: `"all"` (default), `"upstream"`, or `"downstream"` for the peer-model search.',

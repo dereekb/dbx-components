@@ -18,6 +18,9 @@ import { type } from 'arktype';
 import { FORM_TIER_ORDER, type FormFieldInfo, type FormTier, type ForgeFieldRegistry } from '@dereekb/dbx-cli';
 import { resolveTopicAlias } from './form-alias-resolver.js';
 import { formatFormFieldEntry, formatFormFieldGroup } from './form-lookup.formatter.js';
+import { createCatalogEntry, type DbxCatalog } from './_catalog/catalog.js';
+import { catalogEntryId } from './_catalog/catalog-entry.js';
+import { lookupCatalogOutcome, type GroupedLookupMatch } from './_lookup.factory.js';
 import { toolError, type DbxTool, type ToolResult } from './types.js';
 
 // MARK: Tool registry
@@ -85,7 +88,7 @@ function parseLookupFormArgs(raw: unknown): { readonly topic: string; readonly d
 }
 
 // MARK: Resolution
-type LookupFormMatch = { readonly kind: 'single'; readonly field: FormFieldInfo } | { readonly kind: 'group'; readonly title: string; readonly fields: readonly FormFieldInfo[] } | { readonly kind: 'catalog' } | { readonly kind: 'not-found'; readonly normalized: string; readonly candidates: readonly FormFieldInfo[] };
+type LookupFormMatch = GroupedLookupMatch<FormFieldInfo>;
 
 function resolveCatalogTopic(lowered: string): LookupFormMatch | undefined {
   return lowered === 'list' || lowered === 'catalog' || lowered === 'all' ? { kind: 'catalog' } : undefined;
@@ -129,22 +132,22 @@ export function createLookupFormTool(config: CreateLookupFormToolConfig): DbxToo
   }
 
   function resolveTierTopic(lowered: string): LookupFormMatch | undefined {
-    return FORM_TIER_ORDER.includes(lowered as FormTier) ? { kind: 'group', title: `Form entries: tier = ${lowered}`, fields: registry.findByTier(lowered as FormTier) } : undefined;
+    return FORM_TIER_ORDER.includes(lowered as FormTier) ? { kind: 'group', title: `Form entries: tier = ${lowered}`, entries: registry.findByTier(lowered as FormTier) } : undefined;
   }
 
   function resolveDirectFieldTopic(rawTopic: string, lowered: string): LookupFormMatch | undefined {
     const directHit = findField(rawTopic) ?? findField(lowered);
-    return directHit ? { kind: 'single', field: directHit } : undefined;
+    return directHit ? { kind: 'single', entry: directHit } : undefined;
   }
 
   function resolveAliasFieldTopic(aliased: string, lowered: string): LookupFormMatch | undefined {
     const aliasHit = aliased === lowered ? undefined : findField(aliased);
-    return aliasHit ? { kind: 'single', field: aliasHit } : undefined;
+    return aliasHit ? { kind: 'single', entry: aliasHit } : undefined;
   }
 
   function resolveProducesTopic(rawTopic: string): LookupFormMatch | undefined {
     const produces = findProducesMatch(rawTopic);
-    return produces ? { kind: 'group', title: `Form entries producing \`${produces}\``, fields: registry.findByProduces(produces) } : undefined;
+    return produces ? { kind: 'group', title: `Form entries producing \`${produces}\``, entries: registry.findByProduces(produces) } : undefined;
   }
 
   /**
@@ -237,16 +240,17 @@ export function createLookupFormTool(config: CreateLookupFormToolConfig): DbxToo
           text = formatCatalog();
           break;
         case 'single':
-          text = formatFormFieldEntry(match.field, args.depth);
+          text = formatFormFieldEntry(match.entry, args.depth);
           break;
         case 'group':
-          text = formatFormFieldGroup(match.fields, match.title);
+          text = formatFormFieldGroup(match.entries, match.title);
           break;
         case 'not-found':
           text = formatNotFound(match.normalized, match.candidates);
           break;
       }
-      result = { content: [{ type: 'text', text }] };
+      const catalog = lookupCatalogOutcome({ match, entries: registry.all, entryId: (field) => catalogEntryId('form', field.slug), topic: args.topic });
+      result = { content: [{ type: 'text', text }], catalog };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       result = toolError(message);
@@ -259,4 +263,23 @@ export function createLookupFormTool(config: CreateLookupFormToolConfig): DbxToo
     run
   };
   return tool;
+}
+
+// MARK: Catalog
+/**
+ * Lists the form fields for `dbx_search` and `dbx_get`.
+ *
+ * @param registry - The registry to read.
+ * @returns The `form` catalog.
+ *
+ * @__NO_SIDE_EFFECTS__
+ */
+export function createFormCatalog(registry: ForgeFieldRegistry): DbxCatalog {
+  return {
+    name: 'form',
+    title: 'Form fields',
+    tool: 'dbx_form_search',
+    aliasOf: resolveTopicAlias,
+    load: async () => registry.all.map((entry) => createCatalogEntry({ catalog: 'form', key: entry.slug, name: entry.factoryName, description: entry.description, tags: [entry.tier, entry.produces], render: () => formatFormFieldEntry(entry, 'full') }))
+  };
 }

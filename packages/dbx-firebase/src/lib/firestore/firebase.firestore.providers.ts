@@ -2,6 +2,7 @@ import { type EnvironmentProviders, makeEnvironmentProviders, type Provider } fr
 import {
   CalendarFirestoreCollections,
   clientFirebaseFirestoreContextFactory,
+  EditorTabFirestoreCollections,
   type FirestoreContext,
   type FirestoreContextCacheFactory,
   FormSpaceFirestoreCollections,
@@ -112,6 +113,21 @@ export function provideNoteTreeFirestoreCollections(appCollection: NoteTreeFires
 }
 
 /**
+ * Provider factory for the EditorTabFirestoreCollections.
+ *
+ * @param appCollection - The app collection class to use.
+ * @returns Provider factory for the EditorTabFirestoreCollections.
+ * @throws {Error} When `appCollection` does not expose an `editorTabUserCollection`.
+ */
+export function provideEditorTabFirestoreCollections(appCollection: EditorTabFirestoreCollections): EditorTabFirestoreCollections {
+  if (!appCollection.editorTabUserCollection) {
+    throw new Error(`EditorTabFirestoreCollections could not be provided using the app's app collection. Set provideEditorTabFirestoreCollections to false in DbxFirebaseFirestoreCollectionModuleConfig to prevent auto-initialization, or update your app's collection class to implement EditorTabFirestoreCollections.`);
+  }
+
+  return appCollection;
+}
+
+/**
  * Configuration for provideDbxFirestoreCollection().
  */
 export interface ProvideDbxFirebaseFirestoreCollectionConfig<T> {
@@ -159,6 +175,12 @@ export interface ProvideDbxFirebaseFirestoreCollectionConfig<T> {
    * False by default.
    */
   readonly provideNoteTreeFirestoreCollections?: boolean;
+  /**
+   * Whether or not to provide the EditorTabFirestoreCollections, which `dbxFirebaseEditorTabLink()` of `@dereekb/dbx-firebase/editor` needs.
+   *
+   * False by default.
+   */
+  readonly provideEditorTabFirestoreCollections?: boolean;
   /**
    * Optional cache factory to enable collection-level caching.
    *
@@ -248,6 +270,14 @@ export function provideDbxFirestoreCollection<T>(config: ProvideDbxFirebaseFires
     providers.push({
       provide: NoteTreeFirestoreCollections,
       useFactory: provideNoteTreeFirestoreCollections,
+      deps: [config.appCollectionClass]
+    });
+  }
+
+  if (config.provideEditorTabFirestoreCollections) {
+    providers.push({
+      provide: EditorTabFirestoreCollections,
+      useFactory: provideEditorTabFirestoreCollections,
       deps: [config.appCollectionClass]
     });
   }

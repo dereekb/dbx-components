@@ -15,6 +15,7 @@
 import type { Tool } from '@modelcontextprotocol/server';
 import type { ModelFirebaseIndexEntryInfo, ModelFirebaseIndexRegistry } from '@dereekb/dbx-cli/firestore-indexes';
 import { runSearchTool, type QueryToken, type SearchHit } from './_search/score.js';
+import { catalogEntryId } from './_catalog/catalog-entry.js';
 import { type DbxTool, type ToolResult } from './types.js';
 
 const DEFAULT_LIMIT = 10;
@@ -272,6 +273,7 @@ export function createSearchModelFirebaseIndexTool(config: CreateSearchModelFire
     return runSearchTool<ModelFirebaseIndexEntryInfo>(
       {
         entries,
+        entryId: (entry) => catalogEntryId('model-firebase-index', entry.slug),
         defaultLimit: DEFAULT_LIMIT,
         maxLimit: MAX_LIMIT,
         tokenMatchMode: 'any',

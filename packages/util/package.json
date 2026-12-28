@@ -1,8 +1,11 @@
 {
   "name": "@dereekb/util",
-  "version": "14.36.0",
+  "version": "14.37.0",
   "type": "module",
   "sideEffects": false,
+  "dbxClaude": {
+    "migrationNotes": "migration-notes"
+  },
   "exports": {
     "./test": {
       "types": "./test/index.d.ts",
@@ -18,6 +21,11 @@
       "types": "./oidc/index.d.ts",
       "import": "./oidc/index.esm.js",
       "default": "./oidc/index.esm.js"
+    },
+    "./editor-tab": {
+      "types": "./editor-tab/index.d.ts",
+      "import": "./editor-tab/index.esm.js",
+      "default": "./editor-tab/index.esm.js"
     },
     "./eslint": {
       "types": "./eslint/index.d.ts",

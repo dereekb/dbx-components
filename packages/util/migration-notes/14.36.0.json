@@ -1,0 +1,559 @@
+{
+  "schema": 1,
+  "upstream": "dbx-components",
+  "version": "14.36.0",
+  "from": "v14.35.1-dev",
+  "to": "v14.36.0-dev",
+  "notes": [
+    {
+      "id": "14.36.0/notetree/new",
+      "kind": "new",
+      "feature": "NoteTree",
+      "packages": ["@dereekb/firebase"],
+      "note": "New generic NoteTree model for sparse, access-controlled notes on arbitrary subjects under an owner: nt/ntp/ntn collections, NoteTreeConfig registry (appNoteTreeConfigService), period codec and expandNoteTreePeriod decoder, query factories, and noteTreeNote CRUD params. Apps add NoteTreeFirestoreCollections and roleMapForModel factories for noteTree/noteTreePeriod/noteTreeNote to adopt it.",
+      "commits": ["46a84b676"],
+      "source": "session"
+    },
+    {
+      "id": "14.36.0/notetree/new-2",
+      "kind": "new",
+      "feature": "NoteTree",
+      "packages": ["@dereekb/firebase-server"],
+      "note": "NoteTreeServerActions + appNoteTreeModuleMetadata({ dependencyModule, noteTreeConfigs, noteTreeServerConfigsFactory }); bind BASE_NOTE_TREE_SERVER_ACTION_CONTEXT_TOKEN and supply loadOwner/loadSubject hooks per tree. prepareNoteTreeNoteWriteInTransaction composes a note write into an app transaction (run initializeNoteTree first).",
+      "commits": ["46a84b676"],
+      "source": "session"
+    },
+    {
+      "id": "14.36.0/notetree/new-3",
+      "kind": "new",
+      "feature": "NoteTree",
+      "packages": ["@dereekb/firebase"],
+      "note": "describeNoteTreeFirestoreRulesTests({ f, readableOwnerKey, unreadableOwnerKey, subjectKeyForOwner, seedAccessDocuments, groupKeyForOwner?, rejectedNoteTreeIds?, adminToken? }) checks an app's nt/ntp/ntn rules inside a firestoreRulesTestBuilder suite.",
+      "commits": ["46a84b676"],
+      "source": "session"
+    },
+    {
+      "id": "14.36.0/notetree-sparse-access-controlled-notes/new",
+      "kind": "new",
+      "feature": "NoteTree sparse access-controlled notes",
+      "packages": ["@dereekb/firebase", "@dereekb/firebase-server"],
+      "note": "Apps can add a NoteTree: define a NoteTreeConfig in their -firebase component, add the three @dbxModelServiceFactory factories, register appNoteTreeModuleMetadata in the api, add noteTreeNote create/update/delete callables, copy the NoteTree firestore.rules block and the ntn.b / ntp.g / ntp.k index exemptions into firestore.indexes.json. See the demo-api / demo-firebase notetree folders.",
+      "commits": ["88bb2803e"],
+      "source": "session"
+    },
+    {
+      "id": "14.36.0/openrouter-template-scripts-with-await/adopt",
+      "kind": "adopt",
+      "feature": "openrouter template scripts with await",
+      "packages": ["@dereekb/openrouter"],
+      "note": "Template scripts and accessors that `await` now compile in the published build. Apps that avoided accessors because of the `await is only valid in async functions` error can move async data loading behind accessors. They should also flip any spec that pinned that error.",
+      "appliesWhen": "apps that compile openrouter template scripts",
+      "detect": {
+        "applies": [
+          {
+            "files": "**/*.ts",
+            "match": "compileOpenRouterTemplateScript|openRouterTemplateType[<(]"
+          }
+        ],
+        "needed": [
+          {
+            "files": "**/*.spec.ts",
+            "match": "await is only valid"
+          }
+        ]
+      },
+      "commits": ["2abdeac2f"],
+      "source": "session"
+    },
+    {
+      "id": "14.36.0/notetree-client-module/new",
+      "kind": "new",
+      "feature": "NoteTree client module",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "@dereekb/dbx-firebase now exports NoteTreeDocumentStore, NoteTreePeriodDocumentStore, NoteTreePeriodCollectionStore, NoteTreeNoteDocumentStore, NoteTreeNoteCollectionStore and their directives, provideDbxFirebaseNoteTreeConfigService({ service | configs }), and a provideNoteTreeFirestoreCollections flag on provideDbxFirestoreCollection (false by default). Apps using NoteTree set the flag and implement NoteTreeFirestoreCollections on their collections class.",
+      "commits": ["e32ab3e7e"],
+      "source": "session"
+    },
+    {
+      "id": "14.36.0/lint-cache-inferred-lint-targets/check",
+      "kind": "check",
+      "feature": "lint-cache inferred lint targets",
+      "packages": ["@dereekb/dbx-cli"],
+      "note": "On Nx 24, `dbx-cli-lint-cache build-many` now also lints projects whose `lint` target is only inferred (no `lint` key in `project.json`). Projects that were silently skipped can report errors for the first time, so run it once after upgrading and fix what it finds.",
+      "commits": ["80098c077"],
+      "source": "session"
+    },
+    {
+      "id": "14.36.0/authroles-plain-string-roles/adopt",
+      "kind": "adopt",
+      "feature": "authRoles plain string roles",
+      "packages": ["@dereekb/dbx-core"],
+      "note": "A state's authRoles can now be a plain role string or an array of them (authRoles: ['onboarded']), as documented. Apps that wrapped a single role as [{ authRoles: [ROLE], authRolesMode: 'all' }] to work around the bug can go back to the plain string form. Guards that use config objects with arrays behave as before.",
+      "commits": ["f1e55e0be"],
+      "source": "session"
+    },
+    {
+      "id": "14.36.0/app-cli-startup-time/adopt",
+      "kind": "adopt",
+      "feature": "app CLI startup time",
+      "packages": ["@dereekb/dbx-cli"],
+      "note": "Set `thirdParty: true` on an app CLI's @nx/esbuild:esbuild target if it is still false and the CLI reaches date-fns (through @dereekb/date or @dereekb/firebase). Left external, date-fns costs about 2 s of CPU on every command under Node 24. If esbuild reports unresolved optional oxfmt plugins, copy the `external` list from apps/demo-cli/project.json. No export or runtime behaviour changed.",
+      "appliesWhen": "apps with a CLI built by @nx/esbuild:esbuild",
+      "why": "date-fns left external costs about 2 s of CPU on every command",
+      "detect": {
+        "applies": [
+          {
+            "files": "apps/*-cli/project.json"
+          }
+        ],
+        "needed": [
+          {
+            "files": "apps/*-cli/project.json",
+            "match": "\"thirdParty\":\\s*false"
+          }
+        ]
+      },
+      "commits": ["8c69f9361"],
+      "source": "session"
+    },
+    {
+      "id": "14.36.0/vapi-webhook-verification/check",
+      "kind": "check",
+      "feature": "Vapi webhook verification",
+      "packages": ["@dereekb/nestjs"],
+      "note": "An app that sets VAPI_AI_WEBHOOK_SECRET_VERIFICATION_TYPE to anything but hmac, secret or none, or sets secret without VAPI_AI_WEBHOOK_SECRET_TOKEN, no longer starts.",
+      "commits": ["179ced044"],
+      "source": "session"
+    },
+    {
+      "id": "14.36.0/setup-cli-env-keys/adopt",
+      "kind": "adopt",
+      "feature": "setup CLI env keys",
+      "packages": ["@dereekb/dbx-components-cli"],
+      "note": "A project scaffolded with the CLI up to v14.35.1 has placeholder keys in .env for services it does not use, and make-env.js rejects each one on a staging or prod build. Delete the keys no module in the project reads.",
+      "commits": ["fae1c9bec"],
+      "source": "session"
+    },
+    {
+      "id": "14.36.0/setup-cli-services-json/adopt",
+      "kind": "adopt",
+      "feature": "setup CLI services.json",
+      "packages": ["@dereekb/dbx-components-cli"],
+      "note": "A project that already has the dbx-claude add-on can get .dbx-claude/services.json with `dbx-components-cli setup addon dbx-claude --skip-scaffold`. An existing file is left as it is.",
+      "appliesWhen": "projects with the dbx-claude add-on",
+      "detect": {
+        "applies": [
+          {
+            "files": ".dbx-claude/dbx-claude.json"
+          }
+        ],
+        "done": [
+          {
+            "files": ".dbx-claude/services.json"
+          }
+        ]
+      },
+      "commits": ["fae1c9bec"],
+      "source": "session"
+    },
+    {
+      "id": "14.36.0/setup-cli-keeps-env-files/new",
+      "kind": "new",
+      "feature": "setup CLI keeps env files",
+      "packages": ["@dereekb/dbx-components-cli"],
+      "note": "Re-running `setup root` keeps an existing .env, .env.local, .env.prod and .env.staging. To get the template version of one, delete the file first.",
+      "commits": ["fae1c9bec"],
+      "source": "session"
+    },
+    {
+      "id": "14.36.0/service-definition-missing-value-fields/adopt",
+      "kind": "adopt",
+      "feature": "service definition missing-value fields",
+      "note": "With a dbx-claude that has `services status`, run it to see which missing keys stop the app and the value that starts it. Older versions ignore the new fields with an info finding. An app that reads a package's key with its own factory should override that item in its .dbx-claude/services.json.",
+      "commits": ["0617d9403"],
+      "source": "session"
+    },
+    {
+      "id": "14.36.0/dev-function-off-in-production/check",
+      "kind": "check",
+      "feature": "dev function off in production",
+      "packages": ["@dereekb/dbx-firebase"],
+      "note": "provideDbxFirebaseDevelopment() starts the development scheduler only when `enabled` is true. An app that omitted `enabled` and relied on the scheduler must now pass `enabled: true` for local builds.",
+      "commits": ["38ffe3ae7"],
+      "source": "session"
+    },
+    {
+      "id": "14.36.0/dev-function-off-in-production/check-2",
+      "kind": "check",
+      "feature": "dev function off in production",
+      "packages": ["@dereekb/firebase-server"],
+      "note": "`disableDevelopmentScheduleFunction` on firebaseServerDevFunctions() was inverted. `true` now removes the schedule runner and `false` keeps it; swap the value if an app worked around the old behavior.",
+      "commits": ["38ffe3ae7"],
+      "source": "session"
+    },
+    {
+      "id": "14.36.0/dev-function-off-in-production/adopt",
+      "kind": "adopt",
+      "feature": "dev function off in production",
+      "packages": ["@dereekb/firebase-server"],
+      "note": "Pass `enabled: !environment.production` to firebaseServerDevFunctions() in the API's main.ts. An enabled `dev` accepts any signed-in user and can run the scheduled functions. Apps scaffolded before this change have `enabled: true`.",
+      "commits": ["38ffe3ae7"],
+      "source": "session"
+    },
+    {
+      "id": "14.36.0/signed-upload-size-limit/required",
+      "kind": "required",
+      "feature": "signed upload size limit",
+      "packages": ["@dereekb/firebase", "@dereekb/firebase-server"],
+      "note": "createStorageFileSignedUploadUrl now signs `x-goog-content-length-range` as well as `content-type`. A client that PUTs with only the Content-Type header is refused: send every entry of the result's `requiredHeaders` with its exact value. Update any app text that tells callers to send only the content type, or that does not mention the headers.",
+      "appliesWhen": "apps that call createStorageFileSignedUploadUrl",
+      "detect": {
+        "applies": [
+          {
+            "files": "**/*.ts",
+            "match": "\\bcreateStorageFileSignedUploadUrl\\b"
+          }
+        ]
+      },
+      "commits": ["8f7c0331c"],
+      "source": "session"
+    },
+    {
+      "id": "14.36.0/signed-upload-size-limit/check",
+      "kind": "check",
+      "feature": "signed upload size limit",
+      "packages": ["@dereekb/firebase-server"],
+      "note": "If a browser PUTs to a signed upload URL, the bucket's CORS configuration must allow the PUT method and list `content-type` and `x-goog-content-length-range` under `responseHeader`, or the preflight request fails. Server, CLI and MCP callers are not affected.",
+      "commits": ["8f7c0331c"],
+      "source": "session"
+    },
+    {
+      "id": "14.36.0/signed-upload-size-limit/adopt",
+      "kind": "adopt",
+      "feature": "signed upload size limit",
+      "packages": ["@dereekb/firebase-server"],
+      "note": "Set `uploadPolicy: <the purpose's StorageFilePurposeUploadPolicy>` on each StorageFileInitializeFromUploadServiceInitializer that loads the file. The upload service then compares the stored file's size with `maxFileSizeBytes` first, and refuses and DELETES a larger upload without loading it. Before turning it on, check that storage.rules does not allow a larger size than the policy for the same path.",
+      "appliesWhen": "apps with a StorageFile upload initializer",
+      "why": "without a policy, a file of any size is loaded",
+      "detect": {
+        "applies": [
+          {
+            "files": "**/*.ts",
+            "match": "StorageFileInitializeFromUploadServiceInitializer\\b"
+          }
+        ],
+        "needed": [
+          {
+            "files": ["**/*.ts", "!**/*.spec.ts"],
+            "match": ":\\s*StorageFileInitializeFromUploadServiceInitializer\\s*=\\s*\\{(?:(?!uploadPolicy)[\\s\\S])*?\\binitialize\\b"
+          }
+        ]
+      },
+      "commits": ["8f7c0331c"],
+      "source": "session"
+    },
+    {
+      "id": "14.36.0/upload-initializer-uploadpolicy-lint-rule/check",
+      "kind": "check",
+      "feature": "upload initializer uploadPolicy lint rule",
+      "packages": ["@dereekb/dbx-cli", "@dereekb/dbx-components-mcp"],
+      "note": "`dbx_storagefile_m_validate_app` now warns with `STORAGEFILE_UPLOAD_INITIALIZER_POLICY_MISSING` for an initializer with no `uploadPolicy`. It is a warning, so `dbx_app_validate` does not fail on it.",
+      "commits": ["788584ef3"],
+      "source": "session"
+    },
+    {
+      "id": "14.36.0/upload-initializer-uploadpolicy-lint-rule/adopt",
+      "kind": "adopt",
+      "feature": "upload initializer uploadPolicy lint rule",
+      "packages": ["@dereekb/firebase", "@dereekb/firebase-server"],
+      "note": "Add `'dereekb-firebase/require-upload-policy-for-storagefile-initializer': 'error'` to the app's `eslint.config.mjs`, then set `uploadPolicy` on each `StorageFileInitializeFromUploadServiceInitializer` it reports: the purpose's `<NAME>_UPLOAD_POLICY`, or `null` when no limit is wanted or `initialize()` checks the size itself. Without a policy the upload service passes a file of any size to `initialize()`.",
+      "appliesWhen": "apps with a StorageFile upload initializer",
+      "detect": {
+        "applies": [
+          {
+            "files": "**/*.ts",
+            "match": "StorageFileInitializeFromUploadServiceInitializer\\b"
+          }
+        ],
+        "needed": [
+          {
+            "files": "eslint.config.*",
+            "match": "require-upload-policy-for-storagefile-initializer",
+            "absent": true
+          }
+        ]
+      },
+      "commits": ["788584ef3"],
+      "source": "session"
+    },
+    {
+      "id": "14.36.0/make-env-js-generated-secrets/adopt",
+      "kind": "adopt",
+      "feature": "make-env.js generated secrets",
+      "packages": ["@dereekb/dbx-components-cli"],
+      "note": "An app with its own make-env.js can copy the new one, which takes the random secrets (OIDC_JWKS_ENCRYPTION_SECRET, USER_EXTERNAL_CONNECTION_ENCRYPTION_SECRET, USER_EXTERNAL_CONNECTION_STATE_SECRET, ZOHO_ACCESS_TOKEN_ENCRYPTION_SECRET, OPENROUTER_TEMPLATE_APPROVAL_SECRET) only from the suffixed key in a staging or prod build. First set each of the five keys its .env lists as KEY_STAGING / KEY_PROD in CI, with the value that environment runs on now: a new value cannot read data stored with the old one.",
+      "appliesWhen": "apps with their own make-env.js",
+      "why": "the old file fell back to the plain key, so a deploy could take a secret from .env.local or the committed .env",
+      "detect": {
+        "applies": [
+          {
+            "files": "make-env.*"
+          }
+        ],
+        "done": [
+          {
+            "files": "make-env.*",
+            "match": "\\bgeneratedSecretKeys\\b"
+          }
+        ]
+      },
+      "commits": ["813cdd733"],
+      "source": "session"
+    },
+    {
+      "id": "14.36.0/dereekb-comfyui/new",
+      "kind": "new",
+      "feature": "@dereekb/comfyui",
+      "packages": ["@dereekb/comfyui"],
+      "note": "New package: a ComfyUI client (`makeComfyClient`), graph fill by node title (`fillComfyGraph`), the laid-out workflow carry (`comfyUiWorkflowOf`), and a fake ComfyUI for specs in `@dereekb/comfyui/test`. It has no peer dependencies and installs next to any @dereekb/* version.",
+      "commits": ["e816d6da2"],
+      "source": "session"
+    },
+    {
+      "id": "14.36.0/npm-trusted-publishing/check",
+      "kind": "check",
+      "feature": "npm trusted publishing",
+      "packages": ["@dereekb/dbx-components-cli"],
+      "note": "Only for a project that publishes its own packages to npm with the scaffolded CircleCI publish-to-npm job: that job uses NPM_TOKEN, and npm plans to stop accepting tokens that publish directly on 2027-02-28. Make the CircleCI project the trusted publisher of each package on npmjs.com and pass NPM_ID_TOKEN as the updated template .circleci/config.yml does. Projects that do not publish to npm need nothing.",
+      "commits": ["a624c3c50"],
+      "source": "session"
+    },
+    {
+      "id": "14.36.0/npm-trusted-publishing-command/adopt",
+      "kind": "adopt",
+      "feature": "npm trusted publishing command",
+      "packages": ["@dereekb/dbx-cli"],
+      "note": "Apps that publish packages to npm can replace `npx nx run-many -t ci-publish-npmjs` in their CircleCI publish job with `npx --no -- dbx-cli-publish-npm --packages-dir=components` (default: packages). Install @dereekb/dbx-cli, create the CircleCI context `npm-publish` restricted to main, attach it to the job, and follow node_modules/@dereekb/dbx-cli/refs/npm-publish/REF.md.",
+      "commits": ["452fdaa92"],
+      "source": "session"
+    },
+    {
+      "id": "14.36.0/node-24-15/required",
+      "kind": "required",
+      "feature": "Node 24.15",
+      "note": "Run Node 24.15 or newer. Change an older 24.x in `.nvmrc`, in the `cimg/node` image of `.circleci/config.yml` and in the `node` image of `Dockerfile`.",
+      "appliesWhen": "apps that pin Node 24.0 to 24.14",
+      "why": "Angular 22.3 needs Node ^22.22.3, ^24.15.0 or >=26.0.0",
+      "detect": {
+        "needed": [
+          {
+            "files": [".circleci/config.yml", "Dockerfile"],
+            "match": "node:24\\.(?:\\d|1[0-4])(?!\\d)"
+          },
+          {
+            "files": ".nvmrc",
+            "match": "^v?24\\.(?:\\d|1[0-4])(?!\\d)"
+          }
+        ]
+      },
+      "commits": ["d72a6abf6"],
+      "source": "manual"
+    },
+    {
+      "id": "14.36.0/vapi-webhook-key-name/check",
+      "kind": "check",
+      "feature": "Vapi webhook key name",
+      "note": "Rename `VAPI_AI_WEBHOOK_VERIFICATION_TYPE` to `VAPI_AI_WEBHOOK_SECRET_VERIFICATION_TYPE` in every env file and in CI, or delete the line.",
+      "appliesWhen": "apps that set the old key",
+      "why": "the code only ever read the new name, so the old line has no effect",
+      "detect": {
+        "needed": [
+          {
+            "files": ".env*",
+            "match": "^VAPI_AI_WEBHOOK_VERIFICATION_TYPE="
+          }
+        ]
+      },
+      "commits": ["179ced044"],
+      "source": "manual"
+    },
+    {
+      "id": "14.36.0/regenerate-cli-manifests/check",
+      "kind": "check",
+      "feature": "regenerate CLI manifests",
+      "packages": ["@dereekb/dbx-cli"],
+      "note": "Regenerate the app CLI's manifests (`*manifest.generated.ts`) after the upgrade. Each file is stamped with the version of its generator.",
+      "appliesWhen": "apps with a CLI that has generated manifests",
+      "why": "the CLI's doctor reports a stale build while the stamp differs from the installed @dereekb/dbx-cli",
+      "detect": {
+        "applies": [
+          {
+            "files": "**/*manifest.generated.ts",
+            "match": "generatorVersion"
+          }
+        ],
+        "needed": [
+          {
+            "files": "**/*manifest.generated.ts",
+            "match": "generatorVersion: '(?!{version}')"
+          }
+        ]
+      },
+      "every": true,
+      "commits": ["89b6be81b"],
+      "source": "manual"
+    },
+    {
+      "id": "14.36.0/no-nest-boot-during-function-discovery/check",
+      "kind": "check",
+      "feature": "no Nest boot during function discovery",
+      "packages": ["@dereekb/firebase-server"],
+      "note": "`nestServerInstance` no longer creates the Nest app while the Firebase CLI only lists the functions (`FUNCTIONS_CONTROL_API=true`, on a deploy and on every emulator load). A missing env value no longer fails or prints an error at that point, so check env values before the deploy if you relied on it.",
+      "appliesWhen": "apps that serve their API with nestServerInstance",
+      "why": "that process usually runs without the env values, so its config errors were not real",
+      "detect": {
+        "applies": [
+          {
+            "files": "**/*.ts",
+            "match": "\\bnestServerInstance\\b"
+          }
+        ]
+      },
+      "commits": ["ac560e3bc"],
+      "source": "manual"
+    },
+    {
+      "id": "14.36.0/thinking-disabled-reasoning-off/new",
+      "kind": "new",
+      "feature": "thinking-disabled reasoning off",
+      "packages": ["@dereekb/llm"],
+      "note": "`reasoningOff` accepts `'thinking-disabled'`, which sends DeepSeek's own `thinking: { type: 'disabled' }`. Use it for a route that accepts `reasoning_effort: 'none'` and reasons anyway. A `Record<LlmReasoningOffEncoding, …>` in an app needs the new key.",
+      "commits": ["dbb5f076f"],
+      "source": "manual"
+    },
+    {
+      "id": "14.36.0/dereekb-twitch/new",
+      "kind": "new",
+      "feature": "@dereekb/twitch",
+      "packages": ["@dereekb/twitch"],
+      "note": "New package: Twitch polls, predictions, clips and live chat on top of Twurple, with NestJS modules in `@dereekb/twitch/nestjs` and a `twitch-cli` that logs a user in. Not yet tested against a real Twitch account.",
+      "commits": ["53c80cb96"],
+      "source": "manual"
+    },
+    {
+      "id": "14.36.0/lint-targets-on-nx-24/check",
+      "kind": "check",
+      "feature": "lint targets on Nx 24",
+      "packages": ["@dereekb/dbx-components-cli"],
+      "note": "Nx 24 removed the ESLint executor. Delete the `executor`, `outputs` and `lintFilePatterns` of each `lint` target, and register `@nx/eslint/plugin` in `nx.json` so the targets are inferred.",
+      "appliesWhen": "apps on Nx 24",
+      "why": "a target that still names the executor cannot lint",
+      "detect": {
+        "applies": [
+          {
+            "files": "package.json",
+            "match": "\"nx\":\\s*\"[\\^~]?24\\."
+          }
+        ],
+        "needed": [
+          {
+            "files": "**/project.json",
+            "match": "\"executor\":\\s*\"@nx/(?:eslint:(?:lint|eslint)|linter:eslint)\""
+          }
+        ]
+      },
+      "commits": ["a3cab9d5b"],
+      "source": "manual"
+    },
+    {
+      "id": "14.36.0/scaffolded-api-as-esm/check",
+      "kind": "check",
+      "feature": "scaffolded API as ESM",
+      "packages": ["@dereekb/dbx-components-cli"],
+      "note": "Build the API with `\"format\": [\"esm\"]` in its `project.json`. A CommonJS bundle fails on load with firebase-admin 14, which has no default export.",
+      "appliesWhen": "apps that still build the API as CommonJS",
+      "detect": {
+        "applies": [
+          {
+            "files": "apps/*api/project.json",
+            "match": "\"format\":\\s*\\[\"cjs\"\\]"
+          }
+        ]
+      },
+      "commits": ["df33b4712"],
+      "source": "manual"
+    },
+    {
+      "id": "14.36.0/storage-rules-upload-limit/check",
+      "kind": "check",
+      "feature": "storage.rules upload limit",
+      "packages": ["@dereekb/dbx-components-cli"],
+      "note": "Add parentheses to storage.rules lines of the form `allow write: if isUploadUser() || isAdmin() && isAllowedSize()`: write `(isUploadUser() || isAdmin()) && isAllowedSize()`.",
+      "appliesWhen": "apps whose storage.rules came from the scaffold",
+      "why": "`&&` binds first, so the size and type check never applied to a user's own upload",
+      "detect": {
+        "needed": [
+          {
+            "files": "storage.rules",
+            "match": "if\\s+\\w+\\(\\)\\s*\\|\\|\\s*\\w+\\(\\)\\s*&&"
+          }
+        ]
+      },
+      "commits": ["df33b4712"],
+      "source": "manual"
+    },
+    {
+      "id": "14.36.0/scaffolded-rules-and-index-deploys/check",
+      "kind": "check",
+      "feature": "scaffolded rules and index deploys",
+      "packages": ["@dereekb/dbx-components-cli"],
+      "note": "Copy the four `ci-deploy-firebase-rules-staging`, `-indexes-staging`, `-rules-prod` and `-indexes-prod` targets from the template's root `project.json`.",
+      "appliesWhen": "apps with the scaffolded CircleCI deploy jobs",
+      "why": "those jobs call targets that older scaffolds do not have",
+      "detect": {
+        "applies": [
+          {
+            "files": ".circleci/config.yml",
+            "match": "ci-deploy-firebase-(?:rules|indexes)-(?:staging|prod)"
+          }
+        ],
+        "needed": [
+          {
+            "files": "project.json",
+            "match": "\"ci-deploy-firebase-rules-staging\"",
+            "absent": true
+          }
+        ]
+      },
+      "commits": ["df33b4712"],
+      "source": "manual"
+    },
+    {
+      "id": "14.36.0/temporary-password-at-onboarding/check",
+      "kind": "check",
+      "feature": "temporary password at onboarding",
+      "packages": ["@dereekb/dbx-components-cli"],
+      "note": "When a user created with `newUser().initializeNewUser()` finishes onboarding, require a new password, set it, and call `markUserSetupAsComplete(uid)` last. The template's `profileUpdateOnboard` shows the order.",
+      "appliesWhen": "apps that create accounts for other people",
+      "why": "the account otherwise keeps its 6-digit password, which its setupPassword claim also shows",
+      "detect": {
+        "applies": [
+          {
+            "files": ["**/*.ts", "!**/*.spec.ts"],
+            "match": "\\binitializeNewUser\\("
+          }
+        ],
+        "needed": [
+          {
+            "files": ["**/*.ts", "!**/*.spec.ts"],
+            "match": "\\bmarkUserSetupAsComplete\\(",
+            "absent": true
+          }
+        ]
+      },
+      "commits": ["25cb6c2df"],
+      "source": "manual"
+    }
+  ],
+  "undeclared": ["c0fcd994f build(gitignore): ignore .tmp/ at every depth; untrack token caches"]
+}

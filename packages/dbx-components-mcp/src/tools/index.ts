@@ -22,6 +22,8 @@
  *
  * | Tool                                | Purpose       | One-liner                                              |
  * |-------------------------------------|---------------|--------------------------------------------------------|
+ * | dbx_search                          | Discovery     | "Find anything, in every catalog at once"              |
+ * | dbx_get                             | Documentation | "Give me the entry with this id"                       |
  * | dbx_form_lookup                     | Documentation | "Tell me about form entry X"                           |
  * | dbx_form_search                     | Discovery     | "Find form entries matching keywords"                  |
  * | dbx_form_examples                   | Working code  | "Show me how to compose X"                             |
@@ -91,6 +93,8 @@
  * | dbx_model_firebase_index_validate_app | Verification | "Does this app's firestore.indexes.json match what its factories require?" |
  * | dbx_firestore_rules_scan            | Verification  | "Which collections can a client actually read? Which models are server-only?" |
  * | dbx_model_server_only_validate_app  | Verification  | "Do the @dbxModelServerOnly tag, the runtime serverOnly flag, and firestore.rules agree?" |
+ * | dbx_semantic_type_lookup            | Documentation | "Tell me about semantic type X (EmailAddress, …)"     |
+ * | dbx_semantic_type_search            | Discovery     | "Find a type alias for this kind of value"             |
  * | dbx_artifact_scaffold               | Generation    | "Give me the body for a new <artifact>."               |
  * | dbx_artifact_file_convention        | Reference     | "Where do I put a new <artifact>?"                     |
  * | dbx_css_token_lookup                | Documentation | "What's the canonical CSS token for X?" (intent/value/role)|
@@ -110,6 +114,10 @@
  */
 
 import type { McpServer } from '@modelcontextprotocol/server';
+import { createCatalogIndex } from './_catalog/catalog-index.js';
+import { createDbxCatalogs } from './_catalog/catalogs.js';
+import { createGetTool } from './get.tool.js';
+import { createSearchTool } from './search.tool.js';
 import { createLookupFormTool } from './lookup-form.tool.js';
 import { createSearchFormTool } from './search-form.tool.js';
 import { FORM_EXAMPLES_TOOL } from './form-examples.tool.js';
@@ -210,10 +218,11 @@ import {
   type TokenRegistry,
   type CssUtilityRegistry,
   type UiComponentRegistry,
-  type DbxDocsUiExamplesRegistry
+  type DbxDocsUiExamplesRegistry,
+  type LoadedPackageRef
 } from '@dereekb/dbx-cli';
 import type { ModelFirebaseIndexRegistry } from '@dereekb/dbx-cli/firestore-indexes';
-import { toCallToolResult, toolError, type DbxTool } from './types.js';
+import { toCallToolResult, toolError, type DbxTool, type ToolResult } from './types.js';
 
 /**
  * Every registered tool in order of presentation in `tools/list`.
@@ -311,7 +320,7 @@ export function createAuthClusterTools(registry: AuthRegistry): readonly DbxTool
 }
 
 /**
- * Options consumed by {@link registerTools}. Registries are loaded
+ * Options consumed by {@link createDbxTools} and {@link registerTools}. Registries are loaded
  * asynchronously at server startup, so registry-bound tools (semantic-types,
  * form fields) receive their registry via this options bag rather than from a
  * module-level static. When a registry is not supplied (e.g. tests that
@@ -356,7 +365,8 @@ export interface RegisterToolsOptions {
   readonly cssUtilityRegistry?: CssUtilityRegistry | undefined;
   /**
    * Working directory used by `dbx_ui_smell_check` to resolve
-   * `dbx-mcp.config.json` for project convention overrides.
+   * `dbx-mcp.config.json` for project convention overrides, and by `dbx_search`
+   * and `dbx_get` to read the models of the app.
    */
   readonly cwd?: string | undefined;
   /**
@@ -379,6 +389,11 @@ export interface RegisterToolsOptions {
    */
   readonly authRegistry?: AuthRegistry | undefined;
   /**
+   * Docs that packages ship, served as the `guide` catalog of `dbx_search` and
+   * `dbx_get`. When omitted there is no such catalog.
+   */
+  readonly packageRefs?: readonly LoadedPackageRef[] | undefined;
+  /**
    * Optional `logs` block resolved from `dbx-mcp.config.json`. Provides a
    * workspace-level fallback for `dbx_log_search` when neither a per-call
    * `basePath` nor `DBX_LOG_PATH` is set. `basePath` should already be
@@ -388,18 +403,18 @@ export interface RegisterToolsOptions {
 }
 
 /**
- * Wires `tools/list` and `tools/call` against the underlying MCP server using
- * a single shared dispatch table. Each tool surfaces its own definition and a
- * pure handler — the dispatcher routes calls by name and converts thrown
- * errors into `isError` tool results.
+ * Assembles every tool the server exposes, in `tools/list` order: search and
+ * get over all catalogs, the static {@link DBX_TOOLS}, then the tools bound to a registry or to config. The MCP
+ * server and the shell commands share this table.
  *
- * @param server - The MCP server whose underlying transport handlers to register.
  * @param options - Optional registry handles passed to tool factories.
+ * @returns The tools whose registries were supplied, plus the ones that need none.
+ *
+ * @__NO_SIDE_EFFECTS__
  */
-export function registerTools(server: McpServer, options: RegisterToolsOptions = {}): void {
-  const underlyingServer = server.server;
-
-  const tools: DbxTool[] = [...DBX_TOOLS];
+export function createDbxTools(options: RegisterToolsOptions = {}): readonly DbxTool[] {
+  const index = createCatalogIndex(createDbxCatalogs(options));
+  const tools: DbxTool[] = [createSearchTool({ index }), createGetTool({ index }), ...DBX_TOOLS];
   tools.push(
     createUiExamplesTool({ examplesRegistry: options.dbxDocsUiExamplesRegistry }),
     createModelValidateTool({ ruleOptions: options.modelValidateRuleOptions }),
@@ -447,14 +462,41 @@ export function registerTools(server: McpServer, options: RegisterToolsOptions =
     tools.push(...createAuthClusterTools(options.authRegistry));
   }
 
+  return tools;
+}
+
+/**
+ * Routes one call to the named tool.
+ *
+ * @param tools - The table from {@link createDbxTools}.
+ * @param name - The tool name as advertised in `tools/list`.
+ * @param args - The unvalidated tool arguments.
+ * @returns The tool's result, or an error result naming the known tools.
+ */
+export async function callDbxTool(tools: readonly DbxTool[], name: string, args: unknown): Promise<ToolResult> {
+  const tool = tools.find((t) => t.definition.name === name);
+  return tool ? tool.run(args) : toolError(`Unknown tool: ${name}. Known tools: ${tools.map((t) => t.definition.name).join(', ')}.`);
+}
+
+/**
+ * Wires `tools/list` and `tools/call` against the underlying MCP server using
+ * a single shared dispatch table. Each tool surfaces its own definition and a
+ * pure handler — the dispatcher routes calls by name and converts thrown
+ * errors into `isError` tool results.
+ *
+ * @param server - The MCP server whose underlying transport handlers to register.
+ * @param options - Optional registry handles passed to tool factories.
+ */
+export function registerTools(server: McpServer, options: RegisterToolsOptions = {}): void {
+  const underlyingServer = server.server;
+  const tools = createDbxTools(options);
+
   underlyingServer.setRequestHandler('tools/list', async () => {
     return { tools: tools.map((t) => t.definition) };
   });
 
   underlyingServer.setRequestHandler('tools/call', async (request) => {
     const { name, arguments: toolArgs } = request.params;
-    const tool = tools.find((t) => t.definition.name === name);
-    const result = tool ? await tool.run(toolArgs) : toolError(`Unknown tool: ${name}. Known tools: ${tools.map((t) => t.definition.name).join(', ')}.`);
-    return toCallToolResult(result);
+    return toCallToolResult(await callDbxTool(tools, name, toolArgs));
   });
 }

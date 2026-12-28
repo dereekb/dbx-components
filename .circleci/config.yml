@@ -175,6 +175,15 @@ jobs:
           name: run dbx-web tests
           command: npx nx test dbx-web
       - run:
+          name: run dbx-web-layout-boxes tests
+          command: npx nx test dbx-web-layout-boxes
+      - run:
+          name: run dbx-web-editor tests
+          command: npx nx test dbx-web-editor
+      - run:
+          name: run dbx-firebase-editor tests
+          command: npx nx test dbx-firebase-editor
+      - run:
           name: run dbx-form tests
           command: npx nx test dbx-form
       - store_test_results:
@@ -188,9 +197,6 @@ jobs:
       - checkout
       - attach_workspace:
           at: ~/code
-      - run:
-          name: run nestjs tests
-          command: npx nx run-all-tests nestjs
       - run:
           name: run zoho tests
           command: npx nx run-all-tests zoho
@@ -227,6 +233,10 @@ jobs:
       - run:
           name: run analytics tests
           command: npx nx run-all-tests analytics
+      # Last, and nestjs-twilio is the last suite in it: that one checks the live Twilio credentials, and a failed step ends the job.
+      - run:
+          name: run nestjs tests
+          command: npx nx run-all-tests nestjs
       - store_test_results:
           path: ~/code/.reports/junit/
   # Runs tests for the projects that require the firebase emulators.

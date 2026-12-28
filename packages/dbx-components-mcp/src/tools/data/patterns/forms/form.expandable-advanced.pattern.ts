@@ -21,8 +21,9 @@ export const FORM_PATTERN_EXPANDABLE_ADVANCED: ExamplePattern = {
   })
 ];`,
     full: `import { dbxForgeTextField, dbxForgeToggleField, dbxForgeNumberField, dbxForgeExpandWrapper } from '@dereekb/dbx-form';
+import { type FormConfig } from '@ng-forge/dynamic-forms';
 
-export const settingsFormConfig: FormConfig<SettingsValue> = {
+export const settingsFormConfig: FormConfig = {
   fields: [
     dbxForgeTextField({ key: 'name', label: 'Name', required: true }),
     dbxForgeExpandWrapper({

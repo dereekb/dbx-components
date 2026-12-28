@@ -19,19 +19,21 @@
 import type { Tool } from '@modelcontextprotocol/server';
 import { type } from 'arktype';
 import { findRule, formatRuleAsJson, formatRuleAsMarkdown, RULE_CATALOG, searchRules, type RuleEntry, type RuleSeverity, type RuleSource } from '@dereekb/dbx-cli/validate';
+import { createCatalogEntry, type DbxCatalog } from './_catalog/catalog.js';
+import { catalogEntryId, catalogOutcome, type CatalogOutcome } from './_catalog/catalog-entry.js';
 import { toolError, type DbxTool, type ToolResult } from './types.js';
 
 const ExplainRuleArgsType = type({
   'code?': 'string',
   'source?': 'string',
-  'severity?': "'error' | 'warning'",
+  'severity?': "'error' | 'warning' | 'info'",
   'format?': "'markdown' | 'json'"
 });
 
 const TOOL: Tool = {
   name: 'dbx_explain_rule',
   description: [
-    'Explain a validation rule by code, or list the rule catalog.',
+    'Explain a validation rule or a UI / color smell by code, or list the rule catalog.',
     '',
     '**Lookup mode** (default — when `code` is supplied): returns the title, severity, source tool, what it flags, when it applies, when it does NOT apply, canonical fix, optional fix template, and any see-also references.',
     '',
@@ -39,6 +41,7 @@ const TOOL: Tool = {
     '',
     'Use lookup when:',
     '- A validator emitted a code (e.g. `MODEL_COLLECTION_TYPE_WRONG_GENERIC` or `STORAGEFILE_GROUP_IDS_FUNCTION_MISSING`) and you want to know whether the diagnostic actually applies to your case.',
+    '- `dbx_ui_smell_check` or `dbx_color_smell_check` reported a smell (e.g. `hardcoded-radius`) and you want to know when it does not apply.',
     '- You need the canonical helper-function template for the fix without round-tripping through `dbx_artifact_file_convention`.',
     '- You misremember a code — pass your best guess; an unknown code returns the top 5 catalog candidates.',
     '',
@@ -48,17 +51,17 @@ const TOOL: Tool = {
     '- You want a one-line overview of every rule for documentation.',
     '',
     'Inputs:',
-    '- `code` (optional): the rule code (case-insensitive). Triggers lookup mode.',
+    '- `code` (optional): the rule code or smell id (case-insensitive, `-` and `_` are the same). Triggers lookup mode.',
     '- `source` (optional): list-mode filter — restricts results to one validator (e.g. `dbx_model_validate`, `dbx_storagefile_m_validate_app`).',
-    '- `severity` (optional): list-mode filter — `error` or `warning`.',
+    '- `severity` (optional): list-mode filter — `error`, `warning` or `info`.',
     '- `format` (optional): `markdown` (default) or `json`.'
   ].join('\n'),
   inputSchema: {
     type: 'object',
     properties: {
-      code: { type: 'string', description: 'The rule code, e.g. `MODEL_COLLECTION_TYPE_WRONG_GENERIC`. Case-insensitive. Omit for list mode.' },
+      code: { type: 'string', description: 'The rule code or smell id, e.g. `MODEL_COLLECTION_TYPE_WRONG_GENERIC` or `hardcoded-radius`. Case-insensitive. Omit for list mode.' },
       source: { type: 'string', description: 'List-mode filter — restrict results to one validator (e.g. `dbx_model_validate`).' },
-      severity: { type: 'string', enum: ['error', 'warning'], description: 'List-mode filter — narrow to one severity tier.' },
+      severity: { type: 'string', enum: ['error', 'warning', 'info'], description: 'List-mode filter — narrow to one severity tier.' },
       format: { type: 'string', enum: ['markdown', 'json'], description: 'Output format. Defaults to markdown.' }
     }
   }
@@ -75,6 +78,13 @@ async function run(rawArgs: unknown): Promise<ToolResult> {
   return runList({ source: parsed.source, severity: parsed.severity, format: parsed.format });
 }
 
+function ruleCatalogOutcome(entries: readonly RuleEntry[], query: string | undefined): CatalogOutcome | undefined {
+  return catalogOutcome(
+    entries.map((entry) => catalogEntryId('rule', entry.code)),
+    query
+  );
+}
+
 interface RunLookupInput {
   readonly code: string;
   readonly format: 'markdown' | 'json' | undefined;
@@ -84,12 +94,14 @@ function runLookup(input: RunLookupInput): ToolResult {
   const exact = findRule(input.code);
   if (exact) {
     const text = input.format === 'json' ? formatRuleAsJson(exact) : formatRuleAsMarkdown(exact);
-    const result: ToolResult = { content: [{ type: 'text', text }] };
+    const result: ToolResult = { content: [{ type: 'text', text }], catalog: ruleCatalogOutcome([exact], input.code) };
     return result;
   }
+  const catalog = ruleCatalogOutcome([], input.code);
   const candidates = searchRules(input.code, 5);
   if (candidates.length === 0) {
-    return toolError(`No rule found for code \`${input.code}\`. The catalog has ${RULE_CATALOG.length} entries; try \`dbx_explain_rule code="<keyword>"\` to search by substring, or omit \`code\` for a full listing.`);
+    const notFound = toolError(`No rule found for code \`${input.code}\`. The catalog has ${RULE_CATALOG.length} entries; try \`dbx_explain_rule code="<keyword>"\` to search by substring, or omit \`code\` for a full listing.`);
+    return { ...notFound, catalog };
   }
   const lines: string[] = [`# No exact match for \`${input.code}\``, '', `Top ${candidates.length} candidate${candidates.length === 1 ? '' : 's'}:`, ''];
   for (const candidate of candidates) {
@@ -97,7 +109,7 @@ function runLookup(input: RunLookupInput): ToolResult {
   }
   lines.push('', 'Re-run `dbx_explain_rule code="<exact code>"` for the full doc.');
   const text = input.format === 'json' ? JSON.stringify({ candidates }, null, 2) : lines.join('\n');
-  const result: ToolResult = { content: [{ type: 'text', text }], isError: true };
+  const result: ToolResult = { content: [{ type: 'text', text }], isError: true, catalog };
   return result;
 }
 
@@ -144,16 +156,18 @@ function renderListMarkdown(filtered: readonly RuleEntry[], filterParts: readonl
 
 function runList(input: RunListInput): ToolResult {
   const filtered = applyListFilters(input);
+  const catalog = ruleCatalogOutcome(filtered, input.source ?? input.severity);
   const filterParts = describeListFilters(input);
   if (filtered.length === 0) {
     const filterSummary = filterParts.length === 0 ? '' : ` (filters: ${filterParts.join(', ')})`;
-    return toolError(`No rules match${filterSummary}. The catalog has ${RULE_CATALOG.length} entries — try omitting filters to list all rules.`);
+    const noMatch = toolError(`No rules match${filterSummary}. The catalog has ${RULE_CATALOG.length} entries — try omitting filters to list all rules.`);
+    return { ...noMatch, catalog };
   }
   if (input.format === 'json') {
     const text = JSON.stringify({ entries: filtered.map(({ code, source, severity, title }) => ({ code, source, severity, title })) }, null, 2);
-    return { content: [{ type: 'text', text }] };
+    return { content: [{ type: 'text', text }], catalog };
   }
-  return { content: [{ type: 'text', text: renderListMarkdown(filtered, filterParts) }] };
+  return { content: [{ type: 'text', text: renderListMarkdown(filtered, filterParts) }], catalog };
 }
 
 function groupBySource(entries: readonly RuleEntry[]): readonly (readonly [RuleSource, readonly RuleEntry[]])[] {
@@ -170,3 +184,20 @@ function groupBySource(entries: readonly RuleEntry[]): readonly (readonly [RuleS
 }
 
 export const EXPLAIN_RULE_TOOL: DbxTool = { definition: TOOL, run };
+
+// MARK: Catalog
+/**
+ * Lists the validation rules and the smells for `dbx_search` and `dbx_get`.
+ *
+ * @returns The `rule` catalog.
+ *
+ * @__NO_SIDE_EFFECTS__
+ */
+export function createRuleCatalog(): DbxCatalog {
+  return {
+    name: 'rule',
+    title: 'Rules',
+    tool: 'dbx_explain_rule',
+    load: async () => RULE_CATALOG.map((rule) => createCatalogEntry({ catalog: 'rule', key: rule.code, description: rule.title, text: rule.whatItFlags, render: () => formatRuleAsMarkdown(rule) }))
+  };
+}

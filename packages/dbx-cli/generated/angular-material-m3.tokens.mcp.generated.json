@@ -450,7 +450,7 @@
         "dark": "rgb(202 196 208)"
       },
       "utilityClasses": [
-        ".dbx-text-hint"
+        ".dbx-hint"
       ],
       "seeAlso": [
         "--mat-sys-on-surface",

@@ -5,7 +5,7 @@ import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { By } from '@angular/platform-browser';
 import { type WorkUsingObservable } from '@dereekb/rxjs';
 import { EMPTY, firstValueFrom, of } from 'rxjs';
-import { DbxActionUIRouterTransitionSafetyDialogComponent } from './transition.safety.dialog.component';
+import { type DbxActionTransitionSafetyDialogData, DbxActionUIRouterTransitionSafetyDialogComponent } from './transition.safety.dialog.component';
 
 // MARK: Test Components
 @Component({
@@ -54,10 +54,10 @@ describe('DbxActionUIRouterTransitionSafetyDialogComponent', () => {
     fixture.destroy();
   });
 
-  function openDialog() {
+  function openDialog(data?: DbxActionTransitionSafetyDialogData) {
     // opened like DbxActionTransitionSafetyDirective, with a view container inside the action context
     const opener: TestDialogOpenerComponent = fixture.debugElement.query(By.directive(TestDialogOpenerComponent)).componentInstance;
-    const dialogRef = matDialog.open(DbxActionUIRouterTransitionSafetyDialogComponent, { viewContainerRef: opener.viewContainerRef });
+    const dialogRef = matDialog.open(DbxActionUIRouterTransitionSafetyDialogComponent, { viewContainerRef: opener.viewContainerRef, data });
     fixture.detectChanges();
     return dialogRef;
   }
@@ -72,6 +72,15 @@ describe('DbxActionUIRouterTransitionSafetyDialogComponent', () => {
 
     const content = document.querySelector('.cdk-overlay-container .dbx-dialog-content');
     expect(content?.querySelector('dbx-prompt-confirm')).toBeTruthy();
+  });
+
+  it.each([
+    [undefined, 'You have unsaved changes on this page.'],
+    [{ prompt: 'You have unsaved changes in "Menu".' }, 'You have unsaved changes in "Menu".']
+  ])('should say what is unsaved for %j', async (data, expected) => {
+    openDialog(data);
+    await fixture.whenStable();
+    expect(document.querySelector('.cdk-overlay-container dbx-prompt-confirm')?.textContent).toContain(expected);
   });
 
   it('should show Save Changes in the same row as Stay and Leave without saving', async () => {

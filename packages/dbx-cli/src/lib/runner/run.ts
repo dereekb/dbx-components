@@ -20,6 +20,7 @@ import { type CliContext, getCliContext } from '../context/cli.context';
 import { buildDocsApiCommand } from '../docs-api/docs-api.command';
 import { DEFAULT_DOCS_API_COMMAND_NAME } from '../docs-api/docs-api.client';
 import { createDoctorCommand, type DoctorCheck } from '../doctor/doctor.command.factory';
+import { buildEditorTabCommand } from '../editor-tab/editor-tab.command';
 import { createEnvCommand } from '../env/env.command.factory';
 import { buildEnumInfoCommand } from '../manifest/build-enum-info-command';
 import { buildInfoCommand } from '../manifest/build-info-command';
@@ -243,6 +244,15 @@ export interface CreateCliInput extends CliLifecycleHooks {
    */
   readonly externalConnectionData?: Maybe<CliExternalConnectionDataConfig>;
   /**
+   * Enables the built-in `editor-tab` command group (`read` / `select` / `show`), with which an agent looks into the
+   * editor pages that the signed-in person has open: what is open, selected and not saved.
+   *
+   * The API has to serve the EditorTab functions (`editorTabFunctionMap` of `@dereekb/firebase`), the web app has to
+   * link its pages to them (`dbxFirebaseEditorTabLink()` of `@dereekb/dbx-firebase/editor`), and the CLI's login needs
+   * the `model.invoke` scope.
+   */
+  readonly editorTab?: boolean;
+  /**
    * Test-only override that bypasses the auth middleware entirely and attaches the supplied
    * {@link CliContext} on every command invocation.
    *
@@ -327,6 +337,7 @@ export interface CreateCliInput extends CliLifecycleHooks {
  * @param input.dataCache - Enables the recorded dataset cache: the `cache` command group plus the `--cache` / `--refresh` global flags.
  * @param input.externalConnectionToken - Enables the `external-token <providerType>` command.
  * @param input.externalConnectionData - Enables the `connection-data` commands and the `external-token` connection defaults.
+ * @param input.editorTab - Enables the `editor-tab` commands, which look into the person's open editor pages.
  * @param input.manifestGeneratorVersion - The `@dereekb/dbx-cli` version that emitted the app's generated
  *   manifests, for the built-in `cli-build-not-stale` doctor check.
  * @param input.setup - App hook run once before the command's handler; a throw aborts the command.
@@ -411,6 +422,10 @@ export function createCli(input: CreateCliInput): Argv {
 
   if (input.externalConnectionData) {
     builtInApiCommands.push(buildConnectionDataCommand({ cliName, config: input.externalConnectionData }));
+  }
+
+  if (input.editorTab) {
+    builtInApiCommands.push(buildEditorTabCommand());
   }
 
   // the app wins a name clash: a top-level app command already named like the docs group (e.g.

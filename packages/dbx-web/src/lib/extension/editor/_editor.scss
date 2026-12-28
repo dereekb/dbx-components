@@ -1,0 +1,631 @@
+// the first one is set only in an editor that the keys do not go to
+$mark-color: var(--dbx-editor-mark-color-current, var(--dbx-editor-mark-color, var(--mat-sys-primary)));
+$mark-text-color: var(--dbx-editor-mark-text-color-current, var(--dbx-editor-mark-text-color, var(--mat-sys-on-primary)));
+$proposal-color: var(--dbx-editor-proposal-color-current, var(--dbx-editor-proposal-color, var(--mat-sys-tertiary)));
+$proposal-text-color: var(--dbx-editor-proposal-text-color-current, var(--dbx-editor-proposal-text-color, var(--mat-sys-on-tertiary)));
+
+// MARK: Mixin
+//
+// Everything is in `core()`, since none of it depends on the theme config.
+//
+// A mark on the page only uses an outline, a color or a layer on top. Never a border, margin, padding, size, position or
+// transform on something of the page: the page has to look the same with the editor around it and without.
+//
+// Override points:
+//   --dbx-editor-mark-color   → outline of what is selected or under the pointer, the grip and the drop line (`--mat-sys-primary`).
+//                               It is gray (`--mat-sys-outline`) in an editor that the keys do not go to
+//   --dbx-editor-mark-text-color → text on the grip of a section (`--mat-sys-on-primary`)
+//   --dbx-editor-news-color   → what somebody else changed a moment ago (`--mat-sys-tertiary`)
+//   --dbx-editor-proposal-color → what a proposal would change, where it would land, and its button (`--mat-sys-tertiary`). Gray like the marks
+//   --dbx-editor-proposal-text-color → text on the button of a proposal (`--mat-sys-on-tertiary`)
+//   --dbx-editor-panel-width  → width of the panel beside the page (22rem)
+//   --dbx-editor-page-min-width → the panel goes under the page when less than this is left for the page (36rem)
+//   --dbx-editor-sticky-top   → where the bar and the panel stop when the page scrolls, such as below an app's own bar (0px)
+//   --dbx-editor-gap          → space between the page and the panel (`--dbx-padding-3`)
+//
+// Set by `[dbxEditor]` while several editors are open:
+//   .dbx-editor-active, .dbx-editor-inactive → whether the keys go to this one
+//
+// Set by `dbx-editor-frame`, and good to read in an app's own styles:
+//   .dbx-editor-frame-stacked → on the frame while the panel is under the page
+//   --dbx-editor-bar-height-current, --dbx-editor-panel-width-current, --dbx-editor-messages-height-current
+//   --dbx-editor-view-height-current → how much can be seen of the element that scrolls around the frame. Not set when the window scrolls
+@mixin core() {
+  // MARK: Several editors
+  // the keys go to one of them. Its bar says so with a line and an icon too, not only by color
+  .dbx-editor-inactive {
+    --dbx-editor-mark-color-current: var(--mat-sys-outline);
+    --dbx-editor-mark-text-color-current: var(--mat-sys-surface);
+    --dbx-editor-proposal-color-current: var(--mat-sys-outline);
+    --dbx-editor-proposal-text-color-current: var(--mat-sys-surface);
+  }
+
+  // MARK: Page
+  .dbx-editor-selectable {
+    cursor: pointer;
+    // what is brought into view stops below the bar, with room for its grip
+    scroll-margin-top: calc(var(--dbx-editor-sticky-top, 0px) + var(--dbx-editor-bar-height-current, 0px) + 2rem);
+  }
+
+  // before the others, since what somebody does right now goes first
+  .dbx-editor-selectable-proposed {
+    outline: 2px dotted $proposal-color;
+  }
+
+  .dbx-editor-selectable-hovered {
+    outline: 1px dashed $mark-color;
+  }
+
+  .dbx-editor-selectable-selected {
+    outline: 2px dashed $mark-color;
+  }
+
+  .dbx-editor-selectable-main {
+    outline: 2px solid $mark-color;
+  }
+
+  .dbx-editor-selectable:focus-visible {
+    outline: 3px solid $mark-color;
+  }
+
+  // it has the focus when nothing on it is left that could
+  .dbx-editor-frame-page:focus-visible,
+  .dbx-editor-frame-panel:focus-visible {
+    outline: 2px solid $mark-color;
+    outline-offset: -2px;
+  }
+
+  .dbx-editor-selectable-dragged,
+  .dbx-editor-selectable-held {
+    opacity: 0.5;
+  }
+
+  // no `to` in these two: the first fades to the color the element has itself, the second to nothing
+  @keyframes dbx-editor-touched {
+    from {
+      background-color: color-mix(in srgb, var(--dbx-editor-touched-color-current) 24%, transparent);
+    }
+  }
+
+  @keyframes dbx-editor-flash {
+    from {
+      opacity: 0.4;
+    }
+  }
+
+  // each marked element sets the color, so it does not get the one of a marked element around it
+  .dbx-editor-selectable-touched,
+  .dbx-editor-flash {
+    --dbx-editor-touched-color-current: #{$mark-color};
+  }
+
+  .dbx-editor-selectable-news,
+  .dbx-editor-flash-news {
+    --dbx-editor-touched-color-current: var(--dbx-editor-news-color, var(--mat-sys-tertiary));
+  }
+
+  // a color behind the thing would not be seen when a picture fills it, so on the page it is a layer on top
+  .dbx-editor-flash {
+    position: absolute;
+    background-color: var(--dbx-editor-touched-color-current);
+    box-shadow: inset 0 0 0 3px var(--mat-sys-surface); // it is seen where the picture has the color of the flash itself
+    opacity: 0;
+    animation: dbx-editor-flash 1.5s ease-out;
+  }
+
+  // there the thing itself has the color, and the layer does not flash
+  .dbx-editor-frame-panel .dbx-editor-selectable-touched {
+    animation: dbx-editor-touched 1.5s ease-out;
+  }
+
+  // MARK: Text
+  // the same with an editor and without: a browser gives an element that can be typed in some of these itself
+  .dbx-editor-text:not(input, textarea) {
+    display: block;
+    min-height: 1lh;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-break: auto;
+  }
+
+  .dbx-editor-text[contenteditable] {
+    cursor: text;
+
+    // the thing around it is marked, and the caret shows where it is typed
+    &:focus {
+      outline: none;
+    }
+
+    &[aria-invalid='true'] {
+      outline: 2px solid var(--mat-sys-error);
+    }
+  }
+
+  // MARK: Marks
+  // the layer covers the page, and only the grip and the refusal can be reached by the pointer
+  .dbx-editor-marks-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  // the upper edge of a section
+  .dbx-editor-mark {
+    position: absolute;
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    height: 0;
+  }
+
+  .dbx-editor-mark-inside {
+    align-items: flex-start;
+  }
+
+  // a row of the panel says its name itself, so the grip must not lie over it or over the row above
+  .dbx-editor-mark-row {
+    align-items: center;
+
+    .dbx-editor-grip {
+      padding: 0 var(--dbx-padding-1);
+    }
+
+    .dbx-editor-grip-label {
+      display: none;
+    }
+  }
+
+  // a mouse takes a row of the panel anywhere, so a drag must not select its text
+  .dbx-editor-frame-panel .dbx-editor-section.dbx-editor-selectable {
+    cursor: grab;
+    user-select: none;
+  }
+
+  .dbx-editor-mark-hidden {
+    visibility: hidden;
+  }
+
+  .dbx-editor-grip {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: center;
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    height: 28px;
+    padding: 0 var(--dbx-padding-2);
+    border-radius: var(--mat-sys-corner-extra-small);
+    background-color: $mark-color;
+    color: $mark-text-color;
+    font: var(--mat-sys-label-medium);
+    cursor: grab;
+    pointer-events: auto;
+    touch-action: none;
+    user-select: none;
+  }
+
+  .dbx-editor-grip-icon.mat-icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+    line-height: 18px;
+  }
+
+  .dbx-editor-grip-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  // beside the pointer, so that the drop line can be seen
+  .dbx-editor-grip-preview {
+    max-width: 16rem;
+    margin: var(--dbx-padding-2);
+    pointer-events: none;
+  }
+
+  // the outline is all of it, since a line has no width or no height
+  .dbx-editor-drop-line {
+    position: absolute;
+    outline: 2px solid $mark-color;
+    background-color: color-mix(in srgb, $mark-color 16%, transparent);
+  }
+
+  .dbx-editor-proposal-line {
+    outline: 2px dotted $proposal-color;
+    background-color: color-mix(in srgb, $proposal-color 12%, transparent);
+  }
+
+  // its button and its card are placed in the layer, so that the card can stay on the page at the right end
+  .dbx-editor-proposal {
+    display: contents;
+  }
+
+  .dbx-editor-proposal-button {
+    // at the right end of the page it keeps room for a name
+    --dbx-editor-proposal-left-resolved: clamp(0px, var(--dbx-editor-proposal-left-current, 0px), 100% - 6rem);
+
+    position: absolute;
+    left: var(--dbx-editor-proposal-left-resolved);
+    top: var(--dbx-editor-proposal-top-current, 0px);
+    display: flex;
+    align-items: center;
+    gap: var(--dbx-padding-1);
+    box-sizing: border-box;
+    max-width: min(12rem, 100% - var(--dbx-editor-proposal-left-resolved));
+    height: 24px;
+    margin: 0;
+    padding: 0 var(--dbx-padding-2);
+    border: none;
+    border-radius: var(--mat-sys-corner-extra-small);
+    background-color: $proposal-color;
+    color: $proposal-text-color;
+    font: var(--mat-sys-label-medium);
+    cursor: pointer;
+    pointer-events: auto;
+
+    &:focus-visible {
+      outline: 2px solid $proposal-color;
+      outline-offset: 2px;
+    }
+  }
+
+  .dbx-editor-proposal-button-shown {
+    text-decoration: underline;
+  }
+
+  .dbx-editor-proposal-icon.mat-icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+    line-height: 16px;
+  }
+
+  // over the buttons of the other proposals
+  .dbx-editor-proposal-card {
+    --dbx-editor-proposal-card-width: min(100%, 22rem);
+
+    position: absolute;
+    left: clamp(0px, var(--dbx-editor-proposal-left-current, 0px), 100% - var(--dbx-editor-proposal-card-width));
+    top: calc(var(--dbx-editor-proposal-top-current, 0px) + 26px);
+    z-index: 1;
+    box-sizing: border-box;
+    width: var(--dbx-editor-proposal-card-width);
+    padding: var(--dbx-padding-2);
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: var(--mat-sys-corner-small);
+    background-color: var(--mat-sys-surface-container-high);
+    color: var(--mat-sys-on-surface);
+    box-shadow: var(--mat-sys-level2);
+    pointer-events: auto;
+  }
+
+  .dbx-editor-proposal-card-above {
+    top: auto;
+    bottom: calc(100% - var(--dbx-editor-proposal-top-current, 0px) + 2px);
+  }
+
+  // below the thing and as wide, or wide enough to be read. It stays on the page at the right end
+  .dbx-editor-refusal {
+    --dbx-editor-refusal-width-resolved: min(100%, max(var(--dbx-editor-refusal-width-current, 0px), 16rem));
+
+    position: absolute;
+    left: clamp(0px, var(--dbx-editor-refusal-left-current, 0px), 100% - var(--dbx-editor-refusal-width-resolved));
+    width: max-content;
+    max-width: var(--dbx-editor-refusal-width-resolved);
+    margin-top: 6px; // the handles of a box reach this far
+    box-sizing: border-box;
+    padding: 0 var(--dbx-padding-2);
+    border-radius: var(--mat-sys-corner-extra-small);
+    background-color: var(--mat-sys-error-container);
+    color: var(--mat-sys-on-error-container);
+    pointer-events: auto;
+  }
+
+  // the panel lies beside the page, so its row is all there is to hold on to
+  .dbx-editor-refusal-in-panel {
+    left: var(--dbx-editor-refusal-left-current, 0px);
+    max-width: var(--dbx-editor-refusal-width-current);
+  }
+
+  // before the drop it follows the pointer, so it must not be what lies below that
+  .dbx-editor-refusal-ahead {
+    pointer-events: none;
+  }
+
+  // the pointer and the preview are below it
+  .dbx-editor-refusal-above {
+    margin-top: -6px;
+    transform: translateY(-100%);
+  }
+
+  // MARK: Frame
+  .dbx-editor-frame {
+    display: block;
+  }
+
+  .dbx-editor-frame-bar {
+    position: sticky;
+    top: var(--dbx-editor-sticky-top, 0px);
+    z-index: 2;
+    background-color: var(--mat-sys-surface);
+  }
+
+  // it wraps by itself. A container query would need a container around the page, and the page's own queries would see it
+  .dbx-editor-frame-body {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--dbx-editor-gap, var(--dbx-padding-3));
+  }
+
+  .dbx-editor-frame-canvas {
+    position: relative;
+    flex: 999 1 0;
+    min-width: min(100%, var(--dbx-editor-page-min-width, 36rem));
+  }
+
+  // margins of the page stay inside of it
+  .dbx-editor-frame-page {
+    display: flow-root;
+  }
+
+  // the messages of the bar lie over the room above it
+  .dbx-editor-frame-panel {
+    --dbx-editor-panel-top: calc(var(--dbx-editor-sticky-top, 0px) + var(--dbx-editor-bar-height-current, 0px) + var(--dbx-editor-messages-height-current, 0px));
+
+    position: sticky;
+    top: var(--dbx-editor-panel-top);
+    flex: 1 1 var(--dbx-editor-panel-width, 22rem);
+    min-width: 0;
+    max-height: calc(var(--dbx-editor-view-height-current, 100dvh) - var(--dbx-editor-panel-top));
+    margin-top: var(--dbx-editor-messages-height-current, 0px);
+    overflow: auto;
+    box-sizing: border-box;
+    padding: var(--dbx-padding-2);
+  }
+
+  // nothing here may change how wide the panel is, or it would go back beside the page
+  .dbx-editor-frame-stacked .dbx-editor-frame-panel {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+
+  // MARK: Bar
+  .dbx-editor-bar {
+    display: block;
+    position: relative;
+    padding: var(--dbx-padding-1) var(--dbx-padding-2);
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+  }
+
+  .dbx-editor-bar-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  // always one line, whatever it says, so the bar never changes its height. On a narrow bar it wraps by itself to a line of its own
+  .dbx-editor-bar-end {
+    display: flex;
+    flex: 1 1 16rem;
+    align-items: center;
+    gap: var(--dbx-padding-2);
+    min-width: 0;
+  }
+
+  // its room is always kept
+  .dbx-editor-bar-keys.mat-icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+    line-height: 18px;
+    color: $mark-color;
+    visibility: hidden;
+  }
+
+  .dbx-editor-bar-status {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 1lh;
+    overflow: hidden;
+    text-align: end;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dbx-editor-bar-status-text + .dbx-editor-bar-status-text {
+    margin-inline-start: var(--dbx-padding-2);
+  }
+
+  // a shadow, so the bar keeps its height
+  .dbx-editor-active .dbx-editor-bar {
+    box-shadow: inset 0 3px 0 $mark-color;
+  }
+
+  .dbx-editor-active .dbx-editor-bar-keys {
+    visibility: visible;
+  }
+
+  // a layer below the bar, with the shelf and the messages: over the panel, which makes room for it, or over the top of the page when the panel is under it
+  .dbx-editor-bar-messages {
+    position: absolute;
+    inset-inline-end: 0;
+    top: 100%;
+    z-index: 1;
+    box-sizing: border-box;
+    width: var(--dbx-editor-panel-width-current, var(--dbx-editor-panel-width, 22rem));
+    max-width: 100%;
+  }
+
+  // it scrolls by itself, since the place to drop something reaches out of what is around it
+  .dbx-editor-bar-messages-list {
+    max-height: 50dvh;
+    overflow: auto;
+  }
+
+  .dbx-editor-bar-message {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: var(--dbx-padding-1) var(--dbx-padding-2);
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-top: none;
+    background-color: var(--mat-sys-surface-container-high);
+    color: var(--mat-sys-on-surface);
+  }
+
+  .dbx-editor-bar-replaced {
+    flex-wrap: nowrap;
+  }
+
+  .dbx-editor-bar-message-text {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  // MARK: Shelf
+  .dbx-editor-shelf {
+    display: block;
+    position: relative;
+  }
+
+  // over the end of the bar, and as wide as what hangs below it
+  .dbx-editor-shelf-zone {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--dbx-padding-2);
+    box-sizing: border-box;
+    height: calc(var(--dbx-editor-bar-height-current, 3rem) - 1px); // the line below the bar stays
+    padding: 0 var(--dbx-padding-2);
+    outline: 2px dashed $mark-color;
+    outline-offset: -4px;
+    background-color: var(--mat-sys-surface-container-high);
+    color: var(--mat-sys-on-surface);
+    font: var(--mat-sys-label-large);
+  }
+
+  // not the color of the preview, which lies over it
+  .dbx-editor-shelf-zone-over {
+    outline: 3px solid $mark-color;
+    background-color: color-mix(in srgb, $mark-color 24%, var(--mat-sys-surface-container-high));
+  }
+
+  .dbx-editor-shelf-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--dbx-padding-2);
+    max-height: 25dvh;
+    overflow: auto;
+    padding: var(--dbx-padding-1) var(--dbx-padding-2);
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-top: none;
+    background-color: var(--mat-sys-surface-container-high);
+    color: var(--mat-sys-on-surface);
+  }
+
+  // its place is kept, so that nothing moves during a drag. What is dragged from it is in it too, so it stays in the document
+  .dbx-editor-shelf-row-hidden {
+    visibility: hidden;
+  }
+
+  .dbx-editor-shelf-title {
+    font: var(--mat-sys-title-small);
+  }
+
+  .dbx-editor-shelf-item {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  // MARK: Panel
+  .dbx-editor-tool-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--dbx-padding-2);
+  }
+
+  // a tool with nothing to say has no place, or its gap would show
+  .dbx-editor-tool-component:not(:has(> dbx-injection > :not(:empty))) {
+    display: none;
+  }
+
+  .dbx-editor-tool-button,
+  .dbx-editor-change-list,
+  .dbx-editor-entry-list,
+  .dbx-editor-problem-list {
+    display: block;
+  }
+
+  .dbx-editor-move-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    row-gap: var(--dbx-padding-1);
+    padding: var(--dbx-padding-2) 0;
+  }
+
+  .dbx-editor-tool-panel-selection {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--dbx-padding-2);
+  }
+
+  .dbx-editor-tool-panel-label,
+  .dbx-editor-list-title,
+  .dbx-editor-row-title {
+    font: var(--mat-sys-title-small);
+  }
+
+  .dbx-editor-list-title {
+    padding: var(--dbx-padding-2) 0 var(--dbx-padding-1);
+  }
+
+  .dbx-editor-problem-list-title {
+    color: var(--mat-sys-error);
+  }
+
+  .dbx-editor-row {
+    padding: var(--dbx-padding-1) 0;
+    white-space: normal;
+  }
+
+  .dbx-editor-row-content {
+    display: block;
+    max-height: 10rem;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .dbx-editor-row-actions {
+    padding-top: var(--dbx-padding-1);
+  }
+
+  .dbx-editor-tab-switch {
+    display: block;
+  }
+
+  // one line that is always there, so that nothing below it moves when it says something else
+  .dbx-editor-tab-switch-state {
+    min-height: 1lh;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+
+@mixin theme($theme-config) {
+}

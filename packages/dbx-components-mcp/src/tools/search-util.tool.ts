@@ -16,6 +16,7 @@ import type { Tool } from '@modelcontextprotocol/server';
 import type { UtilEntryInfo, UtilRegistry } from '@dereekb/dbx-cli';
 import { DEFAULT_CATALOG_LIMIT, MAX_CATALOG_LIMIT, buildCatalogSearchInputSchema, formatCatalogSearchResults, scoreCatalogEntryToken } from './_search/catalog-search.js';
 import { runSearchTool } from './_search/score.js';
+import { catalogEntryId } from './_catalog/catalog-entry.js';
 import { type DbxTool, type ToolResult } from './types.js';
 
 // MARK: Tool advertisement
@@ -80,6 +81,7 @@ export function createSearchUtilTool(config: CreateSearchUtilToolConfig): DbxToo
     return runSearchTool<UtilEntryInfo>(
       {
         entries,
+        entryId: (entry) => catalogEntryId('util', entry.slug),
         defaultLimit: DEFAULT_CATALOG_LIMIT,
         maxLimit: MAX_CATALOG_LIMIT,
         scoreEntry: scoreCatalogEntryToken,

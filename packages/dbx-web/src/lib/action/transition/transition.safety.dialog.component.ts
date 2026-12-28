@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
 import { DbxActionButtonDirective } from '@dereekb/dbx-core';
+import { type Maybe } from '@dereekb/util';
 import { AbstractDialogDirective } from '../../interaction/dialog/abstract.dialog.directive';
 import { DbxDialogContentDirective } from '../../interaction/dialog/dialog.content.directive';
 import { type DbxPromptConfirmConfig, DbxPromptConfirmComponent } from '../../interaction/prompt/prompt.confirm.component';
@@ -19,6 +20,18 @@ import { DbxButtonSpacerDirective } from '../../button/button.spacer.directive';
 export type DbxActionTransitionSafetyDialogResult = 'success' | 'stay' | 'discard' | 'none';
 
 /**
+ * What the transition safety dialog shows when its default text at {@link DEFAULT_DBX_ACTION_TRANSITION_SAFETY_PROMPT} does not say enough.
+ */
+export interface DbxActionTransitionSafetyDialogData {
+  /**
+   * What is unsaved, as a sentence.
+   */
+  readonly prompt?: Maybe<string>;
+}
+
+export const DEFAULT_DBX_ACTION_TRANSITION_SAFETY_PROMPT = 'You have unsaved changes on this page.';
+
+/**
  * Confirmation dialog displayed by {@link DbxActionTransitionSafetyDirective} when the user
  * attempts to navigate away with unsaved changes. Offers options to stay on the page,
  * leave without saving, or save before leaving.
@@ -35,10 +48,10 @@ export type DbxActionTransitionSafetyDialogResult = 'success' | 'stay' | 'discar
   `,
   imports: [DbxDialogContentDirective, DbxPromptConfirmComponent, DbxErrorComponent, DbxActionErrorDirective, DbxButtonComponent, DbxActionButtonDirective, DbxButtonSpacerDirective]
 })
-export class DbxActionUIRouterTransitionSafetyDialogComponent extends AbstractDialogDirective {
+export class DbxActionUIRouterTransitionSafetyDialogComponent extends AbstractDialogDirective<DbxActionTransitionSafetyDialogResult, Maybe<DbxActionTransitionSafetyDialogData>> {
   readonly config: DbxPromptConfirmConfig = {
     title: 'Unsaved Changes',
-    prompt: 'You have unsaved changes on this page.',
+    prompt: this.data?.prompt ?? DEFAULT_DBX_ACTION_TRANSITION_SAFETY_PROMPT,
     confirmText: 'Stay',
     cancelText: 'Leave without saving'
   };

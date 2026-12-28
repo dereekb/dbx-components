@@ -22,6 +22,7 @@ import { readFile as nodeReadFile } from 'node:fs/promises';
 import { register } from 'node:module';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { compileCssRules } from './compile-css-rules.mjs';
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const PACKAGE_ROOT = resolve(SCRIPT_DIR, '..');
@@ -94,6 +95,25 @@ const CLUSTER_DISPATCH = {
   modelFirebaseIndex: { run: runModelFirebaseIndexScanCli, sectionKey: 'modelFirebaseIndex', label: 'model-firebase-index' }
 };
 
+/**
+ * SCSS entry file (the one with the `core()` mixin) of the packages whose utility classes come from compiled CSS, by project path.
+ */
+const CORE_SCSS_FILES = {
+  'packages/dbx-web': 'src/lib/style/_core.scss'
+};
+
+/**
+ * Compiles the styles of a project for the css-utilities scan.
+ *
+ * @param {string} project - The project path from the root config.
+ * @returns The compiled rules by file, or nothing when the project has no core styles.
+ */
+function compileProjectCssRules(project) {
+  const coreFile = CORE_SCSS_FILES[project];
+  const projectRoot = resolve(WORKSPACE_ROOT, project);
+  return coreFile === undefined ? undefined : compileCssRules({ coreFile: resolve(projectRoot, coreFile), nodeModules: resolve(WORKSPACE_ROOT, 'node_modules'), projectRoot });
+}
+
 const results = [];
 for (const [clusterKey, dispatch] of Object.entries(CLUSTER_DISPATCH)) {
   const cluster = rootConfig[clusterKey];
@@ -133,7 +153,8 @@ for (const [clusterKey, dispatch] of Object.entries(CLUSTER_DISPATCH)) {
       cwd: WORKSPACE_ROOT,
       generator: '@dereekb/dbx-components-mcp/scripts/generate-manifests.mjs',
       now: BUNDLED_GENERATED_AT,
-      readFile: wrappedReadFile
+      readFile: wrappedReadFile,
+      ...(clusterKey === 'cssUtilities' ? { compiledRules: compileProjectCssRules(entry.project) } : {})
     });
     results.push({ project: entry.project, cluster: dispatch.label, exitCode: result.exitCode });
   }

@@ -13,6 +13,7 @@
 import type { Tool } from '@modelcontextprotocol/server';
 import type { PipeEntryInfo, PipeRegistry } from '@dereekb/dbx-cli';
 import { runSearchTool, type QueryToken, type SearchHit } from './_search/score.js';
+import { catalogEntryId } from './_catalog/catalog-entry.js';
 import { type DbxTool, type ToolResult } from './types.js';
 
 const DEFAULT_LIMIT = 10;
@@ -184,6 +185,7 @@ export function createSearchPipeTool(config: CreateSearchPipeToolConfig): DbxToo
     return runSearchTool<PipeEntryInfo>(
       {
         entries: registry.all,
+        entryId: (entry) => catalogEntryId('pipe', entry.slug),
         defaultLimit: DEFAULT_LIMIT,
         maxLimit: MAX_LIMIT,
         scoreEntry: scoreEntryAgainstToken,

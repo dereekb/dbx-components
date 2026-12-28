@@ -34,7 +34,7 @@
  * *override points* — tokens that are never declared anywhere and only appear
  * as `var(--dbx-foo, <fallback>)` consumptions that apps set to override.
  * Both forms reach `dbx_css_token_lookup` so the catalog stays authoritative
- * (see the `dbx__note__component-token-convention` skill).
+ * (see `packages/dbx-web/refs/component-token/REF.md`).
  *
  * Run from the workspace root (`nx run dbx-components-mcp:generate-css-tokens`
  * ensures the cwd contract).

@@ -1,6 +1,6 @@
 {
   "name": "@dereekb/vitest",
-  "version": "14.36.0",
+  "version": "14.37.0",
   "peerDependencies": {
     "@analogjs/vite-plugin-angular": "~3.2.0",
     "@analogjs/vitest-angular": "~3.2.0",

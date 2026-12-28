@@ -51,6 +51,8 @@ describe('dbxColorSmellCheckTool', () => {
         expect(text).toContain('# Color smell check');
         expect(text).toContain('brand-positive');
         expect(text).toContain('Findings (1)');
+        expect(text).toContain('Rule: `duplicate-inline-color-config`');
+        expect(result.catalog).toEqual({ served: ['rule/duplicate-inline-color-config'] });
       } finally {
         process.chdir(originalCwd);
       }

@@ -1,0 +1,536 @@
+{
+  "version": 1,
+  "source": "@dereekb/dbx-web/editor",
+  "module": "@dereekb/dbx-web/editor",
+  "generatedAt": "1970-01-01T00:00:00.000Z",
+  "generator": "@dereekb/dbx-components-mcp/scripts/generate-manifests.mjs",
+  "entries": [
+    {
+      "slug": "editor-bar",
+      "category": "misc",
+      "kind": "component",
+      "selector": "dbx-editor-bar",
+      "className": "DbxEditorBarComponent",
+      "module": "@dereekb/dbx-web/editor",
+      "description": "Undo, Redo and saving, and how the document is doing: what is unsaved, when it was last saved and by whom, a save that failed, a change that went over somebody else's, and unsaved changes that an earlier visit left in this browser.\n\nIt also warns before unsaved changes are lost: when the tab closes, and when a page change inside the app would leave the editor. In `each` mode a page change waits for the save instead, and asks only when that does not work.\n\nA page change that stays on the same state and only changes dynamic params, such as the section that is selected, leaves nothing and is let through. When a dynamic param names the document itself, say so with `isLeaving`, or another document opens without a question.\n\nWhat is put into it shows after the buttons.\n\nWhile several editors are open, the bar of the one that the keys go to has a thick line and a keyboard icon. With a `dbxEditorLabel`, the name of the document is read out with the bar, and the question before unsaved changes are lost names it.\n\nIt never changes its height, so what is below it stays where it is. The messages hang below it as a layer: over the panel, which makes room for them, or over the top of the page when the panel is under it. What only informs has a button that puts it away.\n\nDuring a drag its end is a place to hold a section for later, and what is held hangs below it too. See `dbx-editor-shelf`.",
+      "inputs": [
+        {
+          "name": "config",
+          "type": "Maybe<DbxEditorBarComponentConfig>",
+          "description": "",
+          "required": false
+        },
+        {
+          "name": "saveText",
+          "type": "Maybe<string>",
+          "description": "",
+          "required": false
+        },
+        {
+          "name": "isLeaving",
+          "type": "Maybe<DbxActionTransitionSafetyIsLeavingFunction>",
+          "description": "",
+          "required": false
+        }
+      ],
+      "outputs": [],
+      "contentProjection": "<ng-content></ng-content>",
+      "relatedSlugs": [
+        "editor",
+        "editor-frame",
+        "editor-keys",
+        "editor-shelf"
+      ],
+      "example": "<dbx-editor-bar saveText=\"Publish\"></dbx-editor-bar>",
+      "minimalExample": "<dbx-editor-bar></dbx-editor-bar>"
+    },
+    {
+      "slug": "editor-boxes",
+      "category": "misc",
+      "kind": "directive",
+      "selector": "dbx-layout-boxes-canvas[dbxEditorBoxes]",
+      "className": "DbxEditorBoxesDirective",
+      "module": "@dereekb/dbx-web/editor",
+      "description": "Joins the boxes of `dbx-layout-boxes-canvas` with the editor around it.\n\n- What is pressed on the canvas is selected in the editor, and the other way around.\n- Moving and resizing a box is a draft that ends as one change. So is a key that is held down.\n- Why a box cannot be where it is shows below it.\n- The canvas is `nested` and takes `multiple` boxes, unless it says otherwise itself. A press takes the smallest box, a press on the selected one goes one level in, and Escape goes out again. Shift, Cmd or Ctrl adds a box.\n- A box gets the classes that `[dbxEditorSelectable]` gives to other things: `dbx-editor-selectable-selected` (when it is not the main one), `-hovered`, `-touched`, `-news` and `-proposed`.\n\nEvery item needs an `id`. A box with none can be neither selected nor moved in the editor.\n\nWith no `[dbxEditor]` around it, the canvas only shows the boxes, as with `readonly`. So the same template draws the picture for its readers and in the editor.\n\nFor boxes in boxes, give the items a `parentId`, and the nodes of the document the matching `parent`.\n\nDo not bind `selectedId`, `selectedIds` or `selectedIndex` beside it, and do not add `dbxEditorOwnSelection`, which it brings itself.",
+      "inputs": [
+        {
+          "name": "dbxEditorBoxes",
+          "type": "DbxEditorBoxesConfig<D, E>",
+          "description": "",
+          "required": true
+        }
+      ],
+      "outputs": [],
+      "relatedSlugs": [
+        "editor",
+        "editor-own-selection",
+        "editor-selectable",
+        "layout-boxes-canvas"
+      ],
+      "example": "readonly boxesConfig: DbxEditorBoxesConfig<Picture, PictureEdit> = {\n  editsOf: (_picture, { id, box }) => [{ op: 'box.place', id, box }],\n  labelOf: () => 'Move box'\n};",
+      "minimalExample": "<dbx-layout-boxes-canvas [items]=\"boxes()\" [dbxEditorBoxes]=\"boxesConfig\"></dbx-layout-boxes-canvas>"
+    },
+    {
+      "slug": "editor-change-list",
+      "category": "misc",
+      "kind": "component",
+      "selector": "dbx-editor-change-list",
+      "className": "DbxEditorChangeListComponent",
+      "module": "@dereekb/dbx-web/editor",
+      "description": "What the unsaved changes make different from the saved document, such as before it is published. Each row names the thing and what holds it, shows the values before and now, and has Select, which also brings the thing into view.\n\nIt compares two documents and does not list edits. So a text that was changed three times is one row, and one that was changed back is none. What lies in something that is new or gone is not listed by itself.\n\nIt needs the `diff` of the document source, and shows nothing about unsaved changes without it.",
+      "inputs": [
+        {
+          "name": "config",
+          "type": "Maybe<DbxEditorChangeListComponentConfig>",
+          "description": "",
+          "required": false
+        },
+        {
+          "name": "differenceText",
+          "type": "Maybe<DbxEditorDifferenceTextFunction>",
+          "description": "",
+          "required": false
+        }
+      ],
+      "outputs": [],
+      "relatedSlugs": [
+        "editor",
+        "editor-frame",
+        "editor-bar",
+        "editor-entry-list",
+        "editor-problem-list",
+        "list"
+      ],
+      "example": "<dbx-editor-change-list [differenceText]=\"differenceText\"></dbx-editor-change-list>",
+      "minimalExample": "<dbx-editor-change-list></dbx-editor-change-list>"
+    },
+    {
+      "slug": "editor",
+      "category": "misc",
+      "kind": "directive",
+      "selector": "[dbxEditor]",
+      "className": "DbxEditorDirective",
+      "module": "@dereekb/dbx-web/editor",
+      "description": "Opens a document in an editor, for everything inside the element.\n\nIt provides the `DbxEditorSession`, which the page, the tools, the lists and the app's own parts inject. And it turns clicks and keys on the page into a selection:\n\n- a click selects the innermost `[dbxEditorSelectable]`, and with Shift, Cmd or Ctrl adds it or takes it out\n- a click beside everything selects nothing\n- a click in a `[dbxEditorOwnSelection]` is left to the app\n- a click on a link of the page selects, and does not follow the link\n- Enter and Space select what has the focus\n- Alt with the up or down arrow moves the `[dbxEditorSection]` that has the focus. With Shift too, it stays on its level\n- Cmd or Ctrl with X holds the section that has the focus, and with V the first one that is held goes behind it, or into it when it cannot lie beside it. While somebody types or has text selected, both stay the browser's own, and so does V with nothing held. See `dbx-editor-shelf`\n\nA thing may be drawn more than once, such as on the page and as a row of a list in the panel. The keys, the grip and the focus then go on with the one that was used last.\n\nSeveral editors can be open on one screen, each with its own document and its own Undo. The keys of `[dbxEditorKeys]` go to the one that was pressed or had the focus last. Only then the class `dbx-editor-active` or `dbx-editor-inactive` is on the element, the bar of the active one has a thick line and a keyboard icon, and the marks of the others are gray. Give each a `dbxEditorLabel`.\n\nWhen what has the focus goes, such as the button of a tool, the focus goes to what is selected, or to the panel when that did not change. So the next key never reaches nothing.",
+      "inputs": [
+        {
+          "name": "dbxEditor",
+          "type": "Maybe<DbxEditorDocumentSource<D, E, U>>",
+          "description": "The document. Another source opens another document, also when its id is the same, so keep the object for as long as the document is open.",
+          "required": false,
+          "default": "undefined"
+        },
+        {
+          "name": "dbxEditorSaveMode",
+          "type": "Maybe<DbxEditorSaveMode>",
+          "description": "When it saves. Defaults to `each`.",
+          "required": false,
+          "default": "undefined"
+        },
+        {
+          "name": "dbxEditorBackup",
+          "type": "Maybe<boolean>",
+          "description": "Whether unsaved changes are kept in this browser, and offered when the document opens again. Defaults to true.\n\nTurn it off for a computer that several people use. It counts for the documents that are opened after it, and needs `provideDbxStorage()`.",
+          "required": false,
+          "default": "undefined"
+        },
+        {
+          "name": "dbxEditorLabel",
+          "type": "Maybe<string>",
+          "description": "The name of the document, such as \"Weekly menu\". It is read out with the bar and the panel, and the question before unsaved changes are lost names it.",
+          "required": false,
+          "default": "undefined"
+        }
+      ],
+      "outputs": [],
+      "relatedSlugs": [
+        "editor-frame",
+        "editor-bar",
+        "editor-tool-panel",
+        "editor-change-list",
+        "editor-entry-list",
+        "editor-problem-list",
+        "editor-keys",
+        "editor-selectable",
+        "editor-own-selection",
+        "editor-section",
+        "editor-container"
+      ],
+      "example": "<dbx-editor-frame [dbxEditor]=\"source\" #editor=\"dbxEditor\" dbxEditorSaveMode=\"manual\" dbxEditorKeys>\n  <dbx-editor-bar bar saveText=\"Publish\"></dbx-editor-bar>\n  <app-page [page]=\"editor.session.documentSignal()\"></app-page>\n  <div panel>\n    <dbx-editor-tool-panel [tools]=\"tools\"></dbx-editor-tool-panel>\n    <dbx-editor-problem-list></dbx-editor-problem-list>\n    <dbx-editor-entry-list></dbx-editor-entry-list>\n  </div>\n</dbx-editor-frame>",
+      "minimalExample": "<div [dbxEditor]=\"source\">Body</div>"
+    },
+    {
+      "slug": "editor-entry-list",
+      "category": "misc",
+      "kind": "component",
+      "selector": "dbx-editor-entry-list",
+      "className": "DbxEditorEntryListComponent",
+      "module": "@dereekb/dbx-web/editor",
+      "description": "The edits the app keeps beside the document: the proposals that wait for a person, with Accept and Decline, and the recent ones, with Undo.\n\nA proposal is marked on the page too, unless it does not fit any more. Then only this list has it, with the reason.\n\nUndo here takes back any of them, whoever made it, while Undo in the bar only takes back what was done in this editor. The entries keep the order the document source gives them.",
+      "inputs": [
+        {
+          "name": "config",
+          "type": "Maybe<DbxEditorEntryListComponentConfig<E, U>>",
+          "description": "",
+          "required": false
+        },
+        {
+          "name": "changeText",
+          "type": "Maybe<DbxEditorChangeTextFunction<E, U>>",
+          "description": "",
+          "required": false
+        }
+      ],
+      "outputs": [],
+      "relatedSlugs": [
+        "editor",
+        "editor-frame",
+        "editor-problem-list",
+        "list"
+      ],
+      "example": "<dbx-editor-entry-list [changeText]=\"changeText\"></dbx-editor-entry-list>",
+      "minimalExample": "<dbx-editor-entry-list></dbx-editor-entry-list>"
+    },
+    {
+      "slug": "editor-frame",
+      "category": "misc",
+      "kind": "component",
+      "selector": "dbx-editor-frame",
+      "className": "DbxEditorFrameComponent",
+      "module": "@dereekb/dbx-web/editor",
+      "description": "Lays an editor out: the bar on top, the page on the left, and the panel on the right. On a narrow screen the panel goes under the page.\n\nThe page is drawn as it is. The frame adds nothing to it, and scrolls with the app's own page.\n\nBeside the page, the panel is as high as what can be seen of the page, also in an app that scrolls inside an element, and scrolls by itself. Under the page it has its full height. The class `dbx-editor-frame-stacked` and `isStackedSignal` say which of the two it is.\n\nIt shows that the document loads, and a load that failed with Reload. Once the document is here, the page stays on show.\n\nSlots: `bar`, `panel`, and everything else is the page.",
+      "inputs": [
+        {
+          "name": "changeText",
+          "type": "Maybe<DbxEditorChangeTextFunction>",
+          "description": "Says what a proposal holds, for its mark on the page. Defaults to its edits as JSON, since the editor cannot read them.",
+          "required": false
+        }
+      ],
+      "outputs": [],
+      "contentProjection": "<ng-content select=\"[bar]\"></ng-content>; <ng-content></ng-content>; <ng-content select=\"[panel]\"></ng-content>",
+      "relatedSlugs": [
+        "editor",
+        "editor-bar",
+        "editor-tool-panel",
+        "editor-entry-list",
+        "editor-problem-list"
+      ],
+      "example": "<dbx-editor-frame [dbxEditor]=\"source\" #editor=\"dbxEditor\" dbxEditorKeys>\n  <dbx-editor-bar bar></dbx-editor-bar>\n  <app-page [page]=\"editor.session.documentSignal()\"></app-page>\n  <dbx-editor-tool-panel panel [tools]=\"tools\"></dbx-editor-tool-panel>\n</dbx-editor-frame>",
+      "minimalExample": "<dbx-editor-frame [dbxEditor]=\"source\">Body</dbx-editor-frame>"
+    },
+    {
+      "slug": "editor-keys",
+      "category": "misc",
+      "kind": "directive",
+      "selector": "[dbxEditorKeys]",
+      "className": "DbxEditorKeysDirective",
+      "module": "@dereekb/dbx-web/editor",
+      "description": "The keys of an editor, wherever the focus is. Put it on the `[dbxEditor]` element, or inside it.\n\n| Key | Does |\n|---|---|\n| Cmd or Ctrl with Z | Undo. With Shift, or Ctrl with Y: Redo. While somebody types in a field, both stay the browser's own |\n| Cmd or Ctrl with S | ends the open draft and saves, also while somebody types |\n| Escape | ends a drag. Otherwise it draws the page again when that shows a proposal, or drops the open draft. With none open, it selects what holds the selected thing, and at the end nothing. When the focus is on the page, it goes along |\n\nThe keys that select, move and hold a section belong to `[dbxEditor]`, since they need the focus on the page.\n\nA key that something else has handled already is left alone. With several editors on one screen, put it on each of them: the keys go to the one that was used last. When that one has none, no other takes them.",
+      "inputs": [
+        {
+          "name": "dbxEditorKeys",
+          "type": "unknown",
+          "description": "Whether the keys work. Defaults to true.",
+          "required": false,
+          "default": "true"
+        }
+      ],
+      "outputs": [],
+      "relatedSlugs": [
+        "editor",
+        "editor-bar"
+      ],
+      "example": "<div [dbxEditor]=\"source\" [dbxEditorKeys]=\"isEditing()\">Body</div>",
+      "minimalExample": "<div [dbxEditor]=\"source\" dbxEditorKeys>Body</div>"
+    },
+    {
+      "slug": "editor-marks",
+      "category": "misc",
+      "kind": "component",
+      "selector": "dbx-editor-marks",
+      "className": "DbxEditorMarksComponent",
+      "module": "@dereekb/dbx-web/editor",
+      "description": "What the editor draws on top of the page: a grip with the name of a section, the line where it would land, and below a thing why it is not as somebody wanted it. That can be a move, a text or the place of a box.\n\n`dbx-editor-frame` brings it. An app with a frame of its own puts it after the page, in an element with `position: relative` that holds both.\n\nWhat a change reached flashes for a moment, in another color when somebody else made it. That is a layer over the thing too, so it is seen on a picture that fills it. In the panel the row itself has the color.\n\nEach proposal that waits for a person has a small button with the name of its author: at the line where it would put something, or else at what it changes. Pressed, it says what the proposal holds, shows it on the page, accepts it or declines it. That opens above the button when there is room in sight, so that what the proposal is about can still be reached. One that does not fit any more is only in `dbx-editor-entry-list`.\n\nIt is a layer, so nothing on the page changes its size or its place, not during a drag either: the grip is what is dragged, and the section stays where it is until it is dropped.\n\nWhile a section is dragged over a place that does not take it, the reason shows at the pointer. A screen reader hears it after the drop only.\n\nWhile a section is dragged near the edge of something that scrolls, such as a long list or the page, that scrolls.\n\nOn the page it sits at the top of its section with the name of it. In the panel it is only an icon at the end of its row, so the row stays readable and can be clicked. There a mouse can take the row anywhere, except at a button or a field in it. A finger takes it by the icon, since elsewhere it scrolls the list.\n\nThe grip is on the section under the pointer, or else on the selected one. One that is drawn more than once has it where the pointer is, or else where it was used last. While the pointer is inside the selected section it stays there, so that a section full of others can be taken too. A section that is scrolled out of its list has none.",
+      "inputs": [
+        {
+          "name": "changeText",
+          "type": "Maybe<DbxEditorChangeTextFunction>",
+          "description": "Says what a proposal holds. Defaults to its edits as JSON, since the editor cannot read them.",
+          "required": false
+        }
+      ],
+      "outputs": [],
+      "relatedSlugs": [
+        "editor-frame",
+        "editor-section",
+        "editor-container"
+      ],
+      "example": "<div style=\"position: relative\">\n  <main dbxEditorPage><app-page [page]=\"page()\"></app-page></main>\n  <dbx-editor-marks></dbx-editor-marks>\n</div>",
+      "minimalExample": "<dbx-editor-marks></dbx-editor-marks>"
+    },
+    {
+      "slug": "editor-move-buttons",
+      "category": "misc",
+      "kind": "component",
+      "selector": "dbx-editor-move-buttons",
+      "className": "DbxEditorMoveButtonsComponent",
+      "module": "@dereekb/dbx-web/editor",
+      "description": "Moves the selected section with \"Move up\" and \"Move down\": past its neighbor, into a container and out of it.\n\n\"Hold\" takes it onto the shelf. While another one is held there, a button puts that right behind the selected one, or into it when it cannot lie beside it. See `dbx-editor-shelf`.\n\nPut it in the panel of every page that can be arranged. It is the way for somebody who can neither drag nor use a keyboard, such as on a phone.\n\nIt shows only while one section, or one thing in a section, is selected.",
+      "inputs": [],
+      "outputs": [],
+      "relatedSlugs": [
+        "editor-section",
+        "editor-shelf",
+        "editor-tool-panel"
+      ],
+      "example": "<div panel>\n  <dbx-editor-tool-panel [tools]=\"tools\"></dbx-editor-tool-panel>\n  <dbx-editor-move-buttons></dbx-editor-move-buttons>\n</div>",
+      "minimalExample": "<dbx-editor-move-buttons></dbx-editor-move-buttons>"
+    },
+    {
+      "slug": "editor-own-selection",
+      "category": "misc",
+      "kind": "directive",
+      "selector": "[dbxEditorOwnSelection]",
+      "className": "DbxEditorOwnSelectionDirective",
+      "module": "@dereekb/dbx-web/editor",
+      "description": "Marks a part of the page that decides itself what a click on it selects, such as a picture with boxes that lie on each other.\n\n`[dbxEditor]` then leaves the selection alone for every click inside of it. The part calls `setSelection` of the `DbxEditorSession`.\n\nIt does nothing when no editor is around.",
+      "inputs": [],
+      "outputs": [],
+      "relatedSlugs": [
+        "editor",
+        "editor-selectable",
+        "layout-boxes-canvas"
+      ],
+      "example": "<dbx-layout-boxes-canvas dbxEditorOwnSelection [items]=\"boxes()\" [selectedId]=\"selectedId()\" (selectedIdChange)=\"select($event)\"></dbx-layout-boxes-canvas>",
+      "minimalExample": "<div dbxEditorOwnSelection>Body</div>"
+    },
+    {
+      "slug": "editor-problem-list",
+      "category": "misc",
+      "kind": "component",
+      "selector": "dbx-editor-problem-list",
+      "className": "DbxEditorProblemListComponent",
+      "module": "@dereekb/dbx-web/editor",
+      "description": "The changes that no longer fit, because the document changed underneath them or because a save refused them. Each one shows why, and what it holds, so that nothing somebody typed is lost.\n\nIt shows nothing while there are none.",
+      "inputs": [
+        {
+          "name": "config",
+          "type": "Maybe<DbxEditorProblemListComponentConfig<E, U>>",
+          "description": "",
+          "required": false
+        },
+        {
+          "name": "changeText",
+          "type": "Maybe<DbxEditorChangeTextFunction<E, U>>",
+          "description": "",
+          "required": false
+        }
+      ],
+      "outputs": [],
+      "relatedSlugs": [
+        "editor",
+        "editor-frame",
+        "editor-entry-list",
+        "list"
+      ],
+      "example": "<dbx-editor-problem-list [changeText]=\"changeText\"></dbx-editor-problem-list>",
+      "minimalExample": "<dbx-editor-problem-list></dbx-editor-problem-list>"
+    },
+    {
+      "slug": "editor-section",
+      "category": "misc",
+      "kind": "directive",
+      "selector": "[dbxEditorSection]",
+      "className": "DbxEditorSectionDirective",
+      "module": "@dereekb/dbx-web/editor",
+      "description": "Makes an element of the page stand for a section: a thing that can be selected, and moved within its `[dbxEditorContainer]` and into another one.\n\nIt is a `[dbxEditorSelectable]` too, so an element has one of the two. With no `[dbxEditor]` around it, it does nothing at all.\n\nA person moves a section by the grip that shows on top of it, in a list of the panel with the mouse anywhere on its row, with Alt and the up or down arrow, by way of the shelf, or with `dbx-editor-move-buttons`. Each way asks the document source's `editsForMove` which places take it, and makes one change.",
+      "inputs": [],
+      "outputs": [],
+      "relatedSlugs": [
+        "editor",
+        "editor-container",
+        "editor-selectable",
+        "editor-shelf",
+        "editor-move-buttons"
+      ],
+      "example": "```html\n<main dbxEditorContainer>",
+      "minimalExample": "<p [dbxEditorSection]=\"section.id\">{{ section.text }}</p>"
+    },
+    {
+      "slug": "editor-container",
+      "category": "misc",
+      "kind": "directive",
+      "selector": "[dbxEditorContainer]",
+      "className": "DbxEditorContainerDirective",
+      "module": "@dereekb/dbx-web/editor",
+      "description": "Makes an element of the page hold sections. A `[dbxEditorSection]` belongs to the nearest container around it, and one without any cannot be moved.\n\nWith no address it is the document itself. An element can be a section and a container, such as a row of columns. With no `[dbxEditor]` around it, it does nothing at all.\n\nIt does not say what it takes: the document source's `editsForMove` does, for a person and for an agent alike. Nor does it say which way it runs. That is read from the screen, so a row that stacks on a phone needs nothing.\n\nWith `dbxEditorContainerPointerOnly` it takes a section only when it is dropped there. The arrow keys and the move buttons go past it, so that a section does not land in it by surprise, such as in a row of a list that stands for a whole page. They still move a section that lies in it. By key, a section that is held goes into it with Cmd or Ctrl and V, when the element stands for something that can have the focus. Offer the same move in another way too, such as with a tool, for somebody who can neither drag nor use a keyboard.",
+      "inputs": [
+        {
+          "name": "dbxEditorContainer",
+          "type": "Maybe<DbxEditorAddress>",
+          "description": "What holds the sections. None = the document itself.",
+          "required": false,
+          "default": "undefined"
+        },
+        {
+          "name": "dbxEditorContainerPointerOnly",
+          "type": "unknown",
+          "description": "Whether it takes sections by pointer only. Defaults to false.",
+          "required": false,
+          "default": "false"
+        }
+      ],
+      "outputs": [],
+      "relatedSlugs": [
+        "editor",
+        "editor-section"
+      ],
+      "example": "```html\n<section class=\"columns\" [dbxEditorSection]=\"row.id\" [dbxEditorContainer]=\"row.id\">",
+      "minimalExample": "<main dbxEditorContainer>Body</main>"
+    },
+    {
+      "slug": "editor-selectable",
+      "category": "misc",
+      "kind": "directive",
+      "selector": "[dbxEditorSelectable]",
+      "className": "DbxEditorSelectableDirective",
+      "module": "@dereekb/dbx-web/editor",
+      "description": "Makes an element of the page stand for one thing in the document, so that it can be selected by click and by keyboard.\n\nWith no `[dbxEditor]` around it, it does nothing at all. So the same template draws the page for its readers and in the editor.\n\nWith an editor, it only sets classes and attributes, and none of them changes the size or the place of anything:\n\n- `dbx-editor-selectable`, and beside it `-selected`, `-main` (the last one selected), `-hovered`, `-touched` (what a change reached a moment ago. On the page `dbx-editor-marks` flashes over it), `-news` (when that was somebody else's), `-proposed` (what a pending proposal would change), `-dragged` and `-held` (what waits on the shelf for its new place)\n- `tabindex`, `aria-current` and `aria-describedby`. One that the element has itself is left alone.\n\nUse `[dbxEditorSection]` in its place for something that can be moved.\n\nIt never sets a role, so a heading stays a heading. An address that names nothing in the document cannot be selected.",
+      "inputs": [
+        {
+          "name": "dbxEditorSelectable",
+          "type": "Maybe<DbxEditorAddress>",
+          "description": "What the element stands for. None = nothing, and the element is left alone.",
+          "required": false,
+          "default": "undefined"
+        }
+      ],
+      "outputs": [],
+      "relatedSlugs": [
+        "editor",
+        "editor-frame",
+        "editor-section"
+      ],
+      "example": "<section [dbxEditorSelectable]=\"section.id\">\n  <h2 [dbxEditorSelectable]=\"section.id + '/title'\">{{ section.title }}</h2>\n  <p [dbxEditorSelectable]=\"section.id + '/text'\">{{ section.text }}</p>\n</section>",
+      "minimalExample": "<h2 [dbxEditorSelectable]=\"section.id\">{{ section.text }}</h2>"
+    },
+    {
+      "slug": "editor-shelf",
+      "category": "misc",
+      "kind": "component",
+      "selector": "dbx-editor-shelf",
+      "className": "DbxEditorShelfComponent",
+      "module": "@dereekb/dbx-web/editor",
+      "description": "Holds sections on their way to another place. A section is dropped here, then the person scrolls or opens another page of the document, and drags it from here to its new place.\n\n`dbx-editor-bar` brings it, so only an app with a bar of its own needs it. Put it there in an element that hangs below the bar as a layer.\n\nDuring a drag it shows where to drop a section, as a layer over what is above it. While something is held, it shows a row with each one by name. During a drag that row cannot be seen, so that it covers no place of the page.\n\nWhat is held stays on the page, dimmed, until it is put down. So there is nothing to save or to undo until then, and putting it down is one change. A drag from here that ends beside every place, or where nothing takes the section, leaves it held.\n\nThe same works without a pointer: Cmd or Ctrl with X holds the section that has the focus, and with V puts the first one that is held behind it. `dbx-editor-move-buttons` has a button for each.",
+      "inputs": [],
+      "outputs": [],
+      "relatedSlugs": [
+        "editor-bar",
+        "editor-section",
+        "editor-move-buttons"
+      ],
+      "example": "<header style=\"position: relative\">\n  <app-bar></app-bar>\n  <div style=\"position: absolute; top: 100%; right: 0; width: 22rem\"><dbx-editor-shelf></dbx-editor-shelf></div>\n</header>",
+      "minimalExample": "<dbx-editor-shelf></dbx-editor-shelf>"
+    },
+    {
+      "slug": "editor-tab-switch",
+      "category": "misc",
+      "kind": "component",
+      "selector": "dbx-editor-tab-switch",
+      "className": "DbxEditorTabSwitchComponent",
+      "module": "@dereekb/dbx-web/editor",
+      "description": "The switch that lets an agent look into this page, such as from a command in a terminal. It is off until somebody turns it on, and then starts as it was left in this browser.\n\nIt says what an agent can see and do, whether a host is there, and when it asked last. The page answers only while this is drawn, so put it where the editors are. It has the same size whether it is on or off.\n\nIt needs `provideDbxEditorTab()` for the way in, and `provideDbxStorage()` to remember how it was left.",
+      "inputs": [
+        {
+          "name": "agentName",
+          "type": "Maybe<string>",
+          "description": "Who can look. It begins the sentence. Defaults to {@link DEFAULT_DBX_EDITOR_TAB_AGENT_NAME}.",
+          "required": false
+        }
+      ],
+      "outputs": [],
+      "relatedSlugs": [
+        "editor",
+        "editor-bar",
+        "editor-frame"
+      ],
+      "example": "<dbx-editor-tab-switch agentName=\"The writing assistant\"></dbx-editor-tab-switch>",
+      "minimalExample": "<dbx-editor-tab-switch></dbx-editor-tab-switch>"
+    },
+    {
+      "slug": "editor-text",
+      "category": "misc",
+      "kind": "directive",
+      "selector": "[dbxEditorText]",
+      "className": "DbxEditorTextDirective",
+      "module": "@dereekb/dbx-web/editor",
+      "description": "Lets somebody type a text of the document, right on the page or in a field of the panel.\n\nTyping is a draft: it shows in the document with each key, becomes one change when the text is left, and Escape drops it. A text that is typed back to what it was is no change.\n\nOn an `input` or a `textarea` it reads and writes the value. On any other element it draws the text itself, so leave the element empty. With no `[dbxEditor]` around it, it only draws `dbxEditorTextValue`.\n\n- Escape with nothing typed, and Enter with `isSingleLine`, go back to the thing on the page that holds the text.\n- What was refused stays, with `aria-invalid`, until it is typed again or Escape drops it. So nothing somebody typed is lost. On the page the reason shows below the text. For a field in the panel, show `refusalSignal` beside it.\n- A text that is typed in when its element goes, or when the address changes, is committed. One that is refused is listed in the problems of the session then, such as when somebody else removed the thing that has the text.\n\nThe class `dbx-editor-text` keeps a text on the page the same size with an editor around it and without.",
+      "inputs": [
+        {
+          "name": "dbxEditorText",
+          "type": "Maybe<DbxEditorAddress>",
+          "description": "The thing in the document that has the text. None = there is none, and nothing can be typed.",
+          "required": true
+        },
+        {
+          "name": "dbxEditorTextConfig",
+          "type": "DbxEditorTextConfig<D, E>",
+          "description": "",
+          "required": true
+        },
+        {
+          "name": "dbxEditorTextValue",
+          "type": "Maybe<string>",
+          "description": "What to draw with no editor around.",
+          "required": false,
+          "default": "undefined"
+        }
+      ],
+      "outputs": [],
+      "relatedSlugs": [
+        "editor",
+        "editor-section",
+        "editor-selectable"
+      ],
+      "example": "const HEADING_TEXT: DbxEditorTextConfig<Page, PageEdit> = {\n  read: (page, section) => page.sections.find((x) => x.id === section)?.text,\n  editsOf: (section, text) => [{ op: 'section.text', section, text }],\n  isSingleLine: true\n};",
+      "minimalExample": "<span [dbxEditorText]=\"section.id\" [dbxEditorTextConfig]=\"textConfig\" [dbxEditorTextValue]=\"section.text\"></span>"
+    },
+    {
+      "slug": "editor-tool-panel",
+      "category": "misc",
+      "kind": "component",
+      "selector": "dbx-editor-tool-panel",
+      "className": "DbxEditorToolPanelComponent",
+      "module": "@dereekb/dbx-web/editor",
+      "description": "Names what is selected, and shows the tools that take it: a button for a tool with edits, and the app's own component for the rest.\n\nEvery tool is made anew when another thing is selected. So a form never keeps the values of the thing before it, and a component can read the selection once, when it is made.\n\nAn agent cannot select another thing while a component holds a text that somebody typed and has not applied yet, see `DbxEditorToolFieldsDirective`. Put `[dbxAction]` around the fields it is about, or on an `ng-container` when there is only one in the component.\n\nIn a `dbx-editor-frame` with the panel beside the page, the panel then scrolls to it.",
+      "inputs": [
+        {
+          "name": "config",
+          "type": "Maybe<DbxEditorToolPanelComponentConfig<D, E>>",
+          "description": "",
+          "required": false
+        },
+        {
+          "name": "tools",
+          "type": "Maybe<readonly DbxEditorTool<D, E>[]>",
+          "description": "",
+          "required": false
+        },
+        {
+          "name": "emptyText",
+          "type": "Maybe<string>",
+          "description": "",
+          "required": false
+        }
+      ],
+      "outputs": [],
+      "relatedSlugs": [
+        "editor",
+        "editor-frame"
+      ],
+      "example": "<dbx-editor-tool-panel [tools]=\"tools\" emptyText=\"Select a heading, a text or a photo.\"></dbx-editor-tool-panel>",
+      "minimalExample": "<dbx-editor-tool-panel [tools]=\"tools\"></dbx-editor-tool-panel>"
+    }
+  ]
+}

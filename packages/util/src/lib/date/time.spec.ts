@@ -120,6 +120,18 @@ describe('makeTimer()', () => {
     await expect(timer.promise).rejects.toThrow(TimerCancelledError);
   });
 
+  it('should not leave an unhandled rejection when destroyed while nobody waits for it', async () => {
+    const onUnhandled = vi.fn();
+    process.on('unhandledRejection', onUnhandled);
+
+    makeTimer(timerDuration, true).destroy();
+    makeTimer(timerDuration, false).destroy();
+    await waitForMs(5);
+
+    process.off('unhandledRejection', onUnhandled);
+    expect(onUnhandled).not.toHaveBeenCalled();
+  });
+
   it('setDuration() should update the duration', async () => {
     const timer = makeTimer(timerDuration * 4, true);
     expect(timer.duration).toBe(timerDuration * 4);

@@ -86,21 +86,78 @@ export function slugifyDocsHeading(title: string): string {
 }
 
 /**
+ * A doc's body cut at its H2/H3 headings by {@link sliceDocsSections}.
+ */
+export interface DocsSectionSlices {
+  /**
+   * The text above the first section, the H1 included.
+   */
+  readonly intro: string;
+  readonly sections: readonly DocsSectionSlice[];
+}
+
+/**
+ * One section of a doc with its text.
+ */
+export interface DocsSectionSlice extends DocsSection {
+  /**
+   * The whole section: its heading, its text and its subsections.
+   */
+  readonly text: string;
+  /**
+   * The text of the section alone, without its heading and its subsections.
+   */
+  readonly ownText: string;
+}
+
+/**
  * Extracts a doc's H2/H3 sections with unique slugged ids.
  *
  * @param body - The markdown body (frontmatter already removed).
  * @returns The sections in document order.
  */
 export function extractDocsSections(body: string): DocsSection[] {
-  const used = new Map<string, number>();
-  const sections: DocsSection[] = [];
+  return sectionHeadings(scanDocsMarkdownHeadings(body)).map(({ id, title, depth }) => ({ id, title, depth }));
+}
 
-  for (const heading of scanDocsMarkdownHeadings(body)) {
-    if (heading.depth === 2 || heading.depth === 3) {
-      const base = slugifyDocsHeading(heading.title);
+/**
+ * Cuts a doc into its H2/H3 sections. The ids are those of {@link extractDocsSections}.
+ *
+ * @param body - The markdown body (frontmatter already removed).
+ * @returns The intro and the sections in document order.
+ * @example
+ * ```ts
+ * sliceDocsSections('# Setup\n\nHello.\n\n## Install\n\nRun it.');
+ * // { intro: '# Setup\n\nHello.', sections: [{ id: 'install', title: 'Install', depth: 2, text: '## Install\n\nRun it.', ownText: 'Run it.' }] }
+ * ```
+ */
+export function sliceDocsSections(body: string): DocsSectionSlices {
+  const lines = body.split(/\r?\n/);
+  const headings = scanDocsMarkdownHeadings(body);
+  const sections = sectionHeadings(headings);
+  const textBetween = (from: number, to?: number) => lines.slice(from, to).join('\n').trim();
+  const nextHeading = (lineIndex: number, maxDepth: number) => headings.find((x) => x.lineIndex > lineIndex && x.depth <= maxDepth)?.lineIndex;
+
+  return {
+    intro: textBetween(0, sections[0]?.lineIndex),
+    sections: sections.map(({ id, title, depth, lineIndex }) => ({ id, title, depth, text: textBetween(lineIndex, nextHeading(lineIndex, depth)), ownText: textBetween(lineIndex + 1, nextHeading(lineIndex, 3)) }))
+  };
+}
+
+interface DocsSectionHeading extends DocsSection {
+  readonly lineIndex: number;
+}
+
+function sectionHeadings(headings: readonly DocsMarkdownHeading[]): readonly DocsSectionHeading[] {
+  const used = new Map<string, number>();
+  const sections: DocsSectionHeading[] = [];
+
+  for (const { depth, title, lineIndex } of headings) {
+    if (depth === 2 || depth === 3) {
+      const base = slugifyDocsHeading(title);
       const count = (used.get(base) ?? 0) + 1;
       used.set(base, count);
-      sections.push({ id: count === 1 ? base : `${base}-${count}`, title: heading.title, depth: heading.depth });
+      sections.push({ id: count === 1 ? base : `${base}-${count}`, title, depth, lineIndex });
     }
   }
 

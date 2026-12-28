@@ -24,6 +24,12 @@ export const DOC_EXTENSION_ROUTES = [
     ref: 'doc.extension.table'
   },
   {
+    icon: 'edit_document',
+    title: 'Editor',
+    detail: 'document editor',
+    ref: 'doc.extension.editor'
+  },
+  {
     icon: 'code',
     title: 'Structure',
     detail: 'structure',

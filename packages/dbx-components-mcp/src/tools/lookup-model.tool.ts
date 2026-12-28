@@ -17,6 +17,9 @@ import { type } from 'arktype';
 import { FIREBASE_MODELS, getDownstreamCatalog, getFirebaseModel, getFirebaseModelByPrefix, type DownstreamCatalog, type FirebaseModel } from '@dereekb/dbx-cli';
 import { formatFirebaseModelCatalog, formatFirebaseModelEntry, formatFirebaseStoreShapeTaxonomy } from './firebase-lookup.formatter.js';
 import { ensurePathInsideCwd } from '@dereekb/dbx-cli/validate';
+import { createCatalogEntry, type DbxCatalog } from './_catalog/catalog.js';
+import { catalogEntryId } from './_catalog/catalog-entry.js';
+import { lookupCatalogOutcome, type LookupMatch } from './_lookup.factory.js';
 import { toolError, type DbxTool, type ToolResult } from './types.js';
 
 // MARK: Tool registry
@@ -125,7 +128,7 @@ function parseLookupModelArgs(raw: unknown): ParsedLookupModelArgs {
 }
 
 // MARK: Resolution
-type LookupModelMatch = { readonly kind: 'single'; readonly model: FirebaseModel } | { readonly kind: 'catalog' } | { readonly kind: 'shapes' } | { readonly kind: 'not-found'; readonly normalized: string; readonly candidates: readonly FirebaseModel[] };
+type LookupModelMatch = LookupMatch<FirebaseModel> | { readonly kind: 'shapes' };
 
 const FIREBASE_CATALOG_ALIASES = new Set(['list', 'models', 'firebase-models', 'firebase', 'firestore-models', 'catalog', 'all']);
 const FIREBASE_SHAPES_ALIASES = new Set(['shapes', 'store-shapes', 'storeshapes', 'shape', 'store-shape', 'storeshape', 'store-shape-taxonomy', 'store-shape-list']);
@@ -149,7 +152,7 @@ function resolveTopic(input: ResolveTopicInput): LookupModelMatch {
     const downstream = shouldCheckDownstream ? findInDownstream(input.downstream.models, lowered) : undefined;
     const hit = upstream ?? downstream;
     if (hit) {
-      result = { kind: 'single', model: hit };
+      result = { kind: 'single', entry: hit };
     } else {
       result = { kind: 'not-found', normalized: lowered, candidates: fuzzyCandidates(input.scope, input.downstream.models, lowered) };
     }
@@ -168,14 +171,14 @@ function findInDownstream(models: readonly FirebaseModel[], lowered: string): Fi
   return result;
 }
 
-function fuzzyCandidatesPool(scope: LookupScope, downstream: readonly FirebaseModel[]): readonly FirebaseModel[] {
+function modelsInScope(scope: LookupScope, downstream: readonly FirebaseModel[]): readonly FirebaseModel[] {
   if (scope === 'upstream') return FIREBASE_MODELS;
   if (scope === 'downstream') return downstream;
   return [...FIREBASE_MODELS, ...downstream];
 }
 
 function fuzzyCandidates(scope: LookupScope, downstream: readonly FirebaseModel[], lowered: string): readonly FirebaseModel[] {
-  const pool = fuzzyCandidatesPool(scope, downstream);
+  const pool = modelsInScope(scope, downstream);
   const scored: { readonly model: FirebaseModel; readonly score: number }[] = [];
   for (const model of pool) {
     let score = 0;
@@ -239,7 +242,7 @@ function renderMatch(match: LookupModelMatch, args: ParsedLookupModelArgs, downs
       result = formatFirebaseStoreShapeTaxonomy();
       break;
     case 'single':
-      result = formatFirebaseModelEntry(match.model, args.depth, { fields: args.fields });
+      result = formatFirebaseModelEntry(match.entry, args.depth, { fields: args.fields });
       break;
     case 'not-found':
       result = formatNotFound(match.normalized, match.candidates);
@@ -276,7 +279,9 @@ export async function runLookupModel(rawArgs: unknown): Promise<ToolResult> {
       const downstream = args.scope === 'upstream' ? EMPTY_DOWNSTREAM_CATALOG : await getDownstreamCatalog({ workspaceRoot: cwd, componentDirs });
       const match = resolveTopic({ rawTopic: args.topic, scope: args.scope, downstream });
       const text = renderMatch(match, args, downstream);
-      result = { content: [{ type: 'text', text }] };
+      // The store-shape taxonomy is a guide, not a catalog entry, so it reports no outcome.
+      const catalog = match.kind === 'shapes' ? undefined : lookupCatalogOutcome({ match, entries: modelsInScope(args.scope, downstream.models), entryId: (model) => catalogEntryId('model', model.name), topic: args.topic });
+      result = { content: [{ type: 'text', text }], catalog };
     } else {
       result = toolError(pathError);
     }
@@ -291,3 +296,27 @@ export const LOOKUP_MODEL_TOOL: DbxTool = {
   definition: DBX_MODEL_LOOKUP_TOOL,
   run: runLookupModel
 };
+
+// MARK: Catalog
+/**
+ * Lists the Firebase models for `dbx_search` and `dbx_get`: the models of the
+ * `@dereekb` packages, and those of the app in the working directory.
+ *
+ * @param cwd - The root of the workspace whose `*-firebase` components are read.
+ * @returns The `model` catalog.
+ *
+ * @__NO_SIDE_EFFECTS__
+ */
+export function createModelCatalog(cwd: string): DbxCatalog {
+  return {
+    name: 'model',
+    title: 'Models',
+    tool: 'dbx_model_search',
+    load: async () => {
+      const { models } = await getDownstreamCatalog({ workspaceRoot: cwd });
+      return [...FIREBASE_MODELS, ...models].map((model) =>
+        createCatalogEntry({ catalog: 'model', key: model.name, description: model.description ?? '', aliases: [model.modelType, model.identityConst, model.collectionPrefix], tags: [model.modelGroup, ...(model.archetypes ?? [])], origin: model.sourcePackage, render: () => formatFirebaseModelEntry(model, 'full') })
+      );
+    }
+  };
+}

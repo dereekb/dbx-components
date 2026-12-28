@@ -149,6 +149,101 @@ export const FIREBASE_MODELS: readonly FirebaseModel[] = [
     archetypes: ['root-entity']
   },
   {
+    name: 'EditorTabAsk',
+    identityConst: 'editorTabAskIdentity',
+    modelType: 'editorTabAsk',
+    collectionPrefix: 'eta',
+    sourcePackage: '@dereekb/firebase',
+    sourceFile: 'packages/firebase/src/lib/model/editortab/editortab.ts',
+    fields: [
+      {
+        name: 'uid',
+        longName: 'uid',
+        converter: 'firestoreUID()',
+        optional: false
+      },
+      {
+        name: 'a',
+        longName: 'answers',
+        converter: 'firestoreArray<JSONEncodedString>({})',
+        tsType: 'JSONEncodedString[]',
+        optional: false,
+        description: 'The answers to the question that is open, each a `DbxEditorTabAnswerMessage` as JSON.'
+      },
+      {
+        name: 'e',
+        longName: 'overAt',
+        converter: 'firestoreDate({ saveDefaultAsNow: true })',
+        tsType: 'Date',
+        optional: false,
+        description: 'When nobody waits any more, so that no answer is taken and a sweep can delete it.'
+      }
+    ],
+    enums: [],
+    detectionHints: ['a', 'e'],
+    description: 'One ask of an agent, while the server waits for the answers.',
+    modelGroup: 'EditorTab',
+    collectionKind: 'root',
+    hasUserUidField: true,
+    archetypes: ['root-entity']
+  },
+  {
+    name: 'EditorTabUser',
+    identityConst: 'editorTabUserIdentity',
+    modelType: 'editorTabUser',
+    collectionPrefix: 'etu',
+    sourcePackage: '@dereekb/firebase',
+    sourceFile: 'packages/firebase/src/lib/model/editortab/editortab.ts',
+    fields: [
+      {
+        name: 'uid',
+        longName: 'uid',
+        converter: 'firestoreUID()',
+        optional: false
+      },
+      {
+        name: 'p',
+        longName: 'pages',
+        converter: 'firestoreObjectArray<EditorTabUserPage>({ objectField: { fields: editorTabUserPageFields } })',
+        tsType: 'EditorTabUserPage[]',
+        optional: false,
+        description: 'The open pages.'
+      },
+      {
+        name: 'q',
+        longName: 'questions',
+        converter: 'firestoreObjectArray<EditorTabUserQuestion>({ objectField: { fields: editorTabUserQuestionFields } })',
+        tsType: 'EditorTabUserQuestion[]',
+        optional: false,
+        description: 'The open questions.'
+      },
+      {
+        name: 'l',
+        longName: 'leftAt',
+        converter: 'optionalFirestoreDate()',
+        tsType: 'Maybe<Date>',
+        optional: true,
+        description: 'When a page last left that may only be loading again. None = no page is expected back.'
+      },
+      {
+        name: 'e',
+        longName: 'overAt',
+        converter: 'firestoreDate({ saveDefaultAsNow: true })',
+        tsType: 'Date',
+        optional: false,
+        description: 'When all of it is over, so that a sweep can delete it.'
+      }
+    ],
+    enums: [],
+    detectionHints: ['p', 'q', 'l', 'e'],
+    description: 'The open pages of one person that let an agent look into them, and the questions to these pages. Its id is the uid.',
+    modelGroup: 'EditorTab',
+    collectionKind: 'root',
+    userKeyedById: true,
+    hasUserUidField: true,
+    archetypes: ['user-keyed-entity-root']
+  },
+  {
     name: 'FormSpace',
     identityConst: 'formSpaceIdentity',
     modelType: 'formSpace',
@@ -410,6 +505,50 @@ export const FIREBASE_MODELS: readonly FirebaseModel[] = [
     modelGroup: 'FormSpace',
     collectionKind: 'root',
     archetypes: ['root-entity', 'state-machine-item']
+  },
+  {
+    name: 'NoteTree',
+    identityConst: 'noteTreeIdentity',
+    modelType: 'noteTree',
+    collectionPrefix: 'nt',
+    sourcePackage: '@dereekb/firebase',
+    sourceFile: 'packages/firebase/src/lib/model/notetree/notetree.ts',
+    fields: [
+      {
+        name: 'o',
+        longName: 'ownerKey',
+        converter: 'firestoreModelKeyString',
+        tsType: 'FirestoreModelKey',
+        optional: false,
+        description: 'Key of the owner model. Redundant with the id; the source of truth for the copies on period and note docs.'
+      },
+      {
+        name: 'gk',
+        longName: 'groupKey',
+        converter: 'optionalFirestoreString()',
+        tsType: 'Maybe<FirestoreModelKey>',
+        optional: true,
+        description: "Optional ancestor key set by the app's `loadOwner` hook when the tree is initialized. Copied to every period and note doc so a group-wide view above the owner can query the period index by it. Never resynced."
+      },
+      {
+        name: 'cat',
+        longName: 'createdAt',
+        converter: 'firestoreDate({ saveDefaultAsNow: true })',
+        tsType: 'Date',
+        optional: false,
+        description: 'When the tree was initialized.'
+      }
+    ],
+    enums: [],
+    detectionHints: ['gk'],
+    description: 'Root of the notes attached to the subjects of one owner model. The tree is the access boundary: every note type in it has the same readers.',
+    modelGroup: 'NoteTree',
+    collectionKind: 'root',
+    compositeKey: {
+      from: '*',
+      encoding: 'two-way'
+    },
+    archetypes: ['root-entity']
   },
   {
     name: 'NotificationBox',
@@ -1355,6 +1494,168 @@ export const FIREBASE_MODELS: readonly FirebaseModel[] = [
     archetypes: ['user-keyed-entity-root']
   },
   {
+    name: 'NoteTreeNote',
+    identityConst: 'noteTreeNoteIdentity',
+    modelType: 'noteTreeNote',
+    collectionPrefix: 'ntn',
+    sourcePackage: '@dereekb/firebase',
+    sourceFile: 'packages/firebase/src/lib/model/notetree/notetree.ts',
+    fields: [
+      {
+        name: 'm',
+        longName: 'subjectKey',
+        converter: 'firestoreModelKeyString',
+        tsType: 'NoteTreeSubjectKey',
+        optional: false,
+        description: 'Key of the subject this note is attached to.'
+      },
+      {
+        name: 't',
+        longName: 'noteType',
+        converter: 'firestoreString()',
+        tsType: 'NoteTreeNoteTypeCode',
+        optional: false,
+        description: 'The note type code.'
+      },
+      {
+        name: 'p',
+        longName: 'periodCode',
+        converter: 'firestoreString()',
+        tsType: 'NoteTreePeriodCode',
+        optional: false,
+        description: "The period this note is indexed under. Computed from the subject's creation date when the note is created and never changed afterwards."
+      },
+      {
+        name: 'o',
+        longName: 'ownerKey',
+        converter: 'firestoreModelKeyString',
+        tsType: 'FirestoreModelKey',
+        optional: false,
+        description: 'Key of the owner model. Copied from the tree.'
+      },
+      {
+        name: 'gk',
+        longName: 'groupKey',
+        converter: 'optionalFirestoreString()',
+        tsType: 'Maybe<FirestoreModelKey>',
+        optional: true,
+        description: "The tree's optional group key. Copied from the tree."
+      },
+      {
+        name: 'b',
+        longName: 'body',
+        converter: 'firestoreString()',
+        tsType: 'string',
+        optional: false,
+        description: "The note's text."
+      },
+      {
+        name: 'd',
+        longName: 'subjectEventDate',
+        converter: 'optionalFirestoreDate()',
+        tsType: 'Maybe<Date>',
+        optional: true,
+        description: "Optional event date of the subject (e.g. the day a job happens), for filtering. Written from the app's `loadSubject().eventDate` on every note write, and resynced with `syncNoteTreeSubjectEventDate`."
+      },
+      {
+        name: 'cat',
+        longName: 'createdAt',
+        converter: 'firestoreDate({ saveDefaultAsNow: true })',
+        tsType: 'Date',
+        optional: false,
+        description: 'When the note was created.'
+      },
+      {
+        name: 'cby',
+        longName: 'createdBy',
+        converter: 'firestoreString()',
+        tsType: 'FirebaseAuthUserId',
+        optional: false,
+        description: "The note's author."
+      },
+      {
+        name: 'uat',
+        longName: 'updatedAt',
+        converter: 'firestoreDate({ saveDefaultAsNow: true })',
+        tsType: 'Date',
+        optional: false,
+        description: 'When the note was last changed. Equals `cat` on create.'
+      },
+      {
+        name: 'uby',
+        longName: 'updatedBy',
+        converter: 'firestoreString()',
+        tsType: 'FirebaseAuthUserId',
+        optional: false,
+        description: 'Who last changed the note. Equals `cby` on create.'
+      }
+    ],
+    enums: [],
+    detectionHints: ['m', 't', 'p', 'gk', 'b', 'cby', 'uat', 'uby'],
+    description: 'One note attached to a subject, stored flat under its tree.',
+    parentIdentityConst: 'noteTreeIdentity',
+    modelGroup: 'NoteTree',
+    collectionKind: 'sub-collection',
+    archetypes: ['sub-collection-entity']
+  },
+  {
+    name: 'NoteTreePeriod',
+    identityConst: 'noteTreePeriodIdentity',
+    modelType: 'noteTreePeriod',
+    collectionPrefix: 'ntp',
+    sourcePackage: '@dereekb/firebase',
+    sourceFile: 'packages/firebase/src/lib/model/notetree/notetree.ts',
+    fields: [
+      {
+        name: 'o',
+        longName: 'ownerKey',
+        converter: 'firestoreModelKeyString',
+        tsType: 'FirestoreModelKey',
+        optional: false,
+        description: 'Key of the owner model. Copied from the tree.'
+      },
+      {
+        name: 'gk',
+        longName: 'groupKey',
+        converter: 'optionalFirestoreString()',
+        tsType: 'Maybe<FirestoreModelKey>',
+        optional: true,
+        description: "The tree's optional group key. Copied from the tree; lets a collection-group query list periods across owners."
+      },
+      {
+        name: 'p',
+        longName: 'periodCode',
+        converter: 'firestoreString()',
+        tsType: 'NoteTreePeriodCode',
+        optional: false,
+        description: 'The period code. Matches the document id.'
+      },
+      {
+        name: 'k',
+        longName: 'keyPrefixes',
+        converter: 'firestoreArray<NoteTreeSubjectKeyPrefix>({ default: () => [] })',
+        tsType: 'NoteTreeSubjectKeyPrefix[]',
+        optional: false,
+        description: "Append-only table of subject key prefixes (e.g. `['gb/abc/gbe']`). Packed entries reference it by index, so it is never sorted or deduplicated after the fact."
+      },
+      {
+        name: 'g',
+        longName: 'subjectsByType',
+        converter: 'firestoreMap<NoteTreePackedSubjects, NoteTreeNoteTypeCode>({ mapFilter: KeyValueTypleValueFilter.EMPTY })',
+        tsType: 'NoteTreePeriodSubjectsByType',
+        optional: false,
+        description: 'Packed subjects with notes, keyed by note type code.'
+      }
+    ],
+    enums: [],
+    detectionHints: ['gk', 'p', 'k', 'g'],
+    description: 'Index of which subjects have notes in one period of a tree, per note type. Never holds note text.',
+    parentIdentityConst: 'noteTreeIdentity',
+    modelGroup: 'NoteTree',
+    collectionKind: 'sub-collection',
+    archetypes: ['sub-collection-entity']
+  },
+  {
     name: 'Notification',
     identityConst: 'notificationIdentity',
     modelType: 'notification',
@@ -1720,6 +2021,14 @@ export const FIREBASE_MODEL_GROUPS: readonly FirebaseModelGroup[] = [
     sourceFile: 'packages/firebase/src/lib/model/calendar/calendar.ts',
     description: 'Abstract base providing access to the Calendar Firestore collection.',
     modelNames: ['Calendar']
+  },
+  {
+    name: 'EditorTab',
+    containerName: 'EditorTabFirestoreCollections',
+    sourcePackage: '@dereekb/firebase',
+    sourceFile: 'packages/firebase/src/lib/model/editortab/editortab.ts',
+    description: 'Abstract base providing access to the EditorTab collections.',
+    modelNames: ['EditorTabAsk', 'EditorTabUser']
   },
   {
     name: 'FormSpace',

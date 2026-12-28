@@ -11,11 +11,11 @@
  */
 
 /**
- * Severity tier of a rule. Mirrors the `ViolationSeverity` literal used
- * by every per-domain validator so the catalog and the runtime emission
- * speak the same vocabulary.
+ * Severity tier of a rule. `error` and `warning` are the
+ * `ViolationSeverity` literals every per-domain validator uses. `info` is
+ * for smells that are only worth a look, with the word the smell report uses.
  */
-export type RuleSeverity = 'error' | 'warning';
+export type RuleSeverity = 'error' | 'warning' | 'info';
 
 /**
  * MCP tool that emits the rule. Pinned to the literal tool name so a
@@ -38,7 +38,9 @@ export type RuleSource =
   | 'dbx_system_m_validate_folder'
   | 'dbx_asset_validate_app'
   | 'dbx_asset_validate_folder'
-  | 'dbx_workspace_validate';
+  | 'dbx_workspace_validate'
+  | 'dbx_ui_smell_check'
+  | 'dbx_color_smell_check';
 
 /**
  * Cross-reference target attached to a rule. The `kind` discriminator

@@ -1,40 +1,45 @@
 /**
  * Markdown formatter for `dbx_css_token_lookup` output.
  *
- * Three modes:
+ * Four modes:
  *   • single-confident match — one detailed entry block;
  *   • ambiguous (top 3) — disambiguating list;
- *   • browse / no-match — grouped table or "no confident match" notice.
+ *   • browse — a table, or only the names when there are too many;
+ *   • no match — a "no confident match" notice, or the filter value that does not exist.
  */
 
+import { createCatalogEntry, type DbxCatalog } from '../_catalog/catalog.js';
 import { type TokenEntry, type ScoredTokenMatch, type TokenRegistry } from '@dereekb/dbx-cli';
-import type { ResolveTokenInput, ResolveTokenResult } from './resolve.js';
+import { isTokenNamed, parseTokenName, type ResolveTokenInput, type ResolveTokenResult } from './resolve.js';
+
+/**
+ * Most tokens a browse shows as a table with values and descriptions. More than that are listed by name only.
+ */
+const MAX_TABLE_TOKENS = 60;
 
 /**
  * Renders a {@link ResolveTokenResult} as the markdown body returned by the
  * tool.
  *
- * @param registry - The token registry (used for browse-mode catalog rendering)
+ * @param registry - The token registry, for the filter values that exist.
  * @param input - The original tool query, used to title the output.
  * @param result - The resolution outcome to render.
  * @returns The markdown body.
  */
 export function formatCssTokenLookup(registry: TokenRegistry, input: ResolveTokenInput, result: ResolveTokenResult): string {
   let text: string;
-  if ((input.category !== undefined && input.category !== 'list') || (input.intent === undefined && input.value === undefined && input.component === undefined && input.role === undefined)) {
-    if (input.category !== undefined) {
-      text = formatBrowse(registry, input.category, result.matches);
-    } else if (input.role === undefined) {
-      text = formatNoQuery();
+  if (result.matches.length > 0) {
+    if (result.browse) {
+      text = formatBrowse(input, result.matches);
+    } else if (!result.confident && result.matches.length > 1) {
+      text = formatAmbiguous(input, result.matches);
     } else {
-      text = formatBrowse(registry, undefined, result.matches);
+      text = formatSingle(result.matches[0], input, result.matches.slice(1));
     }
-  } else if (result.matches.length === 0) {
-    text = formatNoMatch(input);
-  } else if (!result.confident && result.matches.length > 1) {
-    text = formatAmbiguous(input, result.matches);
+  } else if (!result.browse && input.intent === undefined && input.value === undefined) {
+    text = formatNoQuery();
   } else {
-    text = formatSingle(result.matches[0], input, result.matches.slice(1));
+    text = formatNoMatch(registry, input);
   }
   return text;
 }
@@ -108,29 +113,111 @@ function formatAmbiguous(input: ResolveTokenInput, matches: readonly ScoredToken
   return lines.join('\n').trimEnd();
 }
 
-function formatBrowse(registry: TokenRegistry, category: string | undefined, matches: readonly ScoredTokenMatch[]): string {
-  const list = matches.length > 0 ? matches.map((m) => m.entry) : registry.all;
-  const title = category === undefined ? `# Tokens` : `# Tokens · category \`${category}\``;
-  const lines: string[] = [title, ''];
-  if (list.length === 0) {
-    lines.push('_No tokens matched._');
+function formatBrowse(input: ResolveTokenInput, matches: readonly ScoredTokenMatch[]): string {
+  const entries = matches.map((match) => match.entry);
+  const lines: string[] = [`# Tokens · ${describeQuery(input)} · ${entries.length}`, ''];
+  if (entries.length > MAX_TABLE_TOKENS) {
+    appendNames(lines, entries);
   } else {
-    lines.push('| CSS variable | Role | Source | Description |', '| --- | --- | --- | --- |');
-    for (const entry of list) {
-      const desc = entry.description.replaceAll('|', String.raw`\|`).split('\n')[0];
-      lines.push(`| \`${entry.cssVariable}\` | ${entry.role} | ${entry.source} | ${desc} |`);
+    appendTable(lines, entries);
+  }
+  return lines.join('\n').trimEnd();
+}
+
+function appendTable(lines: string[], entries: readonly TokenEntry[]): void {
+  lines.push('| CSS variable | Role | Source | Default | Description |', '| --- | --- | --- | --- | --- |');
+  for (const entry of entries) {
+    lines.push(`| \`${entry.cssVariable}\` | ${entry.role} | ${entry.source} | ${formatDefaultCell(entry)} | ${escapeCell(entry.description.split('\n')[0])} |`);
+  }
+}
+
+function formatDefaultCell(entry: TokenEntry): string {
+  const { light, dark } = entry.defaults;
+  const values = Array.from(new Set([light, dark])).filter((v): v is string => v !== undefined);
+  return values.map((value) => `\`${escapeCell(value)}\``).join(' / ');
+}
+
+function escapeCell(text: string): string {
+  return text.replaceAll('|', String.raw`\|`).replaceAll(/\s+/g, ' ');
+}
+
+function appendNames(lines: string[], entries: readonly TokenEntry[]): void {
+  lines.push(`Names only, because there are more than ${MAX_TABLE_TOKENS}. Add \`role\`, \`component\` or a \`category\` for the default values and descriptions, or pass a name as \`value\` for one token.`, '');
+  for (const [source, ofSource] of groupBy(entries, (entry) => entry.source)) {
+    lines.push(`## \`${source}\` (${ofSource.length})`, '');
+    for (const [role, ofRole] of groupBy(ofSource, (entry) => entry.role)) {
+      lines.push(`**${role}** (${ofRole.length}): ${ofRole.map((entry) => entry.cssVariable).join(', ')}`, '');
     }
   }
-  return lines.join('\n');
+}
+
+function groupBy(entries: readonly TokenEntry[], readKey: (entry: TokenEntry) => string): readonly (readonly [string, readonly TokenEntry[]])[] {
+  const groups = new Map<string, TokenEntry[]>();
+  for (const entry of entries) {
+    const key = readKey(entry);
+    const group = groups.get(key);
+    if (group === undefined) {
+      groups.set(key, [entry]);
+    } else {
+      group.push(entry);
+    }
+  }
+  return Array.from(groups).sort(([a], [b]) => a.localeCompare(b));
 }
 
 function formatNoQuery(): string {
   return ['# `dbx_css_token_lookup`', '', 'Provide at least one of `intent`, `value`, `role`, `component`, or `category` (use `category="list"` to browse the full catalog).'].join('\n');
 }
 
-function formatNoMatch(input: ResolveTokenInput): string {
-  const lines = ['# No confident match', '', `No token confidently matched the query (${describeQuery(input)}).`, '', "If this looks like a project-specific brand chrome value, define a project-local SCSS variable in your app's `styles.scss` instead of reaching for a system token."];
+function formatNoMatch(registry: TokenRegistry, input: ResolveTokenInput): string {
+  const { intent, value } = input;
+  const unknownFilters = describeUnknownFilters(registry, input);
+  const lines = ['# No confident match', '', `No token confidently matched the query (${describeQuery(input)}).`, ''];
+  if (unknownFilters.length > 0) {
+    lines.push(...unknownFilters);
+  } else if (intent === undefined && value === undefined) {
+    lines.push('Each filter has tokens, but none passes all of them. Leave one out.');
+  } else {
+    const name = parseTokenName(value ?? '') ?? parseTokenName(intent ?? '');
+    if (name === undefined) {
+      lines.push("If this looks like a project-specific brand chrome value, define a project-local SCSS variable in your app's `styles.scss` instead of reaching for a system token.");
+    } else if (registry.all.some((entry) => isTokenNamed(entry, name))) {
+      lines.push(`The token \`${name}\` exists, but it does not pass the filters. Look it up without them.`);
+    } else {
+      lines.push(`The catalog has no token named \`${name}\`. Describe what the value is for with \`intent\`, or list the names with \`category="list"\`.`);
+    }
+  }
   return lines.join('\n');
+}
+
+/**
+ * Says which filters of the query have a value that no token has, with the values that do exist.
+ *
+ * @param registry - The token registry.
+ * @param input - The query.
+ * @returns One line per unknown filter value.
+ */
+function describeUnknownFilters(registry: TokenRegistry, input: ResolveTokenInput): readonly string[] {
+  const { category, role, component } = input;
+  const lines: string[] = [];
+  if (category !== undefined && category !== 'list' && !registry.bySource.has(category)) {
+    lines.push(`- No tokens in category \`${category}\`. Use ${formatOptions(['list', ...Array.from(registry.bySource.keys())])}.`);
+  }
+  if (role !== undefined && !registry.byRole.has(role)) {
+    lines.push(`- No tokens with role \`${role}\`. Use ${formatOptions(registry.byRole.keys())}.`);
+  }
+  if (component !== undefined && registry.findByComponent(component).length === 0) {
+    const components = registry.all.map((entry) => entry.componentScope).filter((scope): scope is string => scope !== undefined);
+    lines.push(`- No tokens for component \`${component}\`. Use ${formatOptions(components)}.`);
+  }
+  return lines;
+}
+
+function formatOptions(values: Iterable<string>): string {
+  return Array.from(new Set(values))
+    .sort((a, b) => a.localeCompare(b))
+    .map((value) => `\`${value}\``)
+    .join(', ');
 }
 
 function describeQuery(input: ResolveTokenInput): string {
@@ -141,4 +228,22 @@ function describeQuery(input: ResolveTokenInput): string {
   if (input.component !== undefined) parts.push(`component="${input.component}"`);
   if (input.category !== undefined) parts.push(`category="${input.category}"`);
   return parts.join(', ') || '(none)';
+}
+
+// MARK: Catalog
+/**
+ * Lists the CSS tokens for `dbx_search` and `dbx_get`.
+ *
+ * @param registry - The registry to read.
+ * @returns The `css-token` catalog.
+ *
+ * @__NO_SIDE_EFFECTS__
+ */
+export function createCssTokenCatalog(registry: TokenRegistry): DbxCatalog {
+  return {
+    name: 'css-token',
+    title: 'CSS tokens',
+    tool: 'dbx_css_token_lookup',
+    load: async () => registry.all.map((entry) => createCatalogEntry({ catalog: 'css-token', key: entry.cssVariable, description: entry.description, aliases: [entry.scssVariable], tags: [entry.role, ...entry.intents], origin: entry.source, render: () => formatSingle({ entry, score: 0 }, {}, []) }))
+  };
 }

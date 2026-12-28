@@ -15,6 +15,7 @@ import { resolve } from 'node:path';
 import type { Tool } from '@modelcontextprotocol/server';
 import { type } from 'arktype';
 import { colorSmellCheck, colorTemplateListApp, ensurePathInsideCwd, resolveValidatorSources } from '@dereekb/dbx-cli/validate';
+import { catalogEntryId, catalogOutcome } from './_catalog/catalog-entry.js';
 import { toolError, type DbxTool, type ToolResult } from './types.js';
 
 const { extractHtmlLiterals, extractTsLiterals, formatResultAsJson, formatResultAsMarkdown, groupColorSmells } = colorSmellCheck;
@@ -101,7 +102,12 @@ async function run(rawArgs: unknown): Promise<ToolResult> {
   const literals = sources.flatMap((source) => extractLiteralsFromSource(source));
   const result = groupColorSmells({ literals, equivalenceMode, minDuplicates, filesScanned: sources.length, templates: templates.value });
   const text = parsed.format === 'json' ? formatResultAsJson(result) : formatResultAsMarkdown(result);
-  return { content: [{ type: 'text', text }] };
+  // A clean scan missed nothing, so it reports no outcome.
+  const catalog = catalogOutcome(
+    result.findings.map((finding) => catalogEntryId('rule', finding.code)),
+    undefined
+  );
+  return { content: [{ type: 'text', text }], catalog };
 }
 
 function extractLiteralsFromSource(source: { readonly name: string; readonly text: string }) {

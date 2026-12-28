@@ -7,6 +7,7 @@
  * exactly once, and routes calls by tool name.
  */
 import type { CallToolResult, Tool } from '@modelcontextprotocol/server';
+import { CATALOG_META_KEY, type CatalogOutcome } from './_catalog/catalog-entry.js';
 
 /**
  * Shape of an MCP `tools/call` result. Mirrors the SDK's `CallToolResult` but
@@ -15,6 +16,12 @@ import type { CallToolResult, Tool } from '@modelcontextprotocol/server';
 export interface ToolResult {
   readonly content: readonly { readonly type: 'text'; readonly text: string }[];
   readonly isError?: boolean;
+  /**
+   * Which catalog entries the result served, or the query that matched none.
+   * Set by the catalog tools only. It is for session recorders and not for the
+   * model, so {@link toCallToolResult} puts it in `_meta` and never in `content`.
+   */
+  readonly catalog?: CatalogOutcome | undefined;
 }
 
 /**
@@ -45,11 +52,17 @@ export function toolError(message: string): ToolResult {
  * mutable, so the dispatcher copies our deeply-readonly result across that one
  * boundary rather than loosening {@link ToolResult} itself.
  *
+ * A `catalog` outcome goes into `_meta`, which clients do not show to the model.
+ *
  * @param result - The tool handler's result.
  * @returns An equivalent `CallToolResult` the SDK will accept.
  */
 export function toCallToolResult(result: ToolResult): CallToolResult {
   const content = result.content.map(({ type, text }) => ({ type, text }));
-  const callToolResult: CallToolResult = result.isError === undefined ? { content } : { content, isError: result.isError };
+  const callToolResult: CallToolResult = {
+    content,
+    ...(result.isError === undefined ? {} : { isError: result.isError }),
+    ...(result.catalog === undefined ? {} : { _meta: { [CATALOG_META_KEY]: result.catalog } })
+  };
   return callToolResult;
 }

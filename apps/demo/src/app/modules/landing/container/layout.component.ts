@@ -96,6 +96,18 @@ export class LandingLayoutComponent {
         {
           name: '@dereekb/dbx-web/table',
           description: 'Data table components'
+        },
+        {
+          name: '@dereekb/dbx-web/editor',
+          description: 'A document editor that a person and an agent share'
+        },
+        {
+          name: '@dereekb/dbx-web/editor-tab',
+          description: 'The same as @dereekb/util/editor-tab, under its first name'
+        },
+        {
+          name: '@dereekb/dbx-web/layout-boxes',
+          description: 'A picture with boxes that can be moved and resized'
         }
       ]
     },
@@ -121,6 +133,10 @@ export class LandingLayoutComponent {
         }
       ],
       children: [
+        {
+          name: '@dereekb/dbx-firebase/editor',
+          description: "Lets an agent look into an open editor page through the app's own server"
+        },
         {
           name: '@dereekb/dbx-firebase/oidc',
           description: 'OIDC authentication provider integration'
@@ -366,6 +382,10 @@ export class LandingLayoutComponent {
         {
           name: '@dereekb/util/fetch',
           description: 'HTTP fetch utilities with error handling and pagination'
+        },
+        {
+          name: '@dereekb/util/editor-tab',
+          description: 'What an agent may ask an open editor page, for a server, a host and a command'
         },
         {
           name: '@dereekb/util/test',

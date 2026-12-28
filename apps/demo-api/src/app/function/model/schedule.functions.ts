@@ -1,4 +1,5 @@
 import { calendarHourlyUpdateSchedule } from '../calendar/calendar.schedule';
+import { editorTabHourlyUpdateSchedule } from '../editortab/editortab.schedule';
 import { exampleUsageOfSchedule, hourlySchedule } from '../example/example.schedule';
 import { onScheduleWithDemoNestContext } from '../function.context';
 import { notificationHourlyUpdateSchedule } from '../notification/notification.schedule';
@@ -18,6 +19,7 @@ export const demoExampleUsageOfSchedule = onScheduleWithDemoNestContext(
     await calendarHourlyUpdateSchedule(x); // queues the ICS StorageFile that the storagefile sweep then processes
     await formSpaceHourlyUpdateSchedule(x); // flags an expired space's files, which the storagefile sweep below then deletes in this same tick
     await storageFileHourlyUpdateSchedule(x);
+    await editorTabHourlyUpdateSchedule(x);
     await notificationHourlyUpdateSchedule(x);
     await openRouterRunTaskSweepSchedule(x);
     await openRouterRunTaskExpirationSweepSchedule(x);

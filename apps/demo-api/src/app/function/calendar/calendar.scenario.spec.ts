@@ -1,13 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { expectFail, itShouldFail } from '@dereekb/util/test';
 import { assertSnapshotData } from '@dereekb/firebase-server';
 import { describeCallableRequestTest, expectFailAssertHttpErrorServerErrorCode } from '@dereekb/firebase-server/test';
 import { unfoldIcsString } from '@dereekb/date';
 import { TEXT_CALENDAR_UTF8_CONTENT_TYPE } from '@dereekb/util';
+import { DEMO_CALENDAR_TYPE_CONFIGS, DEMO_PROFILE_CALENDAR_TYPE, profileIdentity } from 'demo-firebase';
+import { addMinutes, subDays } from 'date-fns';
 import { CALENDAR_ICS_PUBLISHED_CACHE_CONTROL, CALENDAR_ICS_PUBLISHED_CONTENT_DISPOSITION } from '@dereekb/firebase-server/model';
 import {
   CALENDAR_ICS_ROTATE_THROTTLED_ERROR_CODE,
   CALENDAR_ICS_STORAGE_FILE_PURPOSE,
+  type CalendarEventItem,
   CalendarSyncState,
   type DownloadStorageFileParams,
   type DownloadStorageFileResult,
@@ -21,7 +24,8 @@ import {
   firestoreModelKey,
   onCallReadModelParams,
   onCallUpdateModelParams,
-  storageFileIdentity
+  storageFileIdentity,
+  updateCalendarEventsTemplate
 } from '@dereekb/firebase';
 import { demoApiFunctionContextFactory, demoAuthorizedUserAdminContext, demoAuthorizedUserContext, demoCalendarContext, demoProfileContext } from '../../../test/fixture';
 import { demoCallModel } from '../model/crud.functions';
@@ -123,9 +127,12 @@ demoApiFunctionContextFactory((f) => {
               const calendar = await assertSnapshotData(cal.document);
               expect(calendar.s).toBeFalsy();
               expect(calendar.isf).toBeDefined();
+              // the sweep only QUEUES the publish: sat belongs to the processor's success path alone
+              expect(calendar.sat).toBeFalsy();
 
               const storageFile = await assertSnapshotData(await cal.loadIcsStorageFileDocument());
               expect(storageFile.p).toBe(CALENDAR_ICS_STORAGE_FILE_PURPOSE);
+              expect(storageFile.ps).toBe(StorageFileProcessingState.QUEUED_FOR_PROCESSING);
             });
 
             it('should render and upload the ICS, and record the publish on the calendar', async () => {
@@ -166,6 +173,30 @@ demoApiFunctionContextFactory((f) => {
               const calendar = await assertSnapshotData(cal.document);
               expect(calendar.sat).toBeDefined();
               expect(calendarSyncState(calendar)).toBe(CalendarSyncState.SYNCED);
+            });
+
+            // The whole path a user takes: the profile CALLABLE rather than the server action, then one tick.
+            it('should publish every event added through the profile callable, each under its own UID', async () => {
+              const createTestCalendarEvent = (name: string, startsAt: Date) => au.callWrappedFunction(demoCallModelWrappedFn, onCallUpdateModelParams(profileIdentity, { name, startsAt }, 'createTestCalendarEvent'));
+              const now = new Date();
+
+              // explicit starts, since two events that start within the same stored second have no guaranteed order
+              await createTestCalendarEvent('Callable One', now);
+              await createTestCalendarEvent('Callable Two', addMinutes(now, 60));
+              await runScheduledTick();
+
+              const calendar = await assertSnapshotData(cal.document);
+              expect(calendarSyncState(calendar)).toBe(CalendarSyncState.SYNCED);
+              expect(calendar.e.map((x) => x.n)).toEqual(['Callable One', 'Callable Two']);
+
+              const storageFile = await assertSnapshotData(await cal.loadIcsStorageFileDocument());
+              const lines = unfoldIcsString((await f.storageContext.file(storageFile).getBytes()).toString());
+              const uids = lines.filter((x) => x.startsWith('UID:'));
+
+              expect(lines).toContain('SUMMARY:Callable One');
+              expect(lines).toContain('SUMMARY:Callable Two');
+              expect(uids).toHaveLength(2);
+              calendar.e.forEach((x) => expect(uids.filter((uid) => uid.includes(x.id))).toHaveLength(1));
             });
 
             // The regression the demo page surfaced: a calendar that had published once, then changed.
@@ -225,9 +256,10 @@ demoApiFunctionContextFactory((f) => {
               // a METHOD would turn the feed into an iTIP message, which Google refuses to subscribe to
               expect(ics).not.toContain('METHOD:');
 
-              // the headers a subscriber's fetcher actually depends on. text/plain is rejected outright, an
-              // "attachment" disposition breaks an inline feed fetch, and the default public max-age of one
-              // hour would serve a regenerated feed stale on top of the client's own polling lag.
+              // the stored headers are the only ones a public url serves. text/plain is rejected outright by a
+              // subscriber's fetcher, "attachment" is what makes a browser save the file (a subscriber ignores
+              // it), and the default public max-age of one hour would serve a regenerated feed stale on top of
+              // the client's own polling lag.
               const metadata = await f.storageContext.file(storageFile).getMetadata();
               expect(metadata.contentType).toBe(TEXT_CALENDAR_UTF8_CONTENT_TYPE);
               expect(metadata.contentDisposition).toBe(CALENDAR_ICS_PUBLISHED_CONTENT_DISPOSITION);
@@ -371,6 +403,102 @@ demoApiFunctionContextFactory((f) => {
               expect(ics).toContain('Dated Recurring');
               expect(ics).toContain('RDATE:20260810T140000Z');
               expect(ics).toContain('EXDATE:20260812T140000Z');
+            });
+          });
+
+          /**
+           * The self-healing backstop. Nothing else re-publishes a calendar whose events never change, so
+           * without these a run that died between clearing `s` and writing `sat` would be stranded silently.
+           */
+          describe('flagging stale calendars', () => {
+            async function flagStaleCalendars() {
+              const flagStaleCalendarsForSync = await f.calendarServerActions.flagStaleCalendarsForSync({});
+              return flagStaleCalendarsForSync();
+            }
+
+            beforeEach(async () => {
+              await cal.createTestCalendarEvent('Stale');
+              await runScheduledTick();
+            });
+
+            it('should not flag a calendar that published within its resync interval', async () => {
+              const result = await flagStaleCalendars();
+              expect(result.calendarsFlaggedCount).toBe(0);
+
+              const calendar = await assertSnapshotData(cal.document);
+              expect(calendar.s).toBeFalsy();
+            });
+
+            it('should flag a calendar whose last publish predates its resync interval', async () => {
+              await cal.document.update({ sat: subDays(new Date(), 2) });
+
+              const result = await flagStaleCalendars();
+              expect(result.calendarsFlaggedCount).toBe(1);
+
+              const calendar = await assertSnapshotData(cal.document);
+              expect(calendar.s).toBe(true);
+              expect(calendarSyncState(calendar)).toBe(CalendarSyncState.QUEUED);
+            });
+
+            it('should re-publish a stale calendar to the same StorageFile within a single scheduled tick', async () => {
+              const published = await assertSnapshotData(cal.document);
+              const staleSyncedAt = subDays(new Date(), 2);
+              await cal.document.update({ sat: staleSyncedAt });
+
+              await runScheduledTick();
+
+              const republished = await assertSnapshotData(cal.document);
+              expect(calendarSyncState(republished)).toBe(CalendarSyncState.SYNCED);
+              expect((republished.sat as Date).getTime()).toBeGreaterThan(staleSyncedAt.getTime());
+              expect(republished.isf).toBe(published.isf);
+            });
+          });
+
+          /**
+           * Retention is what keeps the embedded-event design inside Firestore's 1 MiB document ceiling, and
+           * the sync is the only thing that applies it.
+           */
+          describe('retention', () => {
+            const config = DEMO_CALENDAR_TYPE_CONFIGS.find((x) => x.calendarType === DEMO_PROFILE_CALENDAR_TYPE);
+            const retainPastEventDays = config?.retainPastEventDays as number;
+            const maxEvents = config?.maxEvents as number;
+
+            it('should prune the events that ended before the retention window, and publish without them', async () => {
+              const now = new Date();
+              await cal.createTestCalendarEvent('Expired Event', subDays(now, retainPastEventDays + 1));
+              await cal.createTestCalendarEvent('Retained Event', subDays(now, retainPastEventDays - 1));
+
+              const result = await cal.syncCalendar();
+              expect(result.prunedEventCount).toBe(1);
+
+              const calendar = await assertSnapshotData(cal.document);
+              expect(calendar.e.map((x) => x.n)).toEqual(['Retained Event']);
+
+              await syncAndPublish();
+
+              const storageFile = await assertSnapshotData(await cal.loadIcsStorageFileDocument());
+              const ics = (await f.storageContext.file(storageFile).getBytes()).toString();
+
+              expect(ics).toContain('Retained Event');
+              expect(ics).not.toContain('Expired Event');
+            });
+
+            it('should drop the oldest events past the maximum', async () => {
+              const now = new Date();
+              const overflowCount = 5;
+              await cal.createTestCalendarEvent('Oldest Event', now);
+
+              const upsertEvents: CalendarEventItem[] = Array.from({ length: maxEvents + overflowCount - 1 }, (_, i) => ({ id: `seed${i}`, sa: addMinutes(now, i + 1), dur: 1, n: `Seed ${i}`, cat: now, uat: now }));
+              await cal.document.update(updateCalendarEventsTemplate({ calendar: await assertSnapshotData(cal.document), upsertEvents, now }));
+
+              const result = await cal.syncCalendar();
+              expect(result.prunedEventCount).toBe(overflowCount);
+
+              const calendar = await assertSnapshotData(cal.document);
+              expect(calendar.e).toHaveLength(maxEvents);
+              // the oldest event and the first four seeds are the overflow
+              expect(calendar.e[0].id).toBe(`seed${overflowCount - 1}`);
+              expect(calendar.e[maxEvents - 1].id).toBe(`seed${upsertEvents.length - 1}`);
             });
           });
         });

@@ -4,6 +4,7 @@
  * (and any downstream tests) can pull everything from a single module.
  */
 
+export { ColorSmellCode } from './codes.js';
 export { extractTsLiterals, extractHtmlLiterals } from './extract.js';
 export type { ExtractedLiteral } from './extract.js';
 export { groupColorSmells, type GroupColorSmellsInput } from './group.js';

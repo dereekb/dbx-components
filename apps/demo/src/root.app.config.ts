@@ -52,6 +52,8 @@ import {
   provideDbxWebFilePreviewServiceEntries,
   provideDbxWebPageTitleService
 } from '@dereekb/dbx-web';
+import { provideDbxEditorTab } from '@dereekb/dbx-web/editor';
+import { dbxFirebaseEditorTabLink } from '@dereekb/dbx-firebase/editor';
 import {
   DEMO_AUTH_CLAIMS_SERVICE,
   DEMO_API_AUTH_CLAIMS_ONBOARDED_TOKEN,
@@ -375,6 +377,7 @@ export const APP_CONFIG: ApplicationConfig = {
     provideDbxUIRouterService(),
     provideDbxStorage(),
     provideDbxFilterStorage(),
+    provideDbxEditorTab((tab) => dbxFirebaseEditorTabLink({ tab })),
     provideDbxAssetLoader(),
     provideDbxAppAuth({
       dbxAppAuthRoutes: {
@@ -454,7 +457,8 @@ export const APP_CONFIG: ApplicationConfig = {
         provideStorageFileFirestoreCollections: true,
         provideCalendarFirestoreCollections: true,
         provideFormSpaceFirestoreCollections: true,
-        provideNoteTreeFirestoreCollections: true
+        provideNoteTreeFirestoreCollections: true,
+        provideEditorTabFirestoreCollections: true
       },
       modelContextService: {
         dbxFirebaseModelContextServiceClass: DemoFirebaseContextService

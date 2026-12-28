@@ -18,10 +18,12 @@ import type { Tool } from '@modelcontextprotocol/server';
 import { type } from 'arktype';
 import { findAndLoadConfig, type ConfigReadFile, type TokenRegistry, type UiComponentRegistry } from '@dereekb/dbx-cli';
 import { uiSmellCheck } from '@dereekb/dbx-cli/validate';
+import { catalogEntryId, catalogOutcome, type CatalogOutcome } from './_catalog/catalog-entry.js';
 import { toolError, type DbxTool, type ToolResult } from './types.js';
 
 const { detectSmellsDetailed, formatBatchSmellResult, formatSmellResult } = uiSmellCheck;
 type ProjectConventions = uiSmellCheck.ProjectConventions;
+type SmellMatch = uiSmellCheck.SmellMatch;
 type SmellResultFile = uiSmellCheck.SmellResultFile;
 
 // MARK: Tool advertisement
@@ -266,7 +268,22 @@ async function runSingleMode(input: RunModeInput): Promise<ToolResult> {
     htmlPath: args.htmlPath
   });
   const text = formatSmellResult({ html, scss, ...(args.context === undefined ? {} : { context: args.context }) }, result, tokenRegistry);
-  return { content: [{ type: 'text', text }] };
+  return { content: [{ type: 'text', text }], catalog: smellCatalogOutcome(result.matches) };
+}
+
+/**
+ * Collects what the findings point at: the smells first, then every token and
+ * component their fixes recommend. A clean check missed nothing, so it has no
+ * outcome.
+ *
+ * @param matches - The findings of all checked files.
+ * @returns The outcome to put on the tool result.
+ */
+function smellCatalogOutcome(matches: readonly SmellMatch[]): CatalogOutcome | undefined {
+  const rules = matches.map((match) => catalogEntryId('rule', match.id));
+  const tokens = matches.flatMap((match) => match.seeAlsoTokens.map((token) => catalogEntryId('css-token', token)));
+  const components = matches.flatMap((match) => match.seeAlsoSlugs.map((slug) => catalogEntryId('ui', slug)));
+  return catalogOutcome([...rules, ...tokens, ...components], undefined);
 }
 
 function checkSingleModeMutualExclusion(args: ParsedArgs): Maybe<ToolResult> {
@@ -345,7 +362,7 @@ async function runBatch(input: RunBatchInput): Promise<ToolResult> {
   let result: ToolResult;
   if (earlyResult === null) {
     const text = formatBatchSmellResult(files, input.tokenRegistry);
-    result = { content: [{ type: 'text', text }] };
+    result = { content: [{ type: 'text', text }], catalog: smellCatalogOutcome(files.flatMap((file) => file.result.matches)) };
   } else {
     result = earlyResult;
   }

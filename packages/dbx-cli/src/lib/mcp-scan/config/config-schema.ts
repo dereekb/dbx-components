@@ -1,7 +1,7 @@
 /**
  * Arktype schema for `dbx-mcp.config.json`.
  *
- * The config file lives at the workspace root and carries three kinds of
+ * The config file lives at the workspace root and carries four kinds of
  * settings:
  *
  * 1. `<cluster>.sources` — repo-relative paths to *external* generated
@@ -11,6 +11,8 @@
  *    repo previously shipped).
  * 3. `modelValidate` — overrides for the firebase-model rule pipeline
  *    (field-name length limit, ignored field names).
+ * 4. `guides` — which of the workspace's own packages have docs to serve
+ *    besides those of the installed packages.
  *
  * The bundled registries are *always* loaded; `sources` adds extras. The
  * `scan` array is consumed by `scripts/generate-manifests.mjs` at build
@@ -110,6 +112,13 @@ export const DbxMcpConfig = type({
   'modelSnapshotFields?': ClusterSection,
   'modelFirebaseIndex?': ClusterSection,
   'dbxDocsUiExamples?': ClusterSection,
+  'guides?': {
+    /**
+     * Globs, relative to the config file, of package folders in this workspace
+     * whose `refs/` docs are served like those of an installed package.
+     */
+    'workspace?': 'string[]'
+  },
   'uiSmellCheck?': {
     'projectConventions?': {
       'cardWrapperClasses?': 'string[]'

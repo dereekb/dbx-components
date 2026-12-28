@@ -15,6 +15,7 @@ import type { Tool } from '@modelcontextprotocol/server';
 import { type } from 'arktype';
 import { type SemanticTypeEntry, type SemanticTypeRegistry } from '@dereekb/dbx-cli';
 import { formatSemanticTypeSearchResults } from './semantic-type-lookup.formatter.js';
+import { catalogEntryId, catalogOutcome } from './_catalog/catalog-entry.js';
 import { toolError, type DbxTool, type ToolResult } from './types.js';
 
 const DEFAULT_LIMIT = 25;
@@ -139,7 +140,11 @@ export function createSemanticTypeSearchTool(config: CreateSemanticTypeSearchToo
           query: describeFilters(args),
           entries: limited
         });
-        result = { content: [{ type: 'text', text }] };
+        const catalog = catalogOutcome(
+          limited.map((entry) => catalogEntryId('semantic-type', entry.name)),
+          args.query ?? args.topic ?? args.baseType ?? args.package
+        );
+        result = { content: [{ type: 'text', text }], catalog };
       }
     }
     return result;

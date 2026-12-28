@@ -20,6 +20,7 @@
 import type { Tool } from '@modelcontextprotocol/server';
 import { type } from 'arktype';
 import { type Maybe } from '@dereekb/util';
+import { catalogOutcome, type CatalogEntryId, type CatalogOutcome } from './_catalog/catalog-entry.js';
 import { toolError, type DbxTool, type ToolResult } from './types.js';
 
 /**
@@ -70,6 +71,55 @@ const CATALOG_TOPIC_KEYWORDS = new Set(['list', 'catalog', 'all']);
 export type LookupMatch<TEntry> = { readonly kind: 'catalog' } | { readonly kind: 'single'; readonly entry: TEntry } | { readonly kind: 'not-found'; readonly normalized: string; readonly candidates: readonly TEntry[] };
 
 /**
+ * {@link LookupMatch} for the lookups that also resolve a topic to a named
+ * group of entries (a UI category, a form tier, an action role).
+ */
+export type GroupedLookupMatch<TEntry> = LookupMatch<TEntry> | { readonly kind: 'group'; readonly title: string; readonly entries: readonly TEntry[] };
+
+/**
+ * Input to {@link lookupCatalogOutcome}.
+ */
+export interface LookupCatalogOutcomeInput<TEntry> {
+  readonly match: GroupedLookupMatch<TEntry>;
+  /**
+   * Entries the catalog listing shows, used for a `'catalog'` match.
+   */
+  readonly entries: readonly TEntry[];
+  readonly entryId: (entry: TEntry) => CatalogEntryId;
+  /**
+   * The topic the caller asked for, reported when nothing matched.
+   */
+  readonly topic: string;
+}
+
+/**
+ * Derives the served / missed outcome of a resolved lookup. A `'not-found'`
+ * match is a miss even when it suggests candidates.
+ *
+ * @param input - The match, the full catalog, and the entry-id mapping.
+ * @returns The outcome to put on the tool result.
+ */
+export function lookupCatalogOutcome<TEntry>(input: LookupCatalogOutcomeInput<TEntry>): CatalogOutcome | undefined {
+  const { match, entries, entryId, topic } = input;
+  let served: readonly TEntry[];
+  switch (match.kind) {
+    case 'catalog':
+      served = entries;
+      break;
+    case 'single':
+      served = [match.entry];
+      break;
+    case 'group':
+      served = match.entries;
+      break;
+    case 'not-found':
+      served = [];
+      break;
+  }
+  return catalogOutcome(served.map(entryId), topic);
+}
+
+/**
  * One resolver step in the topic-resolution chain. Returns the matched
  * entry or `null`/`undefined` to signal the next resolver should try.
  *
@@ -101,6 +151,7 @@ const DEFAULT_FUZZY_LIMIT = 5;
  *
  * - `definition`: MCP tool definition (name, description, inputSchema).
  * - `entries`: registry entries in the order the catalog should render them.
+ * - `entryId`: catalog id of an entry, reported in the result's `catalog` outcome.
  * - `resolvers`: tried in order after the catalog and exact-slug check.
  * - `fuzzyFields`: returns the weighted field set used to compute the fuzzy
  *   score for an entry.
@@ -114,6 +165,7 @@ const DEFAULT_FUZZY_LIMIT = 5;
 export interface LookupToolConfig<TEntry> {
   readonly definition: Tool;
   readonly entries: readonly TEntry[];
+  readonly entryId: (entry: TEntry) => CatalogEntryId;
   readonly resolvers: readonly LookupResolver<TEntry>[];
   readonly fuzzyFields: (entry: TEntry) => readonly FuzzyField[];
   readonly fuzzyLimit?: number;
@@ -151,7 +203,7 @@ function runLookup<TEntry>(config: LookupToolConfig<TEntry>, rawArgs: unknown): 
         isError = true;
         break;
     }
-    result = { content: [{ type: 'text', text }], isError };
+    result = { content: [{ type: 'text', text }], isError, catalog: lookupCatalogOutcome({ match, entries: config.entries, entryId: config.entryId, topic: args.topic }) };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     result = toolError(message);

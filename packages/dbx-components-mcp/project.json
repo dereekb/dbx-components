@@ -25,6 +25,8 @@
         "{workspaceRoot}/packages/dbx-cli/generated/dereekb-firebase.semantic-types.mcp.generated.json",
         "{workspaceRoot}/packages/dbx-cli/generated/dereekb-firebase-server.semantic-types.mcp.generated.json",
         "{workspaceRoot}/packages/dbx-cli/generated/dereekb-dbx-web.ui-components.mcp.generated.json",
+        "{workspaceRoot}/packages/dbx-cli/generated/dereekb-dbx-web-editor.ui-components.mcp.generated.json",
+        "{workspaceRoot}/packages/dbx-cli/generated/dereekb-dbx-web-layout-boxes.ui-components.mcp.generated.json",
         "{workspaceRoot}/packages/dbx-cli/generated/dereekb-dbx-firebase.ui-components.mcp.generated.json",
         "{workspaceRoot}/packages/dbx-cli/generated/dereekb-dbx-form-llm.ui-components.mcp.generated.json",
         "{workspaceRoot}/packages/dbx-cli/generated/dereekb-dbx-form.forge-fields.mcp.generated.json",
@@ -42,10 +44,12 @@
         "{workspaceRoot}/packages/dbx-cli/generated/dereekb-dbx-web.utils.mcp.generated.json",
         "{workspaceRoot}/packages/dbx-cli/generated/dereekb-firebase.model-snapshot-fields.mcp.generated.json",
         "{workspaceRoot}/packages/dbx-cli/generated/dereekb-firebase.model-firebase-index.mcp.generated.json",
-        "{workspaceRoot}/packages/dbx-cli/generated/dereekb-demo.dbx-docs-ui-examples.mcp.generated.json"
+        "{workspaceRoot}/packages/dbx-cli/generated/dereekb-demo.dbx-docs-ui-examples.mcp.generated.json",
+        "{workspaceRoot}/packages/dbx-cli/generated/dereekb-dbx-web.css-utilities.mcp.generated.json"
       ],
       "inputs": [
         "{projectRoot}/scripts/generate-manifests.mjs",
+        "{projectRoot}/scripts/compile-css-rules.mjs",
         "{workspaceRoot}/packages/dbx-cli/src/lib/mcp-scan/scan/**/*.ts",
         "{workspaceRoot}/packages/dbx-cli/src/lib/mcp-scan/manifest/**/*.ts",
         "{workspaceRoot}/packages/dbx-cli/src/lib/mcp-scan/registry/**/*.ts",
@@ -60,6 +64,9 @@
         "{workspaceRoot}/packages/firebase-server/src/**/*.ts",
         "{workspaceRoot}/packages/firebase-server/test/src/**/*.ts",
         "{workspaceRoot}/packages/dbx-web/src/**/*.ts",
+        "{workspaceRoot}/packages/dbx-web/src/lib/**/*.scss",
+        "{workspaceRoot}/packages/dbx-web/editor/src/**/*.ts",
+        "{workspaceRoot}/packages/dbx-web/layout-boxes/src/**/*.ts",
         "{workspaceRoot}/packages/dbx-firebase/src/**/*.ts",
         "{workspaceRoot}/packages/dbx-form/src/**/*.ts",
         "{workspaceRoot}/packages/dbx-form/llm/src/**/*.ts",

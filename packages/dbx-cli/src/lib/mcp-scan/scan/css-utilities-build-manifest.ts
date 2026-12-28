@@ -7,7 +7,8 @@
  *   2. reading `package.json` to derive the entry-level `module` field
  *   3. resolving include/exclude globs against the project root
  *   4. extracting every annotated utility class via
- *      {@link extractCssUtilityEntries}
+ *      {@link extractCssUtilityEntries}, with the compiled rules of each
+ *      file when the caller supplies them
  *   5. assembling the manifest envelope and validating it against
  *      {@link CssUtilityManifest}
  *
@@ -18,13 +19,19 @@
 import { resolve } from 'node:path';
 import { type } from 'arktype';
 import { CssUtilityManifest, type CssUtilityEntry } from '../manifest/css-utilities-schema.js';
-import { extractCssUtilityEntries, type ExtractedCssUtilityEntry, type ExtractWarning } from './css-utilities-extract.js';
+import type { Maybe } from '@dereekb/util';
+import { extractCssUtilityEntries, type CompiledCssRule, type ExtractedCssUtilityEntry, type ExtractWarning } from './css-utilities-extract.js';
 import { DEFAULT_CSS_UTILITIES_SCAN_OUT_PATH, CSS_UTILITIES_SCAN_CONFIG_FILENAME, CssUtilitiesScanConfig } from './css-utilities-scan-config-schema.js';
 import { defaultGlobber, defaultReadFile, loadPackageName, loadScanSection, type ScanGlobber, type ScanReadFile } from '../../scan-helpers/scan-io.js';
 
 // MARK: Public types
 export type BuildCssUtilitiesReadFile = ScanReadFile;
 export type BuildCssUtilitiesGlobber = ScanGlobber;
+
+/**
+ * The compiled rules of a package by SCSS file, relative to the project root (`src/lib/layout/style/_style.scss`).
+ */
+export type CompiledCssRulesByFile = ReadonlyMap<string, readonly CompiledCssRule[]>;
 
 /**
  * Input to {@link buildCssUtilitiesManifest}.
@@ -35,6 +42,10 @@ export interface BuildCssUtilitiesManifestInput {
   readonly now?: (() => Date) | undefined;
   readonly readFile?: BuildCssUtilitiesReadFile | undefined;
   readonly globber?: BuildCssUtilitiesGlobber | undefined;
+  /**
+   * What the scanned SCSS compiles to, when the caller can compile it. Gives exact declarations, and the classes made in SCSS loops.
+   */
+  readonly compiledRules?: Maybe<CompiledCssRulesByFile>;
 }
 
 /**
@@ -61,7 +72,7 @@ const DEFAULT_GLOBBER: BuildCssUtilitiesGlobber = defaultGlobber;
  * @returns A discriminated outcome describing the result.
  */
 export async function buildCssUtilitiesManifest(input: BuildCssUtilitiesManifestInput): Promise<BuildCssUtilitiesManifestOutcome> {
-  const { projectRoot, generator, readFile = DEFAULT_READ_FILE, globber = DEFAULT_GLOBBER, now = () => new Date() } = input;
+  const { projectRoot, generator, readFile = DEFAULT_READ_FILE, globber = DEFAULT_GLOBBER, now = () => new Date(), compiledRules } = input;
 
   const configPath = resolve(projectRoot, CSS_UTILITIES_SCAN_CONFIG_FILENAME);
   const packagePath = resolve(projectRoot, 'package.json');
@@ -103,7 +114,7 @@ export async function buildCssUtilitiesManifest(input: BuildCssUtilitiesManifest
   for (const relPath of sortedFiles) {
     const absolute = resolve(projectRoot, relPath);
     const text = await readFile(absolute);
-    const result = extractCssUtilityEntries({ file: relPath, source: text });
+    const result = extractCssUtilityEntries({ file: relPath, source: text, compiledRules: compiledRules?.get(relPath) });
     for (const entry of result.entries) {
       extractedEntries.push({ entry });
     }

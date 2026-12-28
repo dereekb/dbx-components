@@ -10,8 +10,10 @@ export const FORM_PATTERN_ADDRESS_FORM: ExamplePattern = {
     brief: `// Nested under \`address\` in the form value
 const addressField = dbxForgeAddressGroup({ key: 'billingAddress' });`,
     full: `import { dbxForgeAddressGroup } from '@dereekb/dbx-form';
+import { type UnitedStatesAddress } from '@dereekb/util';
+import { type FormConfig } from '@ng-forge/dynamic-forms';
 
-export const checkoutFormConfig: FormConfig<CheckoutValue> = {
+export const checkoutFormConfig: FormConfig = {
   fields: [
     dbxForgeAddressGroup({ key: 'shipping' }),
     dbxForgeAddressGroup({ key: 'billing' })
@@ -19,8 +21,8 @@ export const checkoutFormConfig: FormConfig<CheckoutValue> = {
 };
 
 export interface CheckoutValue {
-  readonly shipping: AddressValue;
-  readonly billing: AddressValue;
+  readonly shipping: UnitedStatesAddress;
+  readonly billing: UnitedStatesAddress;
 }`
   },
   notes: 'Use `dbxForgeAddressFields({})` (plural) to get the bare FieldDef[] for inlining into an existing parent instead of a nested group. Use `dbxForgeAddressListField()` for a repeatable list of addresses.'

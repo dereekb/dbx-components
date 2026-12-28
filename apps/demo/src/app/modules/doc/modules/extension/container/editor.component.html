@@ -1,0 +1,89 @@
+<dbx-content-container>
+  <doc-feature-layout header="Editor Extension" hint="A document editor for a person and an agent. The app draws its own page, and the editor adds selecting, arranging, undo, saving and proposals around it.">
+    <p class="dbx-hint">Both examples are open at once, each with its own document and its own Undo. The keys, such as Cmd or Ctrl with Z, go to the one that was used last. Its bar has a thick line and a keyboard icon.</p>
+    <doc-feature-example header="An agent beside you" hint="With the switch on, a command in a terminal can read what is selected and what is not saved yet. It can also select things and show a proposal.">
+      <p>The command and the page both go through the app's own server, and have to be signed in as the same person. The command leaves a question there, the page answers it, and both are deleted.</p>
+      @if (isSignedInSignal()) {
+        <dbx-editor-tab-switch></dbx-editor-tab-switch>
+      } @else {
+        <p>
+          <a href="/demo/auth/login?target=%2Fdoc%2Fextension%2Feditor">Sign in and come back here</a>
+          to turn this on.
+        </p>
+      }
+      <p>
+        The command is part of this repository and is not published, so build it there first. The
+        <code>auth</code>
+        and
+        <code>env</code>
+        lines sign it in, and are needed once:
+      </p>
+      <pre class="doc-editor-example-commands">{{ tabCommands }}</pre>
+    </doc-feature-example>
+    <doc-feature-example header="A page" hint="Sections that are typed in, moved and hidden right on the page. Changes collect until they are published.">
+      <p>The panel lists what differs from the published page. What an agent proposes is marked where it would land. Its button shows it on the page, accepts it or declines it.</p>
+      <ul>
+        <li>Drag a section by its handle on the page, or by its row in the list. Hold it at an edge to scroll there. Alt with an arrow key moves the one that has the focus.</li>
+        <li>For a long way, drop it at the end of the bar, where it is held. Go to its new place and drag it down from the bar. By keyboard, Cmd or Ctrl with X holds a section, also in the middle of a drag, and Cmd or Ctrl with V puts it down.</li>
+        <li>“Something new” in the panel is not on the page yet. Drag it to where it should go. Undo then says “Add a text”.</li>
+        <li>The footer takes only text. Hold a photo over it, and it says why it does not take that before you let go.</li>
+        <li>Type in the tool “Text” and do not press Apply. An agent cannot select anything then, so what you typed is not lost.</li>
+        <li>Select a photo and press “Somebody else edits this place” to see what others change.</li>
+        <li>The URL names the selected section. It follows while something is not published, but a link in the menu asks first.</li>
+      </ul>
+      <div class="dbx-button-wrap-group dbx-pt3">
+        <dbx-button stroked [icon]="isEditingPage() ? 'visibility' : 'edit'" [text]="isEditingPage() ? 'Close the editor and show only the page' : 'Open the editor again'" (buttonClick)="isEditingPage.set(!isEditingPage())"></dbx-button>
+      </div>
+      <div class="doc-editor-example doc-editor-example-page">
+        @if (isEditingPage()) {
+          <div [dbxEditor]="pageSource" #pageEditor="dbxEditor" dbxEditorLabel="A page" dbxEditorSaveMode="manual" dbxEditorKeys>
+            <dbx-editor-frame docExtensionEditorExampleUrl>
+              <dbx-editor-bar bar saveText="Publish"></dbx-editor-bar>
+              <doc-extension-editor-example-page [page]="pageEditor.session.documentSignal()"></doc-extension-editor-example-page>
+              <div panel>
+                <doc-extension-editor-example-section-list [page]="pageEditor.session.documentSignal()"></doc-extension-editor-example-section-list>
+                <doc-extension-editor-example-new-sections></doc-extension-editor-example-new-sections>
+                <dbx-editor-tool-panel [tools]="pageTools" emptyText="Select a section."></dbx-editor-tool-panel>
+                <dbx-editor-move-buttons></dbx-editor-move-buttons>
+                <dbx-editor-change-list [differenceText]="differenceText"></dbx-editor-change-list>
+                <dbx-editor-problem-list></dbx-editor-problem-list>
+                <dbx-editor-entry-list></dbx-editor-entry-list>
+              </div>
+            </dbx-editor-frame>
+            <doc-extension-editor-example-controls [example]="page"></doc-extension-editor-example-controls>
+          </div>
+        } @else {
+          <p class="dbx-hint">The same component with no editor around it, as it was last saved. What was not saved is offered when the editor opens again.</p>
+          <doc-extension-editor-example-page [page]="savedPage()"></doc-extension-editor-example-page>
+        }
+      </div>
+    </doc-feature-example>
+    <doc-feature-example header="A picture with boxes" hint="dbx-layout-boxes-canvas inside of [dbxEditor]. A drag is a draft that ends as one change, and each change is saved at once.">
+      <p>The door lies in the house, and its knob in the door. A press takes the smallest box that it reaches, and a press on the selected one goes one level in. Enter goes in too, and Escape goes out. Shift, Cmd or Ctrl adds a box.</p>
+      <p>Zoom with Ctrl or Cmd and the wheel, with a pinch, with the keys +, - and 0, or with the buttons. A finger scrolls the page. Hold it on a box to drag the box.</p>
+      <div class="dbx-button-wrap-group dbx-pt3">
+        <dbx-button stroked [icon]="isEditingPicture() ? 'visibility' : 'edit'" [text]="isEditingPicture() ? 'Close the editor and show only the picture' : 'Open the editor again'" (buttonClick)="isEditingPicture.set(!isEditingPicture())"></dbx-button>
+      </div>
+      <div class="doc-editor-example doc-editor-example-picture">
+        @if (isEditingPicture()) {
+          <div [dbxEditor]="pictureSource" #pictureEditor="dbxEditor" dbxEditorLabel="A picture with boxes" dbxEditorSaveMode="each" dbxEditorKeys>
+            <dbx-editor-frame>
+              <dbx-editor-bar bar></dbx-editor-bar>
+              <doc-extension-editor-example-picture [picture]="pictureEditor.session.documentSignal()"></doc-extension-editor-example-picture>
+              <div panel>
+                <doc-extension-editor-example-box-list [picture]="pictureEditor.session.documentSignal()"></doc-extension-editor-example-box-list>
+                <dbx-editor-tool-panel [tools]="pictureTools" emptyText="Select a box."></dbx-editor-tool-panel>
+                <dbx-editor-problem-list></dbx-editor-problem-list>
+                <dbx-editor-entry-list></dbx-editor-entry-list>
+              </div>
+            </dbx-editor-frame>
+            <doc-extension-editor-example-controls [example]="picture"></doc-extension-editor-example-controls>
+          </div>
+        } @else {
+          <p class="dbx-hint">The same component with no editor around it, as it was last saved. What was not saved is offered when the editor opens again.</p>
+          <doc-extension-editor-example-picture [picture]="savedPicture()"></doc-extension-editor-example-picture>
+        }
+      </div>
+    </doc-feature-example>
+  </doc-feature-layout>
+</dbx-content-container>

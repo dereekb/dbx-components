@@ -256,7 +256,7 @@ export const MODEL_ARCHETYPES: readonly ModelArchetypeInfo[] = [
       isEventLog: false
     },
     axes: {},
-    implementationPointers: ['Read: `dbx__guide__new-model`', 'Use the `root` collection-factory shape (`firestoreContext.firestoreCollection`).']
+    implementationPointers: ['Read: the `dbx-new-model` guide', 'Use the `root` collection-factory shape (`firestoreContext.firestoreCollection`).']
   },
   {
     slug: 'sub-collection-entity',
@@ -274,7 +274,7 @@ export const MODEL_ARCHETYPES: readonly ModelArchetypeInfo[] = [
       isEventLog: false
     },
     axes: {},
-    implementationPointers: ['Use the `sub-collection` collection-factory shape (`firestoreContext.firestoreCollectionWithParent`).', 'Read: `dbx__guide__new-model`']
+    implementationPointers: ['Use the `sub-collection` collection-factory shape (`firestoreContext.firestoreCollectionWithParent`).', 'Read: the `dbx-new-model` guide']
   },
   {
     slug: 'single-item-sub',
@@ -333,8 +333,8 @@ export const MODEL_ARCHETYPES: readonly ModelArchetypeInfo[] = [
     slug: 'external-id-keyed-entity-root',
     family: 'user-external-root',
     collectionKind: 'root',
-    description: "Root collection keyed by an external system's id, holding authoritative HelloSubs state about that record.",
-    whenToUse: 'Doc id IS the vendor id AND the doc carries authoritative HelloSubs state (not a vendor-shaped cached payload — that is `external-mirror`).',
+    description: "Root collection keyed by an external system's id, holding authoritative app state about that record.",
+    whenToUse: 'Doc id IS the vendor id AND the doc carries authoritative app state (not a vendor-shaped cached payload — that is `external-mirror`).',
     disambiguation: 'If this is a mirror of the external record, switch to `external-mirror`.',
     expected: {
       docIdSource: ['external-vendor-id'],
@@ -419,7 +419,11 @@ export const MODEL_ARCHETYPES: readonly ModelArchetypeInfo[] = [
       keying: ['parent-id', 'bucket-code', 'composite-flat-key', 'numeric-short-id'],
       syncMode: ['trigger-eventual', 'flag-eventual', 'scheduled-rebuild']
     },
-    implementationPointers: ['When `syncMode = flag-eventual`: source carries a `<targetShort>ss` boolean (`SyncedToTargetIfTrue`) annotated with `@dbxModelVariableSyncFlag <description>`.', 'Scheduled reconciler walks flagged docs and patches the target.', 'Read: `dbx__guide__scheduled-function`.']
+    implementationPointers: [
+      'When `syncMode = flag-eventual`: source carries a boolean flag (`NeedsSyncBoolean`, true while the target is out of date) annotated with `@dbxModelVariableSyncFlag <description>`.',
+      'Scheduled reconciler walks flagged docs and patches the target.',
+      'Read: `dbx__guide__scheduled-function`.'
+    ]
   },
   {
     slug: 'root-singleton-aggregate',
@@ -447,8 +451,8 @@ export const MODEL_ARCHETYPES: readonly ModelArchetypeInfo[] = [
     family: 'mirror-integration',
     collectionKind: 'sub-collection',
     description: 'Holds tokens / state / cached payloads for an external system (Zoho, CheckHQ, VAPI, Typeform).',
-    whenToUse: 'Vendor-shaped cached payload (not authoritative HelloSubs state).',
-    disambiguation: 'If this carries authoritative HelloSubs state keyed by vendor id, switch to `external-id-keyed-entity-root`.',
+    whenToUse: 'Vendor-shaped cached payload (not authoritative app state).',
+    disambiguation: 'If this carries authoritative app state keyed by vendor id, switch to `external-id-keyed-entity-root`.',
     expected: {
       docIdSource: ['parent-id', 'external-vendor-id'],
       isExternalMirror: true,
@@ -473,7 +477,7 @@ export const MODEL_ARCHETYPES: readonly ModelArchetypeInfo[] = [
       isExternalMirror: false
     },
     axes: {},
-    implementationPointers: ['New rows supersede old; existing rows are not mutated after their terminal state.', 'Read: `hellosubs__ref__job-instructions` for the canonical instruction-runner pattern.']
+    implementationPointers: ['New rows supersede old; existing rows are not mutated after their terminal state.']
   },
   {
     slug: 'lifecycle-item',
@@ -492,7 +496,7 @@ export const MODEL_ARCHETYPES: readonly ModelArchetypeInfo[] = [
       isEventLog: false
     },
     axes: {},
-    implementationPointers: ['Declare the state enum and reference it from the converter.', 'Each transition updates the row in place.', 'Read: `hellosubs__guide__job-requirement-processor`.']
+    implementationPointers: ['Declare the state enum and reference it from the converter.', 'Each transition updates the row in place.']
   },
 
   // === Registry / Reference family ===
@@ -527,7 +531,7 @@ export const MODEL_ARCHETYPES: readonly ModelArchetypeInfo[] = [
       isTreeNode: true
     },
     axes: { treeRole: ['root', 'intermediate', 'leaf'] },
-    implementationPointers: ['Each level declares its own `firestoreModelIdentity`, chained via parent identity.', '`treeRole` is auto-derived from the parent-child scan; never declared manually.', 'Read: `hellosubs__ref__region-models`.']
+    implementationPointers: ['Each level declares its own `firestoreModelIdentity`, chained via parent identity.', '`treeRole` is auto-derived from the parent-child scan; never declared manually.']
   },
   {
     slug: 'system-state-singleton',
@@ -544,7 +548,7 @@ export const MODEL_ARCHETYPES: readonly ModelArchetypeInfo[] = [
       syncMode: ['pull-on-demand']
     },
     axes: {},
-    implementationPointers: ['Use the `system_m` cluster to register the converter + `*SystemData` interface.', 'Read: `dbx__guide__new-model-checklist`.']
+    implementationPointers: ['Use the `system_m` cluster to register the converter + `*SystemData` interface.', 'Read: the `dbx-new-model` guide']
   },
 
   // === Framework family — dbx-lib reference patterns ===

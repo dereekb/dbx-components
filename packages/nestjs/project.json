@@ -97,16 +97,16 @@
             "command": "npx nx test nestjs-openrouter"
           },
           {
-            "description": "run nestjs-twilio tests",
-            "command": "npx nx test nestjs-twilio"
-          },
-          {
             "description": "run nestjs-typeform tests",
             "command": "npx nx test nestjs-typeform"
           },
           {
             "description": "run nestjs-eslint tests",
             "command": "npx nx test nestjs-eslint"
+          },
+          {
+            "description": "run nestjs-twilio tests",
+            "command": "npx nx test nestjs-twilio"
           }
         ],
         "color": true,

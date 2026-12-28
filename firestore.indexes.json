@@ -182,6 +182,36 @@
   ],
   "fieldOverrides": [
     {
+      "collectionGroup": "cal",
+      "fieldPath": "e",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "cal",
+      "fieldPath": "r",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "eta",
+      "fieldPath": "a",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "etu",
+      "fieldPath": "p",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "etu",
+      "fieldPath": "q",
+      "ttl": false,
+      "indexes": []
+    },
+    {
       "collectionGroup": "gbe",
       "fieldPath": "published",
       "ttl": false,
