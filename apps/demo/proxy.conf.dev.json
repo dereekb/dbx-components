@@ -38,10 +38,5 @@
     "target": "http://0.0.0.0:9902/dereekb-components/us-central1/api",
     "secure": false,
     "logLevel": "debug"
-  },
-  "/editor-tab/**": {
-    "target": "http://127.0.0.1:9011",
-    "secure": false,
-    "logLevel": "debug"
   }
 }

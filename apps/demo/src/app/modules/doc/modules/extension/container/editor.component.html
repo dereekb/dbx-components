@@ -2,21 +2,23 @@
   <doc-feature-layout header="Editor Extension" hint="A document editor for a person and an agent. The app draws its own page, and the editor adds selecting, arranging, undo, saving and proposals around it.">
     <p class="dbx-hint">Both examples are open at once, each with its own document and its own Undo. The keys, such as Cmd or Ctrl with Z, go to the one that was used last. Its bar has a thick line and a keyboard icon.</p>
     <doc-feature-example header="An agent beside you" hint="With the switch on, a command in a terminal can read what is selected and what is not saved yet. It can also select things and show a proposal.">
-      <dbx-editor-tab-switch></dbx-editor-tab-switch>
-      <p>There are two ways in, and an app picks one of them. This page uses both to show them. {{ isSignedInSignal() ? 'You are signed in, so it uses the first.' : 'You are not signed in, so it uses the second.' }}</p>
-      <p>
-        <b>Through the app's own server.</b>
-        For an app on the web. The command has to be signed in as the same person as the page. It leaves a question on the server, the page answers it, and both are deleted. Nothing has to run on your computer. The first three lines sign the command in, and are needed once:
-      </p>
-      <pre class="doc-editor-example-commands">{{ serverTabCommands }}</pre>
-      @if (!isSignedInSignal()) {
-        <p><a href="/demo/auth/login?target=%2Fdoc%2Fextension%2Feditor">Sign in and come back here</a></p>
+      <p>The command and the page both go through the app's own server, and have to be signed in as the same person. The command leaves a question there, the page answers it, and both are deleted.</p>
+      @if (isSignedInSignal()) {
+        <dbx-editor-tab-switch></dbx-editor-tab-switch>
+      } @else {
+        <p>
+          <a href="/demo/auth/login?target=%2Fdoc%2Fextension%2Feditor">Sign in and come back here</a>
+          to turn this on.
+        </p>
       }
       <p>
-        <b>From a host on your computer.</b>
-        For an app that has a program there already. It works where this app is served from its repository. Start the host in one terminal, and ask in another:
+        The command is part of this repository and is not published, so build it there first. The
+        <code>auth</code>
+        and
+        <code>env</code>
+        lines sign it in, and are needed once:
       </p>
-      <pre class="doc-editor-example-commands">{{ hostTabCommands }}</pre>
+      <pre class="doc-editor-example-commands">{{ tabCommands }}</pre>
     </doc-feature-example>
     <doc-feature-example header="A page" hint="Sections that are typed in, moved and hidden right on the page. Changes collect until they are published.">
       <p>The panel lists what differs from the published page. What an agent proposes is marked where it would land. Its button shows it on the page, accepts it or declines it.</p>

@@ -4,6 +4,7 @@ import { DbxFirebaseAuthService } from '@dereekb/dbx-firebase';
 import { DbxButtonComponent, DbxContentContainerDirective } from '@dereekb/dbx-web';
 import { DbxEditorBarComponent, DbxEditorChangeListComponent, DbxEditorDirective, DbxEditorEntryListComponent, DbxEditorFrameComponent, DbxEditorKeysDirective, DbxEditorMoveButtonsComponent, DbxEditorProblemListComponent, DbxEditorTabSwitchComponent, DbxEditorToolPanelComponent } from '@dereekb/dbx-web/editor';
 import { map } from 'rxjs';
+import { environment } from '../../../../../../environments/environment';
 import { DocFeatureExampleComponent } from '../../shared/component/feature.example.component';
 import { DocFeatureLayoutComponent } from '../../shared/component/feature.layout.component';
 import { DocExtensionEditorExampleControlsComponent } from '../component/editor.example.controls.component';
@@ -13,6 +14,11 @@ import { docExtensionEditorExamplePicture } from '../component/editor.example.pi
 import { DocExtensionEditorExampleBoxListComponent, DocExtensionEditorExamplePictureComponent } from '../component/editor.example.picture.component';
 import { DOC_EXTENSION_EDITOR_EXAMPLE_PAGE_TOOLS, DOC_EXTENSION_EDITOR_EXAMPLE_PICTURE_TOOLS } from '../component/editor.example.tools.component';
 import { DocExtensionEditorExampleUrlDirective } from '../component/editor.example.url.directive';
+
+function docExtensionEditorExampleTabCommands(env: string): string {
+  const commands = [`auth setup --env ${env}`, `auth login --env ${env}`, `env use ${env}`, 'editor-tab read', 'editor-tab select packing-text', 'editor-tab --help'].map((x) => `node dist/apps/demo-cli/index.js ${x}`);
+  return ['npx nx build demo-cli', ...commands].join('\n');
+}
 
 @Component({
   templateUrl: './editor.component.html',
@@ -53,15 +59,14 @@ export class DocExtensionEditorComponent {
   readonly savedPicture = toSignal(this.picture.server.snapshot$.pipe(map((x) => x.document)));
 
   /**
-   * Whether the page uses the way through the server. See `docExtensionEditorExampleTabLink()`.
+   * The page only answers a command through the server, so it takes somebody who is signed in.
    */
   readonly isSignedInSignal = toSignal(inject(DbxFirebaseAuthService).isLoggedIn$, { initialValue: false });
 
   /**
-   * What to type in a terminal, in the folder of the repository, for each of the two ways in.
+   * What to type in a terminal, in the folder of the repository.
    */
-  readonly serverTabCommands = ['auth setup --env local', 'auth login --env local', 'env use local', 'editor-tab read', 'editor-tab select packing-text', 'editor-tab --help'].map((x) => `node dist/apps/demo-cli/index.js ${x}`).join('\n');
-  readonly hostTabCommands = ['node apps/demo/editor-tab.mjs serve', 'node apps/demo/editor-tab.mjs', 'node apps/demo/editor-tab.mjs select packing-text', 'node apps/demo/editor-tab.mjs --help'].join('\n');
+  readonly tabCommands = docExtensionEditorExampleTabCommands(environment.production ? 'prod' : 'local');
 
   readonly isEditingPage = signal(true);
   readonly isEditingPicture = signal(true);
