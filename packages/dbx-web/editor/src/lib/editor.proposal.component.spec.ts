@@ -250,4 +250,16 @@ describe('proposals on the page', () => {
     await x.press('Publish');
     expect(rowsOf(x)).toEqual([]);
   });
+
+  it('should bring what differs into view when it is only drawn once it is selected', async () => {
+    const x = await open([]);
+    x.fixture.componentInstance.isPaged.set(true);
+    await x.session.commit({ edits: [setTestText('e', 'E2')] });
+    await x.settle();
+    expect(x.element.querySelector('#e')).toBeNull();
+
+    await x.press('Select text');
+    expect(x.selected).toEqual(['e/text']);
+    expect(scrolled.at(-1)?.id).toBe('e');
+  });
 });

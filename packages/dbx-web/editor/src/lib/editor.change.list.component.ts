@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { afterNextRender, Component, computed, inject, Injector, input } from '@angular/core';
 import { DbxListEmptyContentComponent } from '@dereekb/dbx-web';
 import { type ListLoadingState, successResult } from '@dereekb/rxjs';
 import { type Maybe } from '@dereekb/util';
@@ -63,6 +63,7 @@ const DBX_EDITOR_DIFFERENCE_STATE_TEXTS: Readonly<Record<DbxEditorDifferenceStat
 export class DbxEditorChangeListComponent {
   private readonly _session = inject(DbxEditorSession);
   private readonly _canvas = inject(DbxEditorCanvas);
+  private readonly _injector = inject(Injector);
 
   readonly config = input<Maybe<DbxEditorChangeListComponentConfig>>();
   readonly differenceText = input<Maybe<DbxEditorDifferenceTextFunction>>();
@@ -105,7 +106,8 @@ export class DbxEditorChangeListComponent {
     const isSelected = this._session.setSelection([address]).length === 0;
 
     if (isSelected) {
-      this._canvas.bringIntoView(address);
+      // an app may turn its page to what is selected, and that is not drawn yet
+      afterNextRender({ read: () => this._canvas.bringIntoView(address) }, { injector: this._injector });
     }
 
     return isSelected ? { ok: true } : dbxEditorRefused({ code: 'EDITOR_NOTHING_THERE', message: 'It is not there any more.', at: address });

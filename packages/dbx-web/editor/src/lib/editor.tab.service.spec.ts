@@ -87,13 +87,15 @@ interface TestOneEditor {
       <section [id]="one.name">
         <dbx-editor-frame [dbxEditor]="one.source" #editor="dbxEditor" [dbxEditorLabel]="one.name + ' menu'" dbxEditorSaveMode="manual">
           @for (section of editor.session.documentSignal()?.sections ?? []; track section.id) {
-            <p [class]="'s-' + section.id" [dbxEditorSection]="section.id">
-              @if (section.id === 'b') {
-                <span class="page-text" dbxEditorText="b" [dbxEditorTextConfig]="text"></span>
-              } @else {
-                {{ section.slots['text'] }}
-              }
-            </p>
+            @if (!isPaged() || section.id === (editor.session.selectionSignal().at(-1)?.address ?? 'a')) {
+              <p [class]="'s-' + section.id" [dbxEditorSection]="section.id">
+                @if (section.id === 'b') {
+                  <span class="page-text" dbxEditorText="b" [dbxEditorTextConfig]="text"></span>
+                } @else {
+                  {{ section.slots['text'] }}
+                }
+              </p>
+            }
           }
           <div panel>
             <dbx-editor-tool-panel [tools]="tools()"></dbx-editor-tool-panel>
@@ -109,6 +111,10 @@ interface TestOneEditor {
 })
 class TestTabHostComponent {
   readonly hasSwitch = signal(true);
+  /**
+   * Whether each section is a page of its own, and the selection turns to it.
+   */
+  readonly isPaged = signal(false);
   readonly editors = signal<readonly TestOneEditor[]>([]);
   readonly text = TEXT;
   readonly tools = signal(TOOLS);
@@ -473,6 +479,21 @@ describe('DbxEditorTabService', () => {
 
       expect((await editor({ type: 'select', addresses: [] })).selection).toEqual([]);
       expect(scrolled).toHaveLength(1);
+    });
+
+    it('should bring into view what is only drawn once it is selected, such as on another page', async () => {
+      await open();
+      fixture.componentInstance.isPaged.set(true);
+      await settle();
+      expect(one('#left .s-e')).toBeNull();
+
+      await report({ type: 'select', addresses: ['e'] });
+      expect(one('#left .s-e')).not.toBeNull();
+      expect(scrolled).toEqual([one('#left .s-e')]);
+
+      // it answers too when there is nothing to draw
+      await report({ type: 'select', addresses: ['e'] });
+      expect(scrolled).toHaveLength(2);
     });
 
     it('should leave the selection alone when one of them is not there', async () => {

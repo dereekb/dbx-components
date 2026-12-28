@@ -124,6 +124,14 @@ export interface DbxEditorEngineDraft<E> {
    * Set once it is being committed. It takes no more edits then.
    */
   answer?: Maybe<Promise<DbxEditorCommitResult>>;
+  /**
+   * Why its change was refused, once that ended it.
+   */
+  refused?: Maybe<DbxEditorRefusal>;
+  /**
+   * Whoever began it is gone, so that a refusal is a problem to list.
+   */
+  isLetGo?: boolean;
 }
 
 /**

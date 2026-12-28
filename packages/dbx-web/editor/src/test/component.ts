@@ -107,7 +107,7 @@ export type TestListPlace = 'page' | 'panel';
   template: `
     <dbx-editor-frame [dbxEditor]="source()" #editor="dbxEditor" [dbxEditorSaveMode]="saveMode()" [dbxEditorBackup]="backup()" dbxEditorKeys>
       <dbx-editor-bar bar saveText="Publish"></dbx-editor-bar>
-      <dbx-test-page [page]="editor.session.documentSignal()" [isRowPointerOnly]="isRowPointerOnly()"></dbx-test-page>
+      <dbx-test-page [page]="pageOf(editor.session)" [isRowPointerOnly]="isRowPointerOnly()"></dbx-test-page>
       @if (listIn() === 'page') {
         <dbx-test-list [page]="editor.session.documentSignal()"></dbx-test-list>
       }
@@ -131,8 +131,18 @@ export class TestEditorHostComponent {
   readonly saveMode = signal<DbxEditorSaveMode>('manual');
   readonly backup = signal<Maybe<boolean>>(undefined);
   readonly isRowPointerOnly = signal(false);
+  /**
+   * Whether only the selected section is drawn, as in an app that turns its page to what is selected.
+   */
+  readonly isPaged = signal(false);
   readonly listIn = signal<Maybe<TestListPlace>>(undefined);
   readonly tools = signal<readonly DbxEditorTool<TestPage, TestEdit>[]>(TEST_TOOLS);
+
+  pageOf(session: DbxEditorSession<TestPage, TestEdit, TestUndo>): Maybe<TestPage> {
+    const page = session.documentSignal();
+    const selected = session.selectionSignal().at(-1)?.address.split('/')[0]; // a text is on the page of its section
+    return page == null || !this.isPaged() ? page : { sections: page.sections.filter((x) => x.id === selected) };
+  }
 }
 
 /**

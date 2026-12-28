@@ -61,7 +61,7 @@ type DbxEditorTextField = HTMLInputElement | HTMLTextAreaElement;
  *
  * - Escape with nothing typed, and Enter with `isSingleLine`, go back to the thing on the page that holds the text.
  * - What was refused stays, with `aria-invalid`, until it is typed again or Escape drops it. So nothing somebody typed is lost. On the page the reason shows below the text. For a field in the panel, show `refusalSignal` beside it.
- * - A text that is typed in when its element goes, or when the address changes, is committed.
+ * - A text that is typed in when its element goes, or when the address changes, is committed. One that is refused is listed in the problems of the session then, such as when somebody else removed the thing that has the text.
  *
  * The class `dbx-editor-text` keeps a text on the page the same size with an editor around it and without.
  *
@@ -111,6 +111,10 @@ export class DbxEditorTextDirective<D = unknown, E = unknown> {
    */
   private _drawnAddress: Maybe<DbxEditorAddress>;
   private _draft: Maybe<DbxEditorDraft<E>>;
+  /**
+   * The draft that was refused, while what was typed is still in the element.
+   */
+  private _refusedDraft: Maybe<DbxEditorDraft<E>>;
   /**
    * The text before the draft.
    */
@@ -317,7 +321,7 @@ export class DbxEditorTextDirective<D = unknown, E = unknown> {
         const before = draft == null ? this._shownSignal() : this._taken;
 
         if (this._isSame(typed, before)) {
-          this._refusalSignal.set(undefined);
+          this._forgetRefusal();
         } else {
           this._begin(session, { address, typed, before });
         }
@@ -339,6 +343,7 @@ export class DbxEditorTextDirective<D = unknown, E = unknown> {
     };
 
     this._draft = draft;
+    this._refusedDraft = undefined; // the new one has the whole text
     this._before = input.before;
     this._taken = input.typed;
 
@@ -347,12 +352,20 @@ export class DbxEditorTextDirective<D = unknown, E = unknown> {
   }
 
   private _onDraftOver(): void {
+    const draft = this._draft;
     this._draft = undefined;
 
     // what was refused stays, so that nothing somebody typed is lost
     if (this._refusalSignal() == null) {
       this._write(this._shownSignal());
+    } else {
+      this._refusedDraft = draft;
     }
+  }
+
+  private _forgetRefusal(): void {
+    this._refusedDraft = undefined;
+    this._refusalSignal.set(undefined);
   }
 
   private _onLeave(): void {
@@ -373,13 +386,13 @@ export class DbxEditorTextDirective<D = unknown, E = unknown> {
   }
 
   /**
-   * Commits what is typed, for a text that is not shown here any more.
+   * Commits what is typed, for a text that is not shown here any more. The list of problems has it when it is refused, since nothing here can show that then.
    */
   private _letGo(): void {
-    const draft = this._draft;
+    const draft = this._draft ?? this._refusedDraft;
     this._draft = undefined;
-    this._refusalSignal.set(undefined);
-    void draft?.commit('shown');
+    this._forgetRefusal();
+    draft?.letGo();
   }
 
   private _onKeydown(event: KeyboardEvent): void {
@@ -403,7 +416,7 @@ export class DbxEditorTextDirective<D = unknown, E = unknown> {
     this._draft?.cancel();
 
     if (this._draft == null) {
-      this._refusalSignal.set(undefined);
+      this._forgetRefusal();
       this._write(this._shownSignal());
     }
   }

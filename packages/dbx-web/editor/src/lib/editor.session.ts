@@ -118,6 +118,12 @@ export interface DbxEditorDraft<E> {
    * Drops it. Nothing happened. It does nothing once the draft has been committed.
    */
   cancel(): void;
+  /**
+   * Commits it for somebody who cannot show a refusal any more, such as a field that goes.
+   *
+   * When its change is refused, or was already, it is listed in the problems of the status, so that nothing somebody typed is lost. It does nothing once the draft was dropped or its change was made.
+   */
+  letGo(): void;
 }
 
 // MARK: Problem
@@ -127,7 +133,7 @@ export interface DbxEditorDraft<E> {
 export type DbxEditorProblemId = string;
 
 /**
- * An unsaved change that no longer fits, because the document changed underneath it or because the save refused it. It is out of the document, and kept so that nothing somebody typed is lost.
+ * An unsaved change that no longer fits, because the document changed underneath it or because the save refused it. A draft that was refused is one too, once it was let go. It is out of the document, and kept so that nothing somebody typed is lost.
  */
 export interface DbxEditorProblem<E, U = unknown> {
   readonly id: DbxEditorProblemId;

@@ -374,4 +374,79 @@ describe('[dbxEditorText]', () => {
     await x.leave();
     expect(x.unsaved).toHaveLength(2);
   });
+
+  describe('a text whose field goes, and that does not fit', () => {
+    const problemsOf = (x: TestTextEditor) => x.session.statusSignal().problems.map((y) => [y.refusal.code, y.change.type === 'edit' ? y.change.edits : undefined]);
+
+    describe.each<DbxEditorSaveMode>(['manual', 'each'])('in %s mode', (saveMode) => {
+      it('should be listed when somebody else removes the thing and its field goes with it', async () => {
+        const x = await open(saveMode);
+        x.type(NOTE, 'Eel');
+        await x.settle();
+        x.server.editByOther([{ op: 'section.remove', section: 'e' }]);
+        x.fixture.componentInstance.noteOf.set(undefined);
+        await x.settle();
+        expect(problemsOf(x)).toEqual([['unknown-section', [setTestText('e', 'Eel')]]]);
+        expect([x.session.statusSignal().isDrafting, x.unsaved]).toEqual([false, []]);
+
+        await x.session.discard(x.session.statusSignal().problems[0].id);
+        expect(problemsOf(x)).toEqual([]);
+      });
+
+      it('should stay on the page until it is left, and be listed then', async () => {
+        const x = await open(saveMode);
+        x.type(B, 'Bee');
+        await x.settle();
+        x.server.editByOther([{ op: 'section.remove', section: 'b' }]);
+        await x.settle();
+        expect([x.one(B).textContent, x.one(B).getAttribute('aria-invalid'), problemsOf(x)]).toEqual(['Bee', 'true', []]);
+
+        await x.leave();
+        expect(x.one(B)).toBeNull();
+        expect(problemsOf(x)).toEqual([['unknown-section', [setTestText('b', 'Bee')]]]);
+      });
+    });
+
+    it('should stay in a field that is still there, and be listed once that is about something else', async () => {
+      const x = await open('manual');
+      x.type(NOTE, 'Eel');
+      await x.settle();
+      x.server.editByOther([{ op: 'section.remove', section: 'e' }]);
+      await x.settle();
+      await x.leave();
+      expect([x.one<HTMLTextAreaElement>(NOTE).value, x.one(NOTE).getAttribute('aria-invalid'), problemsOf(x)]).toEqual(['Eel', 'true', []]);
+
+      x.fixture.componentInstance.noteOf.set('d');
+      await x.settle();
+      expect([x.one<HTMLTextAreaElement>(NOTE).value, x.one(NOTE).hasAttribute('aria-invalid')]).toEqual(['D', false]);
+      expect(problemsOf(x)).toEqual([['unknown-section', [setTestText('e', 'Eel')]]]);
+    });
+
+    it('should be listed when it is left in the same moment', async () => {
+      const x = await open('manual');
+      x.type(B, 'why?');
+      x.one('button').focus();
+      x.fixture.componentInstance.hidden.set(['b']);
+      await x.settle();
+      expect(problemsOf(x)).toEqual([['unknown-section', [setTestText('nope', 'why?')]]]);
+    });
+
+    it('should not be listed when it was dropped or typed again', async () => {
+      const x = await open('manual');
+      x.type(B, 'why?');
+      await x.leave();
+      x.key(B, 'Escape');
+      x.type(A, 'why?');
+      await x.leave();
+      x.type(A, 'why');
+      await x.leave();
+      x.type(NOTE, 'why?');
+      await x.settle();
+      x.key(NOTE, 'Escape');
+      x.fixture.componentInstance.hidden.set(['a', 'b']);
+      x.fixture.componentInstance.noteOf.set('d');
+      await x.settle();
+      expect([problemsOf(x), x.unsaved]).toEqual([[], ['a=why']]);
+    });
+  });
 });

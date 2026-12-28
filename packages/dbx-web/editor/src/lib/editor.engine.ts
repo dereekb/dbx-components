@@ -976,7 +976,12 @@ export class DbxEditorEngine<D, E, U> {
             this._patch({ draft: undefined });
           }
 
+          input.draft.refused = result.refusal;
           this._endDraft(input.draft, result.refusal);
+
+          if (input.draft.isLetGo) {
+            this._listRefusedDraft(input.draft);
+          }
         }
       } else {
         const step: DbxEditorEngineStep<D, E, U> = { id: this._nextStepId(), change, applied: answer };
@@ -1544,7 +1549,8 @@ export class DbxEditorEngine<D, E, U> {
         if (this._state.draft?.draft === draft) {
           this.cancelDraft();
         }
-      }
+      },
+      letGo: () => this._letGoDraft(draft)
     };
   }
 
@@ -1611,6 +1617,31 @@ export class DbxEditorEngine<D, E, U> {
   private _endDraft(draft: DbxEditorEngineDraft<E>, refusal?: Maybe<DbxEditorRefusal>): void {
     draft.refusal$.next(refusal);
     draft.refusal$.complete();
+  }
+
+  private _letGoDraft(draft: DbxEditorEngineDraft<E>): void {
+    if (!draft.isLetGo) {
+      draft.isLetGo = true;
+
+      if (draft.refused == null) {
+        void this._commitDraft(draft, 'shown'); // one that is being committed right now is listed when that is refused
+      } else {
+        void this._edits.run(() => this._listRefusedDraft(draft));
+      }
+    }
+  }
+
+  /**
+   * Lists what a refused draft holds. Call it in the lane of the edits, and once.
+   *
+   * @param draft - The draft. It is over.
+   */
+  private _listRefusedDraft(draft: DbxEditorEngineDraft<E>): void {
+    const { refused: refusal, edits, by, label } = draft;
+
+    if (refusal != null && refusal.isAlreadyDone !== true && edits?.length) {
+      this._patch({ problems: [...this._state.problems, { id: this._nextStepId(), change: { type: 'edit', edits, by, label }, refusal }] });
+    }
   }
 
   private _refreshDraft(): void {

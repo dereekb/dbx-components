@@ -177,7 +177,7 @@ export class DbxEditorTabService {
         if (session == null) {
           refusal = this._noDocument(request.document);
         } else if (request.type === 'select') {
-          refusal = this._select(session, request);
+          refusal = await this._select(session, request);
         } else {
           refusal = await this._show(session, request);
         }
@@ -240,8 +240,7 @@ export class DbxEditorTabService {
     return { code: DBX_EDITOR_TAB_NO_DOCUMENT_CODE, message: document == null ? 'No document is open on this page.' : `${document} is not open on this page. Open: ${open.join(', ') || 'nothing'}.`, at: document };
   }
 
-  private _select(session: DbxEditorSession, { addresses }: DbxEditorTabSelectRequest): Maybe<DbxEditorTabRefusal> {
-    const canvas = this._registry.infoOf(session)?.canvas;
+  private async _select(session: DbxEditorSession, { addresses }: DbxEditorTabSelectRequest): Promise<Maybe<DbxEditorTabRefusal>> {
     const leftAlone = 'the selection was left alone';
     // a text that is typed on the page stays as it is when the selection changes. A field in the panel would go
     const isTypingOnPage = this._isTypingOnPage(session);
@@ -254,7 +253,8 @@ export class DbxEditorTabService {
       if (missing != null) {
         result = { code: DBX_EDITOR_TAB_NO_SUCH_ADDRESS_CODE, message: `There is no ${missing} in the document that is on show, so the selection was left alone.`, at: missing };
       } else if (main != null && !isTypingOnPage) {
-        canvas?.bringIntoView(main);
+        await this._rendered(); // an app may turn its page to what is selected, and that is not drawn yet
+        this._registry.infoOf(session)?.canvas.bringIntoView(main);
       }
     }
 
