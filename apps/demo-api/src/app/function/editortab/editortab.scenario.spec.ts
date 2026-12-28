@@ -12,9 +12,12 @@ import { DemoEditorTabPage, type DemoEditorTabPageConfig } from '../../../test/e
 import { demoCallModel } from '../model/crud.functions';
 
 /**
- * Everything that is written to the console. It has to be there before `firebase-functions` loads, which keeps the console's functions for itself.
+ * Everything that is written to the console.
+ *
+ * `firebase-functions` keeps the console's functions for itself when it loads, and in CI the specs of a worker share their modules, so an
+ * earlier spec may have loaded it already. What it keeps is replaced too.
  */
-const { written } = vi.hoisted(() => {
+const { written } = await vi.hoisted(async () => {
   const written: string[] = [];
 
   (['log', 'info', 'warn', 'error', 'debug', 'trace'] as const).forEach((method) => {
@@ -25,6 +28,16 @@ const { written } = vi.hoisted(() => {
       write(...args);
     };
   });
+
+  const { createRequire } = await import('node:module');
+  const loggerPath = createRequire(import.meta.url).resolve('firebase-functions/logger');
+  const { debug, info, log, warn, error } = console;
+
+  // the package has a copy for `require` and one for `import`, and exports neither of these files
+  for (const path of ['./common.js', '../esm/logger/common.mjs']) {
+    const { UNPATCHED_CONSOLE } = await import(new URL(path, `file://${loggerPath}`).href);
+    Object.assign(UNPATCHED_CONSOLE, { debug, info, log, warn, error });
+  }
 
   return { written };
 });
