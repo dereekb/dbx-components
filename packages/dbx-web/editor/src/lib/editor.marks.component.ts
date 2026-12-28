@@ -1,5 +1,5 @@
 import { CdkDrag, CdkDragPreview, CdkDropList } from '@angular/cdk/drag-drop';
-import { afterRenderEffect, Component, DestroyRef, DOCUMENT, type ElementRef, inject, input, NgZone, signal, untracked, viewChild } from '@angular/core';
+import { afterRenderEffect, Component, DestroyRef, DOCUMENT, ElementRef, inject, input, NgZone, signal, untracked, viewChild } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { clean } from '@dereekb/dbx-core';
 import { DbxErrorComponent } from '@dereekb/dbx-web';
@@ -7,7 +7,7 @@ import { areEqualPOJOValues, type ErrorInput, type Maybe, type Pixels } from '@d
 import { type DbxEditorAddress, type DbxEditorEntryId, type DbxEditorLanding, type DbxEditorProposal } from './editor';
 import { type DbxEditorArrangeContainer, type DbxEditorArrangeRect, DBX_EDITOR_REFUSAL_ROOM, dbxEditorLineOf, dbxEditorRectIntersection } from './editor.arrange';
 import { DbxEditorArranger } from './editor.arranger';
-import { DbxEditorCanvas, type DbxEditorCanvasPart, type DbxEditorCanvasRefusal } from './editor.canvas';
+import { DbxEditorCanvas, type DbxEditorCanvasPart, type DbxEditorCanvasRefusal, isDbxEditorTypingTarget } from './editor.canvas';
 import { DbxEditorProposalMarkComponent } from './editor.proposal.mark.component';
 import { DbxEditorSession } from './editor.session';
 import { type DbxEditorChangeTextFunction } from './editor.text';
@@ -28,6 +28,10 @@ const PROPOSAL_STEP: Pixels = 28;
  * How wide the mark of a proposal can be. It is no wider than the `max-width` of its style.
  */
 const PROPOSAL_WIDTH: Pixels = 192;
+/**
+ * What a press belongs to itself, so that it does not take the row of the panel around it.
+ */
+const PRESSABLE_SELECTOR = 'a, button, label, summary, [role="button"], [draggable="true"], .cdk-drag';
 
 /**
  * A box, measured from the corner of the layer.
@@ -43,6 +47,10 @@ interface DbxEditorMarkGrip extends DbxEditorMarkBox {
   readonly address: DbxEditorAddress;
   readonly label: string;
   readonly isInside: boolean;
+  /**
+   * Whether its section is a row of the panel. The row shows its name already, so the grip is only an icon in it.
+   */
+  readonly isInPanel: boolean;
   /**
    * Whether its section is out of sight during a drag. Taking the grip out would end that.
    */
@@ -110,6 +118,8 @@ interface DbxEditorMarkRefusedPlace extends DbxEditorMarkRefusal {
  *
  * While a section is dragged near the edge of something that scrolls, such as a long list or the page, that scrolls.
  *
+ * On the page it sits at the top of its section with the name of it. In the panel it is only an icon at the end of its row, so the row stays readable and can be clicked. There a mouse can take the row anywhere, except at a button or a field in it. A finger takes it by the icon, since elsewhere it scrolls the list.
+ *
  * The grip is on the section under the pointer, or else on the selected one. One that is drawn more than once has it where the pointer is, or else where it was used last. While the pointer is inside the selected section it stays there, so that a section full of others can be taken too. A section that is scrolled out of its list has none.
  *
  * @dbxWebComponent
@@ -136,11 +146,11 @@ interface DbxEditorMarkRefusedPlace extends DbxEditorMarkRefusal {
         <div class="dbx-editor-flash" [class.dbx-editor-flash-news]="flash.isNews" [style.left.px]="flash.left" [style.top.px]="flash.top" [style.width.px]="flash.width" [style.height.px]="flash.height" [style.border-radius]="flash.borderRadius"></div>
       }
       @if (gripSignal(); as grip) {
-        <div class="dbx-editor-mark" [class.dbx-editor-mark-inside]="grip.isInside" [class.dbx-editor-mark-hidden]="grip.isHidden" [style.left.px]="grip.left" [style.top.px]="grip.top" [style.width.px]="grip.width">
+        <div class="dbx-editor-mark" [class.dbx-editor-mark-inside]="grip.isInside" [class.dbx-editor-mark-hidden]="grip.isHidden" [class.dbx-editor-mark-row]="grip.isInPanel" [style.left.px]="grip.left" [style.top.px]="grip.top" [style.width.px]="grip.width" [style.height.px]="grip.isInPanel ? grip.height : null">
           <!-- the @if takes the grip out for one render, which ends its drag -->
           @if (!arranger.isGripOutSignal()) {
             <!-- hidden from screen readers and from Tab, since the keys and the move buttons do the same -->
-            <div class="dbx-editor-grip" aria-hidden="true" cdkDrag (cdkDragStarted)="startDrag()" (cdkDragMoved)="arranger.dragTo($event.pointerPosition)" (cdkDragEnded)="arranger.drop($event.dropPoint)" (click)="selectGrip()">
+            <div #gripHandle class="dbx-editor-grip" aria-hidden="true" cdkDrag (cdkDragStarted)="startDrag()" (cdkDragMoved)="arranger.dragTo($event.pointerPosition)" (cdkDragEnded)="arranger.drop($event.dropPoint)" (click)="selectGrip()">
               <mat-icon class="dbx-editor-grip-icon">drag_indicator</mat-icon>
               <span class="dbx-editor-grip-label">{{ grip.label }}</span>
               <ng-template cdkDragPreview>
@@ -208,6 +218,7 @@ export class DbxEditorMarksComponent {
   readonly changeText = input<Maybe<DbxEditorChangeTextFunction>>();
 
   readonly layer = viewChild.required<ElementRef<HTMLElement>>('layer');
+  readonly gripHandle = viewChild<unknown, ElementRef<HTMLElement>>('gripHandle', { read: ElementRef });
 
   private readonly _gripSignal = signal<Maybe<DbxEditorMarkGrip>>(undefined, { equal: areEqualPOJOValues });
   private readonly _lineSignal = signal<Maybe<DbxEditorMarkBox>>(undefined, { equal: areEqualPOJOValues });
@@ -225,6 +236,14 @@ export class DbxEditorMarksComponent {
    * The element the grip is on. A section may be drawn more than once.
    */
   private _gripElement: Maybe<HTMLElement>;
+  /**
+   * Whether the last press was on a row of the panel, and not on the grip.
+   */
+  private _isRowPressed = false;
+  /**
+   * Whether that press became a drag, so that the click at its end is none.
+   */
+  private _isRowDragged = false;
 
   readonly gripSignal = this._gripSignal.asReadonly();
   readonly lineSignal = this._lineSignal.asReadonly();
@@ -277,6 +296,7 @@ export class DbxEditorMarksComponent {
     });
 
     this._watchShifts();
+    this._watchRowPresses();
     inject(DestroyRef).onDestroy(() => this.arranger.cancel());
   }
 
@@ -287,6 +307,7 @@ export class DbxEditorMarksComponent {
     const address = this.gripSignal()?.address;
 
     if (address != null) {
+      this._isRowDragged = this._isRowPressed;
       this.arranger.start(address, this._gripElement);
     }
   }
@@ -344,6 +365,63 @@ export class DbxEditorMarksComponent {
     });
   }
 
+  /**
+   * Lets a mouse take a row of the panel anywhere. The press is handed to the grip, which is on the row by then, so there is one kind of drag only.
+   */
+  private _watchRowPresses(): void {
+    const defaultView = this._window;
+
+    const onPointerDown = () => {
+      this._isRowDragged = false;
+    };
+
+    const onMouseDown = (event: MouseEvent) => {
+      const { target, button, buttons, detail, clientX, clientY } = event;
+      const grip = this.gripHandle()?.nativeElement;
+      this._isRowPressed = grip != null && button === 0 && !event.defaultPrevented && !event.shiftKey && !event.metaKey && !event.ctrlKey && this._isOnGrippedRow(target);
+
+      if (this._isRowPressed) {
+        grip?.dispatchEvent(new MouseEvent('mousedown', { cancelable: true, button, buttons, detail, clientX, clientY }));
+      }
+    };
+
+    // the browser clicks on what is around both ends of the drag, which may be another section
+    const onClick = (event: MouseEvent) => {
+      if (this._isRowDragged && event.detail > 0) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+
+      this._isRowDragged = false;
+    };
+
+    inject(NgZone).runOutsideAngular(() => {
+      defaultView?.addEventListener('pointerdown', onPointerDown, { capture: true, passive: true });
+      defaultView?.addEventListener('mousedown', onMouseDown, { passive: true });
+      defaultView?.addEventListener('click', onClick, { capture: true });
+    });
+
+    clean(() => {
+      defaultView?.removeEventListener('pointerdown', onPointerDown, { capture: true });
+      defaultView?.removeEventListener('mousedown', onMouseDown);
+      defaultView?.removeEventListener('click', onClick, { capture: true });
+    });
+  }
+
+  /**
+   * Whether a press there takes the row of the panel that the grip is on.
+   *
+   * @param target - What was pressed.
+   * @returns False on something in the row that has a use for the press itself.
+   */
+  private _isOnGrippedRow(target: Maybe<EventTarget>): boolean {
+    const row = this._gripElement;
+    const pressable = target instanceof Element ? target.closest(PRESSABLE_SELECTOR) : undefined;
+    const isInRow = row != null && target instanceof Element && row.contains(target) && this._canvas.isInPanel(row);
+    const isTaken = (pressable != null && row?.contains(pressable) === true) || isDbxEditorTypingTarget(target) || this._canvas.hasOwnSelection(target);
+    return isInRow && !isTaken;
+  }
+
   private _measureGrip(): Maybe<DbxEditorMarkGrip> {
     const section = this._gripSection();
     const address = section?.addressSignal();
@@ -361,7 +439,7 @@ export class DbxEditorMarksComponent {
       const hasRoom = !isCut || (box.width >= GRIP_ROOM && box.height >= (isInside ? GRIP_ROOM : 1));
 
       if (hasRoom || isDragging) {
-        result = { ...box, address, label: this.arranger.labelOf(address), isInside, isHidden: !hasRoom };
+        result = { ...box, address, label: this.arranger.labelOf(address), isInside, isInPanel: this._canvas.isInPanel(section.element), isHidden: !hasRoom };
       }
     }
 

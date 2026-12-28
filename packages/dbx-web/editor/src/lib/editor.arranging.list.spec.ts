@@ -62,6 +62,59 @@ describe('arranging with a list of the same sections', () => {
     delete (Element.prototype as Partial<Element>).scrollBy;
   });
 
+  // MARK: Rows
+  describe('by its row', () => {
+    const press = (x: TestEditorPage, selector: string, init?: MouseEventInit) => x.one(selector).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, detail: 1, ...init }));
+    const isDragged = (x: TestEditorPage) => x.element.querySelector('.dbx-editor-selectable-dragged') != null;
+
+    it('should be dragged by a mouse anywhere on a row of the panel', async () => {
+      const x = await open('panel');
+      await hover(x, row('a'));
+      await x.dragFrom(row('a'), [600, 58]);
+      expect([x.selected, isDragged(x)]).toEqual([['a'], true]);
+
+      await x.release(600, 58);
+      expect(list(x)).toBe('b a row e');
+    });
+
+    it('should not take the click at the end of the drag for one', async () => {
+      const x = await open('panel');
+      await hover(x, row('a'));
+      await x.dragFrom(row('a'), [600, 58]);
+      await x.release(600, 58);
+
+      const click = () => x.one(row('b')).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+      click();
+      expect(x.selected).toEqual(['a']);
+      click();
+      expect(x.selected).toEqual(['b']);
+    });
+
+    it('should leave a press alone that adds to the selection, or that is on a button in the row', async () => {
+      const x = await open('panel');
+      await hover(x, row('a'));
+      press(x, row('a'), { shiftKey: true });
+      await x.dragTo([20, 0], [600, 58]);
+      expect(isDragged(x)).toBe(false);
+      await x.release(600, 58);
+
+      x.one(row('a')).append(document.createElement('button'));
+      press(x, `${row('a')} button`);
+      await x.dragTo([20, 0], [600, 58]);
+      expect(isDragged(x)).toBe(false);
+      await x.release(600, 58);
+    });
+
+    it('should not be dragged by its text on the page', async () => {
+      const x = await open('page');
+      await hover(x, '#a');
+      press(x, '#a');
+      await x.dragTo([20, 0], [200, 105]);
+      expect(isDragged(x)).toBe(false);
+      await x.release(200, 105);
+    });
+  });
+
   // MARK: Drawn twice
   describe.each<TestListPlace>(['page', 'panel'])('in the %s', (listIn) => {
     it('should have the grip on the one under the pointer', async () => {

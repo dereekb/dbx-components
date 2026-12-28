@@ -163,6 +163,25 @@ $proposal-text-color: var(--dbx-editor-proposal-text-color-current, var(--dbx-ed
     align-items: flex-start;
   }
 
+  // a row of the panel says its name itself, so the grip must not lie over it or over the row above
+  .dbx-editor-mark-row {
+    align-items: center;
+
+    .dbx-editor-grip {
+      padding: 0 var(--dbx-padding-1);
+    }
+
+    .dbx-editor-grip-label {
+      display: none;
+    }
+  }
+
+  // a mouse takes a row of the panel anywhere, so a drag must not select its text
+  .dbx-editor-frame-panel .dbx-editor-section.dbx-editor-selectable {
+    cursor: grab;
+    user-select: none;
+  }
+
   .dbx-editor-mark-hidden {
     visibility: hidden;
   }

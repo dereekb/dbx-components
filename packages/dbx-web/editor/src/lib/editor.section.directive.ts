@@ -1,4 +1,4 @@
-import { booleanAttribute, Directive, ElementRef, inject, input } from '@angular/core';
+import { booleanAttribute, Directive, ElementRef, inject, input, Renderer2 } from '@angular/core';
 import { clean } from '@dereekb/dbx-core';
 import { type Maybe } from '@dereekb/util';
 import { type DbxEditorAddress } from './editor';
@@ -10,7 +10,7 @@ import { DbxEditorSelectableDirective } from './editor.selectable.directive';
  *
  * It is a `[dbxEditorSelectable]` too, so an element has one of the two. With no `[dbxEditor]` around it, it does nothing at all.
  *
- * A person moves a section by the grip that shows on top of it, with Alt and the up or down arrow, by way of the shelf, or with `dbx-editor-move-buttons`. Each way asks the document source's `editsForMove` which places take it, and makes one change.
+ * A person moves a section by the grip that shows on top of it, in a list of the panel with the mouse anywhere on its row, with Alt and the up or down arrow, by way of the shelf, or with `dbx-editor-move-buttons`. Each way asks the document source's `editsForMove` which places take it, and makes one change.
  *
  * @dbxWebComponent
  * @dbxWebSlug editor-section
@@ -38,7 +38,9 @@ export class DbxEditorSectionDirective {
     const canvas = inject(DbxEditorCanvas, { optional: true });
 
     if (canvas != null) {
-      clean(canvas.registerSection(inject<ElementRef<HTMLElement>>(ElementRef).nativeElement));
+      const element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+      inject(Renderer2).addClass(element, 'dbx-editor-section');
+      clean(canvas.registerSection(element));
     }
   }
 }
