@@ -82,6 +82,235 @@
 
 - [dbxActionTransitionSafety] takes dbxActionTransitionSafetyPrompt, the sentence its dialog shows in place of "You have unsaved changes on this page." (`@dereekb/dbx-web`)
 
+## Migration to v14.37.0 — release migration notes
+
+### Adopt
+
+- `@dereekb/util` now ships the migration notes of every release from 14.31.0. After an upgrade, run `dbx-claude migration-notes check` to list what the app still has to do. Add `"upstreamMigrations": {}` to `.dbx-claude/dbx-claude.json` to get a reminder when the version changes. (`@dereekb/util`)
+
+## Migration to v14.37.0 — editor connection for an agent
+
+### Check
+
+- `DbxEditorRegistry.register()` takes a second, optional argument with the element, the label and the canvas. An app that registers a session itself should pass it, or an agent's selection is not brought into view and typing in its fields is not noticed. (`@dereekb/dbx-web`)
+
+### New
+
+- A command can read the selection and the unsaved changes of an open editor page, set the selection and show a proposal. Put `<dbx-editor-tab-switch>` where the editors are, and provide a way in with `provideDbxEditorTab((tab) => dbxEditorTabHostLink({ tab }))` or a link of your own. The host uses `DbxEditorTabDesk` of `@dereekb/dbx-web/editor-tab`, which needs no Angular. It is off until a person turns it on. (`@dereekb/dbx-web`)
+
+## Migration to v14.37.0 — shared editor: where a section can go
+
+### Check
+
+- A drop where no container takes the section now shows a sentence: the one of the refusal that editsForMove answers, or "It cannot go there." It used to end without a word. An empty [dbxEditorContainer] of 10 px or more leaves its rim to what is around it. (`@dereekb/dbx-web`)
+
+### New
+
+- [dbxEditorContainer] has the input dbxEditorContainerPointerOnly, for a container that the arrow keys and the move buttons go past. DbxEditorDocumentSource.editsForMove may answer dbxEditorRefused(...) in place of nothing, to say why a section cannot go to a place. (`@dereekb/dbx-web`)
+
+## Migration to v14.37.0 — shared editor: lists and sections drawn twice
+
+### Check
+
+- During a drag, everything that scrolls around a [dbxEditorContainer] scrolls while the pointer is near its edge, a container that scrolls itself too. An app that scrolled its own list during a drag can remove that. (`@dereekb/dbx-web`)
+- DbxEditorCanvas.focusOn(address) has no second parameter any more: of a thing that is drawn more than once, the one nearest to what was used last has the focus. An app that moved the focus to the row of its list after a drag or a key can remove that. (`@dereekb/dbx-web`)
+
+### New
+
+- DbxEditorDocumentSource.nodeOf() may answer a node with another address than the one asked for, such as of a section that was moved when the address names its holder too. The editor goes on with that. DbxEditorCanvas has setUsed(), hoveredSection(), scrollers() and setBarElement(). An app with a frame of its own calls setBarElement() for a bar that stays in sight. (`@dereekb/dbx-web`)
+
+## Migration to v14.37.0 — editor shelf
+
+### Check
+
+- Cmd or Ctrl with X on a section, and with V while something is held, belong to `[dbxEditor]` now. A key press that the app prevented before is left alone, and both stay the browser's while somebody types or has text selected. (`@dereekb/dbx-web`)
+  - Applies to: apps that use `[dbxEditor]` with keys of their own for X or V
+- The messages of the bar are in `.dbx-editor-bar-messages-list` now, inside of `.dbx-editor-bar-messages`. It has the `role="status"` and the scrolling. (`@dereekb/dbx-web`)
+  - Applies to: apps with styles or specs for `.dbx-editor-bar-messages`
+
+### New
+
+- `dbx-editor-bar` brings `dbx-editor-shelf`: during a drag its end is a place to hold a section, which is dragged or put down from there later. An app with a bar of its own puts `<dbx-editor-shelf>` in a layer below that bar. (`@dereekb/dbx-web`)
+
+## Migration to v14.37.0 — editor flash on pictures
+
+### Check
+
+- What a change reached flashes in a layer of `dbx-editor-marks` over the page now, no longer as the background of the element. Remove a flash of your own over a picture, or it shows twice. The classes `dbx-editor-selectable-touched` and `-news` and `--dbx-editor-touched-color-current` are on the elements as before. (`@dereekb/dbx-web`)
+  - Applies to: apps that style `.dbx-editor-selectable-touched` or `-news`, or that use `[dbxEditor]` without `dbx-editor-marks`
+
+## Migration to v14.37.0 — editor leave guard
+
+### Check
+
+- `dbx-editor-bar` lets a page change pass that stays on the same state and only changes dynamic params. When a dynamic param names the document itself, set `isLeaving` on the bar, or another document opens without a question while something is unsaved. (`@dereekb/dbx-web`)
+  - Applies to: apps with `dbx-editor-bar` on a state whose document is named by a dynamic param
+
+## Migration to v14.37.0 — transition safety: which transitions leave
+
+### New
+
+- `[dbxActionTransitionSafety]` takes `[dbxActionTransitionSafetyIsLeaving]`, a function that says which transitions leave what is unsaved. Without it every transition is held, as before. (`@dereekb/dbx-web`)
+
+## Migration to v14.37.0 — makeTimer without unhandled rejections
+
+### New
+
+- Destroying a timer of `makeTimer()` whose promise nobody waits for no longer ends in an unhandled rejection. Whoever waits for it is still told with a `TimerCancelledError`. (`@dereekb/util`)
+
+## Migration to v14.37.0 — agent looks into an open editor page
+
+### Check
+
+- A page that is asked by its name and leaves while it is asked now answers EDITOR_TAB_GONE, no longer EDITOR_TAB_NONE. Check code that compares the refusal code. (`@dereekb/util`)
+  - Why: The named page is gone, while others may still be open.
+- The default restTime of the EditorTab server actions is 2 seconds, no longer 1. An app that wants the old time sets restTime in its config. (`@dereekb/firebase-server`)
+  - Why: A browser runs the timers of a page in the background once a second, so its answer could come too late for 1 second.
+
+### Adopt
+
+- Add the two collections (`editorTabUserFirestoreCollection`, `editorTabAskFirestoreCollection`) and `editorTabFunctionMap`; the two model service factories, with a role only for the person on `editorTabUser` and `serverOnly: true` with no role on `editorTabAsk`; the `match /etu/{editorTabUser}` block in firestore.rules (get for the person only) and NO block for `/eta`; the three index exemptions `eta.a`, `etu.p` and `etu.q` in firestore.indexes.json; a module with `appEditorTabModuleMetadata`; the invoke functions `tell` and `ask`, both with `mcp: { visibility: false }`; and `deleteAllEditorTabsThatAreOver()` in the hourly schedule. Deploy rules and API before the web app. (`@dereekb/firebase`, `@dereekb/firebase-server`)
+  - Applies to: apps that use the document editor and want an agent to look into an open page
+  - Why: Without the rules the page cannot listen. Without the sweep, what a crashed page or server left is never deleted.
+
+### New
+
+- The messages, `DbxEditorTabDesk` and `dbxEditorTabReplyText()` live in `@dereekb/util/editor-tab`, so a host, a server and a CLI can import them without @dereekb/dbx-web. `@dereekb/dbx-web/editor-tab` exports the same names. For a server that keeps nothing in memory, the desk takes `name`, `leftAt` and `isSureOpen`. (`@dereekb/util`, `@dereekb/dbx-web`)
+- `EditorTabUser` (`etu`) and `EditorTabAsk` (`eta`) with `EditorTabServerActions` and `appEditorTabModuleMetadata` let an agent read, select and show in the open editor pages of the person it is signed in as. Page and command talk through the app's own functions, and everything they leave is deleted or expires. (`@dereekb/firebase`, `@dereekb/firebase-server`)
+- New entry `@dereekb/dbx-firebase/editor`: `provideDbxEditorTab((tab) => dbxFirebaseEditorTabLink({ tab }))` lets an agent look into an open editor page through the app's own server. It needs the EditorTab models and functions on the server, and `provideEditorTabFirestoreCollections: true` in the Firestore collection config of the web app. (`@dereekb/dbx-firebase`)
+  - Applies to: web apps with a document editor of `@dereekb/dbx-web/editor` that want an agent to look into an open page
+- `dbxFirebaseFunctionUrl()` returns the address the Firebase SDK calls a function at, for a request that has to outlive its page. `DbxFirebaseEmulatorService.functionsEmulatorOrigin` is the origin of the functions emulator. (`@dereekb/dbx-firebase`)
+- Set `editorTab: true` in `runCli` to add the `editor-tab read | select | show` commands. The CLI's env scopes need `model.invoke`, and a login from before that has to log in again. (`@dereekb/dbx-cli`)
+- `restTime` of `EditorTabServerActionsConfig` defaults to 2 seconds: once one page has answered, the server waits that long for the others. Set it with `editorTabServerActionsConfig({ restTime })`. (`@dereekb/firebase-server`)
+  - Why: A browser runs the timers of a page in the background only once a second, so 1 second was too short now and then.
+- `DbxEditorTabDesk` waits for a page to come back, and asks once more, when all pages leave while they are asked. A page that was asked by its name and leaves meanwhile answers with `EDITOR_TAB_GONE`, no longer `EDITOR_TAB_NONE`. A host of your own that knows a page was switched off has to pass `isOff: true` in its `bye`, otherwise the ask waits out `returnTime`. (`@dereekb/util`)
+  - Why: A goodbye that crosses a network arrives late, so a page that is only loading again looked like no page at all.
+
+## Migration to v14.37.0 — read-only CLI login drops model.invoke
+
+### Check
+
+- `auth login --read-only-scopes` now also drops `model.invoke` (`MODEL_WRITE_OIDC_SCOPES`, `filterReadOnlyModelScopes()`). A read-only login that has to call an invoke function needs its scopes set by hand. (`@dereekb/dbx-cli`)
+  - Why: An invoke function may change anything, and the flag promises a login that only reads.
+
+## Migration to v14.37.0 — shared document editor
+
+### Adopt
+
+- Remove an app's own listener that prevents `dragstart` around the editor, and its own style that hides a `.dbx-editor-tool-component` with nothing in it. The editor does both now. (`@dereekb/dbx-web`)
+  - Applies to: apps that use a local build of @dereekb/dbx-web/editor from before part 4
+
+### New
+
+- A document source of `@dereekb/dbx-web/editor` may answer `labelForMove(document, move)`: what a move is called in Undo and in the lists. Without it a move is called "Move" and the label of the thing, as before. (`@dereekb/dbx-web`)
+  - Applies to: apps that use @dereekb/dbx-web/editor and drag a thing from outside of the document into it
+- A backup tells which of the sent changes were taken back while their save was out (`DbxEditorBackupSent.takenBack`). An app's own `DbxEditorBackupKeeper` has to keep the whole `sent` object, which it does when it stores the backup as it is. (`@dereekb/dbx-web`)
+  - Why: Without it a restored Undo names a step of the closed editor, and the server refuses it. A backup without it is restored as before.
+
+## Migration to v14.37.0 — document editor: typed text that is not applied
+
+### Check
+
+- An agent's select and show are refused while a tool of dbx-editor-tool-panel holds a typed text that is not applied. A dbxAction with a field inside of its element counts for the fields inside of it. One with none, such as on an ng-container, counts for the fields that are in no other action's element. So put each field inside of the element of its own dbxAction in a tool with several fields and several buttons. A tool that applies its text with no dbxAction holds a select back until the text is typed back or the person selects something else. (`@dereekb/dbx-web`)
+  - Why: The tools are made anew with the selection, so the typed text was gone.
+
+### New
+
+- DbxEditorCanvas.registerUnapplied() and unapplied(), DbxEditorToolFieldsDirective, the class dbx-editor-text-refused on a dbxEditorText whose text is refused, and DbxEditorTabEditor.unapplied in the report of an open tab. (`@dereekb/dbx-web`, `@dereekb/util`)
+
+## Migration to v14.37.0 — DbxActionContextObserver
+
+### New
+
+- Provide a DbxActionContextObserver on an element to be told of every dbxAction below it, with its source and its place. It is optional, and an action works the same with none. (`@dereekb/dbx-core`)
+
+## Migration to v14.37.0 — editor drag to the top
+
+### New
+
+- Nothing to do. A drag in @dereekb/dbx-web/editor scrolls up while the pointer is on the app's own bars above the editor, up to the edge of the window, when what scrolls begins at most 128 px below that edge. (`@dereekb/dbx-web`)
+
+## Migration to v14.37.0 — dbx-components-mcp catalog outcome and shell commands
+
+### Check
+
+- The classes `.dbx-mt0` to `.dbx-mt5` and `.dbx-text-hint` do not exist in dbx-web, though the token catalog recommended `.dbx-mt3` and `.dbx-text-hint` until now. Templates that use them get no style. Use `.dbx-hint` for hint text, and `var(--dbx-padding-N)` or a bottom margin class (`.dbx-mb3`) for spacing. (`@dereekb/dbx-web`)
+
+### New
+
+- Catalog tools end their result with a text block of its own: `served: <catalog>/<name>, …` (at most 50 ids, then `+N`) or `missed: <query>`. Nothing to do; a script that reads a result should take the first text block as the answer. (`@dereekb/dbx-components-mcp`)
+  - Why: Tools such as dbx-claude can record which catalog entries a session looked up.
+- Every MCP tool also runs from a shell: `npx dbx-components-mcp css token "muted text"`, `css class <name>`, `ui smell-check <files>`, `color smell-check <files>`, and `tools list` / `tools call <tool>` for all others (`--help` after a tool shows its flags). The answer goes to stdout and the `served:` / `missed:` line to stderr. Exit code 0 when the tool answered, 1 when it reports an error or violations, 2 for wrong usage. (`@dereekb/dbx-components-mcp`)
+- Replaces what the earlier notes of this feature say about a `served:` / `missed:` line: there is no such line, in MCP results or from the shell. An MCP result of a catalog tool names the entries it served in `_meta["com.dereekb/catalog"]`, as `{ served: [ids] }` or `{ missed: query }`. Nothing to do. (`@dereekb/dbx-components-mcp`)
+  - Why: The line is for session recorders. As text it cost the model context in every lookup.
+- `dbx_css_class_lookup` (and `npx dbx-components-mcp css class`) finds the dbx-web classes made in SCSS loops: spacing (`dbx-pt2`, `dbx-mb3`), theme colors (`dbx-ok`, `dbx-warn-bg`) and `dbx-flex-1` to `dbx-flex-6`. An intent is matched by its words, so "muted text" finds `.dbx-hint`. Nothing to do. (`@dereekb/dbx-components-mcp`, `@dereekb/dbx-cli`)
+  - Why: The lookup answered "no match" for valid classes that apps use.
+- `dbx_css_token_lookup` lists every token of a category, role or component, and finds a token by its name (`--dbx-padding-3`, `var(--dbx-padding-3)`, `$padding-3`). `dbx_explain_rule` explains the ids that `dbx_ui_smell_check` and `dbx_color_smell_check` report, for example `npx dbx-components-mcp tools call explain-rule hardcoded-radius`. (`@dereekb/dbx-components-mcp`)
+
+## Migration to v14.37.0 — package refs in ng-packagr packages
+
+### Check
+
+- validatePackageRefs checks ng-package.json instead of rollup.config.cjs when the package has one. A package with both files that copied its refs only through the rollup config now gets ROLLUP_ASSET_MISSING with path ng-package.json; add { "glob": "**/*.md", "input": "refs", "output": "refs" } to its assets. (`@dereekb/dbx-cli`)
+
+## Migration to v14.37.0 — dbx-components search and get
+
+### New
+
+- Two new MCP tools: `dbx_search { query, areas? }` searches every catalog in one call and returns ids, and `dbx_get { id }` returns the entry behind an id. From a shell: `npx dbx-components-mcp search encoded array field` and `npx dbx-components-mcp get form/text`. All existing tools stay as they are. (`@dereekb/dbx-components-mcp`)
+  - Why: An agent can ask once, without knowing which of the other tools has the answer.
+
+## Migration to v14.37.0 — snapshot field catalog
+
+### New
+
+- The snapshot-field tools now also know 31 factories that were missing, such as `firestoreEncodedArray`, `firestoreDencoderArray`, `firestoreUniqueArray`, `firestoreBitwiseSet` and `firestoreDateCellRange`. The factories themselves did not change. (`@dereekb/firebase`, `@dereekb/dbx-components-mcp`)
+
+## Migration to v14.37.0 — package guides in dbx_search and dbx_get
+
+### New
+
+- The dbx-components MCP server serves the docs that installed @dereekb/* packages ship as the `guide` catalog. Search them with `dbx_search areas=["guide"]` and read one with `dbx_get id="guide/<name>"`. Nothing to set up. (`@dereekb/dbx-components-mcp`)
+- A workspace that has packages with a refs/ folder as source can serve them too: set `"guides": { "workspace": ["packages/*"] }` in dbx-mcp.config.json. `loadPackageRefs` and `sliceDocsSections` are exported for other tools. (`@dereekb/dbx-cli`, `@dereekb/dbx-components-mcp`)
+
+## Migration to v14.37.0 — guides in dbx-components-mcp
+
+### New
+
+- `dbx_search` and `dbx_get` serve the docs that the installed `@dereekb/*` packages ship in `refs/`: `areas: ["guide"]`, `guide/<name>`, `guide/<name>/<sub-doc>`, and either with `#<section>`. Nothing to configure for installed packages. A workspace that has such packages as source names their folders with `"guides": { "workspace": ["packages/*"] }` in `dbx-mcp.config.json`. (`@dereekb/dbx-components-mcp`)
+- `loadPackageRefs({ cwd, workspace?, workspaceRoot? })` reads the refs of the installed and workspace packages and returns `{ refs, warnings }`. `sliceDocsSections(body)` splits a doc into its intro and its H2 / H3 sections. (`@dereekb/dbx-cli`)
+- `@dereekb/dbx-web` ships the guides `dbx-web-styling` (style an app with existing building blocks, utility classes and tokens) and `component-token` (the `--dbx-*` token convention). Read them with `dbx_get id="guide/dbx-web-styling"`, or find them with `dbx_search`. (`@dereekb/dbx-web`)
+
+## Migration to v14.37.0 — guides as package refs
+
+### Check
+
+- The old security rules guide showed collection group rules (`match /{path=**}/...`) with `allow get` only, which denies every collection group query, and did not say that such a rule also covers direct reads of the collection. If an app's `firestore.rules` was written from it, check that each `{path=**}` rule allows `list` where it is needed and is at least as strict as the nested rule. (`@dereekb/firebase`)
+
+### New
+
+- `@dereekb/dbx-form` ships the `dbx-form-component` guide: base classes, fields file, hiding fields, and wiring a form to an action. Read it with `dbx_get id="guide/dbx-form-component"` or as a dbx-claude ref. It replaces `dbx__guide__form-component`. (`@dereekb/dbx-form`)
+- `@dereekb/firebase` ships the `dbx-new-model` and `dbx-firestore-rules` guides. Read them with `dbx_get id="guide/dbx-new-model"` or as dbx-claude refs. They replace `dbx__guide__new-model`, `dbx__guide__new-model-checklist` and `dbx__guide__firestore-rules`. (`@dereekb/firebase`)
+- The `dbx-design-models` guide (designing Firestore models, common shapes, archetype recommender, design template) ships in `@dereekb/firebase`. Read it with `dbx_get id="guide/dbx-design-models"` or `npx dbx-components-mcp get guide/dbx-design-models`. (`@dereekb/firebase`)
+
+## Migration to v14.37.0 — editor refused text
+
+### Check
+
+- A text typed with [dbxEditorText] that is refused is now listed in statusSignal().problems when its field goes, for example when somebody else removed the thing. A spec that expects no problems there has to change (dbx-chara: source-whole-editor.spec.ts, 'says what becomes of a text whose thing somebody else took away while it was typed'). A custom DbxEditorDraft or fake needs letGo(). (`@dereekb/dbx-web`)
+
+## Migration to v14.37.0 — editor select scrolls after the page is drawn
+
+### Adopt
+
+- An agent's select and 'Select' in dbx-editor-change-list wait for the next render before they scroll, so an app that turns its page to the selection needs no effect of its own for that. dbx-chara can drop the ones in comic-page-ui.directive.ts and source-whole-ui.directive.ts. (`@dereekb/dbx-web`)
+
+## Migration to v14.37.0 — editor panel row drag
+
+### New
+
+- In the panel of dbx-editor-frame, a [dbxEditorSection] row can be dragged with the mouse anywhere on it, and its text can no longer be selected there. Nothing to change in the app. (`@dereekb/dbx-web`)
+
 <!-- /migration-notes:14.37.0 -->
 
 <!-- migration-notes:14.36.0 -->

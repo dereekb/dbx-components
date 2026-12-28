@@ -9,290 +9,1178 @@
       "id": "14.37.0/shared-converter-fields-in-manifests/adopt",
       "kind": "adopt",
       "feature": "shared converter fields in manifests",
-      "packages": ["@dereekb/dbx-cli"],
+      "packages": [
+        "@dereekb/dbx-cli"
+      ],
       "note": "The model extractor now resolves a converter's `fields` when it is a const in the same file, and expands `...spread` entries. Regenerate the app's CLI API manifest to pick up nested fields that were missing before; expect a larger diff for models that share field objects.",
-      "commits": ["645befa42"],
+      "commits": [
+        "645befa42"
+      ],
       "source": "session"
     },
     {
       "id": "14.37.0/calendar-index-exemptions/adopt",
       "kind": "adopt",
       "feature": "Calendar index exemptions",
-      "packages": ["@dereekb/firebase"],
+      "packages": [
+        "@dereekb/firebase"
+      ],
       "note": "Apps that use the Calendar model may add empty-index `fieldOverrides` for `cal.e` and `cal.r` to firestore.indexes.json, so the embedded event arrays do not use index entries. Skip this if the app queries on either field.",
-      "commits": ["645befa42"],
+      "commits": [
+        "645befa42"
+      ],
       "source": "session"
     },
     {
       "id": "14.37.0/manifest-extract-shared-converter-fields/adopt",
       "kind": "adopt",
       "feature": "manifest-extract shared converter fields",
-      "packages": ["@dereekb/dbx-cli"],
+      "packages": [
+        "@dereekb/dbx-cli"
+      ],
       "note": "The generated CLI model manifest now includes fields declared through a same-file const or a spread in a converter's `fields`. Regenerate the app's API manifest to pick up nested fields that were missing before.",
-      "commits": ["645befa42"],
+      "commits": [
+        "645befa42"
+      ],
       "source": "session"
     },
     {
       "id": "14.37.0/layout-boxes-canvas-entry/check",
       "kind": "check",
       "feature": "layout boxes canvas entry",
-      "packages": ["@dereekb/dbx-web", "@dereekb/dbx-form"],
+      "packages": [
+        "@dereekb/dbx-web",
+        "@dereekb/dbx-form"
+      ],
       "note": "The canvas styles now come with the dbx-web extension styles instead of the dbx-form styles. An app that includes only the dbx-form styles has to include the dbx-web ones too. Escape during a drag and an interrupted drag now put the box back; an interrupted drag used to be kept.",
-      "commits": ["90e26e8ca"],
+      "commits": [
+        "90e26e8ca"
+      ],
       "source": "session"
     },
     {
       "id": "14.37.0/layout-boxes-canvas-entry/adopt",
       "kind": "adopt",
       "feature": "layout boxes canvas entry",
-      "packages": ["@dereekb/dbx-web"],
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
       "note": "Give layout box items an `id` and bind `selectedId` when the list can change while the canvas is open. Listen to `boxMove` to follow a drag while it runs, and to `boxCancel` to drop that preview.",
-      "commits": ["90e26e8ca"],
+      "commits": [
+        "90e26e8ca"
+      ],
       "source": "session"
     },
     {
       "id": "14.37.0/layout-boxes-canvas-entry/adopt-2",
       "kind": "adopt",
       "feature": "layout boxes canvas entry",
-      "packages": ["@dereekb/dbx-web"],
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
       "note": "dbx-layout-boxes-canvas has new outputs boxMove and boxCancel to preview a drag while it runs, and a selectedId model. Give items an optional id to keep the selection and a drag on their box when the list changes.",
-      "commits": ["90e26e8ca"],
+      "commits": [
+        "90e26e8ca"
+      ],
       "source": "session"
     },
     {
       "id": "14.37.0/layout-boxes-canvas-entry/new",
       "kind": "new",
       "feature": "layout boxes canvas entry",
-      "packages": ["@dereekb/dbx-web", "@dereekb/dbx-form"],
+      "packages": [
+        "@dereekb/dbx-web",
+        "@dereekb/dbx-form"
+      ],
       "note": "dbx-layout-boxes-canvas and its geometry functions can be used without a form, from @dereekb/dbx-web/layout-boxes. @dereekb/dbx-form still exports the same names, so existing imports keep working. The canvas styles are now part of dbx-web's extension styles.",
-      "commits": ["90e26e8ca"],
+      "commits": [
+        "90e26e8ca"
+      ],
       "source": "session"
     },
     {
       "id": "14.37.0/layout-boxes-canvas-entry/new-2",
       "kind": "new",
       "feature": "layout boxes canvas entry",
-      "packages": ["@dereekb/dbx-web", "@dereekb/dbx-form"],
+      "packages": [
+        "@dereekb/dbx-web",
+        "@dereekb/dbx-form"
+      ],
       "note": "The layout boxes canvas, its geometry and its value types can be imported from @dereekb/dbx-web/layout-boxes. The old imports from @dereekb/dbx-form are still exported.",
-      "commits": ["90e26e8ca"],
+      "commits": [
+        "90e26e8ca"
+      ],
       "source": "session"
     },
     {
       "id": "14.37.0/layout-boxes-canvas-entry/new-3",
       "kind": "new",
       "feature": "layout boxes canvas entry",
-      "packages": ["@dereekb/dbx-web", "@dereekb/dbx-form"],
+      "packages": [
+        "@dereekb/dbx-web",
+        "@dereekb/dbx-form"
+      ],
       "note": "`dbx-layout-boxes-canvas` and its geometry can be imported from `@dereekb/dbx-web/layout-boxes` without dbx-form. The old imports from `@dereekb/dbx-form` keep working.",
-      "commits": ["90e26e8ca"],
+      "commits": [
+        "90e26e8ca"
+      ],
       "source": "session"
     },
     {
       "id": "14.37.0/document-editor/required",
       "kind": "required",
       "feature": "document editor",
-      "packages": ["@dereekb/dbx-web"],
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
       "note": "Renamed since the first unreleased version: `DbxEditorArrangerRefusal` is `DbxEditorCanvasRefusal`, the class `dbx-editor-move-refusal` is `dbx-editor-refusal`, `refusalSignal` of `dbx-editor-marks` is `refusalsSignal`, and `replacedTextsSignal` of `dbx-editor-bar` is `replacedMessagesSignal`.",
-      "commits": ["a5a8f6482"],
+      "commits": [
+        "a5a8f6482"
+      ],
       "source": "session"
     },
     {
       "id": "14.37.0/document-editor/check",
       "kind": "check",
       "feature": "document editor",
-      "packages": ["@dereekb/dbx-web"],
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
       "note": "Only for an app that already uses an unreleased build of `@dereekb/dbx-web/editor`: `DbxEditorStatus.backup` is a `DbxEditorBackupOffer` (`at`, `visits`, `changes`) for all earlier visits together, without `visit`, `baseRevision` and `sent`. A fake `DbxEditorSession` needs `news$`.",
-      "commits": ["bc61b83b6"],
+      "commits": [
+        "bc61b83b6"
+      ],
       "source": "session"
     },
     {
       "id": "14.37.0/document-editor/check-2",
       "kind": "check",
       "feature": "document editor",
-      "packages": ["@dereekb/dbx-web"],
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
       "note": "Only for an app that already uses an unreleased build of `@dereekb/dbx-web/editor`: `DbxEditorDraft.update()` returns whether the draft took the edits, so a fake draft has to return a boolean. `refusal$` completes as soon as the draft is over, before a slow save has answered, and its last value is the refusal of its change. Closing a document commits the open draft. `.dbx-layout-boxes-box` no longer sets `outline: none`.",
-      "commits": ["9ca02717a"],
+      "commits": [
+        "9ca02717a"
+      ],
       "source": "session"
     },
     {
       "id": "14.37.0/document-editor/check-3",
       "kind": "check",
       "feature": "document editor",
-      "packages": ["@dereekb/dbx-web"],
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
       "note": "The messages of `dbx-editor-bar` are a layer below the bar, over the panel or over the top of the page when the panel is under it. Remove own styles that placed them, limited the height of the panel, or worked out when it goes under the page: use the class `dbx-editor-frame-stacked` and `--dbx-editor-view-height-current`.",
-      "commits": ["a5a8f6482"],
+      "commits": [
+        "a5a8f6482"
+      ],
       "source": "session"
     },
     {
       "id": "14.37.0/document-editor/check-4",
       "kind": "check",
       "feature": "document editor",
-      "packages": ["@dereekb/dbx-web"],
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
       "note": "The page and the panel of the editor have `tabindex=\"-1\"`, and the editor gives the focus back when what had it goes. Remove own code that did that. A refused text or box on the page shows its reason there by itself.",
-      "commits": ["a5a8f6482"],
+      "commits": [
+        "a5a8f6482"
+      ],
       "source": "session"
     },
     {
       "id": "14.37.0/document-editor/check-5",
       "kind": "check",
       "feature": "document editor",
-      "packages": ["@dereekb/dbx-web", "@dereekb/dbx-form"],
+      "packages": [
+        "@dereekb/dbx-web",
+        "@dereekb/dbx-form"
+      ],
       "note": "On a touch screen, a finger that moves at once on a layout box now scrolls the page. A tap selects the box, and a finger held for 300 ms drags it. This is also so in the layout boxes form field. A test that drags a box with pointerType 'touch' has to hold first.",
-      "commits": ["87e0adb12"],
+      "commits": [
+        "87e0adb12"
+      ],
       "source": "session"
     },
     {
       "id": "14.37.0/document-editor/check-6",
       "kind": "check",
       "feature": "document editor",
-      "packages": ["@dereekb/dbx-web"],
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
       "note": "The boxes of dbx-layout-boxes-canvas lie inside of .dbx-layout-boxes-canvas-view and .dbx-layout-boxes-canvas-stage now, no longer directly in the canvas. A style with a child selector (.dbx-layout-boxes-canvas > .dbx-layout-boxes-box) needs a descendant selector. A resize no longer makes a side that is under 2 % larger by itself.",
-      "commits": ["87e0adb12"],
+      "commits": [
+        "87e0adb12"
+      ],
       "source": "session"
     },
     {
       "id": "14.37.0/document-editor/check-7",
       "kind": "check",
       "feature": "document editor",
-      "packages": ["@dereekb/dbx-web"],
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
       "note": "apply of the document source now also runs for each pending entry when the document changes, one at a time, to know what accepting it would do. documentSignal and document$ of the session are the proposed document while a proposal is on show. A fake DbxEditorSession needs proposals$, proposalsSignal, differences$, differencesSignal and showProposal().",
-      "commits": ["61641b539"],
+      "commits": [
+        "61641b539"
+      ],
       "source": "session"
     },
     {
       "id": "14.37.0/document-editor/adopt",
       "kind": "adopt",
       "feature": "document editor",
-      "packages": ["@dereekb/dbx-web"],
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
       "note": "The styles of the editor are on by default. An app that does not use it can set 'editor': 0 in the extension part of its dbx theme config.",
-      "commits": ["782bcea48"],
+      "commits": [
+        "782bcea48"
+      ],
       "source": "session"
     },
     {
       "id": "14.37.0/document-editor/adopt-2",
       "kind": "adopt",
       "feature": "document editor",
-      "packages": ["@dereekb/dbx-web"],
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
       "note": "Set [dbxEditorLabel] to the name of the document. The bar, the panel and the question before unsaved changes are lost then name it.",
-      "commits": ["15d3c250f"],
+      "commits": [
+        "15d3c250f"
+      ],
       "source": "session"
     },
     {
       "id": "14.37.0/document-editor/adopt-3",
       "kind": "adopt",
       "feature": "document editor",
-      "packages": ["@dereekb/dbx-web"],
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
       "note": "dbx-editor-change-list lists what the unsaved changes make different from the saved document. It needs the diff of the document source, and takes differenceText.",
-      "commits": ["61641b539"],
+      "commits": [
+        "61641b539"
+      ],
       "source": "session"
     },
     {
       "id": "14.37.0/document-editor/new",
       "kind": "new",
       "feature": "document editor",
-      "packages": ["@dereekb/dbx-web"],
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
       "note": "New secondary entry `@dereekb/dbx-web/editor`: write a `DbxEditorDocumentSource` for a document, and `DbxEditorStore` / `DbxEditorSession` hold its unsaved changes, drafts, undo and redo, proposals and selection, saving each change or on demand. The components around it follow in the same entry.",
-      "commits": ["4cdf7f1f5"],
+      "commits": [
+        "4cdf7f1f5"
+      ],
       "source": "session"
     },
     {
       "id": "14.37.0/document-editor/new-2",
       "kind": "new",
       "feature": "document editor",
-      "packages": ["@dereekb/dbx-web"],
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
       "note": "The parts of @dereekb/dbx-web/editor: [dbxEditor], [dbxEditorSelectable], [dbxEditorPage], [dbxEditorKeys], dbx-editor-frame, dbx-editor-bar, dbx-editor-tool-panel, dbx-editor-entry-list and dbx-editor-problem-list. Unsaved changes are kept in the browser when the app has provideDbxStorage(); [dbxEditorBackup]=\"false\" turns that off.",
-      "commits": ["782bcea48"],
+      "commits": [
+        "782bcea48"
+      ],
       "source": "session"
     },
     {
       "id": "14.37.0/document-editor/new-3",
       "kind": "new",
       "feature": "document editor",
-      "packages": ["@dereekb/dbx-web"],
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
       "note": "Sections of a page can be arranged: put `[dbxEditorSection]=\"address\"` on each section and `[dbxEditorContainer]` on what holds them (no address = the document itself), and answer `editsForMove` in the document source. `dbx-editor-frame` brings the grip and the drop line; an app with a frame of its own adds `<dbx-editor-marks>`. Add `<dbx-editor-move-buttons>` to the panel for people who can neither drag nor use a keyboard.",
-      "commits": ["1cce0f266"],
+      "commits": [
+        "1cce0f266"
+      ],
       "source": "session"
     },
     {
       "id": "14.37.0/document-editor/new-4",
       "kind": "new",
       "feature": "document editor",
-      "packages": ["@dereekb/dbx-web"],
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
       "note": "[dbxEditorOwnSelection] marks a part of the page that decides itself what a click selects, such as dbx-layout-boxes-canvas. It calls setSelection of the DbxEditorSession.",
-      "commits": ["80faf5f6d"],
+      "commits": [
+        "80faf5f6d"
+      ],
       "source": "session"
     },
     {
       "id": "14.37.0/document-editor/new-5",
       "kind": "new",
       "feature": "document editor",
-      "packages": ["@dereekb/dbx-web"],
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
       "note": "`DbxEditorDocumentSource.changeForRedo` (optional): answer it when the document names what an edit creates, so Redo brings it back with the same id. `DbxEditorSaved.replaced` (optional): a server that accepts a save made on an older revision says what each change went over. `DbxEditorRefusal.isAlreadyDone` (optional): the document is already as the change would make it. `DbxEditorSession.news$` tells what somebody else changed, `DbxEditorCanvas.newsSignal` holds it for a moment, and the page marks it with the class `dbx-editor-selectable-news` (`--dbx-editor-news-color`).",
-      "commits": ["bc61b83b6"],
+      "commits": [
+        "bc61b83b6"
+      ],
       "source": "session"
     },
     {
       "id": "14.37.0/document-editor/new-6",
       "kind": "new",
       "feature": "document editor",
-      "packages": ["@dereekb/dbx-web"],
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
       "note": "`[dbxEditorText]` with a constant `DbxEditorTextConfig` makes a text on the page, an `input` or a `textarea` one that is typed in as a draft. `dbxEditorDragDraft()` makes any drag, and a held key, one change. `[dbxEditorBoxes]` with a constant `DbxEditorBoxesConfig` joins `dbx-layout-boxes-canvas` with the editor around it: selection, drag and the classes `dbx-editor-selectable-hovered`, `-touched`, `-news` and `-selected` on a box. Without an editor around, all three only show the document. `DbxLayoutBoxesCanvasComponent` has `setOverlay()` and `boxElementsSignal`.",
-      "commits": ["9ca02717a"],
+      "commits": [
+        "9ca02717a"
+      ],
       "source": "session"
     },
     {
       "id": "14.37.0/document-editor/new-7",
       "kind": "new",
       "feature": "document editor",
-      "packages": ["@dereekb/dbx-web"],
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
       "note": "`DbxEditorCanvas` has `focusOn`, `focusOnPanel`, `hasNoFocus`, `sectionOf`, `isInPanel`, `registerRefusal` and `refusalsSignal`. `dbx-editor-frame` is exported as `dbxEditorFrame` with `isStackedSignal` and `showInPanel`.",
-      "commits": ["a5a8f6482"],
+      "commits": [
+        "a5a8f6482"
+      ],
       "source": "session"
     },
     {
       "id": "14.37.0/document-editor/new-8",
       "kind": "new",
       "feature": "document editor",
-      "packages": ["@dereekb/dbx-web"],
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
       "note": "Several [dbxEditor] can be open on one screen. Put [dbxEditorKeys] on each: the keys go to the one that was pressed or had the focus last. DbxEditorRegistry (root) has editorsSignal and activeSignal. Style the classes dbx-editor-active and dbx-editor-inactive, which are set only while several are open.",
-      "commits": ["15d3c250f"],
+      "commits": [
+        "15d3c250f"
+      ],
       "source": "session"
     },
     {
       "id": "14.37.0/document-editor/new-9",
       "kind": "new",
       "feature": "document editor",
-      "packages": ["@dereekb/dbx-web"],
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
       "note": "dbx-layout-boxes-canvas takes nested (with parentId on the items), multiple (with selectedIds), zoomable (with zoom and dbx-layout-boxes-zoom-buttons) and minSide. All are off unless asked for. [dbxEditorBoxes] turns nested and multiple on; set [nested]=\"false\" or [multiple]=\"false\" on the canvas to keep the old press.",
-      "commits": ["87e0adb12"],
+      "commits": [
+        "87e0adb12"
+      ],
       "source": "session"
     },
     {
       "id": "14.37.0/document-editor/new-10",
       "kind": "new",
       "feature": "document editor",
-      "packages": ["@dereekb/dbx-web"],
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
       "note": "Pending proposals are marked on the page by dbx-editor-marks (dbx-editor-frame brings it), with Show on the page, Accept and Decline. Answer the optional placeOf(document, address) on the document source, so that a proposal that moves or adds something is marked where that would land. dbx-editor-frame and dbx-editor-marks take changeText to say what a proposal holds.",
-      "commits": ["61641b539"],
+      "commits": [
+        "61641b539"
+      ],
       "source": "session"
     },
     {
       "id": "14.37.0/layout-boxes-focus/check",
       "kind": "check",
       "feature": "layout boxes focus",
-      "packages": ["@dereekb/dbx-web"],
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
       "note": "When something else selects another box while one has the focus, `dbx-layout-boxes-canvas` moves the focus to that box, or to the canvas when none is selected.",
-      "commits": ["a5a8f6482"],
+      "commits": [
+        "a5a8f6482"
+      ],
       "source": "session"
     },
     {
       "id": "14.37.0/action-transition-safety-prompt/new",
       "kind": "new",
       "feature": "action transition safety prompt",
-      "packages": ["@dereekb/dbx-web"],
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
       "note": "[dbxActionTransitionSafety] takes dbxActionTransitionSafetyPrompt, the sentence its dialog shows in place of \"You have unsaved changes on this page.\"",
-      "commits": ["15d3c250f"],
+      "commits": [
+        "15d3c250f"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/release-migration-notes/adopt",
+      "kind": "adopt",
+      "feature": "release migration notes",
+      "packages": [
+        "@dereekb/util"
+      ],
+      "note": "`@dereekb/util` now ships the migration notes of every release from 14.31.0. After an upgrade, run `dbx-claude migration-notes check` to list what the app still has to do. Add `\"upstreamMigrations\": {}` to `.dbx-claude/dbx-claude.json` to get a reminder when the version changes.",
+      "commits": [
+        "ca34afe11"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/editor-connection-for-an-agent/check",
+      "kind": "check",
+      "feature": "editor connection for an agent",
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
+      "note": "`DbxEditorRegistry.register()` takes a second, optional argument with the element, the label and the canvas. An app that registers a session itself should pass it, or an agent's selection is not brought into view and typing in its fields is not noticed.",
+      "commits": [
+        "253451d9b"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/editor-connection-for-an-agent/new",
+      "kind": "new",
+      "feature": "editor connection for an agent",
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
+      "note": "A command can read the selection and the unsaved changes of an open editor page, set the selection and show a proposal. Put `<dbx-editor-tab-switch>` where the editors are, and provide a way in with `provideDbxEditorTab((tab) => dbxEditorTabHostLink({ tab }))` or a link of your own. The host uses `DbxEditorTabDesk` of `@dereekb/dbx-web/editor-tab`, which needs no Angular. It is off until a person turns it on.",
+      "commits": [
+        "253451d9b"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/shared-editor-where-a-section-can-go/check",
+      "kind": "check",
+      "feature": "shared editor: where a section can go",
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
+      "note": "A drop where no container takes the section now shows a sentence: the one of the refusal that editsForMove answers, or \"It cannot go there.\" It used to end without a word. An empty [dbxEditorContainer] of 10 px or more leaves its rim to what is around it.",
+      "commits": [
+        "1d7a76132"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/shared-editor-where-a-section-can-go/new",
+      "kind": "new",
+      "feature": "shared editor: where a section can go",
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
+      "note": "[dbxEditorContainer] has the input dbxEditorContainerPointerOnly, for a container that the arrow keys and the move buttons go past. DbxEditorDocumentSource.editsForMove may answer dbxEditorRefused(...) in place of nothing, to say why a section cannot go to a place.",
+      "commits": [
+        "1d7a76132"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/shared-editor-lists-and-sections-drawn-twice/check",
+      "kind": "check",
+      "feature": "shared editor: lists and sections drawn twice",
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
+      "note": "During a drag, everything that scrolls around a [dbxEditorContainer] scrolls while the pointer is near its edge, a container that scrolls itself too. An app that scrolled its own list during a drag can remove that.",
+      "commits": [
+        "e487bbf06"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/shared-editor-lists-and-sections-drawn-twice/check-2",
+      "kind": "check",
+      "feature": "shared editor: lists and sections drawn twice",
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
+      "note": "DbxEditorCanvas.focusOn(address) has no second parameter any more: of a thing that is drawn more than once, the one nearest to what was used last has the focus. An app that moved the focus to the row of its list after a drag or a key can remove that.",
+      "commits": [
+        "e487bbf06"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/shared-editor-lists-and-sections-drawn-twice/new",
+      "kind": "new",
+      "feature": "shared editor: lists and sections drawn twice",
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
+      "note": "DbxEditorDocumentSource.nodeOf() may answer a node with another address than the one asked for, such as of a section that was moved when the address names its holder too. The editor goes on with that. DbxEditorCanvas has setUsed(), hoveredSection(), scrollers() and setBarElement(). An app with a frame of its own calls setBarElement() for a bar that stays in sight.",
+      "commits": [
+        "e487bbf06"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/editor-shelf/check",
+      "kind": "check",
+      "feature": "editor shelf",
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
+      "note": "Cmd or Ctrl with X on a section, and with V while something is held, belong to `[dbxEditor]` now. A key press that the app prevented before is left alone, and both stay the browser's while somebody types or has text selected.",
+      "appliesWhen": "apps that use `[dbxEditor]` with keys of their own for X or V",
+      "commits": [
+        "832149da4"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/editor-shelf/check-2",
+      "kind": "check",
+      "feature": "editor shelf",
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
+      "note": "The messages of the bar are in `.dbx-editor-bar-messages-list` now, inside of `.dbx-editor-bar-messages`. It has the `role=\"status\"` and the scrolling.",
+      "appliesWhen": "apps with styles or specs for `.dbx-editor-bar-messages`",
+      "commits": [
+        "832149da4"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/editor-shelf/new",
+      "kind": "new",
+      "feature": "editor shelf",
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
+      "note": "`dbx-editor-bar` brings `dbx-editor-shelf`: during a drag its end is a place to hold a section, which is dragged or put down from there later. An app with a bar of its own puts `<dbx-editor-shelf>` in a layer below that bar.",
+      "commits": [
+        "832149da4"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/editor-flash-on-pictures/check",
+      "kind": "check",
+      "feature": "editor flash on pictures",
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
+      "note": "What a change reached flashes in a layer of `dbx-editor-marks` over the page now, no longer as the background of the element. Remove a flash of your own over a picture, or it shows twice. The classes `dbx-editor-selectable-touched` and `-news` and `--dbx-editor-touched-color-current` are on the elements as before.",
+      "appliesWhen": "apps that style `.dbx-editor-selectable-touched` or `-news`, or that use `[dbxEditor]` without `dbx-editor-marks`",
+      "commits": [
+        "5358118ce"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/editor-leave-guard/check",
+      "kind": "check",
+      "feature": "editor leave guard",
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
+      "note": "`dbx-editor-bar` lets a page change pass that stays on the same state and only changes dynamic params. When a dynamic param names the document itself, set `isLeaving` on the bar, or another document opens without a question while something is unsaved.",
+      "appliesWhen": "apps with `dbx-editor-bar` on a state whose document is named by a dynamic param",
+      "commits": [
+        "5358118ce"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/transition-safety-which-transitions-leave/new",
+      "kind": "new",
+      "feature": "transition safety: which transitions leave",
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
+      "note": "`[dbxActionTransitionSafety]` takes `[dbxActionTransitionSafetyIsLeaving]`, a function that says which transitions leave what is unsaved. Without it every transition is held, as before.",
+      "commits": [
+        "5358118ce"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/maketimer-without-unhandled-rejections/new",
+      "kind": "new",
+      "feature": "makeTimer without unhandled rejections",
+      "packages": [
+        "@dereekb/util"
+      ],
+      "note": "Destroying a timer of `makeTimer()` whose promise nobody waits for no longer ends in an unhandled rejection. Whoever waits for it is still told with a `TimerCancelledError`.",
+      "commits": [
+        "5358118ce"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/agent-looks-into-an-open-editor-page/check",
+      "kind": "check",
+      "feature": "agent looks into an open editor page",
+      "packages": [
+        "@dereekb/util"
+      ],
+      "note": "A page that is asked by its name and leaves while it is asked now answers EDITOR_TAB_GONE, no longer EDITOR_TAB_NONE. Check code that compares the refusal code.",
+      "why": "The named page is gone, while others may still be open.",
+      "commits": [
+        "713492ee3"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/agent-looks-into-an-open-editor-page/check-2",
+      "kind": "check",
+      "feature": "agent looks into an open editor page",
+      "packages": [
+        "@dereekb/firebase-server"
+      ],
+      "note": "The default restTime of the EditorTab server actions is 2 seconds, no longer 1. An app that wants the old time sets restTime in its config.",
+      "why": "A browser runs the timers of a page in the background once a second, so its answer could come too late for 1 second.",
+      "commits": [
+        "713492ee3"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/agent-looks-into-an-open-editor-page/adopt",
+      "kind": "adopt",
+      "feature": "agent looks into an open editor page",
+      "packages": [
+        "@dereekb/firebase",
+        "@dereekb/firebase-server"
+      ],
+      "note": "Add the two collections (`editorTabUserFirestoreCollection`, `editorTabAskFirestoreCollection`) and `editorTabFunctionMap`; the two model service factories, with a role only for the person on `editorTabUser` and `serverOnly: true` with no role on `editorTabAsk`; the `match /etu/{editorTabUser}` block in firestore.rules (get for the person only) and NO block for `/eta`; the three index exemptions `eta.a`, `etu.p` and `etu.q` in firestore.indexes.json; a module with `appEditorTabModuleMetadata`; the invoke functions `tell` and `ask`, both with `mcp: { visibility: false }`; and `deleteAllEditorTabsThatAreOver()` in the hourly schedule. Deploy rules and API before the web app.",
+      "appliesWhen": "apps that use the document editor and want an agent to look into an open page",
+      "why": "Without the rules the page cannot listen. Without the sweep, what a crashed page or server left is never deleted.",
+      "commits": [
+        "bcca32f59"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/agent-looks-into-an-open-editor-page/new",
+      "kind": "new",
+      "feature": "agent looks into an open editor page",
+      "packages": [
+        "@dereekb/util",
+        "@dereekb/dbx-web"
+      ],
+      "note": "The messages, `DbxEditorTabDesk` and `dbxEditorTabReplyText()` live in `@dereekb/util/editor-tab`, so a host, a server and a CLI can import them without @dereekb/dbx-web. `@dereekb/dbx-web/editor-tab` exports the same names. For a server that keeps nothing in memory, the desk takes `name`, `leftAt` and `isSureOpen`.",
+      "commits": [
+        "ea542ec00"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/agent-looks-into-an-open-editor-page/new-2",
+      "kind": "new",
+      "feature": "agent looks into an open editor page",
+      "packages": [
+        "@dereekb/firebase",
+        "@dereekb/firebase-server"
+      ],
+      "note": "`EditorTabUser` (`etu`) and `EditorTabAsk` (`eta`) with `EditorTabServerActions` and `appEditorTabModuleMetadata` let an agent read, select and show in the open editor pages of the person it is signed in as. Page and command talk through the app's own functions, and everything they leave is deleted or expires.",
+      "commits": [
+        "bcca32f59"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/agent-looks-into-an-open-editor-page/new-3",
+      "kind": "new",
+      "feature": "agent looks into an open editor page",
+      "packages": [
+        "@dereekb/dbx-firebase"
+      ],
+      "note": "New entry `@dereekb/dbx-firebase/editor`: `provideDbxEditorTab((tab) => dbxFirebaseEditorTabLink({ tab }))` lets an agent look into an open editor page through the app's own server. It needs the EditorTab models and functions on the server, and `provideEditorTabFirestoreCollections: true` in the Firestore collection config of the web app.",
+      "appliesWhen": "web apps with a document editor of `@dereekb/dbx-web/editor` that want an agent to look into an open page",
+      "commits": [
+        "eb0b48381"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/agent-looks-into-an-open-editor-page/new-4",
+      "kind": "new",
+      "feature": "agent looks into an open editor page",
+      "packages": [
+        "@dereekb/dbx-firebase"
+      ],
+      "note": "`dbxFirebaseFunctionUrl()` returns the address the Firebase SDK calls a function at, for a request that has to outlive its page. `DbxFirebaseEmulatorService.functionsEmulatorOrigin` is the origin of the functions emulator.",
+      "commits": [
+        "eb0b48381"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/agent-looks-into-an-open-editor-page/new-5",
+      "kind": "new",
+      "feature": "agent looks into an open editor page",
+      "packages": [
+        "@dereekb/dbx-cli"
+      ],
+      "note": "Set `editorTab: true` in `runCli` to add the `editor-tab read | select | show` commands. The CLI's env scopes need `model.invoke`, and a login from before that has to log in again.",
+      "commits": [
+        "08b1f3ea1"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/agent-looks-into-an-open-editor-page/new-6",
+      "kind": "new",
+      "feature": "agent looks into an open editor page",
+      "packages": [
+        "@dereekb/firebase-server"
+      ],
+      "note": "`restTime` of `EditorTabServerActionsConfig` defaults to 2 seconds: once one page has answered, the server waits that long for the others. Set it with `editorTabServerActionsConfig({ restTime })`.",
+      "why": "A browser runs the timers of a page in the background only once a second, so 1 second was too short now and then.",
+      "commits": [
+        "713492ee3"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/agent-looks-into-an-open-editor-page/new-7",
+      "kind": "new",
+      "feature": "agent looks into an open editor page",
+      "packages": [
+        "@dereekb/util"
+      ],
+      "note": "`DbxEditorTabDesk` waits for a page to come back, and asks once more, when all pages leave while they are asked. A page that was asked by its name and leaves meanwhile answers with `EDITOR_TAB_GONE`, no longer `EDITOR_TAB_NONE`. A host of your own that knows a page was switched off has to pass `isOff: true` in its `bye`, otherwise the ask waits out `returnTime`.",
+      "why": "A goodbye that crosses a network arrives late, so a page that is only loading again looked like no page at all.",
+      "commits": [
+        "713492ee3"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/read-only-cli-login-drops-model-invoke/check",
+      "kind": "check",
+      "feature": "read-only CLI login drops model.invoke",
+      "packages": [
+        "@dereekb/dbx-cli"
+      ],
+      "note": "`auth login --read-only-scopes` now also drops `model.invoke` (`MODEL_WRITE_OIDC_SCOPES`, `filterReadOnlyModelScopes()`). A read-only login that has to call an invoke function needs its scopes set by hand.",
+      "why": "An invoke function may change anything, and the flag promises a login that only reads.",
+      "commits": [
+        "08b1f3ea1"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/shared-document-editor/adopt",
+      "kind": "adopt",
+      "feature": "shared document editor",
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
+      "note": "Remove an app's own listener that prevents `dragstart` around the editor, and its own style that hides a `.dbx-editor-tool-component` with nothing in it. The editor does both now.",
+      "appliesWhen": "apps that use a local build of @dereekb/dbx-web/editor from before part 4",
+      "commits": [
+        "b492e299c"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/shared-document-editor/new",
+      "kind": "new",
+      "feature": "shared document editor",
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
+      "note": "A document source of `@dereekb/dbx-web/editor` may answer `labelForMove(document, move)`: what a move is called in Undo and in the lists. Without it a move is called \"Move\" and the label of the thing, as before.",
+      "appliesWhen": "apps that use @dereekb/dbx-web/editor and drag a thing from outside of the document into it",
+      "commits": [
+        "b492e299c"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/shared-document-editor/new-2",
+      "kind": "new",
+      "feature": "shared document editor",
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
+      "note": "A backup tells which of the sent changes were taken back while their save was out (`DbxEditorBackupSent.takenBack`). An app's own `DbxEditorBackupKeeper` has to keep the whole `sent` object, which it does when it stores the backup as it is.",
+      "why": "Without it a restored Undo names a step of the closed editor, and the server refuses it. A backup without it is restored as before.",
+      "commits": [
+        "d4316b61d"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/document-editor-typed-text-that-is-not-applied/check",
+      "kind": "check",
+      "feature": "document editor: typed text that is not applied",
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
+      "note": "An agent's select and show are refused while a tool of dbx-editor-tool-panel holds a typed text that is not applied. A dbxAction with a field inside of its element counts for the fields inside of it. One with none, such as on an ng-container, counts for the fields that are in no other action's element. So put each field inside of the element of its own dbxAction in a tool with several fields and several buttons. A tool that applies its text with no dbxAction holds a select back until the text is typed back or the person selects something else.",
+      "why": "The tools are made anew with the selection, so the typed text was gone.",
+      "commits": [
+        "b4b8c11a1"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/document-editor-typed-text-that-is-not-applied/new",
+      "kind": "new",
+      "feature": "document editor: typed text that is not applied",
+      "packages": [
+        "@dereekb/dbx-web",
+        "@dereekb/util"
+      ],
+      "note": "DbxEditorCanvas.registerUnapplied() and unapplied(), DbxEditorToolFieldsDirective, the class dbx-editor-text-refused on a dbxEditorText whose text is refused, and DbxEditorTabEditor.unapplied in the report of an open tab.",
+      "commits": [
+        "b4b8c11a1"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/dbxactioncontextobserver/new",
+      "kind": "new",
+      "feature": "DbxActionContextObserver",
+      "packages": [
+        "@dereekb/dbx-core"
+      ],
+      "note": "Provide a DbxActionContextObserver on an element to be told of every dbxAction below it, with its source and its place. It is optional, and an action works the same with none.",
+      "commits": [
+        "b4b8c11a1"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/editor-drag-to-the-top/new",
+      "kind": "new",
+      "feature": "editor drag to the top",
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
+      "note": "Nothing to do. A drag in @dereekb/dbx-web/editor scrolls up while the pointer is on the app's own bars above the editor, up to the edge of the window, when what scrolls begins at most 128 px below that edge.",
+      "commits": [
+        "8317387f3"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/dbx-components-mcp-catalog-outcome-and-shell-commands/check",
+      "kind": "check",
+      "feature": "dbx-components-mcp catalog outcome and shell commands",
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
+      "note": "The classes `.dbx-mt0` to `.dbx-mt5` and `.dbx-text-hint` do not exist in dbx-web, though the token catalog recommended `.dbx-mt3` and `.dbx-text-hint` until now. Templates that use them get no style. Use `.dbx-hint` for hint text, and `var(--dbx-padding-N)` or a bottom margin class (`.dbx-mb3`) for spacing.",
+      "detect": {
+        "applies": [
+          {
+            "files": [
+              "package.json"
+            ],
+            "match": "@dereekb/dbx-web"
+          }
+        ],
+        "needed": [
+          {
+            "files": [
+              "apps/**/*.html",
+              "apps/**/*.ts",
+              "components/**/*.html",
+              "components/**/*.ts"
+            ],
+            "match": "\\bdbx-(?:mt[0-5]|text-hint)\\b"
+          }
+        ]
+      },
+      "commits": [
+        "f853eb3d1"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/dbx-components-mcp-catalog-outcome-and-shell-commands/new",
+      "kind": "new",
+      "feature": "dbx-components-mcp catalog outcome and shell commands",
+      "packages": [
+        "@dereekb/dbx-components-mcp"
+      ],
+      "note": "Catalog tools end their result with a text block of its own: `served: <catalog>/<name>, …` (at most 50 ids, then `+N`) or `missed: <query>`. Nothing to do; a script that reads a result should take the first text block as the answer.",
+      "why": "Tools such as dbx-claude can record which catalog entries a session looked up.",
+      "commits": [
+        "1d0f8bfdd"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/dbx-components-mcp-catalog-outcome-and-shell-commands/new-2",
+      "kind": "new",
+      "feature": "dbx-components-mcp catalog outcome and shell commands",
+      "packages": [
+        "@dereekb/dbx-components-mcp"
+      ],
+      "note": "Every MCP tool also runs from a shell: `npx dbx-components-mcp css token \"muted text\"`, `css class <name>`, `ui smell-check <files>`, `color smell-check <files>`, and `tools list` / `tools call <tool>` for all others (`--help` after a tool shows its flags). The answer goes to stdout and the `served:` / `missed:` line to stderr. Exit code 0 when the tool answered, 1 when it reports an error or violations, 2 for wrong usage.",
+      "commits": [
+        "bb1f2e736"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/dbx-components-mcp-catalog-outcome-and-shell-commands/new-3",
+      "kind": "new",
+      "feature": "dbx-components-mcp catalog outcome and shell commands",
+      "packages": [
+        "@dereekb/dbx-components-mcp"
+      ],
+      "note": "Replaces what the earlier notes of this feature say about a `served:` / `missed:` line: there is no such line, in MCP results or from the shell. An MCP result of a catalog tool names the entries it served in `_meta[\"com.dereekb/catalog\"]`, as `{ served: [ids] }` or `{ missed: query }`. Nothing to do.",
+      "why": "The line is for session recorders. As text it cost the model context in every lookup.",
+      "commits": [
+        "f5437e9f7",
+        "fdcec9fa4"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/dbx-components-mcp-catalog-outcome-and-shell-commands/new-4",
+      "kind": "new",
+      "feature": "dbx-components-mcp catalog outcome and shell commands",
+      "packages": [
+        "@dereekb/dbx-components-mcp",
+        "@dereekb/dbx-cli"
+      ],
+      "note": "`dbx_css_class_lookup` (and `npx dbx-components-mcp css class`) finds the dbx-web classes made in SCSS loops: spacing (`dbx-pt2`, `dbx-mb3`), theme colors (`dbx-ok`, `dbx-warn-bg`) and `dbx-flex-1` to `dbx-flex-6`. An intent is matched by its words, so \"muted text\" finds `.dbx-hint`. Nothing to do.",
+      "why": "The lookup answered \"no match\" for valid classes that apps use.",
+      "commits": [
+        "f5437e9f7",
+        "fdcec9fa4"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/dbx-components-mcp-catalog-outcome-and-shell-commands/new-5",
+      "kind": "new",
+      "feature": "dbx-components-mcp catalog outcome and shell commands",
+      "packages": [
+        "@dereekb/dbx-components-mcp"
+      ],
+      "note": "`dbx_css_token_lookup` lists every token of a category, role or component, and finds a token by its name (`--dbx-padding-3`, `var(--dbx-padding-3)`, `$padding-3`). `dbx_explain_rule` explains the ids that `dbx_ui_smell_check` and `dbx_color_smell_check` report, for example `npx dbx-components-mcp tools call explain-rule hardcoded-radius`.",
+      "commits": [
+        "f853eb3d1"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/package-refs-in-ng-packagr-packages/check",
+      "kind": "check",
+      "feature": "package refs in ng-packagr packages",
+      "packages": [
+        "@dereekb/dbx-cli"
+      ],
+      "note": "validatePackageRefs checks ng-package.json instead of rollup.config.cjs when the package has one. A package with both files that copied its refs only through the rollup config now gets ROLLUP_ASSET_MISSING with path ng-package.json; add { \"glob\": \"**/*.md\", \"input\": \"refs\", \"output\": \"refs\" } to its assets.",
+      "commits": [
+        "657d145d9"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/dbx-components-search-and-get/new",
+      "kind": "new",
+      "feature": "dbx-components search and get",
+      "packages": [
+        "@dereekb/dbx-components-mcp"
+      ],
+      "note": "Two new MCP tools: `dbx_search { query, areas? }` searches every catalog in one call and returns ids, and `dbx_get { id }` returns the entry behind an id. From a shell: `npx dbx-components-mcp search encoded array field` and `npx dbx-components-mcp get form/text`. All existing tools stay as they are.",
+      "why": "An agent can ask once, without knowing which of the other tools has the answer.",
+      "commits": [
+        "2ed79233b"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/snapshot-field-catalog/new",
+      "kind": "new",
+      "feature": "snapshot field catalog",
+      "packages": [
+        "@dereekb/firebase",
+        "@dereekb/dbx-components-mcp"
+      ],
+      "note": "The snapshot-field tools now also know 31 factories that were missing, such as `firestoreEncodedArray`, `firestoreDencoderArray`, `firestoreUniqueArray`, `firestoreBitwiseSet` and `firestoreDateCellRange`. The factories themselves did not change.",
+      "commits": [
+        "2ed79233b"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/package-guides-in-dbx-search-and-dbx-get/new",
+      "kind": "new",
+      "feature": "package guides in dbx_search and dbx_get",
+      "packages": [
+        "@dereekb/dbx-components-mcp"
+      ],
+      "note": "The dbx-components MCP server serves the docs that installed @dereekb/* packages ship as the `guide` catalog. Search them with `dbx_search areas=[\"guide\"]` and read one with `dbx_get id=\"guide/<name>\"`. Nothing to set up.",
+      "commits": [
+        "e87d4e85e"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/package-guides-in-dbx-search-and-dbx-get/new-2",
+      "kind": "new",
+      "feature": "package guides in dbx_search and dbx_get",
+      "packages": [
+        "@dereekb/dbx-cli",
+        "@dereekb/dbx-components-mcp"
+      ],
+      "note": "A workspace that has packages with a refs/ folder as source can serve them too: set `\"guides\": { \"workspace\": [\"packages/*\"] }` in dbx-mcp.config.json. `loadPackageRefs` and `sliceDocsSections` are exported for other tools.",
+      "commits": [
+        "e87d4e85e"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/guides-in-dbx-components-mcp/new",
+      "kind": "new",
+      "feature": "guides in dbx-components-mcp",
+      "packages": [
+        "@dereekb/dbx-components-mcp"
+      ],
+      "note": "`dbx_search` and `dbx_get` serve the docs that the installed `@dereekb/*` packages ship in `refs/`: `areas: [\"guide\"]`, `guide/<name>`, `guide/<name>/<sub-doc>`, and either with `#<section>`. Nothing to configure for installed packages. A workspace that has such packages as source names their folders with `\"guides\": { \"workspace\": [\"packages/*\"] }` in `dbx-mcp.config.json`.",
+      "commits": [
+        "ffa6594f8"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/guides-in-dbx-components-mcp/new-2",
+      "kind": "new",
+      "feature": "guides in dbx-components-mcp",
+      "packages": [
+        "@dereekb/dbx-cli"
+      ],
+      "note": "`loadPackageRefs({ cwd, workspace?, workspaceRoot? })` reads the refs of the installed and workspace packages and returns `{ refs, warnings }`. `sliceDocsSections(body)` splits a doc into its intro and its H2 / H3 sections.",
+      "commits": [
+        "ffa6594f8"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/guides-in-dbx-components-mcp/new-3",
+      "kind": "new",
+      "feature": "guides in dbx-components-mcp",
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
+      "note": "`@dereekb/dbx-web` ships the guides `dbx-web-styling` (style an app with existing building blocks, utility classes and tokens) and `component-token` (the `--dbx-*` token convention). Read them with `dbx_get id=\"guide/dbx-web-styling\"`, or find them with `dbx_search`.",
+      "commits": [
+        "ffa6594f8"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/guides-as-package-refs/check",
+      "kind": "check",
+      "feature": "guides as package refs",
+      "packages": [
+        "@dereekb/firebase"
+      ],
+      "note": "The old security rules guide showed collection group rules (`match /{path=**}/...`) with `allow get` only, which denies every collection group query, and did not say that such a rule also covers direct reads of the collection. If an app's `firestore.rules` was written from it, check that each `{path=**}` rule allows `list` where it is needed and is at least as strict as the nested rule.",
+      "commits": [
+        "85b460539"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/guides-as-package-refs/new",
+      "kind": "new",
+      "feature": "guides as package refs",
+      "packages": [
+        "@dereekb/dbx-form"
+      ],
+      "note": "`@dereekb/dbx-form` ships the `dbx-form-component` guide: base classes, fields file, hiding fields, and wiring a form to an action. Read it with `dbx_get id=\"guide/dbx-form-component\"` or as a dbx-claude ref. It replaces `dbx__guide__form-component`.",
+      "commits": [
+        "e542113bb"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/guides-as-package-refs/new-2",
+      "kind": "new",
+      "feature": "guides as package refs",
+      "packages": [
+        "@dereekb/firebase"
+      ],
+      "note": "`@dereekb/firebase` ships the `dbx-new-model` and `dbx-firestore-rules` guides. Read them with `dbx_get id=\"guide/dbx-new-model\"` or as dbx-claude refs. They replace `dbx__guide__new-model`, `dbx__guide__new-model-checklist` and `dbx__guide__firestore-rules`.",
+      "commits": [
+        "85b460539"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/guides-as-package-refs/new-3",
+      "kind": "new",
+      "feature": "guides as package refs",
+      "packages": [
+        "@dereekb/firebase"
+      ],
+      "note": "The `dbx-design-models` guide (designing Firestore models, common shapes, archetype recommender, design template) ships in `@dereekb/firebase`. Read it with `dbx_get id=\"guide/dbx-design-models\"` or `npx dbx-components-mcp get guide/dbx-design-models`.",
+      "commits": [
+        "e82ab5914"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/editor-refused-text/check",
+      "kind": "check",
+      "feature": "editor refused text",
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
+      "note": "A text typed with [dbxEditorText] that is refused is now listed in statusSignal().problems when its field goes, for example when somebody else removed the thing. A spec that expects no problems there has to change (dbx-chara: source-whole-editor.spec.ts, 'says what becomes of a text whose thing somebody else took away while it was typed'). A custom DbxEditorDraft or fake needs letGo().",
+      "commits": [
+        "ccebc5da8"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/editor-select-scrolls-after-the-page-is-drawn/adopt",
+      "kind": "adopt",
+      "feature": "editor select scrolls after the page is drawn",
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
+      "note": "An agent's select and 'Select' in dbx-editor-change-list wait for the next render before they scroll, so an app that turns its page to the selection needs no effect of its own for that. dbx-chara can drop the ones in comic-page-ui.directive.ts and source-whole-ui.directive.ts.",
+      "commits": [
+        "ccebc5da8"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.37.0/editor-panel-row-drag/new",
+      "kind": "new",
+      "feature": "editor panel row drag",
+      "packages": [
+        "@dereekb/dbx-web"
+      ],
+      "note": "In the panel of dbx-editor-frame, a [dbxEditorSection] row can be dragged with the mouse anywhere on it, and its text can no longer be selected there. Nothing to change in the app.",
+      "commits": [
+        "2abf16897"
+      ],
       "source": "session"
     }
   ],
-  "undeclared": ["a4abcd0db fix(dbx-firebase): lay out push device buttons and rows correctly", "7956b26eb fix(build): fail dbx-* finalize scripts when a scss copy fails"]
+  "undeclared": [
+    "a4abcd0db fix(dbx-firebase): lay out push device buttons and rows correctly",
+    "7956b26eb fix(build): fail dbx-* finalize scripts when a scss copy fails"
+  ]
 }
