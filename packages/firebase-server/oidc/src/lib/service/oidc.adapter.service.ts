@@ -1,9 +1,40 @@
 import type { Adapter, AdapterConstructor, AdapterPayload } from 'oidc-provider';
 import { type OidcServerFirestoreCollections } from '../model';
-import { OIDC_ENTRY_CLIENT_TYPE, type OidcEntry, type OidcEntryId, type OidcEntryFirestoreCollection, oidcEntriesByUserCodeQuery, oidcEntriesByUidQuery, oidcEntriesByGrantIdQuery, type FirebaseAuthOwnershipKey } from '@dereekb/firebase';
-import { type Maybe, type UnixDateTimeSecondsNumber, unixDateTimeSecondsNumberForNow, unixDateTimeSecondsNumberToDate } from '@dereekb/util';
+import { OIDC_ENTRY_CLIENT_TYPE, type OidcEntry, type OidcEntryDocument, type OidcEntryId, type OidcEntryFirestoreCollection, type OidcEntryType, oidcEntriesByUserCodeQuery, oidcEntriesByUidQuery, oidcEntriesByGrantIdQuery, type FirebaseAuthOwnershipKey } from '@dereekb/firebase';
+import { type Maybe, sha256Hex, type UnixDateTimeSecondsNumber, unixDateTimeSecondsNumberForNow, unixDateTimeSecondsNumberToDate } from '@dereekb/util';
 import { type OidcEncryptionService } from './oidc.encryption.service';
 import { safeToJsDate } from '@dereekb/date';
+
+// MARK: Document Id
+/**
+ * Model types stored under the id oidc-provider uses. None of these ids is a secret:
+ *
+ * - `Client`: the public `client_id`.
+ * - `Grant`: never accepted as a credential, and the key the grant list and grant revocation use.
+ * - `ReplayDetection`: already a SHA-256 hash.
+ *
+ * Every other type is stored under a hash, including one a later oidc-provider version adds.
+ */
+export const OIDC_PLAIN_ID_MODEL_NAMES = ['Client', 'Grant', 'ReplayDetection'] as const;
+
+const PLAIN_ID_MODELS: ReadonlySet<string> = new Set(OIDC_PLAIN_ID_MODEL_NAMES);
+
+/**
+ * Returns the Firestore document id for an oidc-provider entry.
+ *
+ * For a token, a code or a session, oidc-provider's id is the secret itself, so the entry is stored under its SHA-256 hash.
+ *
+ * @param type - The oidc-provider model type.
+ * @param id - The id oidc-provider uses, e.g. the token's value.
+ * @returns The document id.
+ * @__NO_SIDE_EFFECTS__
+ */
+export function oidcEntryDocumentId(type: OidcEntryType, id: string): OidcEntryId {
+  return PLAIN_ID_MODELS.has(type) ? id : sha256Hex(id);
+}
+
+// COMPAT: the shape of a generated id. Keeps a JWT access token, which has dots and is never stored, out of the legacy lookup.
+const LEGACY_ENTRY_ID_REGEX = /^[\w-]{21,43}$/;
 
 // MARK: Adapter
 /**
@@ -19,8 +50,9 @@ const GRANTABLE_MODELS: ReadonlySet<string> = new Set(GRANTABLE_MODEL_NAMES);
  * Creates an oidc-provider adapter constructor backed by Firestore via {@link OidcServerFirestoreCollections}.
  *
  * All model types are stored in a single collection, discriminated by the `type` field.
- * Sensitive payload fields (`client_secret`, `registration_access_token`) are selectively
- * encrypted via the {@link OidcEncryptionService}.
+ * A type whose id is a secret (tokens, codes, sessions, interactions) is stored under a hash of that id,
+ * see {@link oidcEntryDocumentId}. The payload fields that hold or repeat a secret are encrypted via the
+ * {@link OidcEncryptionService}, see `OIDC_ENCRYPTED_PAYLOAD_FIELDS`.
  *
  * @param collections - Firestore collection access for adapter entries.
  * @param encryptionService - Encryption service for sensitive payload fields.
@@ -40,7 +72,7 @@ export function createAdapterFactory(collections: OidcServerFirestoreCollections
       this.collection = collections.oidcEntryCollection;
     }
 
-    async upsert(id: OidcEntryId, payload: AdapterPayload, expiresIn: UnixDateTimeSecondsNumber): Promise<void> {
+    async upsert(id: string, payload: AdapterPayload, expiresIn: UnixDateTimeSecondsNumber): Promise<void> {
       // Set ownership key for Client entries so firestore rules can restrict reads by owner.
       // The firestoreOwnerKey is passed through the payload metadata by OidcClientService.
       const o: Maybe<FirebaseAuthOwnershipKey> = this.name === OIDC_ENTRY_CLIENT_TYPE ? (payload['firestoreOwnerKey'] as string | undefined) : undefined;
@@ -82,14 +114,11 @@ export function createAdapterFactory(collections: OidcServerFirestoreCollections
         ...(expiresIn ? { expiresAt: unixDateTimeSecondsNumberToDate(unixDateTimeSecondsNumberForNow() + expiresIn) } : undefined)
       };
 
-      const doc = this.collection.documentAccessor().loadDocumentForId(id);
-      await doc.accessor.set(data, { merge: true });
+      await this._documentForId(id).accessor.set(data, { merge: true });
     }
 
-    async find(id: OidcEntryId): Promise<AdapterPayload | undefined> {
-      const doc = this.collection.documentAccessor().loadDocumentForId(id);
-      const snapshot = await doc.accessor.get();
-      const data = snapshot.data();
+    async find(id: string): Promise<AdapterPayload | undefined> {
+      const data = (await this._documentForId(id).snapshotData()) ?? (await this._moveLegacyEntry(id));
       return data?.type === this.name ? this._toPayload(data) : undefined;
     }
 
@@ -103,9 +132,9 @@ export function createAdapterFactory(collections: OidcServerFirestoreCollections
       return results.empty ? undefined : this._toPayload(results.docs[0].data());
     }
 
-    async consume(id: OidcEntryId): Promise<void> {
+    async consume(id: string): Promise<void> {
       const now = unixDateTimeSecondsNumberForNow();
-      const doc = this.collection.documentAccessor().loadDocumentForId(id);
+      const doc = this._documentForId(id);
       const snapshot = await doc.accessor.get();
       const data = snapshot.data();
 
@@ -117,9 +146,8 @@ export function createAdapterFactory(collections: OidcServerFirestoreCollections
       }
     }
 
-    async destroy(id: OidcEntryId): Promise<void> {
-      const doc = this.collection.documentAccessor().loadDocumentForId(id);
-      await doc.accessor.delete();
+    async destroy(id: string): Promise<void> {
+      await this._documentForId(id).accessor.delete();
     }
 
     async revokeByGrantId(grantId: string): Promise<void> {
@@ -135,6 +163,52 @@ export function createAdapterFactory(collections: OidcServerFirestoreCollections
           );
         }
       }
+    }
+
+    private _documentForId(id: string): OidcEntryDocument {
+      return this.collection.documentAccessor().loadDocumentForId(oidcEntryDocumentId(this.name, id));
+    }
+
+    /**
+     * Moves an entry an earlier version stored under its raw id to its hashed id, and returns it.
+     *
+     * COMPAT: remove once every app has run this version for longer than its refresh token and session lifetimes.
+     *
+     * @param id - The id oidc-provider uses.
+     * @returns The entry now stored under the hashed id, or undefined when there is none.
+     */
+    private async _moveLegacyEntry(id: string): Promise<Maybe<OidcEntry>> {
+      let result: Maybe<OidcEntry>;
+
+      if (!PLAIN_ID_MODELS.has(this.name) && LEGACY_ENTRY_ID_REGEX.test(id)) {
+        result = await this.collection.firestoreContext.runTransaction(async (transaction) => {
+          const documentAccessor = this.collection.documentAccessorForTransaction(transaction);
+          const document = documentAccessor.loadDocumentForId(oidcEntryDocumentId(this.name, id));
+          const legacyDocument = documentAccessor.loadDocumentForId(id);
+          const [data, legacyData] = await Promise.all([document.snapshotData(), legacyDocument.snapshotData()]);
+
+          // a parallel request may have moved the entry since the read that missed
+          let entry: Maybe<OidcEntry> = data;
+
+          if (data == null && legacyData?.type === this.name) {
+            const payload = encryptionService.decryptAdapterPayload(legacyData.payload);
+
+            // SECURITY: `id` may be the document id of a hashed entry, read from a copy of the database.
+            // Only an entry whose own payload names this id was stored under it.
+            if (payload.jti === id) {
+              entry = { ...legacyData, payload: encryptionService.encryptAdapterPayload(payload) };
+
+              // a new document, not a merge over the old one, which would keep the plaintext fields
+              await document.accessor.set(entry);
+              await legacyDocument.accessor.delete();
+            }
+          }
+
+          return entry;
+        });
+      }
+
+      return result;
     }
 
     /**

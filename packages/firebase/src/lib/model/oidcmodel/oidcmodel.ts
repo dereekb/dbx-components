@@ -78,8 +78,8 @@ export const OIDC_ENTRY_CLI_TOKEN_CLAIM_TYPE: OidcEntryType = 'DbxCliTokenClaim'
  *
  * All oidc-provider model types (Session, AccessToken, Client, etc.) are stored in a single collection,
  * discriminated by the {@link type} field. The full oidc-provider payload is serialized as JSON in
- * the {@link payload} field. Sensitive fields within the payload (e.g. `client_secret`) may be
- * selectively encrypted at rest.
+ * the {@link payload} field. Fields within the payload that hold a client secret or a secret id (e.g.
+ * `client_secret`, or the `jti` of a token) are encrypted at rest.
  *
  * The {@link o} ownership field enables Firestore security rules to restrict reads to the owning user
  * (used primarily for Client entries so users can query their own registered OAuth clients).

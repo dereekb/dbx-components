@@ -305,8 +305,8 @@ export interface CliTokenMintResult {
    *
    * It may instead become an encoded (or signed) JWT if the code ever has to carry information the
    * redeeming machine needs BEFORE it can redeem — an issuer or API base URL it would otherwise have
-   * no way to learn. Nothing downstream assumes the random form: `cliTokenClaimDocumentId` normalizes
-   * the value into a document id, and base64url (which a compact JWS also uses) already satisfies it.
+   * no way to learn. Nothing downstream assumes the random form: `cliTokenClaimDocumentId` hashes
+   * the value into a document id, so any string works.
    *
    * Two properties must survive such a change. The code has to stay unguessable, so a JWT form must
    * still carry its own random `jti` rather than being derivable from the mint's inputs; and a failed

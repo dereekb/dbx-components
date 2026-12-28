@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
-import { type Maybe, type Seconds, unixDateTimeSecondsNumberForNow } from '@dereekb/util';
+import { type Maybe, type Seconds, sha256Hex, unixDateTimeSecondsNumberForNow } from '@dereekb/util';
 import { type CliTokenCredentialType, type OidcEntry, type OidcScope, CLI_TOKEN_BEARER_CREDENTIAL_TYPE, CLI_TOKEN_REFRESH_CREDENTIAL_TYPE, isCliTokenCredentialType, OIDC_ENTRY_CLI_TOKEN_CLAIM_TYPE } from '@dereekb/firebase';
 import { assertEndpointOidcScope, badRequestError, clientIpsMatch, forbiddenError, type FirebaseServerAuthData, notFoundError, oidcScopesFromRequestAuth, oidcSessionExpiresAtFromRequestAuth, unauthenticatedError } from '@dereekb/firebase-server';
 import { OidcModuleConfig } from '../oidc.config';
@@ -457,25 +457,24 @@ export function generateCliTokenClaimCode(): string {
 /**
  * Prefix of the `oidcEntry` document id a pending CLI-token claim is stored under.
  *
- * Namespaced so a claim can never collide with an oidc-provider adapter entry, which keys documents
- * by the provider's own token/grant ids.
+ * Namespaced so a claim can never collide with an oidc-provider adapter entry, which is stored under
+ * the provider's own id or a hash of it.
  */
 export const CLI_TOKEN_CLAIM_DOCUMENT_ID_PREFIX = 'cli-token-claim-';
 
 /**
  * Builds the `oidcEntry` document id for a claim code.
  *
- * The code IS the lookup key — there is no query — so a redeem is a single point read and a wrong
- * code is indistinguishable from an expired one.
+ * The code IS the credential, because redeeming needs no login, so the id holds only its SHA-256 hash.
+ * The hash is the lookup key (there is no query), so a redeem is a single point read and a wrong code
+ * is indistinguishable from an expired one.
  *
  * @param code - The one-time claim code.
  * @returns The namespaced document id.
  * @__NO_SIDE_EFFECTS__
  */
 export function cliTokenClaimDocumentId(code: string): string {
-  // Firestore document ids may not contain '/'; base64url never emits one, but a hand-typed code
-  // could, and a path-shaped id would silently read a different document.
-  return `${CLI_TOKEN_CLAIM_DOCUMENT_ID_PREFIX}${code.replaceAll('/', '_')}`;
+  return `${CLI_TOKEN_CLAIM_DOCUMENT_ID_PREFIX}${sha256Hex(code)}`;
 }
 
 /**
