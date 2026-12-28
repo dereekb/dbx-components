@@ -198,9 +198,6 @@ jobs:
       - attach_workspace:
           at: ~/code
       - run:
-          name: run nestjs tests
-          command: npx nx run-all-tests nestjs
-      - run:
           name: run zoho tests
           command: npx nx run-all-tests zoho
       - run:
@@ -236,6 +233,10 @@ jobs:
       - run:
           name: run analytics tests
           command: npx nx run-all-tests analytics
+      # Last, and nestjs-twilio is the last suite in it: that one checks the live Twilio credentials, and a failed step ends the job.
+      - run:
+          name: run nestjs tests
+          command: npx nx run-all-tests nestjs
       - store_test_results:
           path: ~/code/.reports/junit/
   # Runs tests for the projects that require the firebase emulators.

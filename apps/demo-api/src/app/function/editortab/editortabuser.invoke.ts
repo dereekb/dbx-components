@@ -11,7 +11,8 @@ import { type DemoInvokeModelFunction } from '../function.context';
  */
 export const editorTabUserTell: DemoInvokeModelFunction<TellEditorTabUserParams, TellEditorTabUserResult> = withApiDetails({
   inputType: tellEditorTabUserParamsType,
-  mcp: { visibility: false },
+  // readOnly: false — it saves what the page said to the caller's document.
+  mcp: { visibility: false, readOnly: false },
   fn: async (request) => {
     const { nest, auth, data } = request;
     const tellEditorTabUser = await nest.editorTabServerActions.tellEditorTabUser(data);
@@ -26,7 +27,8 @@ export const editorTabUserTell: DemoInvokeModelFunction<TellEditorTabUserParams,
  */
 export const editorTabUserAsk: DemoInvokeModelFunction<AskEditorTabUserParams, DbxEditorTabReply> = withApiDetails({
   inputType: askEditorTabUserParamsType,
-  mcp: { visibility: false },
+  // readOnly: false — it saves the question for the pages to answer, and the question may change the page.
+  mcp: { visibility: false, readOnly: false },
   fn: async (request) => {
     const { nest, auth, data } = request;
     const askEditorTabUser = await nest.editorTabServerActions.askEditorTabUser(data);

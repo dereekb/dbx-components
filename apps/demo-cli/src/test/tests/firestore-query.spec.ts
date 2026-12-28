@@ -232,10 +232,10 @@ demoApiFunctionContextFactory((f: DemoApiFunctionContextFixture) => {
                     expect(envelope.data.errors).toHaveLength(1);
                     expect(envelope.data.errors[0].key).toBe(missing);
                     // the emulator reports the refusal as an `evaluation error at l<line>` naming the rule
-                    // line that dereferenced the null `resource`; production Firestore reports the coarser
-                    // "Missing or insufficient permissions". Accept either -- the transport-specific wording
+                    // line that dereferenced the null `resource`, or as `false for 'get' @ L<line>`; production
+                    // Firestore reports the coarser "Missing or insufficient permissions". Accept any -- the wording
                     // is not the invariant, the refusal reaching `errors` is.
-                    expect(String(envelope.data.errors[0].error)).toMatch(/evaluation error|permission/i);
+                    expect(String(envelope.data.errors[0].error)).toMatch(/evaluation error|false for 'get'|permission/i);
                   });
 
                   it('partitions a malformed key into errors without failing the batch', async () => {

@@ -5,5 +5,11 @@ export default createVitestConfig({
   pathFromRoot: import.meta.dirname,
   projectName: 'dbx-form',
   projectSpecificSetupFiles: ['src/test-setup.ts'],
-  printConsoleTrace: false
+  printConsoleTrace: false,
+  test: {
+    // The default of the Angular plugin is vmThreads with a worker per CPU, all in one process, and its workers crashed in CI
+    // ("Worker exited unexpectedly"). A fork gives its memory back after each file.
+    pool: 'forks',
+    maxWorkers: 3
+  }
 });

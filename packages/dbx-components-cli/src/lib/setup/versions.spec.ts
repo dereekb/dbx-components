@@ -36,7 +36,8 @@ describe('setup version pins', () => {
 
   // `setup init` installs with --force, which hides a conflict that then fails the scaffold's own `npm ci`.
   it('satisfy every @dereekb peer range', () => {
-    const packageJsonPaths = globSync('packages/**/package.json', { cwd: WORKSPACE_ROOT, exclude: (path) => /(^|\/)(node_modules|templates)(\/|$)/.test(String(path)) });
+    // `dist` is build output that git ignores: an old one left in a package still names the peers of its day
+    const packageJsonPaths = globSync('packages/**/package.json', { cwd: WORKSPACE_ROOT, exclude: (path) => /(^|\/)(node_modules|templates|dist)(\/|$)/.test(String(path)) });
     const peers = packageJsonPaths.flatMap((path) => Object.entries(readPackageJson(path).peerDependencies ?? {}).map(([name, range]) => ({ path, name, range })));
     const isGitSpec = (spec: string): boolean => spec.startsWith('git+');
 

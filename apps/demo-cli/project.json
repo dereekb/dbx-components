@@ -152,7 +152,7 @@
       }
     },
     "check-startup": {
-      "//": "Startup budget for the built CLI: `--version` may cost at most 20x the CPU of a bare `node -e 0`, and no package with a huge `exports` map may load from node_modules. See tools/scripts/check-cli-startup.mjs.",
+      "//": "Startup budget for the built CLI: `--version` may cost at most 20x the CPU of a bare `node -e 0` (35x in CI), and no package with a huge `exports` map may load from node_modules. See tools/scripts/check-cli-startup.mjs.",
       "executor": "nx:run-commands",
       "cache": false,
       "dependsOn": ["build"],
