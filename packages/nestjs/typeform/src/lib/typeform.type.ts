@@ -139,7 +139,10 @@ export interface TypeformFormNumberAnswer extends TypeformFormAnswerFieldRef<'nu
   readonly number: number;
 }
 
-export interface TypeformFormBooleanAnswer extends TypeformFormAnswerFieldRef<'yes_no'> {
+/**
+ * Answer to a yes/no question, or to a legal (consent) question.
+ */
+export interface TypeformFormBooleanAnswer extends TypeformFormAnswerFieldRef<'yes_no' | 'legal'> {
   readonly type: 'boolean';
   readonly boolean: boolean;
 }
@@ -177,7 +180,7 @@ export interface TypeformFormChoiceAnswer<T extends TypeformFormChoiceAnswerChoi
     readonly label?: T;
     readonly ref?: string;
     /**
-     * Alternative value if label is not chosen.
+     * Text typed for the "Other" option. Sent instead of the label.
      */
     readonly other?: string;
   };
@@ -190,7 +193,7 @@ export interface TypeformFormMultipleChoicesAnswer<T extends TypeformFormChoiceA
     readonly labels: T[];
     readonly refs: string[];
     /**
-     * Alternative value if label(s) are not chosen.
+     * Text typed for the "Other" option. Sent together with the ids, labels and refs of the choices that were selected too.
      */
     readonly other?: string;
   };
