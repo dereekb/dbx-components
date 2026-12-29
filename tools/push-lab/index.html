@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Push lab</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body {
+        font: 14px/1.5 system-ui;
+        margin: 24px;
+        max-width: 1100px;
+      }
+      button {
+        margin-right: 8px;
+        padding: 6px 12px;
+      }
+      table {
+        border-collapse: collapse;
+        margin: 16px 0;
+      }
+      td,
+      th {
+        border: 1px solid #ccc;
+        padding: 4px 10px;
+        text-align: left;
+      }
+      pre {
+        background: #f4f4f4;
+        padding: 12px;
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Push lab</h1>
+    <p>Registers this browser with the real Firebase project and sends it real pushes. Keep this tab visible.</p>
+    <button id="run" disabled>Run all cases</button>
+    <button id="run-long" disabled>Run all cases, up to 15 minutes each</button>
+    <button id="run-dead" disabled>Run only the dead subscription case</button>
+    <p id="status" role="status">Loading…</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Case</th>
+          <th>Sent after</th>
+          <th>FCM</th>
+          <th>Arrived</th>
+        </tr>
+      </thead>
+      <tbody id="results"></tbody>
+    </table>
+    <pre id="log"></pre>
+    <script src="/lab.js"></script>
+  </body>
+</html>
