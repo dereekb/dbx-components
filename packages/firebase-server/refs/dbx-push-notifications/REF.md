@@ -63,12 +63,14 @@ globally with PUSH in `gc.dm`.
 1. **Register** (`registerPushDevice`): self-only — the caller must be the NotificationUser, admins
    included (`NOTIFICATION_USER_PUSH_DEVICE_NOT_SELF`). Refused with `NOTIFICATION_PUSH_NOT_CONFIGURED`
    when the app has no `pushSendService`. It removes PUSH from `gc.dm` and sets `sp: true` for each
-   `optInTemplateTypes` entry that lists PUSH. `previousDeviceId` replaces the browser's old device.
+   `optInTemplateTypes` entry that lists PUSH. `previousDeviceId` replaces the browser's old device: a
+   browser that reconfigures, or turns push on again, starts over with a new FID and so a new device id.
    At most `NOTIFICATION_USER_PUSH_DEVICE_MAX` (10) devices per user; the 11th evicts the least
    recently refreshed.
 2. **Update** (`updatePushDevice`): self-only; refreshes `rat` when the app opens (at most daily).
 3. **Remove** (`removePushDevice`): owner or admin; idempotent (`removed: false` when already gone).
-4. **Prune**: FCM `UNREGISTERED` / `NOT_FOUND` / `SENDER_ID_MISMATCH` removes the device at once.
+4. **Prune**: FCM `UNREGISTERED` / `NOT_FOUND` / `SENDER_ID_MISMATCH` removes the device at once and logs
+   the code and the device's age, never the target. The browser finds out on its next load or test push.
    `cleanupStaleNotificationPushDevices` removes devices not refreshed for 270 days (500 per run);
    schedule it with the app's other notification maintenance.
 
@@ -81,7 +83,7 @@ Fetch one with `dbx-claude-ref { ref: 'dbx-push-notifications', doc: '<key>' }`.
 | `setup` | Firebase console + IAM setup per project, the Web Push certificate (VAPID key), env vars, quotas, testing without an FCM emulator |
 | `server` | Wiring, content mapping, the template-type rule, the FCM error → action table, counters and counts, cleanup scheduling, the REST transport |
 | `delivery-check` | The PUSH delivery check: issue codes, `probeTargets`, the probe → ack → timeout flow, the verify-window bypass |
-| `client` | The browser half in `@dereekb/dbx-firebase`: the app checklist (`vapidKey`, `push` config, the worker asset and header), the three services and device states, enable from a click, the silent paths, the logout hook, received-push handlers, placements, settings and delivery-check integration, iOS, the worker, testing, troubleshooting |
+| `client` | The browser half in `@dereekb/dbx-firebase`: the app checklist (`vapidKey`, `push` config, the worker asset and header), the three services and device states, enable from a click, starting over, time limits, the silent paths, the logout hook, received-push handlers, placements, settings and delivery-check integration, iOS, the worker, testing, troubleshooting |
 
 The browser half (registering a device, the service worker, the PUSH settings and delivery-check UI)
 ships in `@dereekb/dbx-firebase`; see `client`.

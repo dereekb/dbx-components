@@ -139,7 +139,7 @@ async function main() {
       }
     },
     {
-      name: 'reconfigured, same subscription (what the app does)',
+      name: 'reconfigured, same subscription (what the app did before it started over)',
       // a registration may also stop working later, so keep sending
       sendAll: true,
       prepare: async () => {
@@ -164,6 +164,19 @@ async function main() {
         const target = await registerFid();
         await unsubscribe();
         return target;
+      }
+    },
+    {
+      name: 'dead subscription, then started over (what Reconfigure does)',
+      // the new subscription must also survive, so keep sending
+      sendAll: true,
+      prepare: async () => {
+        const deadTarget = await registerFid();
+        await unsubscribe();
+        const dead = await send(deadTarget, 0);
+        log(`  the dead subscription answered ${dead.status} ${dead.code}`);
+        await reset();
+        return registerFid();
       }
     },
     { name: 'legacy FCM token', prepare: async () => ({ token: await withTimeout('getToken()', getToken(messaging, { vapidKey: config.vapidKey, serviceWorkerRegistration })) }) }
@@ -260,7 +273,7 @@ async function main() {
   buttons[1].addEventListener('click', () => void run('click on Run all cases, up to 15 minutes each', LONG_DELAYS));
   const deadOnly = element('run-dead') as HTMLButtonElement;
   buttons.push(deadOnly);
-  deadOnly.addEventListener('click', () => void run('click on Run only the dead subscription case', SHORT_DELAYS, 'dead subscription'));
+  deadOnly.addEventListener('click', () => void run('click on Run only the dead subscription cases', SHORT_DELAYS, 'dead subscription'));
   buttons.forEach((x) => (x.disabled = false));
   setStatus('Ready.');
 

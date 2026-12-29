@@ -81,6 +81,26 @@ exceeded; `ps = SENT` when nothing is left to push. Counter and timestamp writes
 (batched, logged, never failing the send). Targets never appear in `pd`, health checks, the
 notification, results or logs.
 
+### What is logged
+
+Every push FCM does not accept is logged with `console.warn`, for notifications (`"source":"notification"`)
+and delivery-check tests (`"source":"test"`) alike (`logNotificationPushRejections`):
+
+- **Device removed:** one line per device, because its record is deleted with its history.
+
+  ```
+  notificationPushSendService(): FCM rejected a push, removing its device: {"code":"UNREGISTERED","source":"test","deviceId":"…","uid":"…","label":"Safari on iPadOS","platform":"w","registeredSecondsAgo":27,"refreshedSecondsAgo":27,"lastSuccessSecondsAgo":null}
+  ```
+
+  `lastSuccessSecondsAgo: null` means FCM never accepted a push to it. A device removed seconds after it
+  registered points at the browser's registration; one removed after weeks is usually an uninstall.
+- **Device kept** (quota, outage, credentials, payload): one line per send with a count per code. Each kept
+  device records its own `lfc` / `lfat`.
+
+  ```
+  notificationPushSendService(): FCM did not accept 3 push(es), keeping their devices: {"source":"notification","codes":{"QUOTA_EXCEEDED":2,"UNAVAILABLE":1}}
+  ```
+
 ## Counts
 
 The library records the data; the app picks the view.

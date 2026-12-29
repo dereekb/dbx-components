@@ -14,6 +14,6 @@ node tools/push-lab/push-lab.mjs --chrome    # run every case in a disposable Ch
 - Use `localhost`, not an IP address: push needs a secure origin.
 - Keep the tab visible while it runs. Running the cases replaces that browser's registration for `localhost:9019`.
 
-Each case sends at 0, 5, 15, 30 and 70 seconds (add `--long`, or use the second button, for up to 15 minutes) and stops after two deliveries in a row, except for the app's own reconfigure flow and the dead subscription case, which always run to the end. The report shows FCM's full answer to each rejected push and is saved in `.tmp/push-lab/`.
+Each case sends at 0, 5, 15, 30 and 70 seconds (add `--long`, or use the second button, for up to 15 minutes) and stops after two deliveries in a row, except for the app's earlier reconfigure flow and the dead subscription cases, which always run to the end. The second dead subscription case checks that the browser recovers: it starts over the way Reconfigure does, and its pushes must arrive. The report shows FCM's full answer to each rejected push and is saved in `.tmp/push-lab/`.
 
 "The browser never created a push subscription" means `pushManager.subscribe()` hung. In Chrome, open `chrome://gcm-internals` and look at "GCM Client State".
