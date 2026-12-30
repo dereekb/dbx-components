@@ -1,6 +1,6 @@
 {
   "name": "@dereekb/comfyui",
-  "version": "14.37.0",
+  "version": "14.38.0",
   "sideEffects": false,
   "type": "module",
   "exports": {

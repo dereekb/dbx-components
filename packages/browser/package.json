@@ -1,11 +1,11 @@
 {
   "name": "@dereekb/browser",
-  "version": "14.37.0",
+  "version": "14.38.0",
   "type": "module",
   "sideEffects": false,
   "peerDependencies": {
-    "@dereekb/util": "14.37.0",
-    "@dereekb/rxjs": "14.37.0",
+    "@dereekb/util": "14.38.0",
+    "@dereekb/rxjs": "14.38.0",
     "rxjs": "^7.8.2",
     "bowser": "^2.15.1"
   },

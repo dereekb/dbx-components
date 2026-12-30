@@ -1,10 +1,10 @@
 {
   "name": "@dereekb/dbx-cli-publish-npm",
-  "version": "14.37.0",
+  "version": "14.38.0",
   "sideEffects": false,
   "private": true,
   "type": "module",
   "peerDependencies": {
-    "@dereekb/dbx-cli": "14.37.0"
+    "@dereekb/dbx-cli": "14.38.0"
   }
 }

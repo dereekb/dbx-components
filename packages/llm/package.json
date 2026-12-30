@@ -1,6 +1,6 @@
 {
   "name": "@dereekb/llm",
-  "version": "14.37.0",
+  "version": "14.38.0",
   "sideEffects": false,
   "type": "module",
   "exports": {
@@ -36,8 +36,8 @@
     ]
   },
   "peerDependencies": {
-    "@dereekb/model": "14.37.0",
-    "@dereekb/util": "14.37.0",
+    "@dereekb/model": "14.38.0",
+    "@dereekb/util": "14.38.0",
     "arktype": "^2.2.10",
     "openai": "^7.74.0"
   },
