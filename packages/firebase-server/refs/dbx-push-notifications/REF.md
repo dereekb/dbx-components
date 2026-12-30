@@ -73,6 +73,7 @@ globally with PUSH in `gc.dm`.
    the code and the device's age, never the target. The browser finds out on its next load or test push.
    `cleanupStaleNotificationPushDevices` removes devices not refreshed for 270 days (500 per run);
    schedule it with the app's other notification maintenance.
+   A dropped subscription may never be reported by FCM, so its device can stay until the browser repairs it.
 
 ## Sub-docs
 

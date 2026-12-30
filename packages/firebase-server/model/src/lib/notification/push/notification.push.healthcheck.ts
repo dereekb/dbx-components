@@ -105,7 +105,7 @@ export function resolveNotificationPushHealthCheckProbe(input: ResolveNotificati
       issues: [
         notificationHealthCheckIssue(FcmNotificationHealthCheckIssueCode.PROBE_NOT_ACKNOWLEDGED, NotificationHealthCheckStatus.UNKNOWN, {
           message: "Firebase accepted the test notification, but this browser didn't confirm it showed it.",
-          fix: 'Check that notifications are allowed for this site in your browser and system settings, then send another test.',
+          fix: 'Check that notifications are allowed for this site in your browser and system settings. If they are, turn push notifications off and on again from this device, then send another test.',
           data: { dispatchedAt: pendingProbe.at, timeoutMinutes }
         })
       ],

@@ -29,6 +29,7 @@ describe('resolveNotificationPushHealthCheckProbe()', () => {
     expect(result.probe.s).toBe(NotificationHealthCheckStatus.UNKNOWN);
     expect(result.issues[0].c).toBe(FcmNotificationHealthCheckIssueCode.PROBE_NOT_ACKNOWLEDGED);
     expect(result.issues[0].s).toBe(NotificationHealthCheckStatus.UNKNOWN);
+    expect(result.issues[0].f).toContain('turn push notifications off and on again');
   });
 
   it('should ignore an acknowledgement of another probe', () => {

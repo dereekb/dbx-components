@@ -779,6 +779,89 @@ describe('DbxFirebasePushDeviceService', () => {
     });
   });
 
+  describe('becoming visible', () => {
+    let visibilityState: DocumentVisibilityState;
+
+    beforeEach(() => {
+      visibilityState = 'visible';
+      Object.defineProperty(document, 'visibilityState', { get: () => visibilityState, configurable: true });
+    });
+
+    afterEach(() => {
+      delete (document as unknown as Record<string, unknown>)['visibilityState'];
+    });
+
+    async function becomeVisible(): Promise<void> {
+      document.dispatchEvent(new Event('visibilitychange'));
+      await flush();
+    }
+
+    async function startRegistered(): Promise<void> {
+      notificationUser = listedNotificationUser();
+      await start(registeredMemory());
+      registerPushDevice.mockClear();
+      readNotificationUser.mockClear();
+    }
+
+    it('should start over when the push subscription was lost', async () => {
+      await startRegistered();
+      pushSubscription = null;
+      await becomeVisible();
+
+      expect(api.deleteInstallation).toHaveBeenCalled();
+      expect(registerPushDevice).toHaveBeenCalledWith(expect.objectContaining({ target: FID_2, previousDeviceId: DEVICE_ID_1 }));
+    });
+
+    it('should do nothing while the subscription exists', async () => {
+      await startRegistered();
+      const working: boolean[] = [];
+      const subscription = service.state$.subscribe((x) => working.push(x.working));
+      await becomeVisible();
+      subscription.unsubscribe();
+
+      expect(registerPushDevice).not.toHaveBeenCalled();
+      expect(readNotificationUser).not.toHaveBeenCalled();
+      expect(working).not.toContain(true);
+    });
+
+    it('should do nothing while hidden', async () => {
+      await startRegistered();
+      pushSubscription = null;
+      visibilityState = 'hidden';
+      await becomeVisible();
+
+      expect(readNotificationUser).not.toHaveBeenCalled();
+      expect(registerPushDevice).not.toHaveBeenCalled();
+    });
+
+    it('should do nothing when this browser is not registered', async () => {
+      await start(registeredMemory({ registered: false }));
+      await becomeVisible();
+
+      expect(readNotificationUser).not.toHaveBeenCalled();
+      expect(registerPushDevice).not.toHaveBeenCalled();
+    });
+
+    it('should not register a device that was removed elsewhere', async () => {
+      await startRegistered();
+      notificationUser = listedNotificationUser({ pd: [] });
+      pushSubscription = null;
+      await becomeVisible();
+
+      expect(registerPushDevice).not.toHaveBeenCalled();
+      expect((await readMemory())?.registered).toBe(false);
+    });
+
+    it('should do nothing after the service is destroyed', async () => {
+      await startRegistered();
+      service.ngOnDestroy();
+      pushSubscription = null;
+      await becomeVisible();
+
+      expect(readNotificationUser).not.toHaveBeenCalled();
+    });
+  });
+
   describe('FID rotation', () => {
     it('should re-register a rotated FID found on load with the previous device and its name', async () => {
       nextFid = FID_2;

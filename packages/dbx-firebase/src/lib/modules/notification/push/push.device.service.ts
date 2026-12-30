@@ -18,7 +18,7 @@ import {
   type NotificationUserHealthCheckResult
 } from '@dereekb/firebase';
 import { type Maybe, type Milliseconds } from '@dereekb/util';
-import { BehaviorSubject, type Observable, Subscription, distinctUntilChanged, firstValueFrom, map, shareReplay } from 'rxjs';
+import { BehaviorSubject, type Observable, Subscription, distinctUntilChanged, filter, firstValueFrom, fromEvent, map, shareReplay } from 'rxjs';
 import { DbxFirebaseAuthService } from '../../../auth/service/firebase.auth.service';
 import { DBX_FIREBASE_PUSH_DISABLED_ANALYTICS_EVENT, DBX_FIREBASE_PUSH_ENABLED_ANALYTICS_EVENT, DBX_FIREBASE_PUSH_PERMISSION_DENIED_ANALYTICS_EVENT, type DbxFirebasePushPlacement, dbxFirebasePushAnalyticsEventData } from './push.analytics';
 import { DEFAULT_DBX_FIREBASE_PUSH_REFRESH_INTERVAL_HOURS, DbxFirebasePushNotificationsConfig } from './push.config';
@@ -176,7 +176,7 @@ export class DbxFirebasePushDeviceService implements OnDestroy {
   );
 
   /**
-   * Starts watching the signed-in user, FID changes and permission changes, and registers the before-logout hook. Called once by the app initializer.
+   * Starts watching the signed-in user, FID changes, permission changes and the app becoming visible, and registers the before-logout hook. Called once by the app initializer.
    */
   init(): void {
     if (!this._initialized) {
@@ -200,6 +200,7 @@ export class DbxFirebasePushDeviceService implements OnDestroy {
 
       this._removeLogOutHook = this.authService.registerBeforeLogOutHook((context) => this._enqueue(() => this._beforeLogOut(context.uid)));
       this._watchPermission();
+      this._watchVisibility();
     }
   }
 
@@ -421,8 +422,28 @@ export class DbxFirebasePushDeviceService implements OnDestroy {
     this._memory = memory;
     this._update();
 
-    if (uid && memory?.uid === uid && this.messagingService.vapidKey && this._supported !== false && !dbxFirebasePushInstallRequired(this.agentInfo)) {
+    if (uid && memory?.uid === uid && this._canSync()) {
       await this._working$(() => this._loadPath(uid, memory), true).catch(() => undefined);
+    }
+  }
+
+  /**
+   * Whether this browser can sync its registration in the background.
+   */
+  private _canSync(): boolean {
+    return Boolean(this.messagingService.vapidKey) && this._supported !== false && !dbxFirebasePushInstallRequired(this.agentInfo);
+  }
+
+  /**
+   * Starts over when the browser lost its push subscription while the app stayed open. A resumed Home Screen app does not load again, and
+   * the server cannot tell: FCM still accepts pushes to a lost subscription.
+   */
+  private async _onVisible(): Promise<void> {
+    const uid = this._uid;
+    const memory = this._memory;
+
+    if (uid && memory?.uid === uid && memory.registered && this._canSync() && !(await this.messagingService.hasPushSubscription())) {
+      await this._working$(() => this._loadPath(uid, memory), true);
     }
   }
 
@@ -603,6 +624,16 @@ export class DbxFirebasePushDeviceService implements OnDestroy {
         };
       })
       .catch(() => undefined);
+  }
+
+  private _watchVisibility(): void {
+    if (typeof document !== 'undefined') {
+      this._subscription.add(
+        fromEvent(document, 'visibilitychange')
+          .pipe(filter(() => document.visibilityState === 'visible'))
+          .subscribe(() => void this._enqueue(() => this._onVisible()).catch(() => undefined))
+      );
+    }
   }
 
   private _readMemory(): Promise<Maybe<DbxFirebasePushDeviceMemory>> {

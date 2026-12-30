@@ -25,7 +25,7 @@ describe('dbxFirebasePushTestOutcome()', () => {
   });
 
   it('should be sent while the test waits for the browser', () => {
-    expect(dbxFirebasePushTestOutcome(healthCheckResult([issue(PROBE_PENDING)]))).toEqual({ type: 'sent', message: 'Test sent. It should arrive in a few seconds.' });
+    expect(dbxFirebasePushTestOutcome(healthCheckResult([issue(PROBE_PENDING)]))).toEqual({ type: 'sent', message: "Test sent. It should arrive in a few seconds. If it doesn't, press Reconfigure." });
   });
 
   it("should be sent when another of the user's devices is failing", () => {

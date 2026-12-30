@@ -189,7 +189,7 @@ export function dbxFirebasePushReadableError(error: unknown): ReadableError {
 /**
  * What a test push to one device did:
  *
- * - `sent`: FCM accepted it.
+ * - `sent`: FCM accepted it. That does not show that it arrives.
  * - `removed`: the device is no longer registered, so the server removed it or no longer knew it.
  * - `failed`: it was not sent for another reason; the device is still registered.
  */
@@ -244,7 +244,7 @@ export function dbxFirebasePushTestOutcome(result: NotificationUserHealthCheckRe
   if (issues.some((x) => DBX_FIREBASE_PUSH_TEST_REMOVED_ISSUE_CODES.has(x.c))) {
     outcome = { type: 'removed', message: 'This browser is no longer registered for push notifications, so the test was not delivered. Turn push notifications on again.' };
   } else if (issues.some((x) => x.c === KnownNotificationHealthCheckIssueCode.PROBE_PENDING)) {
-    outcome = { type: 'sent', message: 'Test sent. It should arrive in a few seconds.' };
+    outcome = { type: 'sent', message: "Test sent. It should arrive in a few seconds. If it doesn't, press Reconfigure." };
   } else {
     const failedCode = DBX_FIREBASE_PUSH_TEST_FAILED_ISSUE_CODES.find((code) => issues.some((x) => x.c === code));
     const issue = issues.find((x) => x.c === failedCode);

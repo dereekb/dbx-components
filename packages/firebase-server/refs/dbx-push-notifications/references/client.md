@@ -101,7 +101,7 @@ delete the Firebase installation. The next registration has a new subscription a
 | `enable()` while not `registered` (also after an error) | Starts over if anything is left: the stored memory or a push subscription |
 | `enable()` on a browser that never had push | Registers directly |
 | `enable()` while `registered` (to opt in more types) | Keeps the registration |
-| Page load, registered, but the subscription is gone | Starts over silently |
+| Page load, or the app becomes visible again, registered, but the subscription is gone | Starts over silently |
 | `disable()` | Unregisters **and unsubscribes**; remembers `{ uid, deviceId, registered: false }`, so the next `enable()` starts over |
 | Log out, user switch, device removed elsewhere | `unregister()` only; the subscription and FID survive |
 
@@ -140,6 +140,11 @@ re-registers on its own when:
 An FID rotation (`onRegistered` with a new FID) re-registers with `previousDeviceId` and carries the
 label over. A browser that is still registered but lost its push subscription starts over and takes the same
 path. Permission revoked in the browser removes the device.
+
+That subscription check also runs each time the app becomes visible (`visibilitychange`), because a resumed
+Home Screen app does not load again. It is local and does nothing while a subscription exists. It cannot see
+a subscription the push service dropped while the browser still reports one: a test push then never arrives,
+and Reconfigure is the way out.
 
 ### The logout hook
 
@@ -235,7 +240,7 @@ its README).
 | `registration-timeout` | The browser or the SDK did not answer within 20 s. Reload the page, then restart the browser. In Chrome, "GCM Client State" stuck at LOADING on `chrome://gcm-internals` means `subscribe()` cannot finish. |
 | `permission-timeout` | The permission prompt was not answered within 60 s. It may be only an icon next to the address bar. |
 | `registration-reset-failed` | Neither FCM nor the installations service accepted the delete, usually because the browser is offline. |
-| Pushes stop although the state is `registered` | Send a test. If the device is gone the state changes and the button turns push on again; otherwise Reconfigure. The server log has the FCM code (see `server`). |
+| Pushes stop although the state is `registered` | Send a test. If the device is gone the state changes and the button turns push on again; otherwise, including when the test is sent but never arrives, Reconfigure. The server log has the FCM code (see `server`). |
 
 ## Run evidence
 

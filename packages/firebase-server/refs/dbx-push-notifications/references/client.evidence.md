@@ -22,7 +22,10 @@ before the next one, so the dead case ran at 0, 12, 22, 33 and 70 s instead of 0
 
 Limits of this run:
 
-- B was observed for 70 s only. Whether FCM answers `UNREGISTERED` later was not tested.
+- B was observed for 70 s only. Whether FCM answers `UNREGISTERED` later was not tested. No longer run
+  would settle it: Apple does not guarantee a `410` for a dropped subscription, and delays it on purpose
+  when there is one ([WebKit bug 249766](https://bugs.webkit.org/show_bug.cgi?id=249766), comment 2). No
+  bound exists, so B is not a check a fix can pass.
 - The lab makes the subscription dead with the page's own `unsubscribe()`. A subscription dropped by
   Safari or Apple itself was not tested.
 - C: FCM had not marked the registration gone (it still answered `200 OK`), so deleting a registration

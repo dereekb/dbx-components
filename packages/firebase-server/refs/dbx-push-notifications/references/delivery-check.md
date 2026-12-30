@@ -50,6 +50,8 @@ dry-run mode) and `PROBE_DISPATCH_FAILED` (ERROR when every probe send failed).
    `DEFAULT_NOTIFICATION_PUSH_PROBE_TIMEOUT_MINUTES`) the probe resolves to UNKNOWN +
    `fcmProbeNotAcknowledged` — never ERROR, because FCM did accept it. Before then it stays PENDING.
    An ack of a different probe id is ignored.
+   A dead subscription FCM still accepts ends here (see **Known limit** in `server`); the fix is to turn push
+   notifications off and on again from that device.
 
 **How the browser acks** (`@dereekb/dbx-firebase`, see `client`): `DbxFirebasePushNotificationService` acks
 every received push carrying `dbxProbe` once per tab, whether it arrived in the foreground or was
