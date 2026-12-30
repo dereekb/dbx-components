@@ -41,6 +41,11 @@ export interface DbxForgeTextEditorFieldProps {
 export const FORGE_TEXT_EDITOR_FIELD_TYPE = 'dbx-texteditor' as const;
 
 /**
+ * HTML the editor outputs for a document with no content.
+ */
+const EMPTY_TEXT_EDITOR_HTML = '<p></p>';
+
+/**
  * Forge field definition interface for the text editor field.
  */
 export interface DbxForgeTextEditorFieldDef extends BaseValueField<DbxForgeTextEditorFieldProps, string> {
@@ -127,10 +132,10 @@ export class DbxForgeTextEditorFieldComponent implements OnInit, OnDestroy {
     return this._editor;
   }
 
-  // Disabled state propagation
+  // Disabled state propagation. Does not emit, otherwise enabling the control would write the empty text to the field and replace the loaded value.
   private readonly _disabledEffect = effect(() => {
     const disabled = this.isDisabled();
-    toggleDisableFormControl(this.editorFormControl, disabled);
+    toggleDisableFormControl(this.editorFormControl, disabled, { emitEvent: false });
   });
 
   private readonly _syncFieldToEditor = effect(() => {
@@ -148,8 +153,9 @@ export class DbxForgeTextEditorFieldComponent implements OnInit, OnDestroy {
 
     // Watch for FormControl value changes (updated by ngx-editor's formControl binding)
     // and push to FieldTree. Use debounceTime to batch rapid changes.
-    this._editorValueSub.subscription = this.editorFormControl.valueChanges.pipe(debounceTime(50)).subscribe((value) => {
-      this._setFieldValue(value);
+    // Writes the control's current value instead of the emitted one, since a value may have been loaded during the debounce.
+    this._editorValueSub.subscription = this.editorFormControl.valueChanges.pipe(debounceTime(50)).subscribe(() => {
+      this._setFieldValue(this.editorFormControl.value);
     });
   }
 
@@ -170,7 +176,8 @@ export class DbxForgeTextEditorFieldComponent implements OnInit, OnDestroy {
     const node = (fieldSignal as any)();
 
     if (node?.value?.set) {
-      node.value.set(value);
+      // An empty document is written as an empty string, otherwise an emptied editor satisfies `required`.
+      node.value.set(value === EMPTY_TEXT_EDITOR_HTML ? '' : value);
     }
   }
 }

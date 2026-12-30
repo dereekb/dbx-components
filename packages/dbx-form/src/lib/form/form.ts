@@ -151,6 +151,8 @@ export function provideDbxMutableForm<S extends DbxMutableForm>(sourceType: Type
 
 /**
  * Enables or disables an Angular form control based on the provided flag.
+ * Emits `valueChanges` unless `config.emitEvent` is `false`. A field that writes its control's value back to the form must
+ * pass that, otherwise enabling the control replaces the loaded value with the control's initial one.
  *
  * @param form - The Angular abstract control to enable or disable.
  * @param isDisabled - Whether to disable (`true`) or enable (`false`) the control.
