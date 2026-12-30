@@ -236,3 +236,7 @@ its README).
 | `permission-timeout` | The permission prompt was not answered within 60 s. It may be only an icon next to the address bar. |
 | `registration-reset-failed` | Neither FCM nor the installations service accepted the delete, usually because the browser is offline. |
 | Pushes stop although the state is `registered` | Send a test. If the device is gone the state changes and the button turns push on again; otherwise Reconfigure. The server log has the FCM code (see `server`). |
+
+## Run evidence
+
+Real-browser runs of push recovery are recorded in `client.evidence.md`.

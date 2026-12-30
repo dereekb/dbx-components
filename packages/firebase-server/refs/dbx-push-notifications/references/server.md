@@ -81,6 +81,9 @@ exceeded; `ps = SENT` when nothing is left to push. Counter and timestamp writes
 (batched, logged, never failing the send). Targets never appear in `pd`, health checks, the
 notification, results or logs.
 
+**Known limit:** success does not show that the browser still receives. FCM can answer `200 OK` for a
+dropped subscription, so such a device is not pruned from the send result.
+
 ### What is logged
 
 Every push FCM does not accept is logged with `console.warn`, for notifications (`"source":"notification"`)
