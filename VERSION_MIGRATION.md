@@ -1,3 +1,40 @@
+<!-- migration-notes:14.38.0 -->
+
+## Migration to v14.38.0 — OIDC token storage
+
+### Check
+
+- OIDC tokens, codes, sessions and interactions are now stored under a SHA-256 hash, and the payload no longer shows their value. Logins keep working: an entry from an earlier version moves to its hashed id when it is next used. Until then it stays readable, and a token that was already copied stays valid until it expires. To end both at once, delete every `oidc_e` document whose `type` is not `Client` or `Grant` after the deploy; everybody then logs in again. Going back to an earlier version also logs everybody out. A script that loads a token's entry by the token must use `oidcEntryDocumentId()`. (`@dereekb/firebase-server`)
+  - Applies to: apps that run the OIDC provider
+
+## Migration to v14.38.0 — push recovery
+
+### Check
+
+- A fake DbxFirebaseMessagingApi now needs deleteInstallation(app). A fake service worker container needs getRegistrations(), and its registration needs scope (the full URL of the push scope), active, and a pushManager with getSubscription() and subscribe(). (`@dereekb/dbx-firebase`)
+  - Applies to: apps whose specs provide a fake DBX_FIREBASE_MESSAGING_API_LOADER or a fake navigator.serviceWorker
+  - Why: The push services create the browser subscription themselves and replace the Firebase installation when push starts over.
+
+## Migration to v14.38.0 — Typeform answer readers
+
+### Check
+
+- `valueString` of a multi-select Typeform answer now has the selected labels, then the text typed for "Other", joined with commas. An answer with "Other" text used to have only that text. `expandTypeformWebhookFormResponse` also puts `valueString` into question titles that refer to the answer. Check code that stores, compares or sends these strings. (`@dereekb/nestjs`)
+  - Applies to: apps that use expandTypeformWebhookFormResponse or makeTypeformFormResponseAnswerValuePair
+  - Why: Typeform sends the labels and the "Other" text together, so the selected choices were lost.
+
+### New
+
+- `typeformFormResponseAnswerReader(answers)` in `@dereekb/nestjs/typeform` reads the answers of a form response by field id, with `stringFor`, `stringsFor`, `booleanFor`, `numberFor` and `dayFor`. Each returns undefined when the question was not answered. `readTypeformFormResponseAnswerString` and its `Strings`, `Boolean`, `Number` and `Day` variants read one answer. `TypeformFormBooleanAnswer` allows the `legal` field type, so a consent answer needs no cast. (`@dereekb/nestjs`)
+
+## Migration to v14.38.0 — text editor empty value
+
+### Check
+
+- An emptied `dbxForgeTextEditorField` now writes an empty string instead of `<p></p>`. `required` now applies to it, and an emptied optional editor is left out of the form's value like any other blank field. An update form that lets a user clear stored rich text has to send the clearing value itself. (`@dereekb/dbx-form`)
+
+<!-- /migration-notes:14.38.0 -->
+
 <!-- migration-notes:14.37.0 -->
 
 ## Migration to v14.37.0 — shared converter fields in manifests
