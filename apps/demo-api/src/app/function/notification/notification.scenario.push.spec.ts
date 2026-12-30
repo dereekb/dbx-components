@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { demoCallModel } from '../model/crud.functions';
 import { demoApiFunctionContextFactory, demoAuthorizedUserContext, demoNotificationBoxContext, demoNotificationUserContext, demoProfileContext } from '../../../test/fixture';
 import { describeCallableRequestTest, type MemoryFcmSender, memoryFcmSender } from '@dereekb/firebase-server/test';
@@ -87,6 +87,20 @@ demoApiFunctionContextFactory((f) => {
               return { result, notification };
             }
 
+            /**
+             * Runs the function and returns the lines the server logged for the devices FCM's answers removed.
+             */
+            async function removedDeviceLogLines(fn: () => Promise<unknown>): Promise<string[]> {
+              const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+              try {
+                await fn();
+                return warn.mock.calls.map((x) => String(x[0])).filter((x) => x.includes('removing its device'));
+              } finally {
+                warn.mockRestore();
+              }
+            }
+
             function sentToUser() {
               return sender.sent.filter((x) => x.message.data?.[NOTIFICATION_PUSH_DATA_PROBE_ID_KEY] == null);
             }
@@ -172,11 +186,18 @@ demoApiFunctionContextFactory((f) => {
               });
 
               it.each([FcmErrorCode.UNREGISTERED, FcmErrorCode.SENDER_ID_MISMATCH])('should prune a device FCM reports %s', async (code) => {
-                const { deviceId } = await register();
+                const target = randomTarget();
+                const { deviceId } = await register(target);
                 sender.respondWith(() => ({ success: false, error: { code, message: code } }));
 
-                const { notification } = await createAndSend();
-                expect(notification.ps).toBe(NotificationSendState.SENT);
+                const logLines = await removedDeviceLogLines(async () => {
+                  const { notification } = await createAndSend();
+                  expect(notification.ps).toBe(NotificationSendState.SENT);
+                });
+
+                expect(logLines).toHaveLength(1);
+                expect(logLines[0]).toContain(`"code":"${code}","source":"notification","deviceId":"${deviceId}","uid":"${u.uid}","label":`);
+                expect(logLines[0]).not.toContain(target);
                 expect(await npdCollection().documentAccessor().loadDocumentForId(deviceId).exists()).toBe(false);
 
                 const notificationUser = await assertSnapshotData(nu.document);
@@ -265,11 +286,18 @@ demoApiFunctionContextFactory((f) => {
               });
 
               it('should prune a device the probe finds unregistered', async () => {
-                const { deviceId } = await register();
+                const target = randomTarget();
+                const { deviceId } = await register(target);
                 sender.respondWith(() => ({ success: false, error: { code: FcmErrorCode.UNREGISTERED, message: 'gone' } }));
 
-                const result = await runHealthCheck({ sendProbe: true });
-                expect(pushResult(result)?.is.map((x) => x.c)).toContain(FcmNotificationHealthCheckIssueCode.DEVICE_UNREGISTERED);
+                const logLines = await removedDeviceLogLines(async () => {
+                  const result = await runHealthCheck({ sendProbe: true });
+                  expect(pushResult(result)?.is.map((x) => x.c)).toContain(FcmNotificationHealthCheckIssueCode.DEVICE_UNREGISTERED);
+                });
+
+                expect(logLines).toHaveLength(1);
+                expect(logLines[0]).toContain(`"code":"${FcmErrorCode.UNREGISTERED}","source":"test","deviceId":"${deviceId}","uid":"${u.uid}","label":`);
+                expect(logLines[0]).not.toContain(target);
                 expect(await npdCollection().documentAccessor().loadDocumentForId(deviceId).exists()).toBe(false);
               });
             });

@@ -4,17 +4,30 @@ import { BehaviorSubject, of, throwError } from 'rxjs';
 import type { Messaging } from 'firebase/messaging';
 import { DbxAnalyticsService } from '@dereekb/dbx-analytics';
 import { type SimpleStorageAccessorFactory } from '@dereekb/dbx-core';
-import { NOTIFICATION_PUSH_NOT_CONFIGURED_ERROR_CODE, NOTIFICATION_USER_PUSH_DEVICE_NOT_FOUND_ERROR_CODE, NotificationDeliveryMethod, NotificationFirestoreCollections, NotificationFunctions, NotificationPushDevicePlatform, NotificationPushDeviceTargetKind, type NotificationUser } from '@dereekb/firebase';
+import {
+  FcmNotificationHealthCheckIssueCode,
+  KnownNotificationHealthCheckIssueCode,
+  NOTIFICATION_PUSH_NOT_CONFIGURED_ERROR_CODE,
+  NOTIFICATION_USER_PUSH_DEVICE_NOT_FOUND_ERROR_CODE,
+  NotificationDeliveryMethod,
+  NotificationFirestoreCollections,
+  NotificationFunctions,
+  NotificationHealthCheckStatus,
+  NotificationPushDevicePlatform,
+  NotificationPushDeviceTargetKind,
+  type NotificationUser,
+  type NotificationUserHealthCheckResult
+} from '@dereekb/firebase';
 import { type Maybe } from '@dereekb/util';
 import { DbxFirebaseAuthService, type DbxFirebaseAuthBeforeLogOutHook } from '../../../auth/service/firebase.auth.service';
 import { DBX_FIREBASE_APP_OPTIONS_TOKEN } from '../../../firebase/firebase.options';
 import { FIREBASE_APP_TOKEN } from '../../../firebase/firebase.tokens';
 import { DBX_FIREBASE_PUSH_DISABLED_ANALYTICS_EVENT, DBX_FIREBASE_PUSH_ENABLED_ANALYTICS_EVENT, DBX_FIREBASE_PUSH_PERMISSION_DENIED_ANALYTICS_EVENT } from './push.analytics';
-import { DbxFirebasePushNotificationsConfig } from './push.config';
+import { DEFAULT_DBX_FIREBASE_MESSAGING_SERVICE_WORKER_SCOPE, DbxFirebasePushNotificationsConfig } from './push.config';
 import { type DbxFirebasePushDeviceMemory } from './push.device';
-import { DBX_FIREBASE_PUSH_DEVICE_MEMORY_STORAGE_KEY, DBX_FIREBASE_PUSH_STORAGE_PREFIX, DbxFirebasePushDeviceService, dbxFirebasePushStorage } from './push.device.service';
+import { DBX_FIREBASE_PUSH_DEVICE_MEMORY_STORAGE_KEY, DBX_FIREBASE_PUSH_PERMISSION_TIMEOUT, DBX_FIREBASE_PUSH_STORAGE_PREFIX, DbxFirebasePushDeviceService, dbxFirebasePushStorage } from './push.device.service';
 import { DBX_FIREBASE_MESSAGING_API_LOADER, type DbxFirebaseMessagingApi } from './push.messaging';
-import { DbxFirebaseMessagingService } from './push.messaging.service';
+import { DBX_FIREBASE_MESSAGING_REGISTER_TIMEOUT, DbxFirebaseMessagingService } from './push.messaging.service';
 
 const UID = 'user1';
 const OTHER_UID = 'user2';
@@ -41,6 +54,14 @@ function listedNotificationUser(overrides: Partial<NotificationUser> = {}): Noti
   return { pd: [{ i: DEVICE_ID_1, n: DEVICE_NAME }], gc: {}, ...overrides } as unknown as NotificationUser;
 }
 
+function testResult(code: string): NotificationUserHealthCheckResult {
+  return {
+    healthCheck: { at: new Date(), s: NotificationHealthCheckStatus.OK, is: [], m: [{ me: NotificationDeliveryMethod.PUSH, s: NotificationHealthCheckStatus.OK, is: [{ c: code, s: NotificationHealthCheckStatus.OK, m: code }] }] },
+    probesDispatched: 1,
+    probesResolved: 0
+  };
+}
+
 /**
  * Lets the service's promise queue and the fake SDK settle.
  */
@@ -50,7 +71,7 @@ async function flush(): Promise<void> {
   }
 }
 
-function deferred<T>() {
+function deferred<T = void>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((r) => (resolve = r));
   return { promise, resolve };
@@ -105,8 +126,10 @@ describe('DbxFirebasePushDeviceService', () => {
   let registeredListener: Maybe<(fid: string) => void>;
   let api: { [K in keyof DbxFirebaseMessagingApi]: ReturnType<typeof vi.fn> };
 
-  let serviceWorkerRegistration: { update: ReturnType<typeof vi.fn> };
-  let serviceWorkerContainer: { register: ReturnType<typeof vi.fn>; addEventListener: ReturnType<typeof vi.fn>; removeEventListener: ReturnType<typeof vi.fn> };
+  let pushSubscription: Maybe<{ unsubscribe: ReturnType<typeof vi.fn> }>;
+  let unsubscribe: ReturnType<typeof vi.fn>;
+  let serviceWorkerRegistration: { scope: string; active: object; update: ReturnType<typeof vi.fn>; pushManager: { getSubscription: ReturnType<typeof vi.fn>; subscribe: ReturnType<typeof vi.fn> } };
+  let serviceWorkerContainer: { register: ReturnType<typeof vi.fn>; getRegistrations: ReturnType<typeof vi.fn>; addEventListener: ReturnType<typeof vi.fn>; removeEventListener: ReturnType<typeof vi.fn> };
   let permissionStatus: { onchange: Maybe<() => void> };
 
   let notificationUser: Maybe<NotificationUser>;
@@ -160,8 +183,15 @@ describe('DbxFirebasePushDeviceService', () => {
     return TestBed.inject(DbxFirebasePushDeviceService);
   }
 
+  /**
+   * Starts the service. With registered memory the browser starts with a push subscription.
+   */
   async function start(memory?: Maybe<DbxFirebasePushDeviceMemory>, input?: Parameters<typeof configure>[0]): Promise<DbxFirebasePushDeviceService> {
     service = configure(input);
+
+    if (memory?.registered) {
+      pushSubscription = { unsubscribe };
+    }
 
     if (memory) {
       await service.storage.set(DBX_FIREBASE_PUSH_DEVICE_MEMORY_STORAGE_KEY, memory);
@@ -188,8 +218,25 @@ describe('DbxFirebasePushDeviceService', () => {
     vi.stubGlobal('Notification', FakeNotification);
     vi.stubGlobal('PushManager', class {});
 
-    serviceWorkerRegistration = { update: vi.fn(() => Promise.resolve()) };
-    serviceWorkerContainer = { register: vi.fn(() => Promise.resolve(serviceWorkerRegistration)), addEventListener: vi.fn(), removeEventListener: vi.fn() };
+    pushSubscription = null;
+    unsubscribe = vi.fn(() => {
+      pushSubscription = null;
+      return Promise.resolve(true);
+    });
+
+    serviceWorkerRegistration = {
+      scope: new URL(DEFAULT_DBX_FIREBASE_MESSAGING_SERVICE_WORKER_SCOPE, document.baseURI).href,
+      active: {},
+      update: vi.fn(() => Promise.resolve()),
+      pushManager: {
+        getSubscription: vi.fn(() => Promise.resolve(pushSubscription)),
+        subscribe: vi.fn(() => {
+          pushSubscription = { unsubscribe };
+          return Promise.resolve(pushSubscription);
+        })
+      }
+    };
+    serviceWorkerContainer = { register: vi.fn(() => Promise.resolve(serviceWorkerRegistration)), getRegistrations: vi.fn(() => Promise.resolve([serviceWorkerRegistration])), addEventListener: vi.fn(), removeEventListener: vi.fn() };
     permissionStatus = { onchange: undefined };
 
     defineNavigatorProperty('userAgent', CHROME_MACOS_USER_AGENT);
@@ -207,6 +254,7 @@ describe('DbxFirebasePushDeviceService', () => {
       })
     };
 
+    let installations = 1;
     nextFid = FID_1;
     registeredListener = undefined;
     api = {
@@ -217,6 +265,11 @@ describe('DbxFirebasePushDeviceService', () => {
         return Promise.resolve();
       }),
       unregister: vi.fn(() => Promise.resolve()),
+      deleteInstallation: vi.fn(() => {
+        installations += 1;
+        nextFid = `fid-${installations}`;
+        return Promise.resolve();
+      }),
       onRegistered: vi.fn((_messaging: Messaging, next: (fid: string) => void) => {
         registeredListener = next;
         return () => undefined;
@@ -236,6 +289,7 @@ describe('DbxFirebasePushDeviceService', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     TestBed.resetTestingModule();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
@@ -395,8 +449,151 @@ describe('DbxFirebasePushDeviceService', () => {
     });
   });
 
+  describe('enable() after an earlier registration', () => {
+    function expectStartedOver() {
+      expect(api.unregister).toHaveBeenCalled();
+      expect(unsubscribe).toHaveBeenCalled();
+      expect(api.deleteInstallation).toHaveBeenCalled();
+      expect(serviceWorkerRegistration.pushManager.subscribe).toHaveBeenCalled();
+    }
+
+    it('should not clear anything on a browser that never had push', async () => {
+      await start();
+      await service.enable();
+      expect(api.unregister).not.toHaveBeenCalled();
+      expect(api.deleteInstallation).not.toHaveBeenCalled();
+    });
+
+    it('should keep the registration while registered', async () => {
+      notificationUser = listedNotificationUser();
+      await start(registeredMemory());
+      const state = await service.enable({ optInTemplateTypes: ['news'] });
+
+      expect(state.type).toBe('registered');
+      expect(unsubscribe).not.toHaveBeenCalled();
+      expect(api.deleteInstallation).not.toHaveBeenCalled();
+      expect(registerPushDevice).toHaveBeenCalledWith(expect.objectContaining({ target: FID_1, optInTemplateTypes: ['news'] }));
+    });
+
+    it('should start over after the server removed the device', async () => {
+      notificationUser = listedNotificationUser({ pd: [] });
+      await start(registeredMemory());
+      expect(service.stateSignal().type).toBe('grantedNotRegistered');
+      expect(unsubscribe).not.toHaveBeenCalled();
+
+      await service.enable();
+      expectStartedOver();
+      expect(registerPushDevice).toHaveBeenCalledWith(expect.objectContaining({ target: FID_2, previousDeviceId: DEVICE_ID_1 }));
+    });
+
+    it('should start over after disable()', async () => {
+      notificationUser = listedNotificationUser();
+      await start(registeredMemory());
+      await service.disable();
+      expect(api.deleteInstallation).not.toHaveBeenCalled();
+
+      await service.enable();
+      expectStartedOver();
+      expect(registerPushDevice).toHaveBeenCalledWith(expect.objectContaining({ target: FID_2, previousDeviceId: DEVICE_ID_1 }));
+    });
+
+    it('should start over after a failed attempt', async () => {
+      await start();
+      registerPushDevice.mockRejectedValueOnce(new Error('failed'));
+      await expect(service.enable()).rejects.toBeDefined();
+      expect(service.stateSignal().type).toBe('error');
+
+      const state = await service.enable();
+      expect(state.type).toBe('registered');
+      expectStartedOver();
+      expect(registerPushDevice).toHaveBeenLastCalledWith(expect.objectContaining({ target: FID_2 }));
+    });
+
+    it('should start over with a leftover subscription and no memory', async () => {
+      pushSubscription = { unsubscribe };
+      await start();
+      await service.enable();
+      expectStartedOver();
+    });
+
+    it('should report a registration that could not be cleared', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      notificationUser = listedNotificationUser();
+      await start(registeredMemory());
+      api.register.mockClear();
+      api.unregister.mockRejectedValue(new Error('refused'));
+      api.deleteInstallation.mockRejectedValue(new Error('refused'));
+
+      await expect(service.reconfigure()).rejects.toMatchObject({ code: 'registration-reset-failed' });
+      expect(service.stateSignal()).toMatchObject({ type: 'error', error: expect.stringContaining('could not be cleared'), working: false });
+      expect(api.register).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('time limits', () => {
+    it('should end in an error when the SDK never settles, and still run the next operation', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      await start();
+      vi.useFakeTimers();
+      api.register.mockReturnValueOnce(new Promise(() => undefined));
+
+      const enabled = service.enable().catch((e: { readonly code: string }) => e);
+      const disabled = service.disable();
+      await vi.advanceTimersByTimeAsync(DBX_FIREBASE_MESSAGING_REGISTER_TIMEOUT);
+
+      // read from the error, not the state: the queued disable() has started by now, and that clears the state's error
+      expect(await enabled).toMatchObject({ code: 'registration-timeout', message: expect.stringContaining("didn't finish setting up push notifications") });
+
+      await vi.advanceTimersByTimeAsync(DBX_FIREBASE_MESSAGING_REGISTER_TIMEOUT);
+      await disabled;
+      expect(service.stateSignal()).toMatchObject({ type: 'grantedNotRegistered', working: false });
+    });
+
+    it('should end in an error when the permission prompt is not answered', async () => {
+      FakeNotification.permission = 'default';
+      await start();
+      vi.useFakeTimers();
+      FakeNotification.requestPermission.mockReturnValueOnce(new Promise(() => undefined));
+
+      const enabled = service.enable().catch((e: { readonly code: string }) => e.code);
+      await vi.advanceTimersByTimeAsync(DBX_FIREBASE_PUSH_PERMISSION_TIMEOUT - 1);
+      expect(service.stateSignal().working).toBe(true);
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await enabled).toBe('permission-timeout');
+      expect(service.stateSignal()).toMatchObject({ type: 'error', working: false, error: expect.stringContaining('still waiting for your answer') });
+      expect(api.register).not.toHaveBeenCalled();
+    });
+
+    it('should not replace a newer device with an FID that is reported late', async () => {
+      notificationUser = listedNotificationUser();
+      await start(registeredMemory());
+      vi.useFakeTimers();
+
+      const gate = deferred();
+      api.register.mockImplementationOnce(async () => {
+        await gate.promise;
+        registeredListener?.('late-fid');
+      });
+
+      const first = service.reconfigure().catch((e: { readonly code: string }) => e.code);
+      await vi.advanceTimersByTimeAsync(DBX_FIREBASE_MESSAGING_REGISTER_TIMEOUT);
+      expect(await first).toBe('registration-timeout');
+
+      const retry = service.enable();
+      await vi.advanceTimersByTimeAsync(1000);
+      gate.resolve();
+      expect((await retry).type).toBe('registered');
+      await vi.advanceTimersByTimeAsync(1000);
+
+      expect(registerPushDevice).toHaveBeenCalledTimes(1);
+      expect(registerPushDevice).toHaveBeenCalledWith(expect.objectContaining({ target: nextFid }));
+      expect((await readMemory())?.fid).toBe(nextFid);
+    });
+  });
+
   describe('reconfigure()', () => {
-    it('should update the worker, unregister, register again and run a push health check', async () => {
+    it('should update the worker, start over, register the new FID and run a push health check', async () => {
       notificationUser = listedNotificationUser();
       await start(registeredMemory());
       api.register.mockClear();
@@ -405,15 +602,17 @@ describe('DbxFirebasePushDeviceService', () => {
 
       expect(serviceWorkerRegistration.update).toHaveBeenCalled();
       expect(api.unregister).toHaveBeenCalled();
-      expect(api.unregister.mock.invocationCallOrder[0]).toBeLessThan(api.register.mock.invocationCallOrder[0]);
-      expect(registerPushDevice).toHaveBeenCalledWith(expect.objectContaining({ previousDeviceId: DEVICE_ID_1 }));
+      expect(unsubscribe).toHaveBeenCalledTimes(1);
+      expect(serviceWorkerRegistration.pushManager.subscribe).toHaveBeenCalledTimes(1);
+      expect(api.deleteInstallation.mock.invocationCallOrder[0]).toBeLessThan(api.register.mock.invocationCallOrder[0]);
+      expect(registerPushDevice).toHaveBeenCalledWith(expect.objectContaining({ target: FID_2, previousDeviceId: DEVICE_ID_1 }));
       expect(healthCheck).toHaveBeenCalledWith({ key: notificationUserKey(UID), methods: [NotificationDeliveryMethod.PUSH] });
       expect(state.type).toBe('registered');
     });
   });
 
   describe('disable()', () => {
-    it('should remove the device, unregister and clear the memory', async () => {
+    it('should remove the device, unregister, unsubscribe and remember the browser had push', async () => {
       notificationUser = listedNotificationUser();
       await start(registeredMemory());
 
@@ -421,12 +620,13 @@ describe('DbxFirebasePushDeviceService', () => {
 
       expect(removePushDevice).toHaveBeenCalledWith({ key: notificationUserKey(UID), deviceId: DEVICE_ID_1 });
       expect(api.unregister).toHaveBeenCalled();
-      expect(await readMemory()).toBeUndefined();
+      expect(unsubscribe).toHaveBeenCalled();
+      expect(await readMemory()).toEqual({ uid: UID, deviceId: DEVICE_ID_1, registered: false });
       expect(state.type).toBe('grantedNotRegistered');
       expect(sendEventData).toHaveBeenCalledWith(DBX_FIREBASE_PUSH_DISABLED_ANALYTICS_EVENT, expect.objectContaining({ placement: 'settings' }));
     });
 
-    it('should still clear the memory when the removal and unregister fail', async () => {
+    it('should still turn off when the removal and unregister fail', async () => {
       vi.spyOn(console, 'warn').mockImplementation(() => undefined);
       notificationUser = listedNotificationUser();
       await start(registeredMemory());
@@ -434,8 +634,15 @@ describe('DbxFirebasePushDeviceService', () => {
       api.unregister.mockRejectedValue(new Error('offline'));
 
       const state = await service.disable();
-      expect(await readMemory()).toBeUndefined();
+      expect(unsubscribe).toHaveBeenCalled();
+      expect((await readMemory())?.registered).toBe(false);
       expect(state.type).toBe('grantedNotRegistered');
+    });
+
+    it('should not store anything for a browser that never had push', async () => {
+      await start();
+      await service.disable();
+      expect(await readMemory()).toBeUndefined();
     });
   });
 
@@ -445,6 +652,34 @@ describe('DbxFirebasePushDeviceService', () => {
       await start(registeredMemory());
       await service.sendTest();
       expect(healthCheck).toHaveBeenCalledWith({ key: notificationUserKey(UID), sendProbe: true, methods: [NotificationDeliveryMethod.PUSH], probeTargets: [DEVICE_ID_1] });
+    });
+
+    it('should stay registered when the test was sent', async () => {
+      notificationUser = listedNotificationUser();
+      await start(registeredMemory());
+      const result = testResult(KnownNotificationHealthCheckIssueCode.PROBE_PENDING);
+      healthCheck.mockResolvedValue(result);
+
+      expect(await service.sendTest()).toBe(result);
+      expect(service.stateSignal().type).toBe('registered');
+    });
+
+    it('should no longer be registered when the test found the device gone', async () => {
+      notificationUser = listedNotificationUser();
+      await start(registeredMemory());
+      const result = testResult(FcmNotificationHealthCheckIssueCode.DEVICE_UNREGISTERED);
+      healthCheck.mockResolvedValue(result);
+
+      expect(await service.sendTest()).toBe(result);
+      expect(service.stateSignal().type).toBe('grantedNotRegistered');
+      expect(await readMemory()).toMatchObject({ deviceId: DEVICE_ID_1, registered: false });
+    });
+
+    it('should ignore a test of another device', async () => {
+      notificationUser = listedNotificationUser();
+      await start(registeredMemory());
+      await service.applyTestResult(DEVICE_ID_2, testResult(FcmNotificationHealthCheckIssueCode.DEVICE_UNREGISTERED));
+      expect(service.stateSignal().type).toBe('registered');
     });
 
     it('should reject when this browser is not registered', async () => {
@@ -475,6 +710,19 @@ describe('DbxFirebasePushDeviceService', () => {
 
       expect(api.register).toHaveBeenCalledTimes(1);
       expect(updatePushDevice).not.toHaveBeenCalled();
+      expect(service.stateSignal().type).toBe('registered');
+    });
+
+    it('should silently start over when the browser lost its subscription', async () => {
+      notificationUser = listedNotificationUser();
+      service = configure();
+      await service.storage.set(DBX_FIREBASE_PUSH_DEVICE_MEMORY_STORAGE_KEY, registeredMemory());
+      service.init();
+      await flush();
+
+      expect(api.deleteInstallation).toHaveBeenCalledTimes(1);
+      expect(serviceWorkerRegistration.pushManager.subscribe).toHaveBeenCalledTimes(1);
+      expect(registerPushDevice).toHaveBeenCalledWith(expect.objectContaining({ target: FID_2, previousDeviceId: DEVICE_ID_1, label: DEVICE_NAME }));
       expect(service.stateSignal().type).toBe('registered');
     });
 
@@ -528,6 +776,89 @@ describe('DbxFirebasePushDeviceService', () => {
       expect(state.error).toBeUndefined();
       expect(state.working).toBe(false);
       expect(warn).toHaveBeenCalled();
+    });
+  });
+
+  describe('becoming visible', () => {
+    let visibilityState: DocumentVisibilityState;
+
+    beforeEach(() => {
+      visibilityState = 'visible';
+      Object.defineProperty(document, 'visibilityState', { get: () => visibilityState, configurable: true });
+    });
+
+    afterEach(() => {
+      delete (document as unknown as Record<string, unknown>)['visibilityState'];
+    });
+
+    async function becomeVisible(): Promise<void> {
+      document.dispatchEvent(new Event('visibilitychange'));
+      await flush();
+    }
+
+    async function startRegistered(): Promise<void> {
+      notificationUser = listedNotificationUser();
+      await start(registeredMemory());
+      registerPushDevice.mockClear();
+      readNotificationUser.mockClear();
+    }
+
+    it('should start over when the push subscription was lost', async () => {
+      await startRegistered();
+      pushSubscription = null;
+      await becomeVisible();
+
+      expect(api.deleteInstallation).toHaveBeenCalled();
+      expect(registerPushDevice).toHaveBeenCalledWith(expect.objectContaining({ target: FID_2, previousDeviceId: DEVICE_ID_1 }));
+    });
+
+    it('should do nothing while the subscription exists', async () => {
+      await startRegistered();
+      const working: boolean[] = [];
+      const subscription = service.state$.subscribe((x) => working.push(x.working));
+      await becomeVisible();
+      subscription.unsubscribe();
+
+      expect(registerPushDevice).not.toHaveBeenCalled();
+      expect(readNotificationUser).not.toHaveBeenCalled();
+      expect(working).not.toContain(true);
+    });
+
+    it('should do nothing while hidden', async () => {
+      await startRegistered();
+      pushSubscription = null;
+      visibilityState = 'hidden';
+      await becomeVisible();
+
+      expect(readNotificationUser).not.toHaveBeenCalled();
+      expect(registerPushDevice).not.toHaveBeenCalled();
+    });
+
+    it('should do nothing when this browser is not registered', async () => {
+      await start(registeredMemory({ registered: false }));
+      await becomeVisible();
+
+      expect(readNotificationUser).not.toHaveBeenCalled();
+      expect(registerPushDevice).not.toHaveBeenCalled();
+    });
+
+    it('should not register a device that was removed elsewhere', async () => {
+      await startRegistered();
+      notificationUser = listedNotificationUser({ pd: [] });
+      pushSubscription = null;
+      await becomeVisible();
+
+      expect(registerPushDevice).not.toHaveBeenCalled();
+      expect((await readMemory())?.registered).toBe(false);
+    });
+
+    it('should do nothing after the service is destroyed', async () => {
+      await startRegistered();
+      service.ngOnDestroy();
+      pushSubscription = null;
+      await becomeVisible();
+
+      expect(readNotificationUser).not.toHaveBeenCalled();
     });
   });
 
@@ -587,6 +918,9 @@ describe('DbxFirebasePushDeviceService', () => {
 
       expect(registerPushDevice).toHaveBeenCalledTimes(1);
       expect(registerPushDevice).toHaveBeenCalledWith(expect.objectContaining({ previousDeviceId: DEVICE_ID_1, optInTemplateTypes: undefined }));
+      // the browser subscription survives a log out, so nothing starts over
+      expect(unsubscribe).not.toHaveBeenCalled();
+      expect(api.deleteInstallation).not.toHaveBeenCalled();
       expect(await readMemory()).toMatchObject({ uid: UID, deviceId: DEVICE_ID_2, registered: true, restoreOnLogin: false });
       expect(service.stateSignal().type).toBe('registered');
     });

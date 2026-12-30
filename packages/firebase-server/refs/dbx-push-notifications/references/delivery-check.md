@@ -38,7 +38,8 @@ dry-run mode) and `PROBE_DISPATCH_FAILED` (ERROR when every probe send failed).
    `data.dbxProbe` is a freshly minted probe id. Any accepted send stores a PENDING probe
    `{ id, at, s, tg: the probed device ids joined by ",", d: the first FCM message name }`. If every
    send failed, the probe is stored untrackable with ERROR plus the cause issue, and gone devices are
-   pruned as in the send table.
+   pruned and logged as in the send table. When the test went to this browser alone and found its device
+   gone, the browser turns its push state off as well (`applyTestResult`, see `client`).
 2. **Ack.** The page that receives the push (foreground `onMessage`, or the service worker forwarding
    to an open tab) calls
    `healthCheck({ verifyPendingProbesOnly: true, methods: [PUSH], acknowledgedProbeIds: [probeId] })`.
@@ -49,6 +50,8 @@ dry-run mode) and `PROBE_DISPATCH_FAILED` (ERROR when every probe send failed).
    `DEFAULT_NOTIFICATION_PUSH_PROBE_TIMEOUT_MINUTES`) the probe resolves to UNKNOWN +
    `fcmProbeNotAcknowledged` — never ERROR, because FCM did accept it. Before then it stays PENDING.
    An ack of a different probe id is ignored.
+   A dead subscription FCM still accepts ends here (see **Known limit** in `server`); the fix is to turn push
+   notifications off and on again from that device.
 
 **How the browser acks** (`@dereekb/dbx-firebase`, see `client`): `DbxFirebasePushNotificationService` acks
 every received push carrying `dbxProbe` once per tab, whether it arrived in the foreground or was

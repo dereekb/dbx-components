@@ -1,7 +1,65 @@
-import { describe, expect, it } from 'vitest';
-import { NotificationDeliveryMethod } from '@dereekb/firebase';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { EMPTY, of } from 'rxjs';
+import { FcmNotificationHealthCheckIssueCode, NotificationDeliveryMethod, NotificationHealthCheckStatus, type NotificationUserHealthCheckResult } from '@dereekb/firebase';
+import { errorResult, type LoadingState, successResult } from '@dereekb/rxjs';
+import { DbxFirebaseAuthService } from '../../../auth/service/firebase.auth.service';
 import { DBX_FIREBASE_PUSH_UNNAMED_DEVICE_LABEL } from '../push/push.device';
-import { DBX_FIREBASE_PUSH_REMOVED_DEVICE_LABEL, dbxFirebaseNotificationHealthCheckPushTargetLabelFunction, dbxFirebaseNotificationHealthCheckVerifyParams, dbxFirebaseNotificationUserPushDeliveryTarget } from './notificationuser.healthcheck.store';
+import { DbxFirebasePushNotificationService } from '../push/push.notification.service';
+import { NotificationUserDocumentStore } from './notificationuser.document.store';
+import { DBX_FIREBASE_PUSH_REMOVED_DEVICE_LABEL, dbxFirebaseNotificationHealthCheckPushTargetLabelFunction, dbxFirebaseNotificationHealthCheckVerifyParams, DbxFirebaseNotificationUserHealthCheckStore, dbxFirebaseNotificationUserPushDeliveryTarget } from './notificationuser.healthcheck.store';
+
+describe('DbxFirebaseNotificationUserHealthCheckStore', () => {
+  const RESULT: NotificationUserHealthCheckResult = {
+    healthCheck: {
+      at: new Date(),
+      s: NotificationHealthCheckStatus.ERROR,
+      is: [],
+      m: [{ me: NotificationDeliveryMethod.PUSH, s: NotificationHealthCheckStatus.ERROR, is: [{ c: FcmNotificationHealthCheckIssueCode.DEVICE_UNREGISTERED, s: NotificationHealthCheckStatus.ERROR, m: 'gone' }] }]
+    },
+    probesDispatched: 1,
+    probesResolved: 0
+  };
+
+  const applyTestResult = vi.fn(() => Promise.resolve());
+  let runState: LoadingState<NotificationUserHealthCheckResult>;
+  let store: DbxFirebaseNotificationUserHealthCheckStore;
+
+  beforeEach(() => {
+    applyTestResult.mockClear();
+    runState = successResult(RESULT);
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: NotificationUserDocumentStore, useValue: { currentExists$: EMPTY, data$: EMPTY, healthCheck: () => of(runState) } },
+        { provide: DbxFirebaseAuthService, useValue: { isAdmin$: EMPTY, currentUid$: EMPTY } },
+        { provide: DbxFirebasePushNotificationService, useValue: { deviceService: { applyTestResult }, receivedProbeIds: () => [] } },
+        DbxFirebaseNotificationUserHealthCheckStore
+      ]
+    });
+
+    store = TestBed.inject(DbxFirebaseNotificationUserHealthCheckStore);
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  it("should pass a single device's test result to the push device service", () => {
+    store.runHealthCheck({ sendProbe: true, methods: [NotificationDeliveryMethod.PUSH], probeTargets: ['device1'] });
+    expect(applyTestResult).toHaveBeenCalledTimes(1);
+    expect(applyTestResult).toHaveBeenCalledWith('device1', RESULT);
+  });
+
+  it('should not pass on a test sent to every device, a run without a test, or a failed run', () => {
+    store.runHealthCheck({ sendProbe: true, methods: [NotificationDeliveryMethod.PUSH] });
+    store.runHealthCheck({ sendProbe: true, methods: [NotificationDeliveryMethod.PUSH], probeTargets: ['device1', 'device2'] });
+    store.runHealthCheck({ methods: [NotificationDeliveryMethod.PUSH], probeTargets: ['device1'] });
+    runState = errorResult(new Error('offline'));
+    store.runHealthCheck({ sendProbe: true, methods: [NotificationDeliveryMethod.PUSH], probeTargets: ['device1'] });
+    expect(applyTestResult).not.toHaveBeenCalled();
+  });
+});
 
 describe('dbxFirebaseNotificationHealthCheckVerifyParams()', () => {
   it('should include the received probe ids when PUSH is being verified', () => {

@@ -32,7 +32,8 @@ import {
   type NotificationTaskBotScriptType
 } from '@dereekb/firebase';
 import { badRequestError, forbiddenError, notFoundError, preconditionConflictError } from '@dereekb/firebase-server';
-import { type Maybe } from '@dereekb/util';
+import { formatDurationStringLong, millisecondsToDurationData } from '@dereekb/date';
+import { type Maybe, MS_IN_SECOND } from '@dereekb/util';
 
 /**
  * Creates an error indicating that a required notification ID was missing during creation.
@@ -140,6 +141,19 @@ export function notificationBoxRecipientDoesNotExistsError() {
 }
 
 /**
+ * Formats the time left until a throttle window ends for an error message shown to the user, such as "4 minutes 45 seconds".
+ *
+ * Rounded up to the next second, at least one, so the message never says to retry before the window has ended.
+ *
+ * @param endsAt - The time the throttle window ends.
+ * @returns The readable time left.
+ */
+function timeUntilThrottleEnds(endsAt: Date): string {
+  const secondsLeft = Math.max(1, Math.ceil((endsAt.getTime() - Date.now()) / MS_IN_SECOND));
+  return formatDurationStringLong(millisecondsToDurationData(secondsLeft * MS_IN_SECOND));
+}
+
+/**
  * Creates an error indicating that a health check was run again before its throttle window passed.
  *
  * Thrown by the {@link NotificationUser} health check when the stored check is too recent.
@@ -149,7 +163,7 @@ export function notificationBoxRecipientDoesNotExistsError() {
  */
 export function notificationUserHealthCheckThrottledError(nextRunAt: Date) {
   return preconditionConflictError({
-    message: `A notification delivery health check was run too recently. The next one can be run at ${nextRunAt.toISOString()}.`,
+    message: `A notification delivery health check was run too recently. The next one can be run in ${timeUntilThrottleEnds(nextRunAt)}.`,
     code: NOTIFICATION_USER_HEALTH_CHECK_THROTTLED_ERROR_CODE,
     data: {
       // serialized: the error's data travels to the client as JSON
@@ -170,7 +184,7 @@ export function notificationUserHealthCheckThrottledError(nextRunAt: Date) {
  */
 export function notificationUserHealthCheckProbeThrottledError(nextProbeAt: Date) {
   return preconditionConflictError({
-    message: `A notification delivery test message was sent too recently. The next one can be sent at ${nextProbeAt.toISOString()}.`,
+    message: `A notification delivery test message was sent too recently. The next one can be sent in ${timeUntilThrottleEnds(nextProbeAt)}.`,
     code: NOTIFICATION_USER_HEALTH_CHECK_PROBE_THROTTLED_ERROR_CODE,
     data: {
       // serialized: the error's data travels to the client as JSON
@@ -191,7 +205,7 @@ export function notificationUserHealthCheckProbeThrottledError(nextProbeAt: Date
  */
 export function notificationUserHealthCheckVerifyThrottledError(nextVerifyAt: Date) {
   return preconditionConflictError({
-    message: `The pending notification delivery test messages were verified too recently. The next verification can be run at ${nextVerifyAt.toISOString()}.`,
+    message: `The pending notification delivery test messages were verified too recently. The next verification can be run in ${timeUntilThrottleEnds(nextVerifyAt)}.`,
     code: NOTIFICATION_USER_HEALTH_CHECK_VERIFY_THROTTLED_ERROR_CODE,
     data: {
       // serialized: the error's data travels to the client as JSON

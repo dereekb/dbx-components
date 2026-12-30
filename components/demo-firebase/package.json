@@ -1,6 +1,6 @@
 {
   "name": "demo-firebase",
-  "version": "14.37.0",
+  "version": "14.38.0",
   "dependencies": {
     "@dereekb/firebase": "*",
     "@dereekb/llm": "*",

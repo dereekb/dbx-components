@@ -21,7 +21,7 @@ import {
 import { type FcmSendResult, FcmErrorCode, isFcmConfigurationError, isFcmTargetGoneError, FcmApiErrorStatus } from '@dereekb/firebase-server';
 import { type NotificationPushSendServiceHealthCheckService, type NotificationSendServiceHealthCheckRequest, type NotificationSendServiceHealthCheckResponse } from '../notification.healthcheck.service';
 import type { NotificationPushSendServiceInternals } from './notification.push.send.service';
-import { fcmMessageTargetForNotificationPushDevice } from './notification.push.send.service.util';
+import { fcmMessageTargetForNotificationPushDevice, logNotificationPushRejections, type NotificationPushRejection } from './notification.push.send.service.util';
 import { type NotificationPushDevice } from './notification.push.device';
 
 /**
@@ -105,7 +105,7 @@ export function resolveNotificationPushHealthCheckProbe(input: ResolveNotificati
       issues: [
         notificationHealthCheckIssue(FcmNotificationHealthCheckIssueCode.PROBE_NOT_ACKNOWLEDGED, NotificationHealthCheckStatus.UNKNOWN, {
           message: "Firebase accepted the test notification, but this browser didn't confirm it showed it.",
-          fix: 'Check that notifications are allowed for this site in your browser and system settings, then send another test.',
+          fix: 'Check that notifications are allowed for this site in your browser and system settings. If they are, turn push notifications off and on again from this device, then send another test.',
           data: { dispatchedAt: pendingProbe.at, timeoutMinutes }
         })
       ],
@@ -256,14 +256,24 @@ export function notificationPushSendServiceHealthCheckService(internals: Notific
     const issues: NotificationHealthCheckIssue[] = [];
     let probe: NotificationHealthCheckProbe;
 
-    // devices FCM reports gone are removed, whatever happened to the others
-    const goneDeviceIds = entries.filter((_, i) => {
+    const rejections: NotificationPushRejection[] = [];
+
+    entries.forEach(({ deviceId, device }, i) => {
       const result = results[i];
-      return result != null && !result.success && isFcmTargetGoneError(result.error.code);
+
+      if (result && !result.success) {
+        const { code } = result.error;
+        rejections.push({ deviceId, device, code, removed: isFcmTargetGoneError(code) });
+      }
     });
 
+    logNotificationPushRejections({ source: 'test', rejections, now });
+
+    // devices FCM reports gone are removed, whatever happened to the others
+    const goneDeviceIds = rejections.filter((x) => x.removed).map((x) => x.deviceId);
+
     if (goneDeviceIds.length > 0) {
-      await removeNotificationPushDevices({ uid, deviceIds: goneDeviceIds.map((x) => x.deviceId) }).catch((e) => console.error('notificationPushSendServiceHealthCheckService(): failed to remove gone devices.', e));
+      await removeNotificationPushDevices({ uid, deviceIds: goneDeviceIds }).catch((e) => console.error('notificationPushSendServiceHealthCheckService(): failed to remove gone devices.', e));
     }
 
     const failureCodes = new Set<string>();

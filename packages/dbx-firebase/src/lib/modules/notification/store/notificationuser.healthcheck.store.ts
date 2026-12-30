@@ -247,7 +247,8 @@ export class DbxFirebaseNotificationUserHealthCheckStore extends ComponentStore<
   /**
    * The push notification service, when the app configured browser push.
    *
-   * Optional: it supplies the probe ids this browser received, which PUSH verification polls re-acknowledge.
+   * Optional: it supplies the probe ids this browser received, which PUSH verification polls re-acknowledge, and is told when a test found
+   * this browser's device gone.
    */
   private readonly _pushNotificationService = inject(DbxFirebasePushNotificationService, { optional: true });
 
@@ -479,6 +480,8 @@ export class DbxFirebaseNotificationUserHealthCheckStore extends ComponentStore<
    * Dispatching a real test message is opt-in via the `sendProbe` param, since it delivers actual
    * mail/SMS to the user.
    *
+   * A test push to a single device also updates this browser's push state, when that device is this browser and the test found it gone.
+   *
    * While a run is in flight further dispatches are ignored, so the state always reflects the run
    * that is actually happening.
    */
@@ -490,7 +493,14 @@ export class DbxFirebaseNotificationUserHealthCheckStore extends ComponentStore<
         return this.notificationUserDocumentStore.healthCheck({ ...(templateTypes?.length ? { templateTypes } : {}), ...params }).pipe(
           startWithBeginLoading(), // emit loading synchronously so a dispatcher can pick this run up off the state
           catchError((error) => of(errorResult<NotificationUserHealthCheckResult>(error))), // an error here would otherwise kill this effect's subscription
-          tap((healthCheckResultState) => this._setHealthCheckResultState(healthCheckResultState))
+          tap((healthCheckResultState) => {
+            const probeTargets = params?.sendProbe ? params.probeTargets : undefined;
+            this._setHealthCheckResultState(healthCheckResultState);
+
+            if (healthCheckResultState.value && probeTargets?.length === 1) {
+              void this._pushNotificationService?.deviceService.applyTestResult(probeTargets[0], healthCheckResultState.value);
+            }
+          })
         );
       })
     )

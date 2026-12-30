@@ -61,8 +61,8 @@ All are provided only when `push` is configured and `enabled !== false`.
 
 | Service | Role |
 |---|---|
-| `DbxFirebaseMessagingService` | The SDK and worker seam. Loads `firebase/messaging` lazily through `DBX_FIREBASE_MESSAGING_API_LOADER`, registers the worker (`updateViaCache: 'none'`), and wraps `register` / `unregister` with a timeout. Errors are `DbxFirebasePushError` (`missing-app-config-values`, `missing-vapid-key`, `failed-service-worker-registration`, `unsupported-browser`, `registration-timeout`). |
-| `DbxFirebasePushDeviceService` | Registers this browser for the signed-in user. `state$` / `stateSignal` / `currentDeviceId$`; `enable()`, `reconfigure()`, `disable()`, `requestPermission()`. |
+| `DbxFirebaseMessagingService` | The SDK and worker seam. Loads `firebase/messaging` and `firebase/installations` lazily through `DBX_FIREBASE_MESSAGING_API_LOADER`, registers the worker (`updateViaCache: 'none'`), creates the browser's push subscription itself, and limits how long it waits for each answer. `register()`; `unregister()` (FCM only); `stop()` (also drops the subscription); `reset()` (also replaces the FID); `hasPushSubscription()`. Errors are `DbxFirebasePushError` (`missing-app-config-values`, `missing-vapid-key`, `failed-service-worker-registration`, `unsupported-browser`, `registration-timeout`, `registration-reset-failed`, `permission-timeout`). |
+| `DbxFirebasePushDeviceService` | Registers this browser for the signed-in user. `state$` / `stateSignal` / `currentDeviceId$`; `enable()`, `reconfigure()`, `disable()`, `sendTest()`, `requestPermission()`. |
 | `DbxFirebasePushNotificationService` | Pushes reaching the browser: the `notifications$` stream, the per-template-type handler registry (`registerHandler`, `registerDefaultHandler`), the foreground snackbar, click navigation and probe acknowledgement. |
 
 ### Device states
@@ -85,6 +85,48 @@ confirm dialog (`dbxActionConfirm`), a value getter that waits, or anything else
 of it. Enable creates the NotificationUser if needed, then registers the device with its label, origin,
 platform `WEB` and `optInTemplateTypes`.
 
+### Starting over
+
+A registration can stop working without the browser noticing: the push service drops the subscription, or
+FCM answers `UNREGISTERED` for the FID. The SDK's own `unregister()` + `register()` does not repair that. It
+never calls `PushSubscription.unsubscribe()`, and `register()` does not contact FCM at all while its local
+record has the same FID and is under 7 days old. So the client **starts over**
+(`DbxFirebaseMessagingService.reset()`), in this order: delete the FCM registration, unsubscribe the browser,
+delete the Firebase installation. The next registration has a new subscription and a new FID, and therefore
+**a new device id**; `previousDeviceId` makes the server replace the old device.
+
+| Path | What happens |
+|---|---|
+| `reconfigure()` | Always starts over |
+| `enable()` while not `registered` (also after an error) | Starts over if anything is left: the stored memory or a push subscription |
+| `enable()` on a browser that never had push | Registers directly |
+| `enable()` while `registered` (to opt in more types) | Keeps the registration |
+| Page load, or the app becomes visible again, registered, but the subscription is gone | Starts over silently |
+| `disable()` | Unregisters **and unsubscribes**; remembers `{ uid, deviceId, registered: false }`, so the next `enable()` starts over |
+| Log out, user switch, device removed elsewhere | `unregister()` only; the subscription and FID survive |
+
+FCM and the installations service may each refuse their part, since either one alone makes the SDK contact
+FCM again. When both refuse, `reset()` rejects with `registration-reset-failed` instead of reusing the old
+registration. Only the subscription of push's own worker scope is dropped, never one held by another worker
+of the app.
+
+The FID belongs to the whole Firebase app, not to messaging alone. An app that uses Remote Config,
+Performance Monitoring or In-App Messaging gets a new FID there too when push starts over.
+
+### Time limits
+
+Enabling always ends, in success or in a readable error, and never blocks the operations queued behind it:
+
+- each answer from the browser or the SDK: 20 s (`DBX_FIREBASE_MESSAGING_REGISTER_TIMEOUT`), then
+  `registration-timeout`;
+- the permission prompt: 60 s (`DBX_FIREBASE_PUSH_PERMISSION_TIMEOUT`), then `permission-timeout`.
+
+A call that ran out of time is not cancelled and may still finish. Calls that change the registration
+therefore run one at a time, and each waits for the one before it even after we gave up on that one. While an
+SDK call hangs, every retry ends in the same error until the call settles or the page is reloaded. A hung
+`subscribe()` does not block retries, because it runs outside the SDK's own queue. An FID that is reported
+late never replaces a newer device.
+
 ### The silent paths
 
 Per-browser memory (`dbxpush` storage, falling back to in-memory) remembers the registration. On load
@@ -96,7 +138,13 @@ re-registers on its own when:
 - PUSH is in the user's `gc.dm` (push off account-wide), since registering always turns it back on.
 
 An FID rotation (`onRegistered` with a new FID) re-registers with `previousDeviceId` and carries the
-label over. Permission revoked in the browser removes the device.
+label over. A browser that is still registered but lost its push subscription starts over and takes the same
+path. Permission revoked in the browser removes the device.
+
+That subscription check also runs each time the app becomes visible (`visibilitychange`), because a resumed
+Home Screen app does not load again. It is local and does nothing while a subscription exists. It cannot see
+a subscription the push service dropped while the browser still reports one: a test push then never arrives,
+and Reconfigure is the way out.
 
 ### The logout hook
 
@@ -135,6 +183,11 @@ shows pushes too. The item's `d` is not filled from push data (it is strings onl
 - **Delivery check:** PUSH targets are device ids, shown as device labels with "(this browser)". The
   test goes only to this browser (`probeTargets`) when the viewer is the user and this browser is
   registered, otherwise to every device. The device list renders below the report.
+- **Test outcomes:** `sendTest()` resolves with the health check result whether or not the test was sent.
+  `dbxFirebasePushTestOutcome(result)` reads it as `sent`, `removed` (the device is gone) or `failed`, with a
+  message to show. On `removed`, `applyTestResult(deviceId, result)` turns this browser's state into
+  `grantedNotRegistered`, so the UI offers to turn push on again. `sendTest()` and the delivery check's own
+  single-device test both call it.
 - **Analytics** (through `DbxAnalyticsService` when provided, with `placement` and os/browser/device/
   standalone): `Push Prompt Shown`, `Push Prompt Accepted`, `Push Prompt Dismissed`,
   `Push Permission Denied`, `Push Enabled`, `Push Disabled`.
@@ -166,8 +219,14 @@ npx tsc -p packages/dbx-firebase/sw/tsconfig.json && node packages/dbx-firebase/
 ## Testing
 
 Provide a fake `DBX_FIREBASE_MESSAGING_API_LOADER` returning an object with the
-`DbxFirebaseMessagingApi` functions; nothing touches FCM. The worker protocol, prompt backoff, logout
-hooks and delivery-check params are pure functions with their own specs.
+`DbxFirebaseMessagingApi` functions, `deleteInstallation` included; nothing touches FCM. A fake
+`navigator.serviceWorker` needs `register()` and `getRegistrations()`, both giving a registration with
+`scope` (the full URL of the push scope), `active`, `update()` and a `pushManager` with `getSubscription()` and
+`subscribe()`. `push.messaging.service.spec.ts` has a fake that also models what the SDK remembers. The worker
+protocol, prompt backoff, logout hooks and delivery-check params are pure functions with their own specs.
+
+To check a real browser against a non-production Firebase project, use `tools/push-lab` in dbx-components (see
+its README).
 
 ## Troubleshooting
 
@@ -178,3 +237,11 @@ hooks and delivery-check params are pure functions with their own specs.
 | Device pruned at once with `SENDER_ID_MISMATCH` | The browser registered against another Firebase project (a preview build); use `enabled: false` there. |
 | State `denied` | The user blocked notifications; only the browser's site settings can undo it. |
 | `NOTIFICATION_PUSH_NOT_CONFIGURED` | The server has no `pushSendService`. |
+| `registration-timeout` | The browser or the SDK did not answer within 20 s. Reload the page, then restart the browser. In Chrome, "GCM Client State" stuck at LOADING on `chrome://gcm-internals` means `subscribe()` cannot finish. |
+| `permission-timeout` | The permission prompt was not answered within 60 s. It may be only an icon next to the address bar. |
+| `registration-reset-failed` | Neither FCM nor the installations service accepted the delete, usually because the browser is offline. |
+| Pushes stop although the state is `registered` | Send a test. If the device is gone the state changes and the button turns push on again; otherwise, including when the test is sent but never arrives, Reconfigure. The server log has the FCM code (see `server`). |
+
+## Run evidence
+
+Real-browser runs of push recovery are recorded in `client.evidence.md`.

@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { DbxButtonComponent } from '@dereekb/dbx-web';
-import { type NotificationTemplateType } from '@dereekb/firebase';
+import { type NotificationPushDeviceId, type NotificationTemplateType } from '@dereekb/firebase';
 import { type Maybe } from '@dereekb/util';
 import { type DbxFirebasePushPlacement } from '../push.analytics';
+import { dbxFirebasePushTestOutcome } from '../push.device';
 import { DbxFirebasePushDeviceService } from '../push.device.service';
 import { DbxFirebasePushNotificationEnableButtonComponent } from './push.notification.enable.button.component';
 
@@ -22,9 +23,6 @@ import { DbxFirebasePushNotificationEnableButtonComponent } from './push.notific
               <dbx-firebase-push-notification-enable-button class="dbx-iblock dbx-pr2 dbx-pb2" [placement]="placement()" [optInTemplateTypes]="optInTemplateTypes()" reconfigureText="Reconfigure"></dbx-firebase-push-notification-enable-button>
               <dbx-button icon="notifications_off" text="Turn off" [working]="state.working" (buttonClick)="disable()"></dbx-button>
             </div>
-            @if (testMessageSignal(); as testMessage) {
-              <p class="dbx-hint dbx-small">{{ testMessage }}</p>
-            }
           }
           @case ('unsupported') {
             <p class="dbx-hint dbx-small">This browser doesn't support push notifications.</p>
@@ -35,6 +33,9 @@ import { DbxFirebasePushNotificationEnableButtonComponent } from './push.notific
           @default {
             <dbx-firebase-push-notification-enable-button [placement]="placement()" [optInTemplateTypes]="optInTemplateTypes()" [text]="enableText()"></dbx-firebase-push-notification-enable-button>
           }
+        }
+        @if (testMessageSignal(); as testMessage) {
+          <p class="dbx-hint dbx-small">{{ testMessage }}</p>
         }
       </div>
     }
@@ -52,14 +53,17 @@ export class DbxFirebasePushNotificationDeviceStatusComponent {
 
   readonly stateSignal = computed(() => this.deviceService?.stateSignal());
   readonly testWorkingSignal = signal(false);
-  readonly testMessageSignal = signal<Maybe<string>>(undefined);
+  /**
+   * What the last test did. Cleared once this browser registers again.
+   */
+  readonly testMessageSignal = linkedSignal<Maybe<NotificationPushDeviceId>, Maybe<string>>({ source: () => this.stateSignal()?.deviceId, computation: () => undefined });
 
   sendTest(): void {
     this.testWorkingSignal.set(true);
     this.testMessageSignal.set(undefined);
     (this.deviceService as DbxFirebasePushDeviceService)
       .sendTest()
-      .then(() => this.testMessageSignal.set('Test sent. It should arrive in a few seconds.'))
+      .then((result) => this.testMessageSignal.set(dbxFirebasePushTestOutcome(result).message))
       .catch((e: unknown) => this.testMessageSignal.set((e as Maybe<Error>)?.message ?? 'The test could not be sent.'))
       .finally(() => this.testWorkingSignal.set(false));
   }

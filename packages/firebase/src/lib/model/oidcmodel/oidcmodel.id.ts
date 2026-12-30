@@ -5,8 +5,8 @@ import { type FirestoreModelId, type FirestoreModelKey } from '../../common';
  *
  * NOTE: This id may include dashes or underscores, so this type is not compatable with TwoWayFlatFirestoreModelKey usage.
  *
- * The ID is assigned by the oidc-provider library and varies by model type
- * (e.g., opaque token string for AccessToken, random string for Session).
+ * For Client and Grant entries this is the id oidc-provider assigned. For tokens, codes, sessions and
+ * interactions that id is a secret, so the document is stored under its SHA-256 hash instead.
  */
 export type OidcEntryId = FirestoreModelId;
 

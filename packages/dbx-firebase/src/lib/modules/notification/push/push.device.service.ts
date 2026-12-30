@@ -17,13 +17,13 @@ import {
   type NotificationUser,
   type NotificationUserHealthCheckResult
 } from '@dereekb/firebase';
-import { type Maybe } from '@dereekb/util';
-import { BehaviorSubject, type Observable, Subscription, distinctUntilChanged, firstValueFrom, map, shareReplay } from 'rxjs';
+import { type Maybe, type Milliseconds } from '@dereekb/util';
+import { BehaviorSubject, type Observable, Subscription, distinctUntilChanged, filter, firstValueFrom, fromEvent, map, shareReplay } from 'rxjs';
 import { DbxFirebaseAuthService } from '../../../auth/service/firebase.auth.service';
 import { DBX_FIREBASE_PUSH_DISABLED_ANALYTICS_EVENT, DBX_FIREBASE_PUSH_ENABLED_ANALYTICS_EVENT, DBX_FIREBASE_PUSH_PERMISSION_DENIED_ANALYTICS_EVENT, type DbxFirebasePushPlacement, dbxFirebasePushAnalyticsEventData } from './push.analytics';
 import { DEFAULT_DBX_FIREBASE_PUSH_REFRESH_INTERVAL_HOURS, DbxFirebasePushNotificationsConfig } from './push.config';
-import { type DbxFirebasePushDeviceMemory, type DbxFirebasePushDeviceState, type DbxFirebasePushEnableInput, dbxFirebasePushDeviceStateType, dbxFirebasePushErrorMessage, dbxFirebasePushInstallRequired } from './push.device';
-import { DbxFirebaseMessagingService, DbxFirebasePushError } from './push.messaging.service';
+import { type DbxFirebasePushDeviceMemory, type DbxFirebasePushDeviceState, type DbxFirebasePushEnableInput, dbxFirebasePushDeviceStateType, dbxFirebasePushErrorMessage, dbxFirebasePushInstallRequired, dbxFirebasePushTestOutcome } from './push.device';
+import { DbxFirebaseMessagingService, DbxFirebasePushError, dbxFirebasePushAnswerWithin } from './push.messaging.service';
 
 /**
  * Local storage prefix of the push device memory.
@@ -39,6 +39,25 @@ export const DBX_FIREBASE_PUSH_DEVICE_MEMORY_STORAGE_KEY = 'device';
  * Longest label sent for a device, matching the server's limit.
  */
 export const DBX_FIREBASE_PUSH_DEVICE_LABEL_MAX_LENGTH = 100;
+
+/**
+ * How long turning on push waits for the person to answer the browser's permission prompt.
+ */
+export const DBX_FIREBASE_PUSH_PERMISSION_TIMEOUT: Milliseconds = 60000;
+
+/**
+ * How {@link DbxFirebasePushDeviceService} turns push on.
+ */
+interface DbxFirebasePushEnableMode {
+  /**
+   * Whether to replace whatever is left of an earlier registration instead of reusing it.
+   */
+  readonly startOver: boolean;
+  /**
+   * Whether to also update the service worker first and check push delivery after.
+   */
+  readonly reconfigure: boolean;
+}
 
 /**
  * Small async key/value store used by the push services.
@@ -130,6 +149,10 @@ export class DbxFirebasePushDeviceService implements OnDestroy {
   private _working = 0;
   private _error: Maybe<string>;
   private _explicitRegister = false;
+  /**
+   * The last FID the SDK reported.
+   */
+  private _latestFid: Maybe<string>;
   private _initialized = false;
   private _queue: Promise<unknown> = Promise.resolve();
   private _removeLogOutHook?: () => void;
@@ -153,7 +176,7 @@ export class DbxFirebasePushDeviceService implements OnDestroy {
   );
 
   /**
-   * Starts watching the signed-in user, FID changes and permission changes, and registers the before-logout hook. Called once by the app initializer.
+   * Starts watching the signed-in user, FID changes, permission changes and the app becoming visible, and registers the before-logout hook. Called once by the app initializer.
    */
   init(): void {
     if (!this._initialized) {
@@ -167,14 +190,17 @@ export class DbxFirebasePushDeviceService implements OnDestroy {
 
       this._subscription.add(
         this.messagingService.registered$.subscribe((fid) => {
+          this._latestFid = fid;
+
           if (!this._explicitRegister) {
-            void this._enqueue(() => this._onRotatedFid(fid));
+            void this._enqueue(() => this._onRotatedFid());
           }
         })
       );
 
       this._removeLogOutHook = this.authService.registerBeforeLogOutHook((context) => this._enqueue(() => this._beforeLogOut(context.uid)));
       this._watchPermission();
+      this._watchVisibility();
     }
   }
 
@@ -208,28 +234,35 @@ export class DbxFirebasePushDeviceService implements OnDestroy {
    *
    * Call from a click. Pass the `permission` promise from {@link requestPermission} when it was already requested synchronously.
    *
+   * Unless this browser is already registered, whatever is left of an earlier registration is replaced rather than reused.
+   *
    * @param input - Placement, opt-in types and the permission request.
    * @returns The resulting state.
    */
   enable(input: DbxFirebasePushEnableInput & { readonly permission?: Maybe<Promise<NotificationPermission>> } = {}): Promise<DbxFirebasePushDeviceState> {
     // the permission must be requested before anything is awaited
     const permissionPromise = input.permission ?? this.requestPermission();
-    return this._enqueue(() => this._working$(() => this._enable(input, permissionPromise, false)));
+
+    return this._enqueue(() => {
+      const startOver = this._state.value.type !== 'registered'; // read before _working$() clears the last error
+      return this._working$(() => this._enable(input, permissionPromise, { startOver, reconfigure: false }));
+    });
   }
 
   /**
-   * Re-registers this browser from scratch: updates the service worker, unregisters, registers again and checks push delivery. Call from a click.
+   * Re-registers this browser from scratch: updates the service worker, replaces the push subscription and the FID, registers again and checks
+   * push delivery. The device gets a new id. Call from a click.
    *
    * @param input - Placement and opt-in types.
    * @returns The resulting state.
    */
   reconfigure(input: DbxFirebasePushEnableInput & { readonly permission?: Maybe<Promise<NotificationPermission>> } = {}): Promise<DbxFirebasePushDeviceState> {
     const permissionPromise = input.permission ?? this.requestPermission();
-    return this._enqueue(() => this._working$(() => this._enable(input, permissionPromise, true)));
+    return this._enqueue(() => this._working$(() => this._enable(input, permissionPromise, { startOver: true, reconfigure: true })));
   }
 
   /**
-   * Turns off push for this browser: removes the device and unregisters from FCM.
+   * Turns off push for this browser: removes the device, unregisters from FCM and drops the browser's push subscription.
    *
    * @param placement - Where push was turned off, for analytics.
    * @returns The resulting state.
@@ -238,21 +271,29 @@ export class DbxFirebasePushDeviceService implements OnDestroy {
     return this._enqueue(() =>
       this._working$(async () => {
         const uid = this._uid;
-        const deviceId = this._memory?.uid === uid ? this._memory?.deviceId : undefined;
+        const memory = this._memory;
+        const deviceId = memory?.uid === uid ? memory?.deviceId : undefined;
 
         if (uid && deviceId) {
           await this._removeDevice(uid, deviceId);
         }
 
-        await this._safeUnregister();
-        await this._writeMemory(undefined);
+        await this.messagingService.stop().catch((e: unknown) => console.warn('DbxFirebasePushDeviceService: turning off push failed.', e));
+
+        if (memory) {
+          // remembered, so the next enable() starts over and replaces the device if its removal failed
+          await this._writeMemory({ uid: memory.uid, deviceId: memory.deviceId, registered: false });
+        }
+
         this._sendEvent(DBX_FIREBASE_PUSH_DISABLED_ANALYTICS_EVENT, placement);
       })
     );
   }
 
   /**
-   * Sends a delivery-check test push to this browser.
+   * Sends a delivery-check test push to this browser. When it finds the device gone, this browser's state changes to `grantedNotRegistered`.
+   *
+   * Resolves whether or not the test was sent; see {@link dbxFirebasePushTestOutcome}.
    *
    * @returns The health check result.
    */
@@ -264,7 +305,29 @@ export class DbxFirebasePushDeviceService implements OnDestroy {
       throw new DbxFirebasePushError('unsupported-browser', 'This browser is not registered for push notifications.');
     }
 
-    return this.notificationFunctions.notificationUser.invokeNotificationUser.healthCheck({ key: this.notificationUserKey(uid), sendProbe: true, methods: [NotificationDeliveryMethod.PUSH], probeTargets: [deviceId] });
+    const result = await this.notificationFunctions.notificationUser.invokeNotificationUser.healthCheck({ key: this.notificationUserKey(uid), sendProbe: true, methods: [NotificationDeliveryMethod.PUSH], probeTargets: [deviceId] });
+    await this.applyTestResult(deviceId, result);
+    return result;
+  }
+
+  /**
+   * Updates this browser's state from the result of a test push to one device: when the test found the device gone and it is this browser's,
+   * the browser is no longer registered.
+   *
+   * @param deviceId - The device the test was sent to.
+   * @param result - The health check result.
+   */
+  async applyTestResult(deviceId: NotificationPushDeviceId, result: NotificationUserHealthCheckResult): Promise<void> {
+    if (dbxFirebasePushTestOutcome(result).type === 'removed') {
+      await this._enqueue(async () => {
+        const memory = this._memory;
+
+        // this browser may have registered again while the test was running
+        if (memory?.registered && memory.deviceId === deviceId) {
+          await this._writeMemory({ ...memory, registered: false });
+        }
+      });
+    }
   }
 
   /**
@@ -309,8 +372,9 @@ export class DbxFirebasePushDeviceService implements OnDestroy {
   }
 
   // MARK: Internal
-  private async _enable(input: DbxFirebasePushEnableInput, permissionPromise: Promise<NotificationPermission>, reconfigure: boolean): Promise<void> {
-    const permission = await permissionPromise;
+  private async _enable(input: DbxFirebasePushEnableInput, permissionPromise: Promise<NotificationPermission>, mode: DbxFirebasePushEnableMode): Promise<void> {
+    const { startOver, reconfigure } = mode;
+    const permission = await dbxFirebasePushAnswerWithin(permissionPromise, DBX_FIREBASE_PUSH_PERMISSION_TIMEOUT, () => new DbxFirebasePushError('permission-timeout', 'Your browser is still waiting for your answer. Allow notifications in its prompt, which may be an icon next to the address bar, then try again.'));
     const uid = this._uid;
 
     if (permission !== 'granted') {
@@ -325,10 +389,9 @@ export class DbxFirebasePushDeviceService implements OnDestroy {
 
       if (reconfigure) {
         await this.messagingService.updateServiceWorker();
-        await this._safeUnregister();
       }
 
-      const fid = await this._register();
+      const fid = await this._register(startOver);
       await this.notificationFunctions.notificationUser.createNotificationUser({ uid });
 
       const previousDeviceId = this._memory?.uid === uid ? this._memory.deviceId : undefined;
@@ -359,8 +422,28 @@ export class DbxFirebasePushDeviceService implements OnDestroy {
     this._memory = memory;
     this._update();
 
-    if (uid && memory?.uid === uid && this.messagingService.vapidKey && this._supported !== false && !dbxFirebasePushInstallRequired(this.agentInfo)) {
+    if (uid && memory?.uid === uid && this._canSync()) {
       await this._working$(() => this._loadPath(uid, memory), true).catch(() => undefined);
+    }
+  }
+
+  /**
+   * Whether this browser can sync its registration in the background.
+   */
+  private _canSync(): boolean {
+    return Boolean(this.messagingService.vapidKey) && this._supported !== false && !dbxFirebasePushInstallRequired(this.agentInfo);
+  }
+
+  /**
+   * Starts over when the browser lost its push subscription while the app stayed open. A resumed Home Screen app does not load again, and
+   * the server cannot tell: FCM still accepts pushes to a lost subscription.
+   */
+  private async _onVisible(): Promise<void> {
+    const uid = this._uid;
+    const memory = this._memory;
+
+    if (uid && memory?.uid === uid && memory.registered && this._canSync() && !(await this.messagingService.hasPushSubscription())) {
+      await this._working$(() => this._loadPath(uid, memory), true);
     }
   }
 
@@ -400,11 +483,13 @@ export class DbxFirebasePushDeviceService implements OnDestroy {
     }
   }
 
-  private async _onRotatedFid(fid: string): Promise<void> {
+  private async _onRotatedFid(): Promise<void> {
     const uid = this._uid;
     const memory = this._memory;
+    // read when its turn comes: a register() we gave up on can report an old FID while a retry is already getting a new one
+    const fid = this._latestFid;
 
-    if (uid && memory?.uid === uid && memory.registered && memory.fid !== fid) {
+    if (uid && fid && memory?.uid === uid && memory.registered && memory.fid !== fid) {
       await this._working$(async () => {
         const notificationUser = await this._readNotificationUser(uid);
         await this._syncFid(uid, fid, memory, notificationUser);
@@ -469,7 +554,21 @@ export class DbxFirebasePushDeviceService implements OnDestroy {
     await this._writeMemory({ uid, deviceId: result.deviceId, fid, registered: true, refreshedAt: new Date().toISOString(), restoreOnLogin: false });
   }
 
-  private async _register(): Promise<string> {
+  /**
+   * Registers with FCM, after clearing what is left of an earlier registration when `startOver` is set. A browser that lost its push
+   * subscription always starts over: nothing sent to its old registration can arrive.
+   *
+   * @param startOver - Whether to replace what is left of an earlier registration.
+   * @returns The FID the SDK registered.
+   */
+  private async _register(startOver = false): Promise<string> {
+    const hasSubscription = await this.messagingService.hasPushSubscription();
+    const anythingLeft = this._memory != null || hasSubscription;
+
+    if (anythingLeft && (startOver || !hasSubscription)) {
+      await this.messagingService.reset();
+    }
+
     this._explicitRegister = true;
 
     try {
@@ -525,6 +624,16 @@ export class DbxFirebasePushDeviceService implements OnDestroy {
         };
       })
       .catch(() => undefined);
+  }
+
+  private _watchVisibility(): void {
+    if (typeof document !== 'undefined') {
+      this._subscription.add(
+        fromEvent(document, 'visibilitychange')
+          .pipe(filter(() => document.visibilityState === 'visible'))
+          .subscribe(() => void this._enqueue(() => this._onVisible()).catch(() => undefined))
+      );
+    }
   }
 
   private _readMemory(): Promise<Maybe<DbxFirebasePushDeviceMemory>> {

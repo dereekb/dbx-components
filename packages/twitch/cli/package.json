@@ -1,16 +1,16 @@
 {
   "name": "@dereekb/twitch/cli",
-  "version": "14.37.0",
+  "version": "14.38.0",
   "sideEffects": false,
   "type": "module",
   "bin": {
     "twitch-cli": "index.js"
   },
   "peerDependencies": {
-    "@dereekb/date": "14.37.0",
-    "@dereekb/dbx-cli": "14.37.0",
-    "@dereekb/twitch": "14.37.0",
-    "@dereekb/util": "14.37.0",
+    "@dereekb/date": "14.38.0",
+    "@dereekb/dbx-cli": "14.38.0",
+    "@dereekb/twitch": "14.38.0",
+    "@dereekb/util": "14.38.0",
     "yargs": "^18.2.1"
   },
   "devDependencies": {

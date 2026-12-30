@@ -1,0 +1,123 @@
+{
+  "schema": 1,
+  "upstream": "dbx-components",
+  "version": "14.38.0",
+  "from": "v14.37.0-dev",
+  "to": "v14.38.0-dev",
+  "notes": [
+    {
+      "id": "14.38.0/oidc-token-storage/check",
+      "kind": "check",
+      "feature": "OIDC token storage",
+      "packages": [
+        "@dereekb/firebase-server"
+      ],
+      "note": "OIDC tokens, codes, sessions and interactions are now stored under a SHA-256 hash, and the payload no longer shows their value. Logins keep working: an entry from an earlier version moves to its hashed id when it is next used. Until then it stays readable, and a token that was already copied stays valid until it expires. To end both at once, delete every `oidc_e` document whose `type` is not `Client` or `Grant` after the deploy; everybody then logs in again. Going back to an earlier version also logs everybody out. A script that loads a token's entry by the token must use `oidcEntryDocumentId()`.",
+      "appliesWhen": "apps that run the OIDC provider",
+      "detect": {
+        "applies": [
+          {
+            "files": "**/*.ts",
+            "match": "oidcModuleMetadata\\("
+          }
+        ]
+      },
+      "commits": [
+        "50400dd5b"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.38.0/push-recovery/check",
+      "kind": "check",
+      "feature": "push recovery",
+      "packages": [
+        "@dereekb/dbx-firebase"
+      ],
+      "note": "A fake DbxFirebaseMessagingApi now needs deleteInstallation(app). A fake service worker container needs getRegistrations(), and its registration needs scope (the full URL of the push scope), active, and a pushManager with getSubscription() and subscribe().",
+      "appliesWhen": "apps whose specs provide a fake DBX_FIREBASE_MESSAGING_API_LOADER or a fake navigator.serviceWorker",
+      "why": "The push services create the browser subscription themselves and replace the Firebase installation when push starts over.",
+      "detect": {
+        "applies": [
+          {
+            "files": [
+              "apps/**/*.ts",
+              "components/**/*.ts",
+              "libs/**/*.ts",
+              "!**/node_modules/**"
+            ],
+            "match": "DBX_FIREBASE_MESSAGING_API_LOADER"
+          }
+        ]
+      },
+      "commits": [
+        "adb62e636"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.38.0/typeform-answer-readers/check",
+      "kind": "check",
+      "feature": "Typeform answer readers",
+      "packages": [
+        "@dereekb/nestjs"
+      ],
+      "note": "`valueString` of a multi-select Typeform answer now has the selected labels, then the text typed for \"Other\", joined with commas. An answer with \"Other\" text used to have only that text. `expandTypeformWebhookFormResponse` also puts `valueString` into question titles that refer to the answer. Check code that stores, compares or sends these strings.",
+      "appliesWhen": "apps that use expandTypeformWebhookFormResponse or makeTypeformFormResponseAnswerValuePair",
+      "why": "Typeform sends the labels and the \"Other\" text together, so the selected choices were lost.",
+      "detect": {
+        "applies": [
+          {
+            "files": "**/*.ts",
+            "match": "\\b(?:expandTypeformWebhookFormResponse|makeTypeformFormResponseAnswerValuePair)\\b"
+          }
+        ]
+      },
+      "commits": [
+        "80471111a"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.38.0/typeform-answer-readers/new",
+      "kind": "new",
+      "feature": "Typeform answer readers",
+      "packages": [
+        "@dereekb/nestjs"
+      ],
+      "note": "`typeformFormResponseAnswerReader(answers)` in `@dereekb/nestjs/typeform` reads the answers of a form response by field id, with `stringFor`, `stringsFor`, `booleanFor`, `numberFor` and `dayFor`. Each returns undefined when the question was not answered. `readTypeformFormResponseAnswerString` and its `Strings`, `Boolean`, `Number` and `Day` variants read one answer. `TypeformFormBooleanAnswer` allows the `legal` field type, so a consent answer needs no cast.",
+      "commits": [
+        "80471111a"
+      ],
+      "source": "session"
+    },
+    {
+      "id": "14.38.0/text-editor-empty-value/check",
+      "kind": "check",
+      "feature": "text editor empty value",
+      "packages": [
+        "@dereekb/dbx-form"
+      ],
+      "note": "An emptied `dbxForgeTextEditorField` now writes an empty string instead of `<p></p>`. `required` now applies to it, and an emptied optional editor is left out of the form's value like any other blank field. An update form that lets a user clear stored rich text has to send the clearing value itself.",
+      "detect": {
+        "applies": [
+          {
+            "files": [
+              "apps/**/*.ts",
+              "components/**/*.ts",
+              "!**/node_modules/**"
+            ],
+            "match": "dbxForgeTextEditorField\\("
+          }
+        ]
+      },
+      "commits": [
+        "06b91ea7b"
+      ],
+      "source": "session"
+    }
+  ],
+  "undeclared": [
+    "0c4c12186 fix(dbx-firebase): recover lost push subscriptions on resume"
+  ]
+}

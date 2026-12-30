@@ -7,12 +7,16 @@ import type { AdapterPayload } from 'oidc-provider';
 
 // MARK: Encrypted Fields
 /**
- * Adapter payload fields that contain sensitive values and are selectively encrypted at rest.
+ * Adapter payload fields that hold a secret and are selectively encrypted at rest.
  *
- * - `client_secret`: OAuth client secret (present on Client entries)
- * - `registration_access_token`: DCR access token (present on Client entries)
+ * - `client_secret`, `registration_access_token`: on Client entries.
+ * - `jti`: the id oidc-provider uses for the entry. For a token, a code or a session that id IS the secret.
+ * - `session`: on Interaction entries; holds the session cookie value.
+ * - `deviceCode`, `parJti`: on Interaction entries; the ids of a DeviceCode and a PushedAuthorizationRequest.
+ * - `returnTo`: on Interaction entries; a URL that contains the interaction id.
+ * - `state`: on Session entries; an XSRF secret, and a URL that can contain an interaction id.
  */
-export const OIDC_ENCRYPTED_PAYLOAD_FIELDS = ['client_secret', 'registration_access_token'] as const;
+export const OIDC_ENCRYPTED_PAYLOAD_FIELDS = ['client_secret', 'registration_access_token', 'jti', 'session', 'deviceCode', 'parJti', 'returnTo', 'state'] as const;
 
 /**
  * Union of adapter payload field names that are selectively encrypted.

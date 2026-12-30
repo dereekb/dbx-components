@@ -1,6 +1,17 @@
 import { type BrowserAgentInfo } from '@dereekb/browser';
-import { type FirebaseAuthUserId, NOTIFICATION_PUSH_NOT_CONFIGURED_ERROR_CODE, type NotificationPushDeviceId, type NotificationTemplateType } from '@dereekb/firebase';
-import { type ISO8601DateString, type Maybe, type ReadableError } from '@dereekb/util';
+import {
+  FcmNotificationHealthCheckIssueCode,
+  type FirebaseAuthUserId,
+  KnownNotificationHealthCheckIssueCode,
+  NOTIFICATION_PUSH_NOT_CONFIGURED_ERROR_CODE,
+  NotificationDeliveryMethod,
+  notificationDeliveryHealthCheckResultForMethod,
+  type NotificationHealthCheckIssueCode,
+  type NotificationPushDeviceId,
+  type NotificationTemplateType,
+  type NotificationUserHealthCheckResult
+} from '@dereekb/firebase';
+import { filterMaybeArrayValues, type ISO8601DateString, type Maybe, type ReadableError } from '@dereekb/util';
 import { type DbxFirebasePushPlacement } from './push.analytics';
 
 /**
@@ -173,6 +184,74 @@ export function dbxFirebasePushReadableError(error: unknown): ReadableError {
   const code = (error as Maybe<{ readonly code?: Maybe<string> }>)?.code;
   const message = dbxFirebasePushErrorMessage(error);
   return code ? { code, message } : { message };
+}
+
+/**
+ * What a test push to one device did:
+ *
+ * - `sent`: FCM accepted it. That does not show that it arrives.
+ * - `removed`: the device is no longer registered, so the server removed it or no longer knew it.
+ * - `failed`: it was not sent for another reason; the device is still registered.
+ */
+export type DbxFirebasePushTestOutcomeType = 'sent' | 'removed' | 'failed';
+
+/**
+ * The outcome of a test push, with a message for the person who sent it.
+ */
+export interface DbxFirebasePushTestOutcome {
+  readonly type: DbxFirebasePushTestOutcomeType;
+  readonly message: string;
+}
+
+/**
+ * Issue codes that mean the tested device is not registered anymore.
+ */
+const DBX_FIREBASE_PUSH_TEST_REMOVED_ISSUE_CODES: ReadonlySet<NotificationHealthCheckIssueCode> = new Set([
+  FcmNotificationHealthCheckIssueCode.DEVICE_UNREGISTERED,
+  FcmNotificationHealthCheckIssueCode.SENDER_MISMATCH,
+  FcmNotificationHealthCheckIssueCode.PROBE_TARGET_NOT_FOUND,
+  KnownNotificationHealthCheckIssueCode.NO_DELIVERY_TARGET
+]);
+
+/**
+ * Issue codes that explain why a test was not sent, the most specific first.
+ */
+const DBX_FIREBASE_PUSH_TEST_FAILED_ISSUE_CODES: readonly NotificationHealthCheckIssueCode[] = [
+  FcmNotificationHealthCheckIssueCode.CREDENTIAL_ERROR,
+  FcmNotificationHealthCheckIssueCode.QUOTA_EXCEEDED,
+  FcmNotificationHealthCheckIssueCode.PROBE_NOT_ACKNOWLEDGED,
+  KnownNotificationHealthCheckIssueCode.PROBE_DISPATCH_FAILED,
+  KnownNotificationHealthCheckIssueCode.PROBE_DELIVERED, // the server validates pushes without sending them (dry run)
+  KnownNotificationHealthCheckIssueCode.SEND_SERVICE_HEALTH_CHECK_UNAVAILABLE,
+  KnownNotificationHealthCheckIssueCode.SEND_SERVICE_NOT_CONFIGURED,
+  KnownNotificationHealthCheckIssueCode.METHOD_NOT_SENT_BY_ANY_TEMPLATE,
+  KnownNotificationHealthCheckIssueCode.METHOD_DISABLED_FOR_TEMPLATE
+];
+
+/**
+ * Reads what a test push to one device really did from the health check that sent it.
+ *
+ * Only known codes are read: the same check can report another of the user's devices failing, or findings about their settings, which say
+ * nothing about this test.
+ *
+ * @param result - The result of a health check with `sendProbe` and one `probeTargets` entry.
+ * @returns The outcome.
+ */
+export function dbxFirebasePushTestOutcome(result: NotificationUserHealthCheckResult): DbxFirebasePushTestOutcome {
+  const issues = notificationDeliveryHealthCheckResultForMethod(result.healthCheck, NotificationDeliveryMethod.PUSH)?.is ?? [];
+  let outcome: DbxFirebasePushTestOutcome;
+
+  if (issues.some((x) => DBX_FIREBASE_PUSH_TEST_REMOVED_ISSUE_CODES.has(x.c))) {
+    outcome = { type: 'removed', message: 'This browser is no longer registered for push notifications, so the test was not delivered. Turn push notifications on again.' };
+  } else if (issues.some((x) => x.c === KnownNotificationHealthCheckIssueCode.PROBE_PENDING)) {
+    outcome = { type: 'sent', message: "Test sent. It should arrive in a few seconds. If it doesn't, press Reconfigure." };
+  } else {
+    const failedCode = DBX_FIREBASE_PUSH_TEST_FAILED_ISSUE_CODES.find((code) => issues.some((x) => x.c === code));
+    const issue = issues.find((x) => x.c === failedCode);
+    outcome = { type: 'failed', message: issue ? filterMaybeArrayValues([issue.m, issue.f]).join(' ') : 'The test could not be sent.' };
+  }
+
+  return outcome;
 }
 
 /**

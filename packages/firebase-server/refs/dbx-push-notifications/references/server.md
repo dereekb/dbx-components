@@ -81,6 +81,32 @@ exceeded; `ps = SENT` when nothing is left to push. Counter and timestamp writes
 (batched, logged, never failing the send). Targets never appear in `pd`, health checks, the
 notification, results or logs.
 
+**Known limit:** a `200` means FCM accepted the push, not that it arrived. For Safari and iOS, Apple does
+not guarantee an error for a dropped subscription, and delays the error on purpose when there is one
+([WebKit bug 249766](https://bugs.webkit.org/show_bug.cgi?id=249766), comment 2). No send result, count or
+waiting time shows such a device, so do not add a prune rule for it. The browser repairs it when the app is
+next opened or shown (see `client`); until then its pushes are lost and `sc` / `lsat` keep counting them.
+
+### What is logged
+
+Every push FCM does not accept is logged with `console.warn`, for notifications (`"source":"notification"`)
+and delivery-check tests (`"source":"test"`) alike (`logNotificationPushRejections`):
+
+- **Device removed:** one line per device, because its record is deleted with its history.
+
+  ```
+  notificationPushSendService(): FCM rejected a push, removing its device: {"code":"UNREGISTERED","source":"test","deviceId":"…","uid":"…","label":"Safari on iPadOS","platform":"w","registeredSecondsAgo":27,"refreshedSecondsAgo":27,"lastSuccessSecondsAgo":null}
+  ```
+
+  `lastSuccessSecondsAgo: null` means FCM never accepted a push to it. A device removed seconds after it
+  registered points at the browser's registration; one removed after weeks is usually an uninstall.
+- **Device kept** (quota, outage, credentials, payload): one line per send with a count per code. Each kept
+  device records its own `lfc` / `lfat`.
+
+  ```
+  notificationPushSendService(): FCM did not accept 3 push(es), keeping their devices: {"source":"notification","codes":{"QUOTA_EXCEEDED":2,"UNAVAILABLE":1}}
+  ```
+
 ## Counts
 
 The library records the data; the app picks the view.
@@ -90,6 +116,7 @@ The library records the data; the app picks the view.
 - **Deliveries:** per device `sc` / `fc`, `lsat` / `lfat` / `lfc`, `lpat`; per notification `ps` /
   `psr`, and `sendPushNotificationsResult` in `onSendAttempted` / `onSendSuccess`.
 - FCM accepting a push is not proof it was shown. Only an acknowledged delivery-check probe proves that.
+  A "reached" number built on `lsat` counts accepted pushes, so it includes dead devices.
 
 ## Cleanup
 

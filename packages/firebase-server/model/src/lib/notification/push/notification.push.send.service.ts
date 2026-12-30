@@ -13,7 +13,7 @@ import { type NotificationPushSendRequest, type NotificationPushSendService } fr
 import { type NotificationPushDevice, type NotificationPushDeviceFirestoreCollection, notificationPushDeviceFirestoreCollection } from './notification.push.device';
 import { type RemoveNotificationPushDevicesFunction, removeNotificationPushDevicesFunction } from './notification.push.device.action';
 import { notificationPushSendServiceHealthCheckService } from './notification.push.healthcheck';
-import { fcmMessageForNotificationPushContent } from './notification.push.send.service.util';
+import { fcmMessageForNotificationPushContent, logNotificationPushRejections, type NotificationPushRejection } from './notification.push.send.service.util';
 
 /**
  * Maximum number of messages handed to the sender at once.
@@ -348,7 +348,18 @@ export function notificationPushSendService(config: NotificationPushSendServiceC
       return async () => {
         const results = await sendMessages(messages);
         const classified = classifyNotificationPushSendResults(entries, results);
+        const removedSet = new Set(classified.removed);
+        const rejections: NotificationPushRejection[] = [];
 
+        entries.forEach(({ deviceId }, i) => {
+          const result = results[i];
+
+          if (result && !result.success) {
+            rejections.push({ deviceId, device: devices.get(deviceId) as NotificationPushDevice, code: result.error.code, removed: removedSet.has(deviceId) });
+          }
+        });
+
+        logNotificationPushRejections({ source: 'notification', rejections });
         await recordOutcome(classified);
 
         for (const [uid, deviceIds] of staleByUid) {

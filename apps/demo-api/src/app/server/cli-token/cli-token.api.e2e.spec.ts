@@ -1,10 +1,12 @@
 import request from 'supertest';
-import { CALL_MODEL_MISSING_OIDC_SCOPE_ERROR_CODE, CLI_TOKEN_OIDC_SCOPE, SERVICE_TOKEN_OIDC_SCOPE, type CreateOidcClientParams } from '@dereekb/firebase';
+import { CALL_MODEL_MISSING_OIDC_SCOPE_ERROR_CODE, CLI_TOKEN_OIDC_SCOPE, OIDC_ENTRY_CLI_TOKEN_CLAIM_TYPE, SERVICE_TOKEN_OIDC_SCOPE, type CreateOidcClientParams } from '@dereekb/firebase';
 import { MISSING_ENDPOINT_OIDC_SCOPE_ERROR_CODE } from '@dereekb/firebase-server';
 import {
+  CLI_TOKEN_CLAIM_DOCUMENT_ID_PREFIX,
   CLI_TOKEN_CLAIM_INVALID_ERROR_CODE,
   CLI_TOKEN_FORBIDDEN_ERROR_CODE,
   CLI_TOKEN_INVALID_CREDENTIAL_TYPE_ERROR_CODE,
+  cliTokenClaimDocumentId,
   CliTokenApiModuleConfig,
   FIREBASE_SERVER_CLI_TOKEN_API_PROTECTED_PATH,
   FIREBASE_SERVER_CLI_TOKEN_CLAIM_PATH,
@@ -142,6 +144,33 @@ demoApiFunctionContextFactory((f: DemoApiFunctionContextFixture) => {
             // a second redeem of the same code loses — the consume happens inside a transaction
             const second = await claim(minted.claimCode, 404);
             expect(second.body.code).toBe(CLI_TOKEN_CLAIM_INVALID_ERROR_CODE);
+          });
+
+          it('stores neither the claim code nor the credential in a readable form', async () => {
+            async function loadStoredEntries(): Promise<{ readonly id: string; readonly type: string; readonly json: string }[]> {
+              const collection = f.instance.demoFirestoreCollections.oidcEntryCollection.collection as unknown as FirebaseFirestore.CollectionReference;
+              const { docs } = await collection.withConverter(null).get();
+              return docs.map((doc) => ({ id: doc.id, type: doc.get('type') as string, json: JSON.stringify({ id: doc.id, data: doc.data() }) }));
+            }
+
+            const { claimCode } = await mint();
+            const pending = await loadStoredEntries();
+            const claimEntry = pending.find((x) => x.type === OIDC_ENTRY_CLI_TOKEN_CLAIM_TYPE);
+
+            expect(claimEntry?.id).toBe(cliTokenClaimDocumentId(claimCode));
+            expect(pending.filter((x) => x.json.includes(claimCode))).toEqual([]);
+
+            // what a reader of the database gets out of the document id does not redeem
+            await claim(claimEntry!.id.slice(CLI_TOKEN_CLAIM_DOCUMENT_ID_PREFIX.length), 404);
+            await claim(claimEntry!.id, 404);
+
+            // the code itself still does, once
+            const bundle = (await claim(claimCode, 201)).body as CliTokenHandoffBundle;
+            await claim(claimCode, 404);
+
+            const redeemed = await loadStoredEntries();
+            expect(redeemed.some((x) => x.type === 'RefreshToken')).toBe(true);
+            expect(redeemed.filter((x) => x.json.includes(claimCode) || x.json.includes(bundle.refreshToken!))).toEqual([]);
           });
 
           it('produces a refresh token the CLI client can exchange for an access token', async () => {

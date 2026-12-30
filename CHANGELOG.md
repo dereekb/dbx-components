@@ -1,3 +1,25 @@
+# [14.38.0](https://github.com/dereekb/dbx-components/compare/v14.37.0-dev...v14.38.0) (2026-12-30)
+
+### Bug Fixes
+
+- **dbx-firebase:** make push recovery work and report failures ([adb62e63](https://github.com/dereekb/dbx-components/commit/adb62e63638cbdba74d90a92fbf85766fd63b7a6))
+- **dbx-firebase:** recover lost push subscriptions on resume ([0c4c1218](https://github.com/dereekb/dbx-components/commit/0c4c12186f4bb5ce5550e4dbead8fee524f222d2))
+- **dbx-form:** keep loaded text in the text editor field ([06b91ea7](https://github.com/dereekb/dbx-components/commit/06b91ea7b4236bfa2a26dc398fbe45856fb3e72d))
+- **firebase-server:** show time left in health check throttle errors ([496af591](https://github.com/dereekb/dbx-components/commit/496af591c5da21b0dfc5fd8fb7830e59c104346c))
+- **firebase-server:** store OIDC tokens under a hash of their value ([50400dd5](https://github.com/dereekb/dbx-components/commit/50400dd5b8f549f71a1e71122e746a8ec9fff7b4))
+
+### Build System
+
+- lint fix + mcp regeneration + firestore indexes + peer dep sync ([71943d8a](https://github.com/dereekb/dbx-components/commit/71943d8ac599f739ea6f416b7c784e162cc7c0b4))
+
+### Documentation
+
+- **firebase-server:** record the Safari push recovery run ([8be7f417](https://github.com/dereekb/dbx-components/commit/8be7f41764476c827aad5c4a6d0c4dc8aa972dcf))
+
+### Features
+
+- **nestjs:** typed Typeform answer readers and legal answers ([80471111](https://github.com/dereekb/dbx-components/commit/80471111ac50c03788463a4bbdd677a6140938a4))
+
 # [14.37.0](https://github.com/dereekb/dbx-components/compare/v14.36.0-dev...v14.37.0) (2026-12-28)
 
 ### Bug Fixes
