@@ -164,7 +164,7 @@ export class DbxFirebaseMessagingService implements OnDestroy {
    * @returns The messaging API.
    */
   api(): Promise<DbxFirebaseMessagingApi> {
-    this._api ??= this.apiLoader().catch((e: unknown) => {
+    this._api ??= this.apiLoader(this.firebaseApp).catch((e: unknown) => {
       this._api = undefined;
       throw e;
     });

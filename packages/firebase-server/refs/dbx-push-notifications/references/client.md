@@ -85,6 +85,22 @@ confirm dialog (`dbxActionConfirm`), a value getter that waits, or anything else
 of it. Enable creates the NotificationUser if needed, then registers the device with its label, origin,
 platform `WEB` and `optInTemplateTypes`.
 
+### Callables and the FID
+
+An installation is registered with FCM by FID **or** by legacy token, never both; the last one wins. Once `firebase/messaging`
+is loaded and notifications are allowed, `firebase/functions` calls the legacy `getToken()` before **every callable**, to send
+the `Firebase-Instance-ID-Token` header. That makes FCM answer `UNREGISTERED` for the FID
+([firebase-js-sdk#10135](https://github.com/firebase/firebase-js-sdk/issues/10135), open as of `firebase` 13.5.1). Registering the
+device and Send test are callables too, so a new device was removed by its first test.
+
+The default loader stops this with `disableFirebaseFunctionsMessagingToken(app)`: callables then send no such header. A custom
+`DBX_FIREBASE_MESSAGING_API_LOADER` that loads the real SDK must call it right after importing `firebase/messaging`, and nothing in
+the app may call `getToken()`. `push.messaging.spec.ts` checks it against the real SDKs. The push lab makes no callables, so it
+cannot show this problem.
+
+A browser that was already hit has a row in `firebase-messaging-store` and none in `firebase-messaging-fid-registration-store`
+(IndexedDB `firebase-messaging-database`). If its device is still listed, the next page load registers the FID again.
+
 ### Starting over
 
 A registration can stop working without the browser noticing: the push service drops the subscription, or
@@ -235,6 +251,7 @@ its README).
 | `failed-service-worker-registration`, the worker URL returns HTML | The asset entry is missing, so the SPA fallback serves `index.html`. |
 | `missing-app-config-values` | The Firebase options lack `projectId` / `apiKey` / `appId` / `messagingSenderId`. |
 | Device pruned at once with `SENDER_ID_MISMATCH` | The browser registered against another Firebase project (a preview build); use `enabled: false` there. |
+| Device pruned seconds after registering with `UNREGISTERED` | Something created a legacy token for the same installation. See "Callables and the FID". |
 | State `denied` | The user blocked notifications; only the browser's site settings can undo it. |
 | `NOTIFICATION_PUSH_NOT_CONFIGURED` | The server has no `pushSendService`. |
 | `registration-timeout` | The browser or the SDK did not answer within 20 s. Reload the page, then restart the browser. In Chrome, "GCM Client State" stuck at LOADING on `chrome://gcm-internals` means `subscribe()` cannot finish. |
