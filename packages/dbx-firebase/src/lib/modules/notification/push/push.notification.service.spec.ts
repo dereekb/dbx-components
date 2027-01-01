@@ -1,11 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { Subject } from 'rxjs';
 import { DbxRouterService, DbxUIRouterService } from '@dereekb/dbx-core';
 import { NotificationDeliveryMethod, NotificationFunctions } from '@dereekb/firebase';
 import { type Maybe } from '@dereekb/util';
+import { DbxFirebasePushNotificationDialogComponent } from './component/push.notification.dialog.component';
 import { DbxFirebasePushNotificationSnackbarComponent } from './component/push.notification.snackbar.component';
 import { DbxFirebasePushNotificationsConfig } from './push.config';
 import { DbxFirebasePushDeviceService } from './push.device.service';
@@ -13,6 +15,7 @@ import { type DbxFirebasePushNotificationHandlerEntry } from './push.handler';
 import { DbxFirebaseMessagingService } from './push.messaging.service';
 import { type DbxFirebasePushNotification, DBX_FIREBASE_PUSH_NOTIFICATION_PROBE_ID_DATA_KEY, DBX_FIREBASE_PUSH_NOTIFICATION_TEMPLATE_TYPE_DATA_KEY } from './push.notification';
 import { DBX_FIREBASE_PUSH_RECEIVED_PROBE_IDS_MAX, DBX_FIREBASE_PUSH_RECEIVED_PROBE_IDS_TTL, DBX_FIREBASE_PUSH_TEST_RECEIVED_MESSAGE, DbxFirebasePushNotificationService } from './push.notification.service';
+import { DbxFirebasePushNotificationPopupService } from './push.popup.service';
 import { type DbxFirebasePushPayload, type DbxFirebasePushWorkerMessage } from './push.worker';
 
 const UID = 'user1';
@@ -40,6 +43,7 @@ describe('DbxFirebasePushNotificationService', () => {
   let deviceUid: ReturnType<typeof signal<Maybe<string>>>;
   let healthCheck: ReturnType<typeof vi.fn>;
   let snackBar: { open: ReturnType<typeof vi.fn>; openFromComponent: ReturnType<typeof vi.fn> };
+  let matDialog: { open: ReturnType<typeof vi.fn> };
   let locationAssign: Mock<(url: string | URL) => void>;
   let visibility: DocumentVisibilityState;
 
@@ -53,7 +57,9 @@ describe('DbxFirebasePushNotificationService', () => {
         { provide: DbxFirebasePushNotificationsConfig, useValue: input.config ?? {} },
         { provide: NotificationFunctions, useValue: { notificationUser: { invokeNotificationUser: { healthCheck } } } },
         { provide: MatSnackBar, useValue: snackBar },
+        { provide: MatDialog, useValue: matDialog },
         ...(input.router ? [{ provide: DbxRouterService, useValue: input.router }] : []),
+        DbxFirebasePushNotificationPopupService,
         DbxFirebasePushNotificationService
       ]
     });
@@ -76,6 +82,7 @@ describe('DbxFirebasePushNotificationService', () => {
     deviceUid = signal<Maybe<string>>(UID);
     healthCheck = vi.fn(() => Promise.resolve({}));
     snackBar = { open: vi.fn(), openFromComponent: vi.fn() };
+    matDialog = { open: vi.fn(() => ({ afterClosed: () => new Subject<void>() })) };
     locationAssign = vi.fn<(url: string | URL) => void>();
     visibility = 'visible';
 
@@ -181,6 +188,50 @@ describe('DbxFirebasePushNotificationService', () => {
       await service.handle(item);
       expect(foreground).toHaveBeenCalledWith(item);
       expect(snackBar.openFromComponent).not.toHaveBeenCalled();
+    });
+
+    it("should show a dialog for a type whose foreground is 'dialog'", async () => {
+      configure();
+      service.registerHandler({ notificationTemplateType: TYPE, foreground: 'dialog' });
+
+      await service.handle(push());
+      expect(matDialog.open).toHaveBeenCalledTimes(1);
+      expect(matDialog.open.mock.calls[0][0]).toBe(DbxFirebasePushNotificationDialogComponent);
+      expect(snackBar.openFromComponent).not.toHaveBeenCalled();
+
+      await service.handle(push({ templateType: OTHER_TYPE }));
+      expect(matDialog.open).toHaveBeenCalledTimes(1);
+      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(1);
+    });
+
+    it('should show the popup a foreground function returns, for that push only', async () => {
+      configure({ config: { foreground: (x) => (x.data['urgent'] ? 'dialog' : 'snackbar') } });
+
+      await service.handle(push());
+      expect(matDialog.open).not.toHaveBeenCalled();
+      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(1);
+
+      await service.handle(push({ data: { urgent: '1' } }));
+      expect(matDialog.open).toHaveBeenCalledTimes(1);
+      expect(snackBar.openFromComponent).toHaveBeenCalledTimes(1);
+    });
+
+    it('should not show a dialog in a hidden tab', async () => {
+      configure({ config: { foreground: 'dialog' } });
+      visibility = 'hidden';
+      await service.handle(push());
+      expect(matDialog.open).not.toHaveBeenCalled();
+    });
+
+    it('should open the push from a popup shown with showPopup()', async () => {
+      const onClick = vi.fn(() => true);
+      configure();
+      service.registerHandler({ notificationTemplateType: TYPE, onClick });
+
+      const item = push();
+      service.showPopup(item, 'dialog');
+      await matDialog.open.mock.calls[0][1].data.open();
+      expect(onClick).toHaveBeenCalledWith(item);
     });
 
     it('should run onReceived and keep going when a handler throws', async () => {

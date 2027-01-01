@@ -3,6 +3,7 @@ import { DbxFirebasePushNotificationsConfig } from './push.config';
 import { DbxFirebasePushDeviceService } from './push.device.service';
 import { DbxFirebaseMessagingService } from './push.messaging.service';
 import { DbxFirebasePushNotificationService } from './push.notification.service';
+import { DbxFirebasePushNotificationPopupService } from './push.popup.service';
 
 /**
  * Whether the push config turns push on.
@@ -15,8 +16,8 @@ export function isDbxFirebasePushNotificationsEnabled(config: DbxFirebasePushNot
 }
 
 /**
- * Provides the push services: the config, the DbxFirebaseMessagingService, the DbxFirebasePushDeviceService and the DbxFirebasePushNotificationService,
- * plus an app initializer that starts the device and notification services.
+ * Provides the push services: the config, the DbxFirebaseMessagingService, the DbxFirebasePushDeviceService, the
+ * DbxFirebasePushNotificationPopupService and the DbxFirebasePushNotificationService, plus an app initializer that starts the device and notification services.
  *
  * Called by `provideDbxFirebaseNotifications()` when `push` is configured and enabled.
  *
@@ -28,6 +29,7 @@ export function provideDbxFirebasePushNotifications(config: DbxFirebasePushNotif
     { provide: DbxFirebasePushNotificationsConfig, useValue: config },
     DbxFirebaseMessagingService,
     DbxFirebasePushDeviceService,
+    DbxFirebasePushNotificationPopupService,
     DbxFirebasePushNotificationService,
     provideAppInitializer(() => {
       inject(DbxFirebasePushDeviceService).init();

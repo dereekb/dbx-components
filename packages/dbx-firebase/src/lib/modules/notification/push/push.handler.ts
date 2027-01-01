@@ -1,15 +1,15 @@
 import { type NotificationItem, type NotificationTemplateType } from '@dereekb/firebase';
 import { type Maybe, type PromiseOrValue } from '@dereekb/util';
 import { type DbxFirebasePushNotification } from './push.notification';
+import { type DbxFirebasePushNotificationPopup } from './push.popup';
 
 /**
  * How a push received by a visible tab is shown.
  *
- * - `snackbar`: a snackbar with the item view plus View and Dismiss.
- * - `none`: nothing is shown.
- * - a function: called instead of showing anything.
+ * - a {@link DbxFirebasePushNotificationPopup}: `snackbar`, `dialog`, `none`, or either one with its own component or config.
+ * - a function: called for each push. Return the popup to show, or nothing to show none (for example when the function shows the push itself).
  */
-export type DbxFirebasePushNotificationForegroundMode = 'snackbar' | 'none' | ((push: DbxFirebasePushNotification) => PromiseOrValue<void>);
+export type DbxFirebasePushNotificationForegroundMode = DbxFirebasePushNotificationPopup | ((push: DbxFirebasePushNotification) => PromiseOrValue<Maybe<DbxFirebasePushNotificationPopup> | void>);
 
 /**
  * Navigates to a push notification's link. Returns true if it handled the navigation.

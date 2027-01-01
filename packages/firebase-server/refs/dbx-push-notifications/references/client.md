@@ -57,13 +57,13 @@ The server half (`pushSendService`, see `server`) must already be wired, or regi
 
 ## The three services
 
-All are provided only when `push` is configured and `enabled !== false`.
+All, and the `DbxFirebasePushNotificationPopupService` (see "Popups"), are provided only when `push` is configured and `enabled !== false`.
 
 | Service | Role |
 |---|---|
 | `DbxFirebaseMessagingService` | The SDK and worker seam. Loads `firebase/messaging` and `firebase/installations` lazily through `DBX_FIREBASE_MESSAGING_API_LOADER`, registers the worker (`updateViaCache: 'none'`), creates the browser's push subscription itself, and limits how long it waits for each answer. `register()`; `unregister()` (FCM only); `stop()` (also drops the subscription); `reset()` (also replaces the FID); `hasPushSubscription()`. Errors are `DbxFirebasePushError` (`missing-app-config-values`, `missing-vapid-key`, `failed-service-worker-registration`, `unsupported-browser`, `registration-timeout`, `registration-reset-failed`, `permission-timeout`). |
 | `DbxFirebasePushDeviceService` | Registers this browser for the signed-in user. `state$` / `stateSignal` / `currentDeviceId$`; `enable()`, `reconfigure()`, `disable()`, `sendTest()`, `requestPermission()`. |
-| `DbxFirebasePushNotificationService` | Pushes reaching the browser: the `notifications$` stream, the per-template-type handler registry (`registerHandler`, `registerDefaultHandler`), the foreground snackbar, click navigation and probe acknowledgement. |
+| `DbxFirebasePushNotificationService` | Pushes reaching the browser: the `notifications$` stream, the per-template-type handler registry (`registerHandler`, `registerDefaultHandler`), the foreground popups, click navigation and probe acknowledgement. |
 
 ### Device states
 
@@ -177,13 +177,43 @@ title, body, link, `data`). `dbx-firebase-push-notification-item-view` renders i
 shows pushes too. The item's `d` is not filled from push data (it is strings only); a handler's
 `toNotificationItem` can build it.
 
-- **Foreground** (visible tab): a snackbar with the item view plus View/Dismiss. `foreground: 'none'`
-  globally or per handler turns it off; a function takes over.
+- **Foreground** (visible tab): a snackbar with the item view plus View/Dismiss, unless `foreground` says otherwise
+  (see "Popups" below).
 - **Background**: the service worker shows the system notification and forwards the message to every
   open window, which calls `onReceived`.
 - **Click**: a handler's `onClick` returning true skips navigation. Otherwise a same-origin link
   navigates in-app (`DbxUIRouterService` URL routing or `DbxRouterService`), another origin uses
   `location.assign`. `push.navigate` replaces the default.
+
+### Popups
+
+`foreground` picks how a push is shown while the app is open. Set it per type on a handler, or for every type on the push config:
+
+| `foreground` | Shows |
+|---|---|
+| `'snackbar'` (default) | A snackbar. A new one replaces the current one. |
+| `'dialog'` | A dialog, for a push the user should not miss. Dialogs are shown one at a time; later ones wait. |
+| `'none'` | Nothing |
+| `{ type: 'snackbar' \| 'dialog', component?, config? }` | That popup with its own component or Material config |
+| `(push) => …` | What the function returns, so one push can differ from others of its type. Return nothing to show none. |
+
+```ts
+push: {
+  popup: { snackbar: { config: { verticalPosition: 'top' } } }, // defaults for every snackbar; `dialog` works the same
+  handlers: [
+    { notificationTemplateType: SHIFT_CANCELLED_TYPE, foreground: 'dialog' },
+    { notificationTemplateType: PAYDAY_TYPE, foreground: { type: 'snackbar', component: PaydaySnackbarComponent } }
+  ]
+}
+```
+
+The popup's own values win over `push.popup`, which wins over the defaults. A custom component reads a
+`DbxFirebasePushNotificationPopupData` (`push`, `item`, `open()`) from `MAT_SNACK_BAR_DATA` or `MAT_DIALOG_DATA`; `open()` does not
+close the popup. The default dialog can be closed with Escape or a click outside it; set `config: { disableClose: true }` to require
+one of its buttons. It stays open when the app navigates.
+
+`DbxFirebasePushNotificationPopupService` shows the popups, and an app can provide its own subclass. To show a push yourself, call
+`DbxFirebasePushNotificationService.showPopup(push, popup?)`.
 
 ## Placements and integration
 

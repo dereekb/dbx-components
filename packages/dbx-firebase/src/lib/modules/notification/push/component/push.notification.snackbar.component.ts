@@ -1,22 +1,13 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MAT_SNACK_BAR_DATA, MatSnackBarRef } from '@angular/material/snack-bar';
 import { DbxButtonComponent, DbxButtonSpacerDirective } from '@dereekb/dbx-web';
-import { type NotificationItem } from '@dereekb/firebase';
-import { type PromiseOrValue } from '@dereekb/util';
 import { DbxFirebaseNotificationItemViewComponent } from '../../component/notificationitem.view.component';
-import { type DbxFirebasePushNotification } from '../push.notification';
+import { type DbxFirebasePushNotificationPopupData } from '../push.popup';
 
 /**
  * Data passed to the {@link DbxFirebasePushNotificationSnackbarComponent}.
  */
-export interface DbxFirebasePushNotificationSnackbarData {
-  readonly push: DbxFirebasePushNotification;
-  readonly item: NotificationItem;
-  /**
-   * Opens the push notification (its handler's `onClick`, else its link).
-   */
-  readonly open: () => PromiseOrValue<void>;
-}
+export type DbxFirebasePushNotificationSnackbarData = DbxFirebasePushNotificationPopupData;
 
 /**
  * Snackbar shown when a push notification arrives in a visible tab. Renders the item view plus View and Dismiss.

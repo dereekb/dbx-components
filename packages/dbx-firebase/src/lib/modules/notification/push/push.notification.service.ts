@@ -9,7 +9,8 @@ import { DbxFirebasePushDeviceService } from './push.device.service';
 import { type DbxFirebasePushNotificationHandlerEntry } from './push.handler';
 import { DbxFirebaseMessagingService } from './push.messaging.service';
 import { type DbxFirebasePushNotification, dbxFirebasePushNotificationFromPayload, notificationItemForDbxFirebasePushNotification } from './push.notification';
-import { DbxFirebasePushNotificationSnackbarComponent, type DbxFirebasePushNotificationSnackbarData } from './component/push.notification.snackbar.component';
+import { type DbxFirebasePushNotificationPopup } from './push.popup';
+import { DbxFirebasePushNotificationPopupService } from './push.popup.service';
 import { type DbxFirebasePushWorkerMessage } from './push.worker';
 
 /**
@@ -36,7 +37,8 @@ interface ReceivedProbeId {
  * Handles push notifications that reach this browser.
  *
  * Normalizes foreground, background-forwarded and click messages into one {@link DbxFirebasePushNotification} stream, dispatches them to a
- * per-template-type handler registry, shows foreground pushes in a snackbar, navigates in-app on click and acknowledges delivery-check probes.
+ * per-template-type handler registry, shows foreground pushes in a snackbar or dialog, navigates in-app on click and acknowledges
+ * delivery-check probes.
  * Provided only when the app configures push.
  */
 @Injectable()
@@ -45,6 +47,7 @@ export class DbxFirebasePushNotificationService implements OnDestroy {
   readonly deviceService = inject(DbxFirebasePushDeviceService);
   readonly config = inject(DbxFirebasePushNotificationsConfig);
   readonly notificationFunctions = inject(NotificationFunctions);
+  readonly popupService = inject(DbxFirebasePushNotificationPopupService);
   readonly snackBar = inject(MatSnackBar);
   readonly dbxRouterService = inject(DbxRouterService, { optional: true });
 
@@ -156,6 +159,16 @@ export class DbxFirebasePushNotificationService implements OnDestroy {
   }
 
   /**
+   * Shows a push notification in the app.
+   *
+   * @param push - The push notification.
+   * @param popup - The popup to show it in. A snackbar by default.
+   */
+  showPopup(push: DbxFirebasePushNotification, popup: DbxFirebasePushNotificationPopup = 'snackbar'): void {
+    this.popupService.show({ push, item: this.itemForPushNotification(push), open: () => this.openPushNotification(push) }, popup);
+  }
+
+  /**
    * Opens a push notification: runs the handler's `onClick`, then navigates to its link unless the handler handled it.
    *
    * @param push - The push notification.
@@ -251,16 +264,10 @@ export class DbxFirebasePushNotificationService implements OnDestroy {
   private async _showForeground(push: DbxFirebasePushNotification, handler: Maybe<DbxFirebasePushNotificationHandlerEntry>): Promise<void> {
     const mode = handler?.foreground ?? this.config.foreground ?? 'snackbar';
 
-    if (typeof mode === 'function') {
-      await mode(push);
-    } else if (mode === 'snackbar' && this._isVisible()) {
-      const data: DbxFirebasePushNotificationSnackbarData = {
-        push,
-        item: this.itemForPushNotification(push),
-        open: () => this.openPushNotification(push)
-      };
+    const popup = typeof mode === 'function' ? await mode(push) : mode;
 
-      this.snackBar.openFromComponent(DbxFirebasePushNotificationSnackbarComponent, { data, duration: this._snackbarDuration() });
+    if (popup && this._isVisible()) {
+      this.showPopup(push, popup);
     }
   }
 

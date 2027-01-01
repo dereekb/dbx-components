@@ -2,6 +2,7 @@ import { type BrowserAgentInfo } from '@dereekb/browser';
 import { type NotificationTemplateType } from '@dereekb/firebase';
 import { type Maybe, type Milliseconds } from '@dereekb/util';
 import { type DbxFirebasePushNotificationForegroundMode, type DbxFirebasePushNotificationHandlerEntry, type DbxFirebasePushNotificationNavigateFunction } from './push.handler';
+import { type DbxFirebasePushNotificationsPopupConfig } from './push.popup';
 
 /**
  * Default URL of the messaging service worker script, served from the site root.
@@ -74,9 +75,13 @@ export abstract class DbxFirebasePushNotificationsConfig {
    */
   readonly optInTemplateTypes?: Maybe<readonly NotificationTemplateType[]>;
   /**
-   * How a push received by a visible tab is shown. Defaults to `snackbar`.
+   * How a push received by a visible tab is shown. Defaults to `snackbar`. A handler's `foreground` overrides it for its type.
    */
   readonly foreground?: Maybe<DbxFirebasePushNotificationForegroundMode>;
+  /**
+   * Default component and config of the snackbar and the dialog.
+   */
+  readonly popup?: Maybe<DbxFirebasePushNotificationsPopupConfig>;
   /**
    * Duration of the foreground snackbar. Defaults to {@link DEFAULT_DBX_FIREBASE_PUSH_SNACKBAR_DURATION}.
    */

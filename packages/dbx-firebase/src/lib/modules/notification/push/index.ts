@@ -8,6 +8,8 @@ export * from './push.messaging';
 export * from './push.messaging.service';
 export * from './push.notification';
 export * from './push.notification.service';
+export * from './push.popup';
+export * from './push.popup.service';
 export * from './push.prompt';
 export * from './push.providers';
 export * from './push.worker';

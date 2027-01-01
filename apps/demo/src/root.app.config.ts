@@ -521,8 +521,10 @@ export const APP_CONFIG: ApplicationConfig = {
           handlers: [
             {
               notificationTemplateType: GUESTBOOK_ENTRY_LIKED_NOTIFICATION_TEMPLATE_TYPE,
-              // an app reacts to a received push here, e.g. to refresh a store; the snackbar and the click navigation are the defaults
-              onReceived: (push) => console.log('Guestbook entry liked push received.', push.notificationId)
+              // an app reacts to a received push here, e.g. to refresh a store; the click navigation is the default
+              onReceived: (push) => console.log('Guestbook entry liked push received.', push.notificationId),
+              // shown in a dialog while the app is open, to demo it. The other types use the default snackbar.
+              foreground: 'dialog'
             }
           ]
         }
